@@ -5,7 +5,7 @@
 //   /offline-then-live offline for 2 checks, then as /live
 //   /slow              live, but streams the clip slowly (to stop it mid-way)
 //   /offline           never goes live (keeps retrying until stopped)
-// The "stream" is the file in $FAKE_STREAM_TS. `--json <url>` lists qualities.
+// $FAKE_MODE overrides the URL. The "stream" is the file in $FAKE_STREAM_TS. `--json <url>` lists qualities.
 
 import fs from 'node:fs';
 
@@ -18,7 +18,7 @@ const QUALITIES = ['audio_only', '160p', '360p', '720p60', '1080p60'];
 if (args[0] === '--version') { say('streamlink 7.0.0-fake'); process.exit(0); }
 
 const url = args.includes('--json') ? opt('--json') : args.at(-2);
-const mode = new URL(url).pathname.replace(/^\/+/, '');
+const mode = process.env.FAKE_MODE || new URL(url).pathname.replace(/^\/+/, ''); // FAKE_MODE: use with a real-looking URL
 
 if (args.includes('--json')) {
   if (mode === 'offline') say(JSON.stringify({ error: `No playable streams found on this URL: ${url}` }));

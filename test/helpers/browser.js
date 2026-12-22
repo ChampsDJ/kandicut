@@ -141,13 +141,20 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     await sleep(100);
   }
 
+  /** Resize the window (e.g. narrower, for the one-column layout). */
+  async function viewport(w, h) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+  }
+
   async function goto(url) {
     await send('Page.navigate', { url });
     await waitFor('document.readyState === "complete"', { what: `${url} to load` });
   }
 
-  async function screenshot(file) {
-    const shot = await send('Page.captureScreenshot', { format: 'png' });
+  /** PNG of the page, or of `clip` ({ x, y, width, height } in page pixels). */
+  async function screenshot(file, clip = null) {
+    const shot = await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
     fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
   }
 
@@ -158,5 +165,5 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
-  return { evaluate, waitFor, center, click, type, key, drag, goto, screenshot, close, errors };
+  return { evaluate, waitFor, center, click, type, key, drag, goto, viewport, screenshot, close, errors };
 }

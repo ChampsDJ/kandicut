@@ -66,72 +66,118 @@ Publish.
 
 ## Using it, tab by tab
 
+Each tab below has a labeled screenshot. The numbers on the picture match the
+table under it. (The screenshots come from a made-up demo show; regenerate
+them with `npm run screenshots`.)
+
 ### Settings → Folders (do this first)
 
-| Folder | What goes there |
-| --- | --- |
-| **Recordings Folder** | Full captures (`EDCMNL-51.ts` and `.mp4`). |
-| **Sets Folder** | Exported DJ sets. Point it at the folder MEGA syncs (like `F:\MNLVODs`), and each set uploads on its own. Leave it empty to keep sets with the recordings. |
-| **Episode Folder** | Inside the Sets Folder, each Vol gets its own folder: `Discord_Music_Night_LIVE_Vol_{ep3}` by default. `{ep3}` is the Vol number with 3 digits (Vol 51 → `…_Vol_051`), `{ep}` is without. If the Vol already has a folder, with any zero padding, it's used; if not, it's created. Leave it empty to put sets straight in the Sets Folder. |
-| **Website Folder** | Your copy of edcmnl-site, for the Episode Page tab. |
+![Settings → Folders](docs/images/settings-folders.png)
 
-Each folder has a **Browse…** button. They must be full paths (like
-`C:\streamlink-output`).
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Reminder** | Shows on every tab until you save your folders. |
+| 2 | **Recordings Folder** | Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here. |
+| 3 | **Sets Folder** | Where exported sets go. Use the folder MEGA syncs, and sets upload on their own. |
+| 4 | **Episode Folder** | Each Vol's own folder inside the Sets Folder. `{ep3}` = Vol number with 3 digits. |
+| 5 | **Website Folder** | Your copy of edcmnl-site, for the Episode Page tab. |
+| 6 | **Browse…** | Pick a folder instead of typing it. |
+
+- Each folder must be a full path (like `C:\streamlink-output`). Press
+  **Browse…** to pick one.
+- The **Episode Folder** names each Vol's folder inside the Sets Folder:
+  `{ep3}` is the Vol number with 3 digits (Vol 51 → `…_Vol_051`), `{ep}` is
+  without. If the Vol already has a folder, with any zero padding, it's used;
+  if not, it's created. Leave it empty to put sets straight in the Sets
+  Folder.
+- Leave the **Sets Folder** empty to keep sets with the recordings.
+- Press **Save Settings** at the bottom of the page when you're done. The
+  reminder goes away.
 
 ### 1 · Capture
 
-Type the **Vol #** and press **Start Capture**. The file is named after the
-Vol (`EDCMNL-51.ts`) and saved in the Recordings Folder. The app runs:
+![1 · Capture](docs/images/capture.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Vol #** | The episode number. The file is named after it: `EDCMNL-52.ts`. |
+| 2 | **Twitch Channel** | The MNL channel. Change it to record someone else. |
+| 3 | **Quality** | What the channel offers right now (only while live). Best is the default. |
+| 4 | **Refresh** | Asks the channel for its qualities again. |
+| 5 | **Retry Every** | How often to check whether the channel is live yet. |
+| 6 | **Saves To** | The Recordings Folder. Change it in Settings. |
+| 7 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
+| 8 | **Start** | Starts waiting for the stream, then records. |
+| 9 | **Stop** | Stops early. What was recorded is kept and converted. |
+| 10 | **Recording** | Shows on every tab while a capture is running. |
+| 11 | **Status** | Waiting for the stream, recording (with the file size), or idle. |
+| 12 | **Time Recorded** | How long it has been recording. |
+| 13 | **streamlink's Log** | Exactly what streamlink is doing, starting with the command it was given. |
+
+Type the **Vol #** and press **Start Capture**. The app runs:
 
 ```
-streamlink --retry-streams 30 --output EDCMNL-51.ts <channel> best
+streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
 ```
 
 - If the channel isn't live yet, it checks again every 30 seconds until it
   is. You can start it well before the show.
-- While it records you see the elapsed time, the file size and streamlink's
-  log.
-- **Stop Capture** ends it early, and so does the stream ending. Whatever was
-  recorded is kept and converted.
-- **Quality:** click the list (or **↻ Refresh**) to see what the channel
-  offers. Twitch only lists qualities while the channel is live. **Best** is
-  the default.
+- **Stop Capture** asks first, then ends it. So does the stream ending.
+  Whatever was recorded is kept and converted.
+- Twitch only lists qualities while the channel is live. **Best** is the
+  default.
 - It won't overwrite an existing recording without asking. Only one capture
   runs at a time.
 
 ### 2 · Files
 
-- **Recordings** lists everything in the Recordings Folder with its size and
-  date:
-  - **Convert to .mp4** remuxes a `.ts` by hand (`ffmpeg -c copy -movflags
-    +faststart`). It takes a few minutes and doesn't re-encode. This happens
-    automatically after each capture unless you untick **Convert to .mp4
-    automatically when the capture ends** on the Capture tab.
-  - **Open in Cutter** opens the recording in Cut Sets.
-- **Exported Sets** shows one Vol's sets folder. Type a **Vol #** to switch
-  Vols. **Open Folder** opens it in Explorer.
-- **Delete** removes a file for good, not to the Recycle Bin. It always
-  asks first, and it refuses while the file is being recorded or used by a
-  job.
+![2 · Files](docs/images/files.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Recordings Folder** | Everything in it, newest first. |
+| 2 | **Refresh** | Read the folder again. |
+| 3 | **Open Folder** | Opens it in Explorer. |
+| 4 | **Convert** | `.ts` → `.mp4`, without re-encoding. (Convert Again if there's already an `.mp4`.) |
+| 5 | **Open in Cutter** | Opens the recording in Cut Sets. |
+| 6 | **Delete** | Deletes the file for good, after you confirm. |
+| 7 | **This Vol's Sets** | The folder the sets for this Vol are in. |
+| 8 | **Vol #** | Which Vol's sets to show. |
+| 9 | **An Exported Set** | With its size, date and Delete button. |
+
+- **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
+  +faststart`). It takes a few minutes and doesn't re-encode. This happens
+  automatically after each capture, unless you untick **Convert to .mp4
+  automatically when the capture ends** on the Capture tab.
+- **Delete** removes a file for good, not to the Recycle Bin. It always asks
+  first, and it refuses while the file is being recorded or used by a job.
+- Type a **Vol #** in Exported Sets to look at another Vol's sets.
 
 ### 3 · Cut Sets
 
-Pick the **Source Video** and check the **Vol #**. It's filled in from the
-file name, and it decides the sets' file names and folder. The first time
-you open a recording, the app analyzes its audio in the background, which
-takes a minute or two for a full show.
+Pick the **Source Video** and check the **Vol #**. The first time you open a
+recording, the app analyzes its audio in the background, which takes a
+minute or two for a full show.
 
-**Finding your way around**
+**The player and timelines**
 
-- The player has −1m / −10s / −1s and +1s / +10s / +1m jump buttons, Play,
-  1–8× speed, and a time box: type a time like `1:23:45` and press Enter to
-  jump there.
-- **Whole Show** shows the full recording's audio level. Click anywhere to
-  jump there. The **zoomed timeline** below (2, 10 or 30 minutes) is for fine
-  work.
-- Host talk between sets is quieter than the mixes, so the changeovers stand
-  out. The waiting room before the show and the end screen after it are
-  shaded out.
+![3 · Cut Sets: the player and timelines](docs/images/cut-player.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Source Video** | Which recording to cut. |
+| 2 | **Vol #** | Filled in from the file name. Decides the sets' file names and folder. |
+| 3 | **Jump** | Back or forward 1 minute, 10 seconds or 1 second. |
+| 4 | **Play** | Play / pause (Space). |
+| 5 | **Time** | Where you are. Type a time like `1:23:45` and press Enter to jump there. |
+| 6 | **Speed** | 1× to 8×. |
+| 7 | **Volume** | Preview volume (doesn't change the export). |
+| 8 | **Whole Show** | The full recording: loudness, sets (colors), dings (yellow lines), and the shaded waiting room and end screen. Click to jump. |
+| 9 | **Zoom** | How much the timeline below shows: 2, 10 or 30 minutes. |
+| 10 | **Zoomed Timeline** | Close up around the playhead. Drag a set's edge to move a cut. |
+
+Host talk between sets is quieter than the mixes, so the changeovers stand
+out on the timelines.
 
 **Keyboard shortcuts** (when you're not typing in a box)
 
@@ -146,54 +192,76 @@ takes a minute or two for a full show.
 
 **Making sets**
 
-- **Fastest: Suggest Sets From Dings.** The host plays a short ding at each
-  set change. This makes one set per gap between loud dings, cut 2.5 s after
-  each one. The first set starts at the start of the show and the last ends at
-  the end screen. It keeps any DJ names you'd already typed.
+![3 · Cut Sets: one set](docs/images/cut-set.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **New Set Here** | New set at the playhead (N). The set before it ends there. |
+| 2 | **DJ Name** | Type the DJ. The file name fills itself in. |
+| 3 | **Export** | Untick to leave this set out of the export. |
+| 4 | **Merge Up** | Removes this cut: the set joins the one above. |
+| 5 | **Delete Set** | Removes the set (not any file). |
+| 6 | **Start** | When the set starts. Type a time to change it. |
+| 7 | **Use Playhead** | Moves the start to where you are (I). The End row has the same, with O. |
+| 8 | **Go** | Jumps to the start to listen. (End's Go jumps to 10 s before the end.) |
+| 9 | **End** | When the set ends. Back-to-back sets share this time. |
+| 10 | **File Name** | Automatic from the DJ name and Vol. Edit it if you like (↺ Auto puts it back). |
+
+- **Fastest: Suggest Sets From Dings** (below). It makes every set at once.
 - **By hand:** play to where a DJ starts and press **N** (or **+ New Set
   Here**). The new set starts there, and the previous set ends there.
-- **Each set** has:
-  - a **DJ Name** box. The file name fills itself in:
-    `Spectral Redshift` → `spectral_redshift_mix_edc_discord_music_night_live_vol51.mp4`.
-  - **Start** and **End** times with **⤓ Use Playhead** and **▶ Go**.
-  - **Export**, to leave a set out without deleting it.
-  - **⤒ Merge Up**, which removes a cut by joining a set into the one above.
-  - **✕**, which deletes the set.
-  - The file name can be edited. **↺ Auto** goes back to the automatic one.
-- **Drag** a set's edge on the timeline to move it. Back-to-back sets move
-  together, so no gap opens up, and the host talk stays with the set it
+- Type each **DJ Name**: `Spectral Redshift` →
+  `spectral_redshift_mix_edc_discord_music_night_live_vol51.mp4`.
+- **Drag** a set's edge on the zoomed timeline to move it. Back-to-back sets
+  move together, so no gap opens up, and the host talk stays with the set it
   follows.
 - Warnings appear under the sets for overlaps, gaps, two sets with the same
   file name, waiting-room music in the first set, and a last set that runs
   past the end screen.
 
-**The Ding List** lists every ding found: tall yellow lines on the timeline
-are loud dings, short ticks are quiet ones. Each has **▶ Listen** (plays from
-8 s before) and **+ Cut Here**. The **show start** and **show end** rows let
-you listen to them and use them as the first set's start and the last set's
-end. Not every loud ding is a set change: the host's other alerts can sound
-the same. So listen before you trust a cut, and use **⤒ Merge Up** to undo a
-wrong one.
+**The Ding List and exporting**
 
-**Exporting**
+![3 · Cut Sets: The Ding List and exporting](docs/images/cut-dings.png)
 
-- **Encoding**:
-  - **Original Quality** (the default) copies the video without re-encoding.
-    It takes seconds per set. A set may start up to 2 s early (see
-    [Encoding](#encoding)).
-  - **Re-Encode** is frame-exact, but takes minutes per set.
-- The line under it shows exactly where the sets will be saved, and whether
-  that's a new folder.
-- **Export All Sets** shows a summary first, then queues one ffmpeg job per
-  set. Progress and time left show in the **Jobs** bar at the bottom. You can
-  keep working while it runs.
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Suggest Sets From Dings** | Makes all the sets at once from the loud dings, the show start and the end screen. |
+| 2 | **Found** | How many loud and quiet dings the analysis found. |
+| 3 | **Quiet Dings** | Also list the quiet dings. |
+| 4 | **Show Start** | Where the waiting-room music ends. Listen, or use it as the first set's start. |
+| 5 | **Show End** | Where the audio stops for the end screen. Listen, or use it as the last set's end. |
+| 6 | **Listen** | Plays from 8 s before the ding. |
+| 7 | **+ Cut Here** | Starts a set just after the ding (greyed out once a set starts there). |
+| 8 | **Encoding** | Original Quality (seconds per set) or Re-Encode (frame-exact, slow). |
+| 9 | **Saved To** | The Vol's folder in your Sets Folder, and whether it's new. |
+| 10 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
+| 11 | **Copy Commands** | The ffmpeg commands, to run by hand. |
+| 12 | **Copy Site YAML** | The `djs:` block for the website. |
+
+- The host plays a short ding at each set change. **Suggest Sets From Dings**
+  makes one set per gap between loud dings, cut 2.5 s after each one. The
+  first set starts at the show start and the last one ends at the end
+  screen. It keeps any DJ names you'd already typed.
+- Not every loud ding is a set change: the host's other alerts can sound the
+  same. **Listen** before you trust a cut, and use **⤒ Merge Up** to undo a
+  wrong one.
+- **Original Quality** may start a set up to 2 s early; **Re-Encode** is
+  frame-exact but slow. See [Encoding](#encoding).
+
+**Export All Sets** shows what it's about to do first:
+
+![Export All Sets: the check before it starts](docs/images/export-dialog.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **The Sets** | Every set that will be exported, with its file name and length. |
+| 2 | **Where** | The folder they go in. |
+| 3 | **Export** | Starts the jobs. (Says Export and Replace if some already exist.) |
+
 - Each set is written as `name.mp4.tmp` and renamed when it's done. MEGA
   ignores `*.tmp`, so it never uploads a half-written set. A cancelled or
   failed set leaves nothing behind.
 - Re-exporting a set that already exists asks before replacing it.
-- **Copy ffmpeg Commands** gives the same `&& ^` command list you used to type
-  by hand. **Copy Site YAML** gives the `djs:` block for the website, with
-  `MEGA_LINK_PLACEHOLDER` where the links go.
 
 Your sets save automatically as you work, so you can close the app and pick
 up later.
@@ -204,19 +272,41 @@ This writes the episode's page for
 [edcmnl-site](https://github.com/ChampsDJ/edcmnl-site) in the site's own
 format.
 
-1. It opens on the next Vol the site doesn't have yet. Check the **air date**
-   and the **next show** date.
+![4 · Episode Page](docs/images/episode.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Website Folder** | The site was found, its newest Vol, and how many DJs it knows. |
+| 2 | **Vol #** | Starts on the next Vol the site doesn't have. |
+| 3 | **Air Date** | When the show aired. |
+| 4 | **Next Show** | For the "next show" line, if it's set. |
+| 5 | **Edition** | From the flyer, like "Holiday Special". Optional. |
+| 6 | **Cover** | The main lineup flyer. Copied to the site as `vol-NN.jpg`. |
+| 7 | **Excerpt** | Written for you until you edit it (↺ Automatic puts it back). |
+| 8 | **Intro** | The same. |
+| 9 | **Load From Cut Sets** | The DJ names, in set order, from Cut Sets. |
+| 10 | **Add DJ** | Add one by hand. |
+| 11 | **Profile Link** | Filled in from the newest past episode the DJ played. |
+| 12 | **MEGA Link** | Paste the set's MEGA link. |
+| 13 | **More Links** | SoundCloud, Mixcloud or YouTube. |
+| 14 | **Group · Move · Remove** | 👥 lists a group's artists; ↑ ↓ reorder; ✕ removes. |
+| 15 | **Preview Files** | Every file it will write or change, before it does. |
+| 16 | **Write Files** | Writes the page and cover, links the previous episode, updates the README. |
+| 17 | **Build & Check Links** | Runs the site build and its link checker. |
+| 18 | **Publish** | Commits only those files and pushes, after you confirm. |
+
+1. It opens on the next Vol the site doesn't have yet. Check the air date
+   and the next show date.
 2. **Load From Cut Sets** brings in the DJ names in set order. Each DJ's
    profile link and spelling come from the newest past episode they played.
    b2b sets get one link per artist; for other group names, press 👥 and list
    the artists.
-3. Paste each set's **MEGA link**, and add SoundCloud, Mixcloud or YouTube
-   links if there are any.
-4. Pick the **cover** flyer. The **excerpt** and **intro** write themselves
-   from the month and edition until you edit them. **↺ Automatic** puts them
-   back.
+3. Paste each set's **MEGA link**, and add any SoundCloud, Mixcloud or
+   YouTube links.
+4. Pick the **cover** flyer. The excerpt and intro write themselves from the
+   month and edition until you edit them.
 5. **Preview Files** shows every file it will write or change.
-6. **Write Files** does the following:
+6. **Write Files** does three things:
    - adds `src/episodes/vol-51.md` and the cover;
    - links the previous episode's "next show" line to the new page;
    - updates the README count.
@@ -232,10 +322,19 @@ Drafts are saved as you type.
 
 ### The Jobs bar
 
-Every ffmpeg task (convert, export, audio analysis, site build) is a job. Jobs
-run one at a time, in order. Click the bar to see each job's progress, time
-left and full command and log. **Cancel** stops a job, and **Clear Finished**
-tidies the list.
+Every ffmpeg task (convert, export, audio analysis, site build) is a job, and
+jobs run one at a time, in order. The bar sits at the bottom of every tab.
+
+![The Jobs bar](docs/images/jobs.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Jobs** | What is running and what is done. Click to open or close. |
+| 2 | **Status** | Queued, running, done, failed or canceled. |
+| 3 | **Progress** | With the time left. |
+| 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |
+| 5 | **Command & Log** | The exact ffmpeg command and its output. |
+| 6 | **Clear Finished** | Tidies the list. |
 
 ## Settings
 
@@ -393,6 +492,7 @@ npm start          # start the app and open the browser
 npm run dev        # restart automatically when server files change
 npm test           # all tests, about 10 seconds
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
+npm run screenshots  # remake the labeled screenshots in docs/images/
 ```
 
 `npm test` runs every `test/*.test.js`. The end-to-end ones start the real
@@ -419,6 +519,12 @@ tests are skipped. GitHub Actions runs everything on each push.
 recording to measure where the cut really starts: original-quality cuts
 must land within 2 s, re-encoded ones within 0.1 s. The recording is only
 read.
+
+`npm run screenshots` remakes the pictures in this README. It builds a
+made-up show in temp folders (with the fake streamlink), drives the app in
+headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It
+prints each picture's legend table to paste here. It reads your Website
+Folder for the Episode Page picture, but never writes to it.
 
 The desktop icon is `assets/mnl-vods.ico`, built from `assets/icon.svg` and
 `assets/icon-small.svg` by `node scripts/build-icon.mjs`.

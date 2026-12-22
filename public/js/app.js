@@ -320,14 +320,19 @@ capForm.addEventListener('submit', async (e) => {
   }
 });
 
+let stopAsking = false; // the "Stop the Capture?" dialog is open
 $('#capture-stop').addEventListener('click', async () => {
+  stopAsking = true;
   const ok = await dialog({ title: 'Stop the Capture?', html: '<p>Recording stops now. Everything recorded so far is kept.</p>', ok: 'Stop Capture' });
-  if (ok) api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
+  stopAsking = false;
+  if (ok && S.capture?.status !== 'idle') api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
 });
 
 function renderCapture() {
   const c = S.capture;
   if (!c) return;
+  // The stream ended by itself while we were asking: nothing left to stop.
+  if (stopAsking && c.status === 'idle' && dlg.open) dlg.close('');
   const active = c.status !== 'idle';
   $('#capture-start').disabled = active;
   $('#capture-stop').disabled = !active || c.status === 'stopping';
@@ -980,7 +985,7 @@ $('#export').addEventListener('click', async () => {
   await refreshFiles().catch(() => {});
   if (S.setsPerEpisode && !S.setsDir) return toast('Enter the Vol # first: sets go in that Vol\'s folder.', 'error');
   const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
-  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
+  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono nowrap">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
   const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
   const ok = await dialog({

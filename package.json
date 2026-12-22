@@ -12,6 +12,7 @@
     "start": "node server/index.js --open",
     "dev": "node --watch server/index.js",
     "test": "node --test \"test/*.test.js\"",
-    "test:real": "node --test test/real-vod.js"
+    "test:real": "node --test test/real-vod.js",
+    "screenshots": "node scripts/screenshots.mjs"
   }
 }

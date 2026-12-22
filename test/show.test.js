@@ -7,9 +7,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { findShowStart, findShowEnd, suggestBounds } from '../public/js/show.js';
 import { startServer, needsMedia, FFMPEG, tempDir } from './helpers/harness.js';
+import { writeShowWav, makeShowVideo } from './fixtures/demo-show.js';
 
 // ---- on level arrays (one dB value per second) --------------------------------
 
@@ -45,39 +45,14 @@ test('suggested sets: show start → each loud ding + offset → show end', () =
 
 // ---- the whole path, on a generated show ---------------------------------------
 
-const RATE = 8000;
 const SHOW = {
   length: 420,
   start: 150, // waiting room before this
   end: 390, // silent end screen after this
   dings: [200, 260, 320], // loud, at 3150 Hz
-  quietDing: 230,
-  beep: 290, // 1000 Hz: not a ding
+  quietDings: [230],
+  beeps: [290], // 1000 Hz: not a ding
 };
-
-function showWav(file) {
-  const n = SHOW.length * RATE;
-  const pcm = Buffer.alloc(44 + n * 2);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-  const burst = (t, at, freq, amp) => (t >= at && t < at + 0.8 ? amp * Math.sin(2 * Math.PI * freq * t) * Math.exp(-(t - at) * 2) : null);
-  for (let i = 0; i < n; i++) {
-    const t = i / RATE;
-    let v;
-    if (t >= SHOW.end) v = 0;
-    else if (t < SHOW.start) v = 0.02 * rnd() + 0.015 * Math.sin(2 * Math.PI * 220 * t);
-    else v = 0.12 * rnd() + 0.2 * Math.sin(2 * Math.PI * 110 * t) + 0.08 * Math.sin(2 * Math.PI * 440 * t);
-    for (const at of SHOW.dings) v = burst(t, at, 3150, 0.3) !== null ? 0.002 * rnd() + burst(t, at, 3150, 0.3) : v;
-    if (burst(t, SHOW.quietDing, 3150, 0.04) !== null) v = 0.002 * rnd() + burst(t, SHOW.quietDing, 3150, 0.04);
-    if (burst(t, SHOW.beep, 1000, 0.3) !== null) v = 0.002 * rnd() + burst(t, SHOW.beep, 1000, 0.3);
-    pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), 44 + i * 2);
-  }
-  pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + n * 2, 4); pcm.write('WAVE', 8);
-  pcm.write('fmt ', 12); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22);
-  pcm.writeUInt32LE(RATE, 24); pcm.writeUInt32LE(RATE * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34);
-  pcm.write('data', 36); pcm.writeUInt32LE(n * 2, 40);
-  fs.writeFileSync(file, pcm);
-}
 
 const tmp = tempDir('show-test');
 let srv;
@@ -87,10 +62,8 @@ before(async () => {
   if (!FFMPEG) return;
   const rec = path.join(tmp, 'rec');
   fs.mkdirSync(rec, { recursive: true });
-  showWav(path.join(tmp, 'show.wav'));
-  // A real video like a capture: H.264 + AAC at 48 kHz.
-  execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=160x120:r=5:d=${SHOW.length}`, '-i', path.join(tmp, 'show.wav'),
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-shortest', path.join(rec, 'EDCMNL-77.mp4')]);
+  writeShowWav(path.join(tmp, 'show.wav'), SHOW);
+  makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(rec, 'EDCMNL-77.mp4'));
   srv = await startServer({ config: { outputDir: rec, dingHz: 3150 } });
 });
 
@@ -116,8 +89,8 @@ test('finds the loud dings at the right times, and tells the quiet one apart', n
   const quiet = analysis.dings.filter((d) => !d.loud);
   assert.deepEqual(loud.map((d) => Math.round(d.t)), SHOW.dings, JSON.stringify(analysis.dings));
   for (const d of loud) assert.ok(Math.abs(d.t - Math.round(d.t)) < 0.25, `ding at ${d.t} lands within 0.25 s`);
-  assert.deepEqual(quiet.map((d) => Math.round(d.t)), [SHOW.quietDing]);
-  assert.ok(!analysis.dings.some((d) => Math.abs(d.t - SHOW.beep) < 2), 'the 1000 Hz beep isn\'t a ding');
+  assert.deepEqual(quiet.map((d) => Math.round(d.t)), [SHOW.quietDings[0]]);
+  assert.ok(!analysis.dings.some((d) => Math.abs(d.t - SHOW.beeps[0]) < 2), 'the 1000 Hz beep isn\'t a ding');
 });
 
 test('finds the show start after the waiting room and the end screen', needsMedia, () => {
