@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { episodeMarkdown, linkPreviousEpisode, bumpReadme, ordinal, defaultTexts } from '../server/site.js';
 
@@ -111,8 +111,12 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { planEpisode, writeEpisode, publish } from '../server/site.js';
 
+const fakeSites = [];
+after(() => { for (const d of fakeSites) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+
 function fakeSite() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-site-'));
+  fakeSites.push(dir);
   fs.mkdirSync(path.join(dir, 'src', 'episodes'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'node_modules', 'gray-matter'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n');
