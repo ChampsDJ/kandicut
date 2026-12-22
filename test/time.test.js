@@ -28,6 +28,11 @@ test('slugify and templates', () => {
   );
 });
 
+test('cutArgs stream copy', () => {
+  const args = cutArgs({ input: 'in.mp4', output: 'out.mp4', start: 590, end: 3960, encode: { mode: 'copy' }, overwrite: false, forDisplay: true });
+  assert.deepEqual(args, ['-hide_banner', '-n', '-ss', '00:09:50', '-to', '01:06:00', '-i', 'in.mp4', '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', 'out.mp4']);
+});
+
 test('cutArgs matches the hand-written command, with fast seeking', () => {
   const args = cutArgs({
     input: 'C:\\streamlink-output\\EDCMNL-50.mp4',

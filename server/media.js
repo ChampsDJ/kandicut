@@ -99,13 +99,15 @@ export function remuxArgs(input, output, overwrite) {
 
 /**
  * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
- * instead of decoding everything before it (much faster for late sets);
- * with re-encoding the cut is still frame-accurate.
+ * instead of decoding everything before it (much faster for late sets).
+ * 'copy' keeps the original video untouched and takes seconds; the cut snaps
+ * to the keyframe at or before the start (Twitch: one every 2s). 'x264'
+ * re-encodes and is frame-accurate.
  */
 export function cutArgs({ input, output, start, end, encode, overwrite, forDisplay = false }) {
   const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input];
   if (encode.mode === 'copy') {
-    args.push('-c', 'copy');
+    args.push('-c', 'copy', '-avoid_negative_ts', 'make_zero');
   } else {
     args.push('-c:v', 'libx264', '-preset', encode.preset || 'ultrafast');
     if (String(encode.crf ?? '').trim()) args.push('-crf', String(encode.crf).trim());

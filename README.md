@@ -86,15 +86,27 @@ They're saved in `data/config.json`.
 
 ### Encoding options
 
-- **Re-encode** (the default) matches the old commands: libx264 video and
-  copied audio. Each cut is frame-accurate. Set CRF to trade size for quality.
-  Leave it empty to use x264's default (23).
-- **Stream copy** finishes almost instantly and keeps the original quality,
-  but cuts land on the nearest keyframe (Twitch sends one every ~2 seconds).
+- **Original quality** (the default) copies the stream with no re-encoding
+  (`-c copy`). It takes seconds per set and keeps exactly what Twitch sent.
+  Each cut starts on the keyframe at or before the time you set. Twitch sends
+  one every 2 seconds, so a set may start up to 2 seconds early, which falls
+  in the host talk anyway.
+- **Re-encode** uses libx264 for frame-exact cuts. It takes minutes per set,
+  and at fast presets it gives *lower* quality than the original. Set CRF to
+  trade size for quality.
 
-Unlike the old commands, `-ss`/`-to` come before `-i`. ffmpeg then seeks
-straight to each set instead of decoding the whole show up to that point.
-Late sets export much faster, and the cut is still exact when re-encoding.
+Unlike the old hand-written commands, `-ss`/`-to` come before `-i`. ffmpeg
+then seeks straight to each set instead of decoding the whole show up to that
+point.
+
+Measured on a 60-second clip starting at 1:06:00 of a 1080p Vol 50 recording:
+
+| Method | Time | Size |
+| --- | --- | --- |
+| Old command (`-ss` after `-i`, x264 ultrafast) | 117 s | 90 MB |
+| Seek first, x264 ultrafast | 5.5 s | 90 MB |
+| Seek first, NVENC (RTX 3070) | 12.5 s | 125 MB |
+| Seek first, stream copy | 0.4 s | 46 MB |
 
 ## How it works
 

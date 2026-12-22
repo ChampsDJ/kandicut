@@ -18,7 +18,7 @@ export const DEFAULTS = {
   streamlinkPath: 'streamlink',
   ffmpegPath: 'ffmpeg',
   ffprobePath: 'ffprobe',
-  encode: { mode: 'x264', preset: 'ultrafast', crf: '' },
+  encode: { mode: 'copy', preset: 'veryfast', crf: '' },
   autoRemux: true,
 };
 
