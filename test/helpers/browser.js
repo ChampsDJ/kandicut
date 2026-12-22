@@ -30,7 +30,10 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
   if (process.env.CI) args.unshift('--no-sandbox');
-  const chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Own process group on Linux/macOS, so close() can stop Chrome's helper
+  // processes too. Left running, they keep writing to the profile and keep
+  // the test runner from exiting (that hung CI).
+  const chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
   let stderr = '';
   const wsUrl = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Chrome didn't start:\n${stderr}`)), 20000);
@@ -160,9 +163,17 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
 
   async function close() {
     try { ws.close(); } catch { /* gone */ }
-    chrome.kill();
-    await new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once('exit', r)));
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    const exited = new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once('exit', r)));
+    if (process.platform === 'win32') {
+      try { execFileSync('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ }
+    } else {
+      try { process.kill(-chrome.pid, 'SIGKILL'); } catch { /* gone */ }
+    }
+    await Promise.race([exited, sleep(5000)]);
+    chrome.stderr.destroy();
+    chrome.unref();
+    // Best effort: a leftover temp profile shouldn't fail the tests.
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ }
   }
 
   return { evaluate, waitFor, center, click, type, key, drag, goto, viewport, screenshot, close, errors };
