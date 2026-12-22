@@ -1,0 +1,1033 @@
+import { parseTime, formatTime, fillTemplate, formatBytes } from './time.js';
+
+// ---------------------------------------------------------------------------
+// state & helpers
+// ---------------------------------------------------------------------------
+
+const S = {
+  config: null,
+  capture: null,
+  jobs: new Map(),
+  files: [],
+  dir: '',
+  // cutter
+  source: '',
+  duration: 0,
+  episode: '',
+  segments: [],
+  selected: null,
+  loudness: null,
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const COLORS = ['#ff3d7f', '#35e8ff', '#fbbf24', '#a78bfa', '#4ade80', '#fb923c', '#f472b6', '#38bdf8', '#facc15', '#c084fc'];
+let segSeq = 0;
+
+async function api(method, url, body) {
+  const opts = { method, headers: {} };
+  if (method !== 'GET') {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body ?? {});
+  }
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || res.statusText);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function toast(text, level = 'info', ms = 5000) {
+  const el = document.createElement('div');
+  el.className = `toast ${level}`;
+  el.textContent = text;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+const dlg = $('#dlg');
+function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel' }) {
+  $('#dlg-title').textContent = title;
+  const body = $('#dlg-body');
+  body.innerHTML = html;
+  if (text !== null) {
+    const ta = document.createElement('textarea');
+    ta.readOnly = true;
+    ta.value = text;
+    body.append(ta);
+    setTimeout(() => ta.select(), 0);
+  }
+  $('#dlg-ok').textContent = ok;
+  $('#dlg-cancel').textContent = cancel;
+  $('#dlg-cancel').hidden = !cancel;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true }));
+}
+
+async function copyText(title, text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { /* shown below anyway */ }
+  await dialog({ title, text, ok: 'Close', cancel: '' });
+}
+
+// ---------------------------------------------------------------------------
+// tabs
+// ---------------------------------------------------------------------------
+
+function showView(name) {
+  if (!$(`#view-${name}`)) name = 'capture';
+  for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
+  for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
+  if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+  if (name === 'files') refreshFiles();
+  if (name === 'cut') { renderSourceSelect(); requestDraw(); }
+}
+for (const b of $$('.tabs button')) b.addEventListener('click', () => showView(b.dataset.view));
+
+// ---------------------------------------------------------------------------
+// live updates
+// ---------------------------------------------------------------------------
+
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('hello', () => {
+    $('#conn').textContent = 'connected';
+    $('#conn').className = 'badge on';
+    loadState();
+  });
+  es.addEventListener('job', (e) => onJob(JSON.parse(e.data)));
+  es.addEventListener('jobs', (e) => { S.jobs = new Map(JSON.parse(e.data).map((j) => [j.id, j])); renderJobs(); });
+  es.addEventListener('capture', (e) => { S.capture = JSON.parse(e.data); renderCapture(); });
+  es.addEventListener('tools', (e) => {
+    S.tools = JSON.parse(e.data);
+    for (const n of S.tools.notes) toast(n, 'info', 10000);
+    if (S.tools.notes.length) loadState(); else renderTools();
+  });
+  es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
+  es.onerror = () => {
+    $('#conn').textContent = 'offline — is the app running?';
+    $('#conn').className = 'badge off';
+  };
+}
+
+async function loadState() {
+  const st = await api('GET', '/api/state');
+  S.config = st.config;
+  S.tools = st.tools;
+  S.capture = st.capture;
+  S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
+  S.files = st.files;
+  S.dir = st.dir;
+  fillCaptureForm();
+  fillSettings();
+  renderCapture();
+  renderFiles();
+  renderJobs();
+  renderSourceSelect();
+  fillEncode();
+  renderTools();
+}
+
+async function refreshFiles() {
+  const st = await api('GET', '/api/files');
+  S.files = st.files;
+  S.dir = st.dir;
+  renderFiles();
+  renderSourceSelect();
+}
+
+function onJob(job) {
+  const prev = S.jobs.get(job.id);
+  S.jobs.set(job.id, job);
+  if (!prev) $('#jobs').classList.add('open');
+  if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
+    if (job.status === 'done') toast(`Done: ${job.label}`, 'ok');
+    else toast(`Failed: ${job.label}\n${job.error || ''}`, 'error', 9000);
+    if (job.type !== 'loudness') refreshFiles();
+    if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
+  }
+  if (job.type === 'loudness' && job.file === S.source) renderLoudStatus();
+  renderJobs();
+}
+
+// ---------------------------------------------------------------------------
+// capture
+// ---------------------------------------------------------------------------
+
+const capForm = $('#capture-form');
+
+function guessNextEpisode() {
+  let max = 0;
+  for (const f of S.files) {
+    const m = /EDCMNL-(\d+)/i.exec(f.name);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return max ? String(max + 1) : '';
+}
+
+function fillCaptureForm() {
+  const c = S.config;
+  if (!capForm.episode.value) capForm.episode.value = guessNextEpisode();
+  capForm.channelUrl.value = c.channelUrl;
+  capForm.quality.value = c.quality;
+  capForm.retrySeconds.value = c.retrySeconds;
+  capForm.autoRemux.checked = c.autoRemux;
+  updateCapturePath();
+}
+
+function captureFileName() {
+  return fillTemplate(S.config?.captureName || 'EDCMNL-{ep}', { episode: capForm.episode.value.trim() || '??' }) + '.ts';
+}
+function updateCapturePath() {
+  if (!S.config) return;
+  $('#capture-path').textContent = `${S.config.outputDir.replace(/[\\/]+$/, '')}\\${captureFileName()}`;
+}
+capForm.episode.addEventListener('input', updateCapturePath);
+
+capForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    episode: capForm.episode.value.trim(),
+    channelUrl: capForm.channelUrl.value.trim(),
+    quality: capForm.quality.value.trim() || 'best',
+    retrySeconds: Number(capForm.retrySeconds.value) || 30,
+  };
+  try {
+    S.config = await api('PUT', '/api/config', { channelUrl: body.channelUrl, quality: body.quality, retrySeconds: body.retrySeconds, autoRemux: capForm.autoRemux.checked });
+    try {
+      S.capture = await api('POST', '/api/capture/start', body);
+    } catch (err) {
+      if (err.status !== 409) throw err;
+      const ok = await dialog({ title: 'File already exists', html: `<p><code>${esc(captureFileName())}</code> is already in the recordings folder. Overwrite it?</p>`, ok: 'Overwrite' });
+      if (!ok) return;
+      S.capture = await api('POST', '/api/capture/start', { ...body, overwrite: true });
+    }
+    renderCapture();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#capture-stop').addEventListener('click', async () => {
+  const ok = await dialog({ title: 'Stop the capture?', html: '<p>Recording stops now. Everything recorded so far is kept.</p>', ok: 'Stop capture' });
+  if (ok) api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
+});
+
+function renderCapture() {
+  const c = S.capture;
+  if (!c) return;
+  const active = c.status !== 'idle';
+  $('#capture-start').disabled = active;
+  $('#capture-stop').disabled = !active || c.status === 'stopping';
+  for (const el of capForm.elements) if (el.name) el.disabled = active;
+
+  const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', stopping: 'Stopping…' }[c.status];
+  const st = $('#cap-state');
+  st.textContent = label;
+  st.className = `cap-state ${c.status === 'recording' ? 'rec' : c.status === 'waiting' ? 'wait' : ''}`;
+
+  let meta = 'Not recording.';
+  if (c.status === 'waiting') meta = `Channel isn't live yet. Checking every ${S.config?.retrySeconds ?? 30}s. Saving to ${c.file}.`;
+  else if (c.status === 'recording' || c.status === 'stopping') meta = `${c.file} · ${formatBytes(c.bytes)}`;
+  else if (c.file && c.endedAt) meta = c.bytes ? `Last capture: ${c.file} · ${formatBytes(c.bytes)}` : 'Last capture ended without recording anything. Check the log.';
+  $('#cap-meta').textContent = meta;
+
+  const badge = $('#capture-badge');
+  badge.hidden = !active;
+  badge.textContent = c.status === 'recording' ? `● REC ${formatBytes(c.bytes)}` : label;
+  badge.className = `badge ${c.status === 'recording' ? 'rec' : 'wait'}`;
+
+  const log = $('#cap-log');
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.textContent = c.log.join('\n');
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  tickElapsed();
+}
+
+function tickElapsed() {
+  const c = S.capture;
+  const from = c?.recordingSince;
+  const to = c?.status === 'idle' ? c.endedAt : Date.now();
+  $('#cap-elapsed').textContent = from && to ? formatTime((to - from) / 1000) : '00:00:00';
+}
+setInterval(tickElapsed, 1000);
+
+// ---------------------------------------------------------------------------
+// files
+// ---------------------------------------------------------------------------
+
+function renderFiles() {
+  $('#files-dir').textContent = S.dir;
+  const names = new Set(S.files.map((f) => f.name.toLowerCase()));
+  const rows = S.files.map((f) => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    const base = f.name.replace(/\.[^.]+$/, '');
+    let action = '';
+    if (ext === 'ts') {
+      const has = names.has(`${base}.mp4`.toLowerCase());
+      action = `<button class="small" data-remux="${esc(f.name)}" data-has="${has}">${has ? 'Convert again' : 'Convert to .mp4'}</button>`;
+    } else {
+      action = `<button class="small" data-open="${esc(f.name)}">Open in cutter</button>`;
+    }
+    const recording = S.capture?.status !== 'idle' && S.capture?.file === f.name;
+    return `<tr><td><span class="ext ${ext}">${ext}</span>${esc(f.name)}${recording ? ' <span class="badge rec">recording</span>' : ''}</td>
+      <td>${formatBytes(f.size)}</td><td>${new Date(f.mtime).toLocaleString()}</td><td>${recording ? '' : action}</td></tr>`;
+  });
+  $('#files-body').innerHTML = rows.join('') || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
+}
+
+$('#files-body').addEventListener('click', async (e) => {
+  const remux = e.target.closest('[data-remux]');
+  const open = e.target.closest('[data-open]');
+  if (remux) {
+    const file = remux.dataset.remux;
+    let overwrite = false;
+    if (remux.dataset.has === 'true') {
+      overwrite = await dialog({ title: 'Convert again?', html: `<p>The .mp4 for <code>${esc(file)}</code> already exists. Replace it?</p>`, ok: 'Replace' });
+      if (!overwrite) return;
+    }
+    api('POST', '/api/remux', { file, overwrite }).catch((err) => toast(err.message, 'error'));
+  }
+  if (open) {
+    selectSource(open.dataset.open);
+    showView('cut');
+  }
+});
+$('#files-refresh').addEventListener('click', refreshFiles);
+$('#files-open').addEventListener('click', () => api('POST', '/api/open-folder').catch((err) => toast(err.message, 'error')));
+
+// ---------------------------------------------------------------------------
+// settings
+// ---------------------------------------------------------------------------
+
+const setForm = $('#settings-form');
+function fillSettings() {
+  for (const k of ['outputDir', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath']) setForm[k].value = S.config[k];
+}
+setForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const patch = Object.fromEntries(new FormData(setForm));
+  try {
+    S.config = await api('PUT', '/api/config', patch);
+    toast('Settings saved', 'ok');
+    updateCapturePath();
+    refreshFiles();
+    refreshAutoFilenames();
+    api('POST', '/api/tools/check', { autoFix: false }).catch(() => {});
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+function renderTools() {
+  const t = S.tools;
+  if (!t) return;
+  const row = (name, info, extra = '') => `<tr><td>${name}</td><td class="mono">${esc(info.bin)}</td>
+    <td>${info.ok ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}` : `<span class="bad-text">✗ not working: ${esc(info.error || '')}</span>`}</td></tr>`;
+  $('#tools-body').innerHTML = row('streamlink', t.streamlink)
+    + row('ffmpeg', t.ffmpeg, t.ffmpeg.ok ? (t.ffmpeg.libx264 ? ' · libx264 ✓' : ' · <span class="bad-text">no libx264: re-encoding won\'t work</span>') : '')
+    + row('ffprobe', t.ffprobe);
+  const problems = [];
+  if (!t.streamlink.ok) problems.push('streamlink isn\'t working, so capture won\'t start.');
+  if (!t.ffmpeg.ok) problems.push('ffmpeg isn\'t working, so converting and cutting won\'t work.');
+  else if (!t.ffmpeg.libx264) problems.push('This ffmpeg can\'t encode H.264 (no libx264). Use “Stream copy” or point Settings at a full ffmpeg build.');
+  if (!t.ffprobe.ok) problems.push('ffprobe isn\'t working, so the cutter can\'t read video lengths.');
+  const warn = $('#tool-warn');
+  warn.hidden = !problems.length;
+  warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open settings</button>' : '');
+}
+$('#tool-warn').addEventListener('click', (e) => { if (e.target.closest('[data-goto-settings]')) showView('settings'); });
+$('#tools-check').addEventListener('click', () => api('POST', '/api/tools/check', { autoFix: true }).catch((err) => toast(err.message, 'error')));
+
+// ---------------------------------------------------------------------------
+// cutter: source
+// ---------------------------------------------------------------------------
+
+const video = $('#video');
+
+function sourceFiles() {
+  return S.files.filter((f) => /\.(mp4|mkv)$/i.test(f.name));
+}
+
+function renderSourceSelect() {
+  const files = sourceFiles();
+  $('#cut-empty').hidden = files.length > 0;
+  $('#cut-main').hidden = files.length === 0;
+  const sel = $('#cut-source');
+  // Full recordings first, then everything else (exported sets).
+  const full = files.filter((f) => /EDCMNL-\d+/i.test(f.name));
+  const other = files.filter((f) => !full.includes(f));
+  const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
+  sel.innerHTML = (full.length ? `<optgroup label="Full recordings">${full.map(opt).join('')}</optgroup>` : '')
+    + (other.length ? `<optgroup label="Other videos">${other.map(opt).join('')}</optgroup>` : '');
+  if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
+  else if (files.length && !$('#view-cut').hidden) selectSource((full[0] || files[0]).name);
+}
+
+$('#cut-source').addEventListener('change', (e) => selectSource(e.target.value));
+
+async function selectSource(name) {
+  if (!name || name === S.source) return;
+  flushSave();
+  S.source = name;
+  $('#cut-source').value = name;
+  S.duration = 0;
+  S.loudness = null;
+  S.segments = [];
+  S.selected = null;
+  video.src = `/media/${encodeURIComponent(name)}`;
+  $('#src-info').textContent = 'Loading…';
+  renderSets();
+  requestDraw();
+
+  const [proj, info] = await Promise.all([
+    api('GET', `/api/project?source=${encodeURIComponent(name)}`).catch(() => ({})),
+    api('GET', `/api/probe?file=${encodeURIComponent(name)}`).catch((err) => { toast(err.message, 'error'); return null; }),
+  ]);
+  if (S.source !== name) return;
+  if (info) {
+    S.duration = info.duration;
+    const v = info.video ? `${info.video.width}×${info.video.height} ${info.video.codec}` : 'no video';
+    $('#src-info').textContent = `${formatTime(info.duration)} · ${v} · ${info.audio?.codec ?? 'no audio'}`;
+    $('#duration').textContent = `/ ${formatTime(info.duration)}`;
+  }
+  const p = proj.project;
+  S.episode = p?.episode || (/(\d+)/.exec(name)?.[1] ?? '');
+  $('#cut-episode').value = S.episode;
+  S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq }));
+  S.selected = S.segments[0]?.id ?? null;
+  $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
+  renderSets();
+  loadLoudness(true);
+}
+
+async function loadLoudness(startIfMissing = false) {
+  const name = S.source;
+  const { data } = await api('GET', `/api/loudness?file=${encodeURIComponent(name)}`).catch(() => ({}));
+  if (S.source !== name) return;
+  S.loudness = data?.levels || null;
+  if (!S.loudness && startIfMissing && !loudJob()) {
+    await api('POST', '/api/loudness', { file: name }).catch((err) => toast(`Audio analysis: ${err.message}`, 'error'));
+  }
+  renderLoudStatus();
+  requestDraw();
+}
+
+function loudJob() {
+  return [...S.jobs.values()].find((j) => j.type === 'loudness' && j.file === S.source && ['queued', 'running'].includes(j.status));
+}
+
+function renderLoudStatus() {
+  const j = loudJob();
+  const el = $('#loud-status');
+  if (S.loudness) el.innerHTML = 'Audio levels: louder = taller';
+  else if (j) el.textContent = j.status === 'queued' ? 'Audio analysis queued…' : `Analyzing audio… ${Math.round(j.progress * 100)}%`;
+  else el.innerHTML = '<button class="link" id="loud-run">Analyze audio levels</button>';
+  $('#loud-run')?.addEventListener('click', () => api('POST', '/api/loudness', { file: S.source }).catch((err) => toast(err.message, 'error')));
+}
+
+$('#cut-episode').addEventListener('input', (e) => {
+  S.episode = e.target.value.trim();
+  refreshAutoFilenames();
+});
+
+// ---------------------------------------------------------------------------
+// cutter: sets
+// ---------------------------------------------------------------------------
+
+function autoName(seg) {
+  return fillTemplate(S.config?.setTemplate || '{slug}.mp4', { name: seg.name, episode: S.episode });
+}
+
+function refreshAutoFilenames() {
+  for (const s of S.segments) if (!s.customFile) s.filename = autoName(s);
+  renderSets();
+}
+
+function sortSegments() {
+  S.segments.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+function selectedSeg() {
+  return S.segments.find((s) => s.id === S.selected);
+}
+
+/** New set at the playhead. If the playhead is inside a set, that set now ends here. */
+function addSetAtPlayhead() {
+  const t = Math.round(video.currentTime * 10) / 10;
+  const dur = S.duration || video.duration || t + 3600;
+  const containing = S.segments.find((s) => s.enabled !== false && s.start < t && s.end > t);
+  const nextStart = Math.min(dur, ...S.segments.filter((s) => s.start > t).map((s) => s.start));
+  const seg = { id: ++segSeq, name: '', start: t, end: containing ? containing.end : nextStart, enabled: true, customFile: false };
+  if (containing) containing.end = t;
+  seg.filename = autoName(seg);
+  S.segments.push(seg);
+  sortSegments();
+  S.selected = seg.id;
+  changed();
+  setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
+}
+$('#set-add').addEventListener('click', addSetAtPlayhead);
+
+function setEdge(seg, edge, t) {
+  if (!seg) return toast('Select a set first (or press N to add one)', 'info', 2500);
+  t = Math.max(0, Math.min(S.duration || t, Math.round(t * 1000) / 1000));
+  if (edge === 'start') seg.start = t; else seg.end = t;
+  sortSegments();
+  changed();
+}
+
+function changed() {
+  renderSets();
+  requestDraw();
+  scheduleSave();
+}
+
+function renderSets() {
+  const list = $('#sets');
+  if (!S.segments.length) {
+    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first DJ starts and press <kbd>N</kbd> (or “+ New set here”). Each new set ends the previous one at that point, so host talk stays with the set it follows.</li>`;
+    renderWarnings();
+    return;
+  }
+  // Re-render without stealing focus from a field being typed in.
+  const focused = document.activeElement;
+  const focusKey = focused?.closest?.('.set') ? `${focused.closest('.set').dataset.id}:${focused.dataset.f}` : null;
+  list.innerHTML = S.segments.map((s, i) => {
+    const color = COLORS[i % COLORS.length];
+    s.color = color;
+    return `<li class="set ${s.id === S.selected ? 'selected' : ''} ${s.enabled === false ? 'off' : ''}" data-id="${s.id}" style="--c:${color}">
+      <div class="set-row">
+        <span class="num">${i + 1}</span>
+        <input class="name" data-f="name" placeholder="DJ name" value="${esc(s.name)}">
+        <input type="checkbox" data-f="enabled" title="Include in export" ${s.enabled === false ? '' : 'checked'}>
+        <button class="ic" data-act="del" title="Delete set">✕</button>
+      </div>
+      <div class="set-row">
+        <button class="ic" data-act="set-start" title="Start = playhead (I)">⇤</button>
+        <input class="t" data-f="start" value="${formatTime(s.start, true)}" title="Start">
+        <button class="ic" data-act="go-start" title="Jump to start">▸</button>
+        <span class="hint">to</span>
+        <button class="ic" data-act="set-end" title="End = playhead (O)">⇥</button>
+        <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End">
+        <button class="ic" data-act="go-end" title="Jump to 10s before the end">▸</button>
+        <span class="len" title="Length">${formatTime(Math.max(0, s.end - s.start))}</span>
+      </div>
+      <div class="set-row">
+        <input class="fn" data-f="filename" value="${esc(s.filename)}" title="Output file name">
+        ${s.customFile ? '<button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺</button>' : ''}
+      </div>
+    </li>`;
+  }).join('');
+  if (focusKey) {
+    const [id, f] = focusKey.split(':');
+    const el = $(`.set[data-id="${id}"] [data-f="${f}"]`);
+    if (el && el !== focused) { el.focus(); if (el.setSelectionRange && el.type !== 'checkbox') el.setSelectionRange(el.value.length, el.value.length); }
+  }
+  renderWarnings();
+}
+
+const setsEl = $('#sets');
+setsEl.addEventListener('click', (e) => {
+  const li = e.target.closest('.set');
+  if (!li) return;
+  const seg = S.segments.find((s) => s.id === Number(li.dataset.id));
+  if (S.selected !== seg.id) {
+    S.selected = seg.id;
+    for (const el of $$('.set', setsEl)) el.classList.toggle('selected', el === li);
+    requestDraw();
+  }
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'del') { S.segments = S.segments.filter((s) => s !== seg); S.selected = null; changed(); }
+  if (act === 'set-start') setEdge(seg, 'start', video.currentTime);
+  if (act === 'set-end') setEdge(seg, 'end', video.currentTime);
+  if (act === 'go-start') seek(seg.start);
+  if (act === 'go-end') seek(Math.max(seg.start, seg.end - 10));
+  if (act === 'auto-fn') { seg.customFile = false; seg.filename = autoName(seg); changed(); }
+});
+
+setsEl.addEventListener('input', (e) => {
+  const li = e.target.closest('.set');
+  const seg = S.segments.find((s) => s.id === Number(li?.dataset.id));
+  if (!seg) return;
+  const f = e.target.dataset.f;
+  if (f === 'name') {
+    seg.name = e.target.value;
+    if (!seg.customFile) {
+      seg.filename = autoName(seg);
+      $('[data-f="filename"]', li).value = seg.filename;
+    }
+    renderWarnings();
+    requestDraw();
+    scheduleSave();
+  } else if (f === 'filename') {
+    seg.filename = e.target.value;
+    seg.customFile = true;
+    renderWarnings();
+    scheduleSave();
+  } else if (f === 'enabled') {
+    seg.enabled = e.target.checked;
+    li.classList.toggle('off', !seg.enabled);
+    renderWarnings();
+    requestDraw();
+    scheduleSave();
+  }
+});
+
+setsEl.addEventListener('change', (e) => {
+  const f = e.target.dataset.f;
+  if (f !== 'start' && f !== 'end') { if (f === 'filename') renderSets(); return; }
+  const seg = S.segments.find((s) => s.id === Number(e.target.closest('.set').dataset.id));
+  const t = parseTime(e.target.value);
+  if (!Number.isFinite(t)) { toast('Use a time like 01:06:00 or 1:06:00.5', 'error'); renderSets(); return; }
+  setEdge(seg, f, t);
+});
+
+setsEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('input')) e.target.blur();
+});
+
+function renderWarnings() {
+  const w = [];
+  const on = S.segments.filter((s) => s.enabled !== false);
+  const seen = new Map();
+  on.forEach((s, i) => {
+    const label = s.name || `Set ${S.segments.indexOf(s) + 1}`;
+    if (!s.name.trim()) w.push(`${label} has no DJ name.`);
+    if (s.end <= s.start) w.push(`${label} ends before it starts.`);
+    if (S.duration && s.end > S.duration + 0.5) w.push(`${label} ends after the video does (${formatTime(S.duration)}). It will stop at the end of the video.`);
+    const key = s.filename.trim().toLowerCase();
+    if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
+    else seen.set(key, label);
+    if (key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
+    const next = on[i + 1];
+    if (next) {
+      const nextLabel = next.name || `Set ${S.segments.indexOf(next) + 1}`;
+      if (next.start < s.end - 0.05) w.push(`${label} overlaps ${nextLabel} by ${formatTime(s.end - next.start)}.`);
+      else if (next.start - s.end > 1) w.push(`${formatTime(next.start - s.end)} between ${label} and ${nextLabel} isn't in any set.`);
+    }
+  });
+  $('#warnings').innerHTML = w.map((t) => `<div>⚠ ${esc(t)}</div>`).join('');
+}
+
+// ---- saving ----
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  $('#cut-saved').textContent = 'Unsaved changes…';
+  saveTimer = setTimeout(flushSave, 700);
+}
+function flushSave() {
+  if (!saveTimer || !S.source) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const segments = S.segments.map(({ id, color, ...s }) => s);
+  api('PUT', '/api/project', { source: S.source, episode: S.episode, segments })
+    .then((r) => { $('#cut-saved').textContent = `Saved ${new Date(r.savedAt).toLocaleTimeString()}`; })
+    .catch((err) => toast(`Couldn't save: ${err.message}`, 'error'));
+}
+window.addEventListener('beforeunload', flushSave);
+$('#cut-episode').addEventListener('change', scheduleSave);
+
+// ---- export ----
+const encMode = $('#enc-mode');
+const encPreset = $('#enc-preset');
+const encCrf = $('#enc-crf');
+function encodeSettings() {
+  return { mode: encMode.value, preset: encPreset.value, crf: encCrf.value.trim() };
+}
+function syncEncodeUi() {
+  for (const el of $$('.enc-x264')) el.hidden = encMode.value === 'copy';
+}
+encMode.addEventListener('change', syncEncodeUi);
+let encodeFilled = false;
+function fillEncode() {
+  if (encodeFilled || !S.config) return;
+  encodeFilled = true;
+  encMode.value = S.config.encode.mode;
+  encPreset.value = S.config.encode.preset;
+  encCrf.value = S.config.encode.crf;
+  syncEncodeUi();
+}
+
+function exportable() {
+  return S.segments.filter((s) => s.enabled !== false).map(({ name, start, end, filename }) => ({ name, start, end, filename }));
+}
+
+$('#export').addEventListener('click', async () => {
+  const segments = exportable();
+  if (!segments.length) return toast('Add at least one set first', 'error');
+  flushSave();
+  const existing = new Set(S.files.map((f) => f.name.toLowerCase()));
+  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces existing)</b>' : ''}</td></tr>`).join('');
+  const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
+  const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
+  const ok = await dialog({
+    title: `Export ${segments.length} set${segments.length > 1 ? 's' : ''}?`,
+    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    ok: anyExisting ? 'Export and replace' : 'Export',
+  });
+  if (!ok) return;
+  try {
+    await api('POST', '/api/export', { source: S.source, segments, encode: encodeSettings(), overwrite: anyExisting });
+    $('#jobs').classList.add('open');
+  } catch (err) {
+    toast(err.message, 'error', 9000);
+  }
+});
+
+$('#copy-cmds').addEventListener('click', async () => {
+  const segments = exportable();
+  if (!segments.length) return toast('Add at least one set first', 'error');
+  try {
+    const { script } = await api('POST', '/api/export/preview', { source: S.source, segments, encode: encodeSettings() });
+    copyText('ffmpeg commands', script);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#copy-yaml').addEventListener('click', () => {
+  const segments = exportable();
+  if (!segments.length) return toast('Add at least one set first', 'error');
+  const q = (s) => (/^[\w .-]+$/.test(s) && !/^\d/.test(s) ? s : `'${s.replaceAll("'", "''")}'`);
+  const yaml = ['djs:', ...segments.flatMap((s) => [
+    `  - name: ${q(s.name || 'DJ NAME')}`,
+    '    items:',
+    '      - label: VOD',
+    "        url: 'MEGA_LINK_PLACEHOLDER'",
+  ])].join('\n');
+  copyText('Episode djs list (paste into the vol file, then add MEGA links)', yaml);
+});
+
+// ---------------------------------------------------------------------------
+// player & transport
+// ---------------------------------------------------------------------------
+
+function seek(t) {
+  const dur = S.duration || video.duration || 0;
+  video.currentTime = Math.max(0, Math.min(dur || t, t));
+  requestDraw();
+}
+
+$('#play').addEventListener('click', togglePlay);
+function togglePlay() {
+  if (!video.src) return;
+  if (video.paused) video.play().catch((err) => toast(err.message, 'error'));
+  else video.pause();
+}
+video.addEventListener('click', togglePlay);
+video.addEventListener('play', () => { $('#play').textContent = '❚❚'; requestDraw(); });
+video.addEventListener('pause', () => { $('#play').textContent = '▶'; requestDraw(); });
+video.addEventListener('timeupdate', () => {
+  if (document.activeElement !== $('#timecode')) $('#timecode').value = formatTime(video.currentTime, true).replace(/(\.\d)\d*$/, '$1');
+  requestDraw();
+});
+video.addEventListener('loadedmetadata', () => {
+  if (!S.duration) { S.duration = video.duration; $('#duration').textContent = `/ ${formatTime(video.duration)}`; }
+  video.playbackRate = Number($('#rate').value);
+  requestDraw();
+});
+video.addEventListener('error', () => {
+  if (video.src) toast("The browser can't play this file. Cutting still works; type times by hand.", 'error', 8000);
+});
+for (const b of $$('[data-seek]')) b.addEventListener('click', () => seek(video.currentTime + Number(b.dataset.seek)));
+$('#timecode').addEventListener('change', (e) => {
+  const t = parseTime(e.target.value);
+  if (Number.isFinite(t)) seek(t); else toast('Use a time like 01:06:00', 'error');
+  e.target.blur();
+});
+$('#timecode').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('#rate').addEventListener('change', (e) => { video.playbackRate = Number(e.target.value); });
+$('#volume').addEventListener('input', (e) => { video.volume = Number(e.target.value); });
+video.volume = 0.7;
+
+document.addEventListener('keydown', (e) => {
+  if ($('#view-cut').hidden || dlg.open) return;
+  if (e.target.matches('input, select, textarea')) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) return;
+  const step = e.shiftKey ? 10 : e.altKey ? 1 : 5;
+  const keys = {
+    ' ': togglePlay,
+    ArrowLeft: () => seek(video.currentTime - step),
+    ArrowRight: () => seek(video.currentTime + step),
+    ArrowUp: () => seek(video.currentTime + 60),
+    ArrowDown: () => seek(video.currentTime - 60),
+    i: () => setEdge(selectedSeg(), 'start', video.currentTime),
+    o: () => setEdge(selectedSeg(), 'end', video.currentTime),
+    n: addSetAtPlayhead,
+  };
+  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (fn) { e.preventDefault(); fn(); }
+});
+
+// ---------------------------------------------------------------------------
+// timelines
+// ---------------------------------------------------------------------------
+
+const ov = $('#tl-overview');
+const dt = $('#tl-detail');
+let drawQueued = false;
+let detailStart = 0; // left edge (seconds) of the zoomed view
+let drag = null;
+
+function requestDraw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => {
+    drawQueued = false;
+    draw();
+    if (!video.paused) requestDraw();
+  });
+}
+window.addEventListener('resize', requestDraw);
+$('#zoom').addEventListener('change', requestDraw);
+
+function prepCanvas(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(c.clientWidth * dpr));
+  const h = Math.round(Number(c.getAttribute('height')) * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = `${c.getAttribute('height')}px`; }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: c.clientWidth, h: Number(c.getAttribute('height')) };
+}
+
+function zoomSpan() {
+  return Math.min(Number($('#zoom').value), S.duration || Infinity);
+}
+
+function draw() {
+  if ($('#view-cut').hidden || !S.duration) {
+    for (const c of [ov, dt]) { const { ctx, w, h } = prepCanvas(c); ctx.clearRect(0, 0, w, h); }
+    return;
+  }
+  const t = video.currentTime;
+  const span = zoomSpan();
+  if (!drag) detailStart = Math.max(0, Math.min(S.duration - span, t - span / 2));
+  drawTimeline(ov, 0, S.duration, { overview: true });
+  drawTimeline(dt, detailStart, detailStart + span, { overview: false });
+}
+
+function niceStep(span, px) {
+  const target = span / (px / 90);
+  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  return steps.find((s) => s >= target) || 3600;
+}
+
+function drawTimeline(canvas, from, to, { overview }) {
+  const { ctx, w, h } = prepCanvas(canvas);
+  const span = to - from;
+  const x = (sec) => ((sec - from) / span) * w;
+  const top = 16; // label row
+  ctx.clearRect(0, 0, w, h);
+
+  // loudness bars
+  const lv = S.loudness;
+  const baseY = h - 14;
+  const hMax = baseY - top;
+  if (lv) {
+    ctx.fillStyle = 'rgba(182, 174, 209, 0.45)';
+    for (let px = 0; px < w; px++) {
+      const a = Math.floor(from + (px / w) * span);
+      const b = Math.max(a + 1, Math.floor(from + ((px + 1) / w) * span));
+      let m = -90;
+      for (let i = a; i < b && i < lv.length; i++) if (lv[i] > m) m = lv[i];
+      const frac = Math.max(0, Math.min(1, (m + 50) / 45)); // -50 dB .. -5 dB
+      const bh = frac * hMax;
+      ctx.fillRect(px, baseY - bh, 1, bh);
+    }
+  }
+
+  // sets
+  S.segments.forEach((s) => {
+    if (s.end < from || s.start > to) return;
+    const x1 = Math.max(0, x(s.start));
+    const x2 = Math.min(w, x(s.end));
+    const sel = s.id === S.selected;
+    ctx.globalAlpha = s.enabled === false ? 0.08 : sel ? 0.3 : 0.18;
+    ctx.fillStyle = s.color || '#35e8ff';
+    ctx.fillRect(x1, top, x2 - x1, baseY - top);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(x1, 2, x2 - x1, top - 4);
+    if (!overview || sel) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = sel ? 2 : 1;
+      for (const ex of [x(s.start), x(s.end)]) {
+        if (ex < -2 || ex > w + 2) continue;
+        ctx.beginPath(); ctx.moveTo(ex, 2); ctx.lineTo(ex, baseY); ctx.stroke();
+      }
+    }
+    // label
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x1, 0, x2 - x1, top); ctx.clip();
+    ctx.fillStyle = '#14111f';
+    ctx.font = '600 10px Inter, Segoe UI, sans-serif';
+    ctx.fillText(s.name || '(unnamed)', x1 + 4, 11);
+    ctx.restore();
+  });
+
+  // ticks
+  const step = niceStep(span, w);
+  ctx.fillStyle = '#8880a3';
+  ctx.strokeStyle = 'rgba(136, 128, 163, 0.35)';
+  ctx.font = '10px ui-monospace, Consolas, monospace';
+  ctx.lineWidth = 1;
+  for (let s = Math.ceil(from / step) * step; s <= to; s += step) {
+    const tx = Math.round(x(s)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(tx, baseY); ctx.lineTo(tx, baseY + 4); ctx.stroke();
+    const label = step >= 60 ? formatTime(s).replace(/:00$/, '') : formatTime(s);
+    ctx.fillText(label, Math.min(tx + 2, w - 50), h - 2);
+  }
+
+  // zoom window marker on the overview
+  if (overview) {
+    const span2 = zoomSpan();
+    ctx.strokeStyle = 'rgba(53, 232, 255, 0.6)';
+    ctx.strokeRect(x(detailStart) + 0.5, top - 1, Math.max(2, (span2 / span) * w), baseY - top + 2);
+  }
+
+  // playhead
+  const px = x(video.currentTime);
+  if (px >= 0 && px <= w) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(px) - 1, 0, 2, baseY);
+  }
+}
+
+// ---- timeline mouse ----
+function timeAt(canvas, clientX, from, to) {
+  const r = canvas.getBoundingClientRect();
+  return from + ((clientX - r.left) / r.width) * (to - from);
+}
+
+function edgeNear(clientX) {
+  const span = zoomSpan();
+  const r = dt.getBoundingClientRect();
+  const pxPerSec = r.width / span;
+  let best = null;
+  for (const s of S.segments) {
+    for (const edge of ['start', 'end']) {
+      const ex = r.left + (s[edge] - detailStart) * pxPerSec;
+      const d = Math.abs(ex - clientX);
+      if (d <= 6 && (!best || d < best.d)) best = { seg: s, edge, d };
+    }
+  }
+  return best;
+}
+
+dt.addEventListener('pointermove', (e) => {
+  if (drag) return;
+  dt.style.cursor = edgeNear(e.clientX) ? 'ew-resize' : 'pointer';
+});
+
+dt.addEventListener('pointerdown', (e) => {
+  if (!S.duration) return;
+  const hit = edgeNear(e.clientX);
+  dt.setPointerCapture(e.pointerId);
+  const from = detailStart;
+  const to = detailStart + zoomSpan();
+  if (hit) {
+    // Edges shared by back-to-back sets move together so no gap opens up.
+    const val = hit.seg[hit.edge];
+    const linked = [];
+    for (const s of S.segments) for (const edge of ['start', 'end']) if (Math.abs(s[edge] - val) < 0.01) linked.push({ seg: s, edge });
+    drag = { kind: 'edge', linked, from, to };
+    S.selected = hit.seg.id;
+  } else {
+    drag = { kind: 'seek', from, to };
+    seek(timeAt(dt, e.clientX, from, to));
+  }
+  requestDraw();
+});
+
+dt.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const t = Math.max(0, Math.min(S.duration, timeAt(dt, e.clientX, drag.from, drag.to)));
+  if (drag.kind === 'seek') seek(t);
+  else {
+    const rt = Math.round(t * 10) / 10;
+    for (const l of drag.linked) l.seg[l.edge] = rt;
+    drag.moved = true;
+    video.currentTime = rt; // preview the frame at the edge
+    requestDraw();
+  }
+});
+
+function endDrag() {
+  if (drag?.kind === 'edge' && drag.moved) { sortSegments(); changed(); }
+  else if (drag?.kind === 'edge') renderSets();
+  drag = null;
+  requestDraw();
+}
+dt.addEventListener('pointerup', endDrag);
+dt.addEventListener('pointercancel', endDrag);
+
+let ovDrag = false;
+ov.addEventListener('pointerdown', (e) => {
+  if (!S.duration) return;
+  ovDrag = true;
+  ov.setPointerCapture(e.pointerId);
+  seek(timeAt(ov, e.clientX, 0, S.duration));
+});
+ov.addEventListener('pointermove', (e) => { if (ovDrag) seek(timeAt(ov, e.clientX, 0, S.duration)); });
+ov.addEventListener('pointerup', () => { ovDrag = false; });
+
+// ---------------------------------------------------------------------------
+// jobs drawer
+// ---------------------------------------------------------------------------
+
+$('#jobs-toggle').addEventListener('click', () => $('#jobs').classList.toggle('open'));
+$('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear'));
+
+function eta(j) {
+  if (j.status !== 'running' || !j.startedAt || j.progress < 0.01) return '';
+  const elapsed = (Date.now() - j.startedAt) / 1000;
+  return ` · ~${formatTime(elapsed / j.progress - elapsed)} left`;
+}
+
+function renderJobs() {
+  const jobs = [...S.jobs.values()].sort((a, b) => b.id - a.id);
+  const running = jobs.filter((j) => j.status === 'running').length;
+  const queued = jobs.filter((j) => j.status === 'queued').length;
+  const failed = jobs.filter((j) => j.status === 'failed').length;
+  const parts = [];
+  if (running) parts.push(`${running} running`);
+  if (queued) parts.push(`${queued} queued`);
+  if (failed) parts.push(`${failed} failed`);
+  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'all done' : 'none');
+
+  // Keep open <details> open across re-renders.
+  const open = new Set($$('#jobs-list details[open]').map((d) => d.dataset.id));
+  $('#jobs-list').innerHTML = jobs.map((j) => `
+    <li class="job">
+      <div class="job-head">
+        <span class="job-status ${j.status}">${j.status}</span>
+        <span class="job-label" title="${esc(j.label)}">${esc(j.label)}</span>
+        <span class="hint">${j.status === 'running' ? `${Math.round(j.progress * 100)}%${eta(j)}` : ''}${j.status === 'done' && j.startedAt ? `took ${formatTime((j.endedAt - j.startedAt) / 1000)}` : ''}</span>
+        ${['queued', 'running'].includes(j.status) ? `<button class="small" data-cancel="${j.id}">Cancel</button>` : ''}
+      </div>
+      ${j.status === 'running' ? `<div class="bar"><i style="width:${(j.progress * 100).toFixed(1)}%"></i></div>` : ''}
+      ${j.error ? `<div class="err">${esc(j.error)}</div>` : ''}
+      <details data-id="${j.id}" ${open.has(String(j.id)) ? 'open' : ''}><summary>Command & log</summary><pre>${esc(j.command)}\n\n${esc(j.log.join('\n'))}</pre></details>
+    </li>`).join('');
+}
+$('#jobs-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cancel]');
+  if (b) api('POST', `/api/jobs/${b.dataset.cancel}/cancel`).catch((err) => toast(err.message, 'error'));
+});
+setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')) renderJobs(); }, 5000);
+
+// ---------------------------------------------------------------------------
+// boot
+// ---------------------------------------------------------------------------
+
+showView(location.hash.slice(1) || 'capture');
+connect();

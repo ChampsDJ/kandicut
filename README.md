@@ -1,0 +1,140 @@
+# MNL VODs
+
+A small web app that runs on your own PC. It records the
+[EDC Discord Music Night LIVE](https://www.edcdiscordmusicnight.live) Twitch
+stream with **streamlink** and cuts the recording into one video per DJ set
+with **ffmpeg**, from a page in your browser instead of the command line.
+
+```
+ 1 · Capture  ──►  2 · Convert (.ts → .mp4)  ──►  3 · Cut sets  ──►  upload to MEGA  ──►  site
+```
+
+## What it does
+
+**1 · Capture.** Type the Vol number and press *Start capture*. It runs
+`streamlink --retry-streams 30 --output EDCMNL-<vol>.ts <channel> best`, waits
+for the channel to go live, then records. You see the elapsed time, file size
+and streamlink's log. *Stop capture* ends it, and so does the stream ending.
+
+**2 · Convert.** When the capture ends, the `.ts` is converted to `.mp4`
+automatically (`ffmpeg -c copy -movflags +faststart`, which takes a few minutes
+and doesn't re-encode). You can also do it by hand from the **Files** tab.
+
+**3 · Cut sets.** A visual editor for the full recording:
+
+- A video player with ±1s / 10s / 1 min jumps, 1–8× speed and a time box
+  that jumps to any time you type.
+- A **whole-show timeline** and a **zoomed timeline** (2, 10 or 30 minutes)
+  showing the audio level. Host talk between sets is quieter than the mixes,
+  so the changeovers stand out.
+- Sets appear as colored blocks. Drag a block's edge to move it. Back-to-back
+  sets move together, so no gap opens up and the host talk stays in the set
+  it follows.
+- Press **N** where a DJ starts. That creates a new set and ends the previous
+  set at the same spot. Name it and the file name fills itself in
+  (`spectral_redshift_mix_edc_discord_music_night_live_vol50.mp4`).
+- It warns you about overlapping sets, gaps, two sets that would write the
+  same file, and sets that run past the end of the video.
+- **Export all sets** queues one ffmpeg job per set and shows progress and
+  time left in the Jobs bar.
+- **Copy ffmpeg commands** gives you the same `&& ^` command list you used to
+  write by hand. **Copy site YAML** gives you the `djs:` block for the
+  episode file in [edcmnl-site](https://github.com/ChampsDJ/edcmnl-site), with
+  `MEGA_LINK_PLACEHOLDER` where each VOD link goes.
+
+Your sets are saved automatically (in `data/projects/`), so you can close the
+app and continue later.
+
+## Requirements
+
+- Windows 10/11 (macOS and Linux should work, but they're untested)
+- [Node.js](https://nodejs.org) 20 or newer
+- [streamlink](https://streamlink.github.io)
+- A **full** ffmpeg build with libx264, for example from
+  [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
+
+On startup the app checks the tools. Some apps install a cut-down ffmpeg that
+can't encode H.264 and put it first on PATH. If the app finds one of those, it
+switches to a full build it finds elsewhere on PATH and tells you. You can
+check or change the paths under **Settings → Tools**.
+
+## Run it
+
+Double-click **`start.cmd`**. It opens http://localhost:4545 in your
+browser. Or run:
+
+```bash
+npm start        # starts the app and opens the browser
+npm run dev      # restarts automatically when server files change
+npm test         # unit tests
+```
+
+There are no dependencies to install. Leave the console window open while you
+use the app. Closing it stops the app and any running capture or export.
+
+## Settings
+
+| Setting | Default |
+| --- | --- |
+| Recordings folder | `C:\streamlink-output` |
+| Capture file name | `EDCMNL-{ep}` (.ts is added) |
+| Set file name | `{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4` |
+| Channel | `https://www.twitch.tv/edcdiscordmusicnight` |
+| Encoding | Re-encode with libx264 `ultrafast`, copy audio |
+
+They're saved in `data/config.json`.
+
+### Encoding options
+
+- **Re-encode** (the default) matches the old commands: libx264 video and
+  copied audio. Each cut is frame-accurate. Set CRF to trade size for quality.
+  Leave it empty to use x264's default (23).
+- **Stream copy** finishes almost instantly and keeps the original quality,
+  but cuts land on the nearest keyframe (Twitch sends one every ~2 seconds).
+
+Unlike the old commands, `-ss`/`-to` come before `-i`. ffmpeg then seeks
+straight to each set instead of decoding the whole show up to that point.
+Late sets export much faster, and the cut is still exact when re-encoding.
+
+## How it works
+
+`server/` is a small Node HTTP server with no dependencies. It listens only on
+`127.0.0.1` and runs streamlink/ffmpeg as child processes.
+`public/` is the page (plain HTML/CSS/JS, no build step). The server sends
+live updates to the page with Server-Sent Events.
+
+```
+server/
+  index.js     routes, file serving (with Range support for video seeking)
+  capture.js   streamlink capture (start/stop/progress)
+  jobs.js      ffmpeg job queue (one at a time, progress, cancel)
+  media.js     ffprobe, audio-level analysis, ffmpeg command builders
+  tools.js     finds working streamlink/ffmpeg/ffprobe
+  config.js    settings in data/config.json
+public/
+  index.html, css/app.css, js/app.js, js/time.js
+data/          (git-ignored) settings, saved sets, audio-level cache
+```
+
+### Safety
+
+- The server listens only on `127.0.0.1` and rejects requests that use another
+  host name, which blocks DNS-rebinding attacks.
+- Every request that changes something must be JSON. Browsers won't send JSON
+  from another site without asking first, so other websites can't start
+  captures or exports.
+- It reads and writes only plain file names inside the recordings folder.
+- It never overwrites a file without asking. A cancelled or failed job
+  removes its half-written file.
+
+## Why it runs locally instead of on the website
+
+The MNL site is a static site on GitHub Pages. It can't run programs on your
+PC, and a public page that controls programs on your PC would be risky.
+So this app runs on your desktop and you open it at `localhost`.
+If you want, the site could later get a private "Studio" link that just opens
+`http://localhost:4545`.
+
+## License
+
+MIT

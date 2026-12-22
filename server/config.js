@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DATA_DIR = path.join(ROOT, 'data');
+export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
+export const CACHE_DIR = path.join(DATA_DIR, 'cache');
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+
+export const DEFAULTS = {
+  outputDir: 'C:\\streamlink-output',
+  channelUrl: 'https://www.twitch.tv/edcdiscordmusicnight',
+  quality: 'best',
+  retrySeconds: 30,
+  captureName: 'EDCMNL-{ep}',
+  setTemplate: '{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4',
+  streamlinkPath: 'streamlink',
+  ffmpegPath: 'ffmpeg',
+  ffprobePath: 'ffprobe',
+  encode: { mode: 'x264', preset: 'ultrafast', crf: '' },
+  autoRemux: true,
+};
+
+for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR]) fs.mkdirSync(dir, { recursive: true });
+
+let current = load();
+
+function load() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    return { ...DEFAULTS, ...saved, encode: { ...DEFAULTS.encode, ...(saved.encode || {}) } };
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+}
+
+export function getConfig() {
+  return current;
+}
+
+const EDITABLE = Object.keys(DEFAULTS);
+
+export function updateConfig(patch) {
+  const next = { ...current };
+  for (const key of EDITABLE) {
+    if (!(key in patch)) continue;
+    if (key === 'encode') next.encode = { ...current.encode, ...patch.encode };
+    else if (key === 'retrySeconds') next.retrySeconds = Math.max(1, Number(patch.retrySeconds) || DEFAULTS.retrySeconds);
+    else if (key === 'autoRemux') next.autoRemux = Boolean(patch.autoRemux);
+    else next[key] = String(patch[key]).trim();
+  }
+  current = next;
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(current, null, 2) + '\n');
+  return current;
+}

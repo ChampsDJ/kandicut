@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MNL VODs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>MNL <b>VODs</b></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="capture" aria-selected="true">1 · Capture</button>
+      <button role="tab" data-view="files">2 · Files</button>
+      <button role="tab" data-view="cut">3 · Cut sets</button>
+      <button role="tab" data-view="settings">Settings</button>
+    </nav>
+    <div class="status-line">
+      <span id="capture-badge" class="badge" hidden></span>
+      <span id="conn" class="badge off" title="Connection to the local app">offline</span>
+    </div>
+  </header>
+
+  <div id="tool-warn" class="tool-warn" hidden></div>
+  <main>
+    <!-- CAPTURE -->
+    <section id="view-capture" class="view">
+      <div class="panel capture-panel">
+        <h2>Record the live stream</h2>
+        <p class="hint">Starts streamlink and waits for the channel to go live, then records until you stop it or the stream ends.</p>
+        <form id="capture-form" class="grid-form">
+          <label>Episode / Vol #
+            <input name="episode" inputmode="numeric" required placeholder="51">
+          </label>
+          <label class="wide">Twitch channel
+            <input name="channelUrl" required>
+          </label>
+          <label>Quality
+            <input name="quality">
+          </label>
+          <label>Retry every (s)
+            <input name="retrySeconds" type="number" min="1">
+          </label>
+          <label class="check wide"><input type="checkbox" name="autoRemux"> Convert to .mp4 automatically when the capture ends</label>
+          <div class="wide file-preview">Saves to <code id="capture-path">…</code></div>
+          <div class="wide actions">
+            <button type="submit" class="primary" id="capture-start">● Start capture</button>
+            <button type="button" class="danger" id="capture-stop" disabled>■ Stop capture</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel capture-status">
+        <div class="cap-head">
+          <div>
+            <div class="cap-state" id="cap-state">Idle</div>
+            <div class="cap-meta" id="cap-meta">Not recording.</div>
+          </div>
+          <div class="cap-big" id="cap-elapsed">00:00:00</div>
+        </div>
+        <pre class="log" id="cap-log"></pre>
+      </div>
+    </section>
+
+    <!-- FILES -->
+    <section id="view-files" class="view" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Recordings</h2>
+          <div class="actions">
+            <span class="hint" id="files-dir"></span>
+            <button id="files-refresh">Refresh</button>
+            <button id="files-open">Open folder</button>
+          </div>
+        </div>
+        <table class="files">
+          <thead><tr><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+          <tbody id="files-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CUT -->
+    <section id="view-cut" class="view" hidden>
+      <div class="cut-top panel">
+        <label>Source video
+          <select id="cut-source"></select>
+        </label>
+        <label class="ep">Vol #
+          <input id="cut-episode" inputmode="numeric">
+        </label>
+        <div class="src-info" id="src-info"></div>
+        <span class="saved" id="cut-saved"></span>
+      </div>
+
+      <div id="cut-empty" class="panel empty" hidden>
+        No .mp4 recordings yet. Capture a stream, or convert a .ts on the Files tab.
+      </div>
+
+      <div id="cut-main" class="cut-grid">
+        <div class="player-col">
+          <div class="player-wrap">
+            <video id="video" preload="metadata" playsinline></video>
+          </div>
+          <div class="transport">
+            <button data-seek="-60" title="Back 1 min (↓)">−1m</button>
+            <button data-seek="-10" title="Back 10s (Shift+←)">−10s</button>
+            <button data-seek="-1" title="Back 1s (Alt+←)">−1s</button>
+            <button id="play" class="primary" title="Play / pause (Space)">▶</button>
+            <button data-seek="1" title="Forward 1s (Alt+→)">+1s</button>
+            <button data-seek="10" title="Forward 10s (Shift+→)">+10s</button>
+            <button data-seek="60" title="Forward 1 min (↑)">+1m</button>
+            <input id="timecode" class="timecode" title="Type a time and press Enter to jump" value="00:00:00">
+            <span class="dur" id="duration">/ 00:00:00</span>
+            <select id="rate" title="Playback speed">
+              <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+            </select>
+            <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7" title="Volume">
+          </div>
+
+          <div class="timeline-block">
+            <div class="tl-label"><span>Whole show</span><span class="hint" id="loud-status"></span></div>
+            <canvas id="tl-overview" height="70"></canvas>
+            <div class="tl-label">
+              <span>Zoom <select id="zoom"><option value="120">2 min</option><option value="600" selected>10 min</option><option value="1800">30 min</option></select></span>
+              <span class="hint">Click to seek · drag a set edge to move it · quiet stretches are usually host talk</span>
+            </div>
+            <canvas id="tl-detail" height="110"></canvas>
+          </div>
+
+          <details class="shortcuts">
+            <summary>Keyboard shortcuts</summary>
+            <ul>
+              <li><kbd>Space</kbd> play/pause</li>
+              <li><kbd>←</kbd>/<kbd>→</kbd> 5s · <kbd>Shift</kbd> 10s · <kbd>Alt</kbd> 1s · <kbd>↑</kbd>/<kbd>↓</kbd> 1 min</li>
+              <li><kbd>I</kbd> set start of selected set · <kbd>O</kbd> set end</li>
+              <li><kbd>N</kbd> new set at the playhead (if you&rsquo;re inside a set, that set ends here)</li>
+            </ul>
+          </details>
+        </div>
+
+        <div class="sets-col panel">
+          <div class="panel-head">
+            <h2>Sets</h2>
+            <div class="actions">
+              <button id="set-add" title="New set starting at the playhead (N)">+ New set here</button>
+            </div>
+          </div>
+          <ol id="sets" class="sets"></ol>
+          <div id="warnings" class="warnings"></div>
+
+          <div class="export">
+            <div class="export-row">
+              <label>Encoding
+                <select id="enc-mode">
+                  <option value="x264">Re-encode (frame-accurate)</option>
+                  <option value="copy">Stream copy (instant, cuts on keyframes)</option>
+                </select>
+              </label>
+              <label class="enc-x264">Preset
+                <select id="enc-preset">
+                  <option>ultrafast</option><option>superfast</option><option>veryfast</option><option>faster</option><option>fast</option><option>medium</option>
+                </select>
+              </label>
+              <label class="enc-x264">CRF
+                <input id="enc-crf" placeholder="default" inputmode="numeric" size="4">
+              </label>
+            </div>
+            <div class="actions">
+              <button id="export" class="primary">Export all sets</button>
+              <button id="copy-cmds">Copy ffmpeg commands</button>
+              <button id="copy-yaml">Copy site YAML</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view" hidden>
+      <div class="panel">
+        <h2>Settings</h2>
+        <form id="settings-form" class="grid-form">
+          <label class="wide">Recordings folder
+            <input name="outputDir" required>
+          </label>
+          <label class="wide">Capture file name <span class="hint">({ep} = episode number, .ts is added)</span>
+            <input name="captureName" required>
+          </label>
+          <label class="wide">Set file name template <span class="hint">({slug} = DJ name like spectral_redshift, {name} = DJ name as typed, {ep} = episode)</span>
+            <input name="setTemplate" required>
+          </label>
+          <label>streamlink
+            <input name="streamlinkPath">
+          </label>
+          <label>ffmpeg
+            <input name="ffmpegPath">
+          </label>
+          <label>ffprobe
+            <input name="ffprobePath">
+          </label>
+          <div class="wide actions"><button class="primary" type="submit">Save settings</button></div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Tools</h2><button id="tools-check">Check again</button></div>
+        <table class="files"><tbody id="tools-body"><tr><td class="hint">Checking…</td></tr></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <!-- JOBS DRAWER -->
+  <aside class="jobs" id="jobs">
+    <button class="jobs-toggle" id="jobs-toggle"><span>Jobs</span> <span id="jobs-summary" class="hint">none</span></button>
+    <div class="jobs-body">
+      <div class="jobs-actions"><button id="jobs-clear">Clear finished</button></div>
+      <ul id="jobs-list"></ul>
+    </div>
+  </aside>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <dialog id="dlg">
+    <form method="dialog">
+      <h3 id="dlg-title"></h3>
+      <div id="dlg-body"></div>
+      <div class="actions"><button value="cancel" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

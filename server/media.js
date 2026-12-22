@@ -1,0 +1,165 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { CACHE_DIR } from './config.js';
+import { formatTime } from '../public/js/time.js';
+
+export function probe(ffprobe, file) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      ffprobe,
+      ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'json', file],
+      { windowsHide: true, maxBuffer: 1 << 20 },
+      (err, stdout, stderr) => {
+        if (err) return reject(new Error(stderr?.trim() || err.message));
+        try {
+          const info = JSON.parse(stdout);
+          const video = info.streams?.find((s) => s.codec_type === 'video');
+          const audio = info.streams?.find((s) => s.codec_type === 'audio');
+          resolve({
+            duration: Number(info.format?.duration) || 0,
+            video: video ? { codec: video.codec_name, width: video.width, height: video.height } : null,
+            audio: audio ? { codec: audio.codec_name } : null,
+          });
+        } catch (e) {
+          reject(e);
+        }
+      },
+    );
+  });
+}
+
+// ---- Loudness overview ------------------------------------------------------
+// Decodes the audio at a low sample rate and stores one RMS level (dBFS) per
+// second. Host talk between sets is usually much quieter than the mixes, so
+// the gaps show up clearly on the timeline.
+
+const LOUD_RATE = 2000; // samples per second, mono
+
+function cachePath(file, st) {
+  const key = `${path.basename(file)}-${st.size}-${Math.round(st.mtimeMs)}`.replace(/[^\w.-]/g, '_');
+  return path.join(CACHE_DIR, `${key}.loudness.json`);
+}
+
+export function readLoudness(file) {
+  const st = fs.statSync(file);
+  try {
+    return JSON.parse(fs.readFileSync(cachePath(file, st), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export function loudnessJob(ffmpeg, file, duration) {
+  const st = fs.statSync(file);
+  const levels = [];
+  let sumSq = 0;
+  let count = 0;
+  let carry = null;
+  return {
+    type: 'loudness',
+    label: `Analyze audio: ${path.basename(file)}`,
+    file: path.basename(file),
+    bin: ffmpeg,
+    args: ['-hide_banner', '-v', 'error', '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(LOUD_RATE), '-f', 's16le', 'pipe:1'],
+    duration,
+    onStdout(chunk, job) {
+      let buf = carry ? Buffer.concat([carry, chunk]) : chunk;
+      const usable = buf.length - (buf.length % 2);
+      carry = usable < buf.length ? buf.subarray(usable) : null;
+      for (let i = 0; i < usable; i += 2) {
+        const v = buf.readInt16LE(i) / 32768;
+        sumSq += v * v;
+        if (++count === LOUD_RATE) {
+          levels.push(toDb(sumSq / count));
+          sumSq = 0;
+          count = 0;
+        }
+      }
+      if (duration > 0) job.progress = Math.min(1, levels.length / duration);
+    },
+    onClose(job, code) {
+      if (code !== 0 || job._canceled) return;
+      if (count > 0) levels.push(toDb(sumSq / count));
+      fs.writeFileSync(cachePath(file, st), JSON.stringify({ rate: 1, levels }));
+    },
+  };
+}
+
+function toDb(meanSq) {
+  const db = 10 * Math.log10(meanSq || 1e-10);
+  return Math.max(-90, Math.round(db * 10) / 10);
+}
+
+// ---- ffmpeg commands --------------------------------------------------------
+
+export function remuxArgs(input, output, overwrite) {
+  return ['-hide_banner', overwrite ? '-y' : '-n', '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', output];
+}
+
+/**
+ * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
+ * instead of decoding everything before it (much faster for late sets);
+ * with re-encoding the cut is still frame-accurate.
+ */
+export function cutArgs({ input, output, start, end, encode, overwrite, forDisplay = false }) {
+  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input];
+  if (encode.mode === 'copy') {
+    args.push('-c', 'copy');
+  } else {
+    args.push('-c:v', 'libx264', '-preset', encode.preset || 'ultrafast');
+    if (String(encode.crf ?? '').trim()) args.push('-crf', String(encode.crf).trim());
+    args.push('-c:a', 'copy');
+  }
+  args.push('-movflags', '+faststart');
+  if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
+  args.push(output);
+  return args;
+}
+
+// ---- Static/media file serving with Range support ----------------------------
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.ts': 'video/mp2t',
+  '.json': 'application/json',
+};
+
+export function sendFile(req, res, file) {
+  let st;
+  try {
+    st = fs.statSync(file);
+    if (!st.isFile()) throw new Error('not a file');
+  } catch {
+    res.writeHead(404).end('Not found');
+    return;
+  }
+  const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (range) {
+    let start = range[1] === '' ? st.size - Number(range[2]) : Number(range[1]);
+    let end = range[1] !== '' && range[2] !== '' ? Number(range[2]) : st.size - 1;
+    end = Math.min(end, st.size - 1);
+    if (start > end || start < 0) {
+      res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }).end();
+      return;
+    }
+    res.writeHead(206, {
+      'Content-Type': type,
+      'Content-Length': end - start + 1,
+      'Content-Range': `bytes ${start}-${end}/${st.size}`,
+      'Accept-Ranges': 'bytes',
+    });
+    fs.createReadStream(file, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
