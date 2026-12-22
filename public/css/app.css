@@ -215,7 +215,9 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .warnings div { font-size: 14px; color: var(--amber); background: rgba(251, 191, 36, .08); border-radius: 8px; padding: 7px 10px; }
 .export { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; display: grid; gap: 14px; }
 .export-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
-.export-row .field:first-child { flex: 1; min-width: 260px; }
+.export-row .field:first-child { flex: 1; min-width: 0; }
+.export-row select { width: 100%; max-width: 100%; }
+.sets-col { min-width: 0; }
 .export-row #enc-crf { width: 100px; }
 
 /* ---- dings ---- */
@@ -337,3 +339,7 @@ textarea { width: 100%; padding: 10px 12px; font-size: 15px; line-height: 1.5; r
 }
 .ep-dj .ic.on { border-color: var(--cyan); color: var(--cyan); }
 #folders-panel { scroll-margin-top: 140px; }
+.inline-field { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.inline-field input { width: 80px; }
+.export { grid-template-columns: minmax(0, 1fr); }
+.export-to code, .section-sub, .ep-result { overflow-wrap: anywhere; }

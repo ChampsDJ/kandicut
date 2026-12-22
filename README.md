@@ -16,8 +16,13 @@ set your folders!* Under **Settings → Folders**, pick (with **Browse…**):
 
 - the **Recordings Folder**, where full captures go;
 - the **Sets Folder**, where exported DJ sets go. Point it at the folder MEGA
-  syncs and each set uploads on its own. Leave it empty to use the recordings
-  folder;
+  syncs (`F:\MNLVODs`) and each set uploads on its own. Leave it empty to use
+  the recordings folder;
+- the **Episode Folder**: inside the Sets Folder, each Vol's sets go in their
+  own folder, `Discord_Music_Night_LIVE_Vol_{ep3}` by default (`{ep3}` is the
+  Vol number with 3 digits, so Vol 51 goes in `Discord_Music_Night_LIVE_Vol_051`).
+  If the Vol already has a folder (with any zero padding), it's used;
+  otherwise it's created;
 - the **Website Folder**, your copy of edcmnl-site, for the Episode Page tab.
 
 Then press **Save Settings**.
@@ -76,8 +81,11 @@ recorded or used by a job).
   quiet moments mid-show don't count). It shades the end screen out on the
   timeline, ends the last suggested set there, and warns you if the last set
   runs past it.
-- **Export All Sets** queues one ffmpeg job per set, saves them in the sets
-  folder and shows progress and time left in the Jobs bar.
+- **Export All Sets** queues one ffmpeg job per set, saves them in the Vol's
+  folder and shows progress and time left in the Jobs bar. Each set is written
+  as `<name>.mp4.tmp` and renamed when ffmpeg finishes, so MEGA (which ignores
+  `*.tmp`) never uploads a half-written set. A cancelled or failed export
+  leaves nothing behind.
 - **Copy ffmpeg Commands** gives you the same `&& ^` command list you used to
   write by hand. **Copy Site YAML** gives you the `djs:` block for the
   episode file in [edcmnl-site](https://github.com/ChampsDJ/edcmnl-site), with
@@ -142,8 +150,16 @@ Or run:
 ```bash
 npm start        # starts the app and opens the browser
 npm run dev      # restarts automatically when server files change
-npm test         # unit tests
+npm test         # all tests (see below)
 ```
+
+`npm test` runs the unit tests plus `test/server.test.js`, which starts the
+real server on a spare port with throwaway settings (`MNL_DATA_DIR`) and
+throwaway folders. It checks the security rules, settings validation,
+exporting into per-Vol folders, deleting, cancelling and double-clicks. The
+export tests make a short test video, so they need an ffmpeg build with
+libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`); without
+it they're skipped. Your real settings and folders are never touched.
 
 There are no dependencies to install. Leave the console window open while you
 use the app. Closing it stops the app and any running capture or export.
@@ -154,6 +170,7 @@ use the app. Closing it stops the app and any running capture or export.
 | --- | --- |
 | Recordings folder | `C:\streamlink-output` |
 | Sets folder | (empty: same as the recordings folder) |
+| Episode folder | `Discord_Music_Night_LIVE_Vol_{ep3}` (only with a sets folder) |
 | Capture file name | `EDCMNL-{ep}` (.ts is added) |
 | Set file name | `{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4` |
 | Channel | `https://www.twitch.tv/edcdiscordmusicnight` |

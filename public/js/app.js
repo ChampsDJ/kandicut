@@ -15,6 +15,9 @@ const S = {
   setFiles: [], // exported sets (the sets folder, or the recordings folder)
   setsDir: '',
   setsSeparate: false,
+  setsEp: '', // which Vol's sets folder the Files tab and the cutter are looking at
+  setsFolderExists: false,
+  setsPerEpisode: false,
   // cutter
   source: '',
   duration: 0,
@@ -73,7 +76,7 @@ function connect() {
 }
 
 async function loadState() {
-  const st = await api('GET', '/api/state');
+  const st = await api('GET', `/api/state?setsEp=${encodeURIComponent(S.setsEp)}`);
   S.config = st.config;
   S.tools = st.tools;
   S.capture = st.capture;
@@ -95,12 +98,39 @@ function takeFiles(st) {
   S.files = st.files;
   S.dir = st.dir;
   S.setFiles = st.setFiles || [];
-  S.setsDir = st.setsDir || st.dir;
+  S.setsDir = st.setsDir || '';
   S.setsSeparate = Boolean(st.setsSeparate);
+  S.setsFolderExists = Boolean(st.setsFolderExists);
+  S.setsPerEpisode = Boolean(st.setsPerEpisode);
+  // Until a Vol is picked, look at the newest recorded one.
+  if (!S.setsEp) {
+    const newest = Math.max(0, ...S.files.map((f) => Number(/EDCMNL-(\d+)/i.exec(f.name)?.[1] || 0)));
+    if (newest) { S.setsEp = String(newest); if (S.setsPerEpisode) refreshFiles(); }
+  }
+  renderSetsTarget();
+}
+
+/** "Sets are saved to …" under Export, for the Vol being cut. */
+function renderSetsTarget() {
+  const el = $('#export-dir');
+  if (!S.config) return;
+  if (S.setsPerEpisode && !S.episode) { el.textContent = 'the Vol\'s folder (enter the Vol # above)'; return; }
+  el.textContent = S.setsDir ? `${S.setsDir}${S.setsPerEpisode && !S.setsFolderExists ? ' (new folder)' : ''}` : '…';
+}
+
+/** Point the sets folder at a Vol (the one being cut, or picked on the Files tab). */
+let setsEpTimer = null;
+function setSetsEp(ep) {
+  ep = String(ep ?? '').trim();
+  if (ep === S.setsEp) return;
+  S.setsEp = ep;
+  if ($('#sets-ep')) $('#sets-ep').value = ep;
+  clearTimeout(setsEpTimer);
+  setsEpTimer = setTimeout(() => refreshFiles().catch(() => {}), 300);
 }
 
 async function refreshFiles() {
-  const st = await api('GET', '/api/files');
+  const st = await api('GET', `/api/files?setsEp=${encodeURIComponent(S.setsEp)}`);
   takeFiles(st);
   renderFiles();
   renderSourceSelect();
@@ -110,7 +140,7 @@ async function refreshFiles() {
 function renderFolders() {
   if (!S.config) return;
   $('#folder-warn').hidden = Boolean(S.config.foldersConfirmed);
-  $('#export-dir').textContent = S.config.setsDir || S.config.outputDir;
+  renderSetsTarget();
   updateCapturePath();
 }
 
@@ -361,10 +391,15 @@ function renderFiles() {
   $('#files-body').innerHTML = S.files.map((f) => fileRow(f, 'recordings', names)).join('')
     || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
   $('#sets-panel').hidden = !S.setsSeparate;
+  $('#sets-ep-field').hidden = !S.setsPerEpisode;
+  if (document.activeElement !== $('#sets-ep')) $('#sets-ep').value = S.setsEp;
   if (S.setsSeparate) {
-    $('#sets-dir').textContent = S.setsDir;
+    $('#sets-dir').textContent = S.setsDir || 'Enter a Vol # to see its sets.';
+    let empty = `No exported sets in ${esc(S.setsDir)} yet.`;
+    if (!S.setsDir) empty = 'Enter a Vol # to see its sets.';
+    else if (S.setsPerEpisode && !S.setsFolderExists) empty = `There's no folder for Vol ${esc(S.setsEp)} yet. Exporting creates it.`;
     $('#sets-body').innerHTML = S.setFiles.map((f) => fileRow(f, 'sets', names)).join('')
-      || `<tr><td colspan="4" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
+      || `<tr><td colspan="4" class="hint">${empty}</td></tr>`;
   }
 }
 
@@ -400,7 +435,7 @@ async function onFileClick(e) {
     // Let the player drop the file first, so Windows doesn't see it as in use.
     if (folder === 'recordings' && name === S.source) closeSource();
     try {
-      await api('POST', '/api/files/delete', { folder, name, confirm: true });
+      await api('POST', '/api/files/delete', { folder, name, confirm: true, episode: S.setsEp });
       toast(`Deleted ${name}`, 'ok');
       await refreshFiles();
     } catch (err) {
@@ -412,8 +447,9 @@ $('#files-body').addEventListener('click', onFileClick);
 $('#sets-body').addEventListener('click', onFileClick);
 $('#files-refresh').addEventListener('click', refreshFiles);
 for (const b of $$('[data-open-folder]')) {
-  b.addEventListener('click', () => api('POST', '/api/open-folder', { folder: b.dataset.openFolder }).catch((err) => toast(err.message, 'error')));
+  b.addEventListener('click', () => api('POST', '/api/open-folder', { folder: b.dataset.openFolder, episode: S.setsEp }).catch((err) => toast(err.message, 'error')));
 }
+$('#sets-ep').addEventListener('input', (e) => setSetsEp(e.target.value));
 
 // ---------------------------------------------------------------------------
 // settings
@@ -421,7 +457,7 @@ for (const b of $$('[data-open-folder]')) {
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
+  for (const k of ['outputDir', 'setsDir', 'episodeFolder', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
 }
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -539,6 +575,8 @@ async function selectSource(name) {
   const p = proj.project;
   S.episode = p?.episode || (/(\d+)/.exec(name)?.[1] ?? '');
   $('#cut-episode').value = S.episode;
+  setSetsEp(S.episode);
+  renderSetsTarget();
   S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq }));
   S.selected = S.segments[0]?.id ?? null;
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
@@ -578,6 +616,8 @@ function renderLoudStatus() {
 
 $('#cut-episode').addEventListener('input', (e) => {
   S.episode = e.target.value.trim();
+  setSetsEp(S.episode);
+  renderSetsTarget();
   refreshAutoFilenames();
 });
 
@@ -965,18 +1005,23 @@ $('#export').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   flushSave();
+  // Look at the folder for this Vol right now, so "replaces" is accurate.
+  S.setsEp = S.episode;
+  clearTimeout(setsEpTimer);
+  await refreshFiles().catch(() => {});
+  if (S.setsPerEpisode && !S.setsDir) return toast('Enter the Vol # first: sets go in that Vol\'s folder.', 'error');
   const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
   const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
   const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
   const ok = await dialog({
     title: `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}${S.setsPerEpisode && !S.setsFolderExists ? ' (a new folder)' : ''}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
     ok: anyExisting ? 'Export and Replace' : 'Export',
   });
   if (!ok) return;
   try {
-    await api('POST', '/api/export', { source: S.source, segments, encode: encodeSettings(), overwrite: anyExisting });
+    await api('POST', '/api/export', { source: S.source, episode: S.episode, segments, encode: encodeSettings(), overwrite: anyExisting });
     $('#jobs').classList.add('open');
   } catch (err) {
     toast(err.message, 'error', 9000);
@@ -987,7 +1032,7 @@ $('#copy-cmds').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
-    const { script } = await api('POST', '/api/export/preview', { source: S.source, segments, encode: encodeSettings() });
+    const { script } = await api('POST', '/api/export/preview', { source: S.source, episode: S.episode, segments, encode: encodeSettings() });
     copyText('ffmpeg Commands', script);
   } catch (err) {
     toast(err.message, 'error');

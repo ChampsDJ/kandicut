@@ -50,6 +50,7 @@ export class JobManager extends EventEmitter {
       label: spec.label,
       file: spec.file || null,
       output: spec.output || null,
+      target: spec.target || null, // final file name when output is a temporary one
       status: 'queued',
       progress: 0,
       command: [spec.bin, ...spec.args].map(quoteArg).join(' '),

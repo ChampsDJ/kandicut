@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install ffmpeg (for the export tests)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm test
       - name: Syntax check
         run: for f in server/*.js public/js/*.js; do node --check "$f"; done

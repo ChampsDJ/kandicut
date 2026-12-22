@@ -112,6 +112,7 @@
             <p class="section-sub" id="sets-dir"></p>
           </div>
           <div class="actions">
+            <label class="inline-field" id="sets-ep-field">Vol # <input id="sets-ep" inputmode="numeric"></label>
             <button data-open-folder="sets">Open Folder</button>
           </div>
         </div>
@@ -213,8 +214,8 @@
               <label class="field">
                 <span class="field-label">Encoding</span>
                 <select id="enc-mode">
-                  <option value="copy">Original Quality: Seconds per Set (Cuts Land Within 2s)</option>
-                  <option value="x264">Re-Encode: Frame-Exact, Minutes per Set</option>
+                  <option value="copy">Original Quality (Fast, Cuts Within 2s)</option>
+                  <option value="x264">Re-Encode (Frame-Exact, Slow)</option>
                 </select>
               </label>
               <label class="field enc-x264">
@@ -354,8 +355,13 @@
             <div class="field span-4">
               <span class="field-label">Sets Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
-              <span class="field-hint">Exported DJ sets go here. Point it at the folder MEGA syncs, and finished sets upload on their own. Leave it empty to use the recordings folder.</span>
+              <span class="field-hint">Exported DJ sets go here. Point it at the folder MEGA syncs (like F:\MNLVODs), and finished sets upload on their own. Leave it empty to use the recordings folder.</span>
             </div>
+            <label class="field span-4">
+              <span class="field-label">Episode Folder</span>
+              <input name="episodeFolder" placeholder="Discord_Music_Night_LIVE_Vol_{ep3}">
+              <span class="field-hint">Inside the Sets Folder, each Vol's sets go in their own folder. <code>{ep3}</code> is the Vol number with 3 digits (051), <code>{ep}</code> without (51). If the Vol already has a folder, it's used; if not, it's created. Leave empty to put sets straight in the Sets Folder.</span>
+            </label>
             <div class="field span-4">
               <span class="field-label">Website Folder</span>
               <span class="input-with-button"><input name="sitePath" placeholder="F:\websites\edcmnl-site"><button type="button" data-browse="sitePath">Browse…</button></span>

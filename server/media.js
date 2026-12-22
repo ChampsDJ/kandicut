@@ -111,7 +111,7 @@ export function remuxArgs(input, output, overwrite) {
  * to the keyframe at or before the start (Twitch: one every 2s). 'x264'
  * re-encodes and is frame-accurate.
  */
-export function cutArgs({ input, output, start, end, encode, overwrite, forDisplay = false }) {
+export function cutArgs({ input, output, start, end, encode, overwrite, forDisplay = false, format = null }) {
   const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input];
   if (encode.mode === 'copy') {
     args.push('-c', 'copy', '-avoid_negative_ts', 'make_zero');
@@ -122,6 +122,7 @@ export function cutArgs({ input, output, start, end, encode, overwrite, forDispl
   }
   args.push('-movflags', '+faststart');
   if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
+  if (format) args.push('-f', format); // needed when writing to a .tmp name
   args.push(output);
   return args;
 }

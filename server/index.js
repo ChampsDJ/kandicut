@@ -6,7 +6,7 @@ import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig } from './config.
 import { JobManager, quoteArg } from './jobs.js';
 import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, sendFile } from './media.js';
-import { parseTime, fillTemplate } from '../public/js/time.js';
+import { parseTime, fillTemplate, episodeFolderName, matchesEpisodeFolder } from '../public/js/time.js';
 import { checkTools } from './tools.js';
 import { pickFolder, pickImage } from './pick-folder.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
@@ -71,18 +71,48 @@ function setsDir() {
   return getConfig().setsDir || outDir();
 }
 
+/**
+ * The folder for one Vol's sets. With a Sets Folder and an Episode Folder
+ * template, each Vol gets its own folder inside it (like F:\MNLVODs\
+ * Discord_Music_Night_LIVE_Vol_051). An existing folder for the Vol is reused,
+ * whatever its zero padding. Returns { dir, exists }.
+ */
+function setsDirFor(episode, { required = false } = {}) {
+  const cfg = getConfig();
+  const template = String(cfg.episodeFolder || '').trim();
+  if (!cfg.setsDir || !template) return { dir: setsDir(), exists: fs.existsSync(setsDir()), perEpisode: false };
+  const ep = String(episode ?? '').trim();
+  if (!/^[\w-]+$/.test(ep)) {
+    if (required) throw new HttpError(400, 'Enter the Vol # first: sets go in that Vol\'s folder.');
+    return { dir: null, exists: false, perEpisode: true };
+  }
+  let names = [];
+  try { names = fs.readdirSync(cfg.setsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { /* not there yet */ }
+  const found = names.find((n) => matchesEpisodeFolder(n, template, ep));
+  const name = found || episodeFolderName(template, ep);
+  if (!name || path.basename(name) !== name || name.startsWith('.')) throw new HttpError(400, `Bad Episode Folder name: ${name}`);
+  return { dir: path.join(cfg.setsDir, name), exists: Boolean(found), perEpisode: true };
+}
+
 const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 /** Resolve a bare file name inside a folder. Rejects anything that tries to escape it. */
 function resolveIn(dir, name) {
   const base = path.basename(String(name || ''));
-  if (!base || base !== name || base.startsWith('.')) throw new HttpError(400, `Bad file name: ${name}`);
+  if (!base || base !== name || base.startsWith('.') || /[\\/:]/.test(base)) throw new HttpError(400, `Bad file name: ${name}`);
   return path.join(dir, base);
 }
 
 /** Resolve a bare file name inside the recordings folder. */
 function resolveMedia(name) {
   return resolveIn(outDir(), name);
+}
+
+/** The same, for a file that has to be there (404 instead of an ffprobe error). */
+function existingMedia(name) {
+  const file = resolveMedia(name);
+  if (!fs.existsSync(file)) throw new HttpError(404, `${name} not found in the recordings folder`);
+  return file;
 }
 
 /** Check a folder setting: a full path we can create. Empty is allowed when `optional`. */
@@ -136,12 +166,18 @@ function listDir(dir) {
   return { exists: true, files };
 }
 
-/** The recordings folder, plus the sets folder when it's a different one. */
-function listFiles() {
+/** The recordings folder, plus the sets folder for one Vol when it's a different folder. */
+function listFiles(setsEp) {
   const dir = outDir();
   const rec = listDir(dir);
-  const sets = sameDir(setsDir(), dir) ? null : listDir(setsDir());
-  return { dir, exists: rec.exists, files: rec.files, setsDir: setsDir(), setFiles: sets ? sets.files : rec.files, setsSeparate: Boolean(sets) };
+  const target = setsDirFor(setsEp);
+  const separate = !target.dir || !sameDir(target.dir, dir);
+  const sets = separate && target.dir ? listDir(target.dir) : null;
+  return {
+    dir, exists: rec.exists, files: rec.files,
+    setsDir: target.dir, setsEp: String(setsEp ?? ''), setsFolderExists: target.exists, setsPerEpisode: target.perEpisode,
+    setFiles: separate ? (sets?.files || []) : rec.files, setsSeparate: separate,
+  };
 }
 
 function queueRemux(name, overwrite = false) {
@@ -192,7 +228,7 @@ function validateSegments(segments, duration) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles() }),
+  'GET /api/state': (req, url) => ({ config: getConfig(), tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles(url.searchParams.get('setsEp')) }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -203,6 +239,11 @@ const routes = {
       if (!sameDir(String(patch.outputDir).trim(), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
     }
     if ('setsDir' in patch) checkFolder(patch.setsDir, 'sets folder', { optional: true });
+    if ('episodeFolder' in patch) {
+      const t = String(patch.episodeFolder ?? '').trim();
+      if (/[\\/:*?"<>|]/.test(t) || t.startsWith('.')) throw new HttpError(400, 'The Episode Folder must be a plain folder name (no \\ / : * ? " < > |)');
+      if (t && !/\{ep3?\}/.test(t)) throw new HttpError(400, 'The Episode Folder needs {ep} or {ep3} in it, so each Vol gets its own folder');
+    }
     if ('sitePath' in patch && String(patch.sitePath ?? '').trim() && !path.isAbsolute(String(patch.sitePath).trim())) {
       throw new HttpError(400, 'The website folder must be a full path, like F:\\websites\\edcmnl-site');
     }
@@ -286,19 +327,19 @@ const routes = {
     return publish(sitePath, Number(episode.vol), episode.airDate);
   },
 
-  'GET /api/files': () => listFiles(),
+  'GET /api/files': (req, url) => listFiles(url.searchParams.get('setsEp')),
 
   /** Delete a recording or an exported set. The page asks for confirmation first. */
   'POST /api/files/delete': async (req) => {
-    const { folder, name, confirm } = await readJson(req);
+    const { folder, name, confirm, episode } = await readJson(req);
     if (confirm !== true) throw new HttpError(400, 'Deleting needs confirmation');
-    const dir = folder === 'sets' ? setsDir() : outDir();
+    const dir = folder === 'sets' ? setsDirFor(episode, { required: true }).dir : outDir();
     const file = resolveIn(dir, name);
     if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
     if (capture.busy && sameDir(dir, outDir()) && capture.snapshot().file === name) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
-      && ((j.file === name && sameDir(dir, outDir())) || (j.output && path.resolve(j.output).toLowerCase() === path.resolve(file).toLowerCase())));
+      && ((j.file === name && sameDir(dir, outDir())) || [j.output, j.target].some((o) => o && path.resolve(o).toLowerCase() === path.resolve(file).toLowerCase())));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
     try {
       fs.unlinkSync(file);
@@ -309,8 +350,8 @@ const routes = {
   },
 
   'POST /api/open-folder': async (req) => {
-    const { folder } = await readJson(req);
-    const dir = folder === 'sets' ? setsDir() : outDir();
+    const { folder, episode } = await readJson(req);
+    const dir = folder === 'sets' ? setsDirFor(episode, { required: true }).dir : outDir();
     fs.mkdirSync(dir, { recursive: true });
     spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
     return { ok: true };
@@ -349,18 +390,18 @@ const routes = {
   },
 
   'GET /api/probe': async (req, url) => {
-    const file = resolveMedia(url.searchParams.get('file'));
+    const file = existingMedia(url.searchParams.get('file'));
     return probe(getConfig().ffprobePath, file);
   },
 
   'GET /api/loudness': (req, url) => {
-    const file = resolveMedia(url.searchParams.get('file'));
+    const file = existingMedia(url.searchParams.get('file'));
     return { data: readLoudness(file, getConfig().dingHz) };
   },
 
   'POST /api/loudness': async (req) => {
     const body = await readJson(req);
-    const file = resolveMedia(body.file);
+    const file = existingMedia(body.file);
     const running = jobs.list().find((j) => j.type === 'loudness' && j.file === body.file && ['queued', 'running'].includes(j.status));
     if (running) return running;
     const cfg = getConfig();
@@ -390,7 +431,7 @@ const routes = {
     const segs = validateSegments(body.segments, 0);
     const encode = { ...cfg.encode, ...(body.encode || {}) };
     const lines = segs.map((s) =>
-      [cfg.ffmpegPath, ...cutArgs({ input, output: path.join(setsDir(), s.filename), start: s.start, end: s.end, encode, overwrite: false, forDisplay: true })]
+      [cfg.ffmpegPath, ...cutArgs({ input, output: path.join(setsDirFor(body.episode, { required: true }).dir, s.filename), start: s.start, end: s.end, encode, overwrite: false, forDisplay: true })]
         .map(quoteArg).join(' '));
     return { script: lines.join(' && ^\n') };
   },
@@ -406,25 +447,51 @@ const routes = {
     for (const s of segs) {
       if (names.has(s.filename.toLowerCase())) throw new HttpError(400, `Two sets would both write ${s.filename}`);
       names.add(s.filename.toLowerCase());
-      if (sameDir(setsDir(), outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
     }
-    fs.mkdirSync(setsDir(), { recursive: true });
-    const existing = segs.filter((s) => fs.existsSync(path.join(setsDir(), s.filename))).map((s) => s.filename);
+    const target = setsDirFor(body.episode, { required: true }).dir;
+    for (const s of segs) {
+      if (sameDir(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
+    }
+    try {
+      fs.mkdirSync(target, { recursive: true });
+    } catch (err) {
+      throw new HttpError(400, `Can't create ${target}: ${err.message}`);
+    }
+    // Export clicked twice: don't queue the same file again.
+    const pending = jobs.list().filter((j) => ['queued', 'running'].includes(j.status) && j.target);
+    const dup = segs.find((s) => pending.some((j) => path.resolve(j.target).toLowerCase() === path.join(target, s.filename).toLowerCase()));
+    if (dup) throw new HttpError(409, `${dup.filename} is already being exported. Wait for it or cancel it in Jobs first.`);
+    const existing = segs.filter((s) => fs.existsSync(path.join(target, s.filename))).map((s) => s.filename);
     if (existing.length && !body.overwrite) throw new HttpError(409, `Already exists: ${existing.join(', ')}`);
     const encode = { ...cfg.encode, ...(body.encode || {}) };
     if (body.encode) updateConfig({ encode });
     return segs.map((s) => {
-      const output = path.join(setsDir(), s.filename);
+      // Write to "<name>.tmp" and rename when ffmpeg is done, so a sync app
+      // watching the folder (MEGA ignores *.tmp) never uploads a half-written set.
+      const final = path.join(target, s.filename);
+      const temp = `${final}.tmp`;
       const end = Math.min(s.end, info.duration || s.end);
       return jobs.add({
         type: 'cut',
         label: `${s.name} → ${s.filename}`,
         file: body.source,
         bin: cfg.ffmpegPath,
-        args: cutArgs({ input, output, start: s.start, end, encode, overwrite: Boolean(body.overwrite) }),
+        args: cutArgs({ input, output: temp, start: s.start, end, encode, overwrite: true, format: 'mp4' }),
         duration: end - s.start,
-        output,
-        outputExisted: fs.existsSync(output),
+        output: temp,
+        target: final,
+        outputExisted: false,
+        onClose: (job) => {
+          if (job.status !== 'done') return;
+          try {
+            if (!body.overwrite && fs.existsSync(final)) throw new Error(`${s.filename} appeared while exporting; not replacing it`);
+            fs.renameSync(temp, final);
+          } catch (err) {
+            fs.rm(temp, { force: true }, () => {});
+            job.status = 'failed';
+            job.error = `Couldn't finish ${s.filename}: ${err.message}`;
+          }
+        },
       });
     });
   },
@@ -481,7 +548,12 @@ async function handle(req, res) {
   }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let rel;
+    try {
+      rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    } catch {
+      return res.writeHead(400).end('Bad URL');
+    }
     const file = path.resolve(PUBLIC_DIR, rel);
     if (!file.startsWith(PUBLIC_DIR + path.sep)) return res.writeHead(403).end();
     return sendFile(req, res, file);

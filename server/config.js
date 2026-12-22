@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const DATA_DIR = path.join(ROOT, 'data');
+// MNL_DATA_DIR lets tests run the server with throwaway settings.
+export const DATA_DIR = process.env.MNL_DATA_DIR ? path.resolve(process.env.MNL_DATA_DIR) : path.join(ROOT, 'data');
 export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 export const CACHE_DIR = path.join(DATA_DIR, 'cache');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
@@ -11,6 +12,7 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 export const DEFAULTS = {
   outputDir: 'C:\\streamlink-output',
   setsDir: '', // where exported sets go; empty = the recordings folder
+  episodeFolder: 'Discord_Music_Night_LIVE_Vol_{ep3}', // one folder per Vol inside setsDir; empty = none
   channelUrl: 'https://www.twitch.tv/edcdiscordmusicnight',
   quality: 'best',
   retrySeconds: 30,

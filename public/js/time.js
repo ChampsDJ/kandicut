@@ -91,3 +91,23 @@ export function djArtists(name, typed) {
   const list = String(typed ?? '').split(',').map((a) => a.trim()).filter(Boolean);
   return list.length ? list : b2bArtists(name);
 }
+
+/** Episode folder name: {ep} = Vol number, {ep3} = Vol number padded to 3 digits (051). */
+export function episodeFolderName(template, episode) {
+  const ep = String(episode ?? '').trim();
+  const ep3 = /^\d+$/.test(ep) ? String(Number(ep)).padStart(3, '0') : ep;
+  return String(template ?? '').replaceAll('{ep3}', ep3).replaceAll('{ep}', ep).trim();
+}
+
+/**
+ * Does a folder name belong to this Vol under the template, whatever the zero
+ * padding? "Discord_Music_Night_LIVE_Vol_051" and "..._Vol_51" both match Vol 51.
+ */
+export function matchesEpisodeFolder(name, template, episode) {
+  const ep = String(episode ?? '').trim();
+  if (!ep || !String(template ?? '').trim()) return false;
+  const num = /^\d+$/.test(ep) ? `0*${Number(ep)}` : ep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = String(template).trim().split(/(\{ep3\}|\{ep\})/);
+  const re = parts.map((p) => (p === '{ep3}' || p === '{ep}' ? num : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
+  return new RegExp(`^${re}$`, 'i').test(String(name));
+}
