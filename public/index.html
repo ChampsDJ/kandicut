@@ -36,14 +36,20 @@
           <label class="wide">Twitch channel
             <input name="channelUrl" required>
           </label>
-          <label>Quality
-            <input name="quality">
+          <label class="quality-field">Quality
+            <span class="input-with-button"><select name="quality" id="quality"></select><button type="button" id="quality-refresh" title="Check the channel again">↻</button></span>
+            <span class="hint" id="quality-status"></span>
           </label>
           <label>Retry every (s)
             <input name="retrySeconds" type="number" min="1">
           </label>
           <label class="check wide"><input type="checkbox" name="autoRemux"> Convert to .mp4 automatically when the capture ends</label>
-          <div class="wide file-preview">Saves to <code id="capture-path">…</code></div>
+          <div class="wide folder-row">
+            <span class="folder-label">Save to folder</span>
+            <code id="capture-dir" class="folder-path">…</code>
+            <button type="button" id="capture-browse">Browse…</button>
+          </div>
+          <div class="wide file-preview">File name <code id="capture-name">…</code> <span class="hint">set by the Vol #</span></div>
           <div class="wide actions">
             <button type="submit" class="primary" id="capture-start">● Start capture</button>
             <button type="button" class="danger" id="capture-stop" disabled>■ Stop capture</button>
@@ -190,8 +196,8 @@
       <div class="panel">
         <h2>Settings</h2>
         <form id="settings-form" class="grid-form">
-          <label class="wide">Recordings folder
-            <input name="outputDir" required>
+          <label class="wide">Recordings folder <span class="hint">(captures are saved here; the Files and Cut tabs read from here)</span>
+            <span class="input-with-button"><input name="outputDir" required><button type="button" id="settings-browse">Browse…</button></span>
           </label>
           <label class="wide">Capture file name <span class="hint">({ep} = episode number, .ts is added)</span>
             <input name="captureName" required>

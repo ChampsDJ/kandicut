@@ -8,6 +8,8 @@ import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, sendFile } from './media.js';
 import { parseTime, fillTemplate } from '../public/js/time.js';
 import { checkTools } from './tools.js';
+import { pickFolder } from './pick-folder.js';
+import { listStreams } from './streams.js';
 
 const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
@@ -142,7 +144,31 @@ const routes = {
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
-  'PUT /api/config': async (req) => updateConfig(await readJson(req)),
+  'PUT /api/config': async (req) => {
+    const patch = await readJson(req);
+    if ('outputDir' in patch) {
+      const dir = String(patch.outputDir || '').trim();
+      if (!path.isAbsolute(dir)) throw new HttpError(400, 'The recordings folder must be a full path, like C:\\streamlink-output');
+      if (path.resolve(dir) !== path.resolve(outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+      } catch (err) {
+        throw new HttpError(400, `Can't use ${dir}: ${err.message}`);
+      }
+    }
+    return updateConfig(patch);
+  },
+
+  'GET /api/streams': (req, url) => {
+    const channel = String(url.searchParams.get('url') || '').trim();
+    if (!/^https?:\/\//i.test(channel)) throw new HttpError(400, 'Enter the channel URL first');
+    return listStreams(getConfig().streamlinkPath, channel);
+  },
+
+  'POST /api/pick-folder': async (req) => {
+    const body = await readJson(req);
+    return { path: await pickFolder(body.start || outDir()) };
+  },
 
   'GET /api/files': () => listFiles(),
 
@@ -330,10 +356,18 @@ const server = http.createServer((req, res) => {
   });
 });
 
+function openBrowser(link) {
+  spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [link], { detached: true, stdio: 'ignore' }).unref();
+}
+
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
+    // Started again (e.g. from the desktop shortcut) while already running:
+    // just bring the page up.
     console.log(`MNL VODs is already running at http://localhost:${PORT}`);
-    process.exit(0);
+    if (process.argv.includes('--open')) openBrowser(`http://localhost:${PORT}`);
+    setTimeout(() => process.exit(0), 300);
+    return;
   }
   throw err;
 });
@@ -342,9 +376,7 @@ server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`MNL VODs running at ${link}  (Ctrl+C to quit)`);
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
-  if (process.argv.includes('--open')) {
-    spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [link], { detached: true, stdio: 'ignore' }).unref();
-  }
+  if (process.argv.includes('--open')) openBrowser(link);
 });
 
 function shutdown() {

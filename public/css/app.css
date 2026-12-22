@@ -215,3 +215,13 @@ dialog .actions { justify-content: flex-end; margin-top: 14px; }
 .ding .ic { padding: 2px 6px; font-size: 11px; }.show-end { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 8px; padding: 4px 6px; border-radius: 6px; background: var(--panel-2); }
 .show-end > span:first-child { flex: 1; }
 .show-end .ic { padding: 2px 6px; font-size: 11px; }
+
+/* ---- folder picker ---- */
+.folder-row { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; }
+.folder-label { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.folder-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cyan); }
+.file-preview code { color: var(--cyan); }
+.input-with-button { display: flex; gap: 6px; }
+.input-with-button input { flex: 1; min-width: 0; }
+.grid-form label.quality-field { grid-column: span 2; }
+.quality-field select { flex: 1; min-width: 0; }

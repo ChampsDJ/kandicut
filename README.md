@@ -11,7 +11,9 @@ with **ffmpeg**, from a page in your browser instead of the command line.
 
 ## What it does
 
-**1 · Capture.** Type the Vol number and press *Start capture*. It runs
+**1 · Capture.** Pick where recordings go with **Browse…** (a normal Windows
+folder picker; you can also do it under Settings). The file name follows the
+Vol number: `EDCMNL-51.ts`. Type the Vol number and press *Start capture*. It runs
 `streamlink --retry-streams 30 --output EDCMNL-<vol>.ts <channel> best`, waits
 for the channel to go live, then records. You see the elapsed time, file size
 and streamlink's log. *Stop capture* ends it, and so does the stream ending.
@@ -82,8 +84,21 @@ check or change the paths under **Settings → Tools**.
 
 ## Run it
 
-Double-click **`start.cmd`**. It opens http://localhost:4545 in your
-browser. Or run:
+Double-click the **MNL VODs** shortcut on your desktop, or `start.cmd`.
+It opens http://localhost:4545 in your browser. The console window starts
+minimized; closing it stops the app. If the app is already running, the
+shortcut just opens the page again.
+
+To create the desktop shortcut (with the MNL icon) on a new machine:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
+```
+
+The icon is `assets/mnl-vods.ico`, built from `assets/icon.svg` and
+`assets/icon-small.svg` by `node scripts/build-icon.mjs`.
+
+Or run:
 
 ```bash
 npm start        # starts the app and opens the browser

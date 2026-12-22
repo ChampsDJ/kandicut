@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Simplified icon for 16-48 px: bigger, thicker letters, no waveform. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a1f48"/>
+      <stop offset="1" stop-color="#110e1c"/>
+    </linearGradient>
+    <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="226" y2="0">
+      <stop offset="0" stop-color="#ff3d7f"/>
+      <stop offset="1" stop-color="#35e8ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="48" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#neon)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 184V72l34 50 34-50v112"/>
+    <path d="M128 184V72l50 112V72"/>
+    <path d="M206 72v112h20"/>
+  </g>
+  <path d="M30 216h196" stroke="#fde047" stroke-width="14" stroke-linecap="round"/>
+</svg>

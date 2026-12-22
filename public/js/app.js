@@ -87,6 +87,7 @@ function showView(name) {
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
+  if (name === 'capture' && S.config) checkQualities();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
 }
 for (const b of $$('.tabs button')) b.addEventListener('click', () => showView(b.dataset.view));
@@ -176,10 +177,11 @@ function fillCaptureForm() {
   const c = S.config;
   if (!capForm.episode.value) capForm.episode.value = guessNextEpisode();
   capForm.channelUrl.value = c.channelUrl;
-  capForm.quality.value = c.quality;
+  renderQualityOptions();
   capForm.retrySeconds.value = c.retrySeconds;
   capForm.autoRemux.checked = c.autoRemux;
   updateCapturePath();
+  checkQualities();
 }
 
 function captureFileName() {
@@ -187,9 +189,110 @@ function captureFileName() {
 }
 function updateCapturePath() {
   if (!S.config) return;
-  $('#capture-path').textContent = `${S.config.outputDir.replace(/[\\/]+$/, '')}\\${captureFileName()}`;
+  $('#capture-dir').textContent = S.config.outputDir;
+  $('#capture-dir').title = S.config.outputDir;
+  $('#capture-name').textContent = captureFileName();
 }
 capForm.episode.addEventListener('input', updateCapturePath);
+
+async function browseFolder(start) {
+  try {
+    toast('Choose a folder in the window that just opened.', 'info', 4000);
+    const { path } = await api('POST', '/api/pick-folder', { start });
+    return path;
+  } catch (err) {
+    toast(err.message, 'error');
+    return null;
+  }
+}
+
+$('#capture-browse').addEventListener('click', async () => {
+  const dir = await browseFolder(S.config.outputDir);
+  if (!dir || dir === S.config.outputDir) return;
+  try {
+    S.config = await api('PUT', '/api/config', { outputDir: dir });
+    fillSettings();
+    updateCapturePath();
+    await refreshFiles();
+    toast(`Recordings will be saved to ${dir}`, 'ok');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#settings-browse').addEventListener('click', async () => {
+  const dir = await browseFolder(setForm.outputDir.value);
+  if (dir) setForm.outputDir.value = dir; // saved with "Save settings"
+});
+
+// ---- quality choices ----
+// Live channel: the exact qualities it offers. Offline: standard choices with
+// streamlink fallbacks ("720p60,720p,best"), so a capture can't fail at go-live
+// because a resolution name doesn't exist.
+const OFFLINE_QUALITIES = [
+  ['best', 'best: highest available'],
+  ['1080p60,1080p,best', '1080p (or best available)'],
+  ['720p60,720p,best', '720p (or best available)'],
+  ['480p,best', '480p (or best available)'],
+  ['worst', 'worst: lowest available'],
+  ['audio_only', 'audio only'],
+];
+let quality = { url: '', live: false, streams: [], error: null, checking: false, checkedAt: 0 };
+
+function renderQualityOptions() {
+  const sel = capForm.quality;
+  const current = sel.value || S.config?.quality || 'best';
+  let opts;
+  if (quality.live) {
+    const best = quality.streams.find((s) => s.best)?.name;
+    const worst = quality.streams.find((s) => s.worst)?.name;
+    opts = [
+      ['best', `best (${best || 'highest'})`],
+      ...quality.streams.filter((s) => s.name !== 'audio_only').map((s) => [s.name, s.name]),
+      ['worst', `worst (${worst || 'lowest'})`],
+      ...quality.streams.filter((s) => s.name === 'audio_only').map((s) => [s.name, 'audio only']),
+    ];
+  } else {
+    opts = OFFLINE_QUALITIES;
+  }
+  if (!opts.some(([v]) => v === current)) opts = [...opts, [current, `${current} (your last choice)`]];
+  sel.innerHTML = opts.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+  sel.value = current;
+
+  const status = $('#quality-status');
+  if (quality.checking) status.textContent = 'Checking the channel…';
+  else if (quality.error) status.textContent = `Couldn't check: ${quality.error}`;
+  else if (quality.live) status.innerHTML = '<span style="color:var(--green)">● Live</span>: showing what the channel offers right now.';
+  else if (quality.checkedAt) status.textContent = 'Offline: standard choices. Exact ones show up once the channel is live.';
+  else status.textContent = '';
+}
+
+async function checkQualities(force = false) {
+  const url = capForm.channelUrl.value.trim();
+  if (!url || quality.checking) return;
+  if (!force && quality.url === url && Date.now() - quality.checkedAt < 30_000) return;
+  quality.checking = true;
+  renderQualityOptions();
+  try {
+    const r = await api('GET', `/api/streams?url=${encodeURIComponent(url)}`);
+    quality = { ...quality, live: r.live, streams: r.streams, error: r.error };
+  } catch (err) {
+    quality = { ...quality, live: false, streams: [], error: err.message };
+  }
+  quality.url = url;
+  quality.checkedAt = Date.now();
+  quality.checking = false;
+  renderQualityOptions();
+}
+
+capForm.quality.addEventListener('focus', () => checkQualities());
+capForm.quality.addEventListener('mousedown', () => checkQualities());
+$('#quality-refresh').addEventListener('click', () => checkQualities(true));
+let channelTimer = null;
+capForm.channelUrl.addEventListener('input', () => {
+  clearTimeout(channelTimer);
+  channelTimer = setTimeout(() => checkQualities(true), 800);
+});
 
 capForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -227,6 +330,9 @@ function renderCapture() {
   $('#capture-start').disabled = active;
   $('#capture-stop').disabled = !active || c.status === 'stopping';
   for (const el of capForm.elements) if (el.name) el.disabled = active;
+  $('#capture-browse').disabled = active;
+  $('#quality-refresh').disabled = active;
+  $('#capture-browse').title = active ? 'Stop the capture to change the folder' : 'Choose where recordings are saved';
 
   const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', stopping: 'Stopping…' }[c.status];
   const st = $('#cap-state');
