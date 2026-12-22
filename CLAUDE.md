@@ -1,7 +1,10 @@
 # CLAUDE.md — mnl-vods
 
 Local web app (Node, no dependencies) that captures the MNL Twitch stream with
-streamlink and cuts it into per-DJ sets with ffmpeg. Read `README.md` first.
+streamlink, converts it to .mp4, cuts it into per-DJ sets with ffmpeg (into
+the Vol's folder in the MEGA sync folder), and writes/publishes the episode
+page for edcmnl-site. Read `README.md` first: it documents every tab, with
+labeled screenshots.
 
 ## Hard rules
 
@@ -10,26 +13,82 @@ streamlink and cuts it into per-DJ sets with ffmpeg. Read `README.md` first.
 - Never `git push --force` or rewrite history unless the user asks for that
   exact action.
 - Keep it dependency-free (Node built-ins only, plain browser JS, no build step).
+  That includes tests: the headless-Chrome driver in `test/helpers/browser.js`
+  uses Node's built-in WebSocket, not Puppeteer/Playwright.
 - The server must keep listening on `127.0.0.1` only, keep the Host-header
   check and the JSON-only rule for state-changing requests, and only touch
-  bare file names inside the configured recordings folder.
-- Never delete or overwrite the user's recordings without an explicit
+  bare file names (no `\`, `/`, `:`, leading `.`) inside the configured
+  recordings and sets folders.
+- Never delete or overwrite the user's recordings or sets without an explicit
   confirmation in the UI.
+- The Episode Page only writes the episode's own files in the website folder
+  and publishes only after a confirm. Never commit or push the website repo
+  (F:\websites\edcmnl-site) yourself unless the user says to publish; it has
+  its own CLAUDE.md.
 - LF line endings.
+
+## The user's real setup (don't touch it while developing)
+
+| What | Where |
+| --- | --- |
+| Settings | `data/config.json` (git-ignored) |
+| Recordings | `C:\streamlink-output` (real VODs, 16+ GB each) |
+| Sets / MEGA sync | `F:\MNLVODs\Discord_Music_Night_LIVE_Vol_NNN\` (MEGA uploads anything here) |
+| Website | `F:\websites\edcmnl-site` |
+| Full ffmpeg | `D:\ffmpeg\bin` (the first `ffmpeg` on PATH is a cut-down build without libx264) |
+
+- The user may have the app running on port 4545 from the desktop shortcut.
+  Run your own server on another port (`PORT=4546`) and never stop theirs.
+- Anything written into `F:\MNLVODs` gets uploaded by MEGA. Exports write
+  `name.mp4.tmp` and rename when done for that reason (MEGA ignores `*.tmp`).
+  Keep that.
+- Never run a dev/test server against the real `data/` with real folders and
+  then click Save/Export/Capture. Use `MNL_DATA_DIR` (below).
 
 ## Working on it
 
 ```bash
-npm run dev     # server with auto-restart, http://localhost:4545
-npm test        # node:test unit tests in test/
+npm run dev          # server with auto-restart, http://localhost:4545
+npm test             # every test/*.test.js, ~10 s, 73 tests
+npm run test:real    # cut accuracy on the newest real recording (read-only, opt-in)
+npm run screenshots  # remake docs/images/*.png for the README
 ```
 
-- `public/js/time.js` is shared by the server and the browser. Keep it free of
-  Node and DOM APIs.
-- `data/` is git-ignored: user settings, saved set lists, loudness cache.
-- To test exports without touching real recordings, point Settings →
-  Recordings folder at a scratch folder and make a test clip with
-  `ffmpeg -f lavfi -i testsrc -f lavfi -i sine -t 120 -c:v libx264 -c:a aac -f mpegts EDCMNL-99.ts`.
+- **`MNL_DATA_DIR`** points the server at throwaway settings. All end-to-end
+  tests use it via `startServer()` in `test/helpers/harness.js` (spare port,
+  temp folders). Tests check the real `data/config.json` is untouched; keep
+  it that way.
+- **Fake streamlink:** `test/fixtures/fake-streamlink.mjs`. The channel URL's
+  path (or `$FAKE_MODE`) picks live / offline-then-live / slow / offline;
+  `$FAKE_STREAM_TS` is the "stream". A streamlink path ending in `.js/.mjs`
+  runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it.
+- **Demo show:** `test/fixtures/demo-show.js` generates a show with waiting
+  room, dings at known times and a silent end screen. Give generated videos
+  an explicit length: CI's older ffmpeg encodes an endless lavfi source
+  forever even with `-shortest` (that hung CI once).
+- **Screenshots script:** it shows temp paths as the real folder names only
+  for the instant of each shot, then restores them, and aborts if the demo
+  server's settings ever point at real folders. An earlier version saved the
+  swapped paths through the Settings form and started the real streamlink
+  against the real channel. Don't loosen these guards.
+- `test/names.test.js` pins file names to sets already uploaded in
+  `F:\MNLVODs`. If the slug rule changes, those must still match.
+- CI (GitHub Actions, Ubuntu) installs ffmpeg and uses the preinstalled
+  Chrome, so the media and browser tests run there too; they skip locally
+  only if the tools are missing.
+
+## Code notes
+
+- `public/js/time.js` (times, file names, episode folder names) and
+  `public/js/show.js` (show start/end, set suggestions) are shared by the
+  server, the page and the tests. Keep them free of Node and DOM APIs.
+- `data/` is git-ignored: settings, saved set lists (`projects/`), episode
+  drafts (`episodes/`), audio analysis cache (`cache/`).
 - Some apps install a cut-down `ffmpeg.exe` on PATH (no libx264).
   `server/tools.js` detects this and switches to a full build. Don't
   remove that check.
+- Exports are one ffmpeg job per set in a serial queue (`server/jobs.js`).
+  Copy mode puts `-ss/-to` before `-i` (fast; starts on the keyframe at or
+  before the cut, measured 0.25–1.45 s early on Vol 50).
+- The Jobs drawer is fixed at the bottom; the page keeps padding equal to its
+  height so it never covers buttons. Background audio analysis doesn't open it.
