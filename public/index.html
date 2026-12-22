@@ -149,6 +149,14 @@
           <ol id="sets" class="sets"></ol>
           <div id="warnings" class="warnings"></div>
 
+          <details class="dings" id="dings-box" open hidden>
+            <summary>Dings <span id="dings-count" class="hint"></span></summary>
+            <p class="hint">The host's ding marks set changes (yellow lines on the timeline). Some loud dings are other alerts, so listen before you cut.</p>
+            <div class="actions"><button id="dings-suggest">Suggest sets from dings</button><label class="check hint"><input type="checkbox" id="dings-quiet"> show quiet dings</label></div>
+            <div id="show-end" class="show-end"></div>
+            <ol id="dings-list"></ol>
+          </details>
+
           <div class="export">
             <div class="export-row">
               <label>Encoding
@@ -198,6 +206,12 @@
           </label>
           <label>ffprobe
             <input name="ffprobePath">
+          </label>
+          <label>Ding pitch (Hz) <span class="hint">MNL: 3150</span>
+            <input name="dingHz" type="number" min="200" max="3900">
+          </label>
+          <label>Cut after ding (s) <span class="hint">after it ends</span>
+            <input name="dingOffset" type="number" step="0.5">
           </label>
           <div class="wide actions"><button class="primary" type="submit">Save settings</button></div>
         </form>

@@ -17,6 +17,8 @@ const S = {
   segments: [],
   selected: null,
   loudness: null,
+  dings: [],
+  showEnd: null, // seconds: where the audio stops for good (end screen)
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -306,7 +308,7 @@ $('#files-open').addEventListener('click', () => api('POST', '/api/open-folder')
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath']) setForm[k].value = S.config[k];
+  for (const k of ['outputDir', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k];
 }
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -317,6 +319,8 @@ setForm.addEventListener('submit', async (e) => {
     updateCapturePath();
     refreshFiles();
     refreshAutoFilenames();
+    renderDings();
+    if (S.source) loadLoudness(true); // ding pitch may have changed
     api('POST', '/api/tools/check', { autoFix: false }).catch(() => {});
   } catch (err) {
     toast(err.message, 'error');
@@ -377,6 +381,8 @@ async function selectSource(name) {
   $('#cut-source').value = name;
   S.duration = 0;
   S.loudness = null;
+  S.dings = [];
+  S.showEnd = null;
   S.segments = [];
   S.selected = null;
   video.src = `/media/${encodeURIComponent(name)}`;
@@ -410,6 +416,10 @@ async function loadLoudness(startIfMissing = false) {
   const { data } = await api('GET', `/api/loudness?file=${encodeURIComponent(name)}`).catch(() => ({}));
   if (S.source !== name) return;
   S.loudness = data?.levels || null;
+  S.dings = data?.dings || [];
+  S.showEnd = findShowEnd(S.loudness);
+  renderDings();
+  renderWarnings();
   if (!S.loudness && startIfMissing && !loudJob()) {
     await api('POST', '/api/loudness', { file: name }).catch((err) => toast(`Audio analysis: ${err.message}`, 'error'));
   }
@@ -458,7 +468,12 @@ function selectedSeg() {
 
 /** New set at the playhead. If the playhead is inside a set, that set now ends here. */
 function addSetAtPlayhead() {
-  const t = Math.round(video.currentTime * 10) / 10;
+  addCutAt(video.currentTime);
+}
+
+/** Start a new set at time t (seconds); a set already running at t now ends there. */
+function addCutAt(rawT, { focus = true } = {}) {
+  const t = Math.round(rawT * 10) / 10;
   const dur = S.duration || video.duration || t + 3600;
   const containing = S.segments.find((s) => s.enabled !== false && s.start < t && s.end > t);
   const nextStart = Math.min(dur, ...S.segments.filter((s) => s.start > t).map((s) => s.start));
@@ -469,7 +484,8 @@ function addSetAtPlayhead() {
   sortSegments();
   S.selected = seg.id;
   changed();
-  setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
+  if (focus) setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
+  return seg;
 }
 $('#set-add').addEventListener('click', addSetAtPlayhead);
 
@@ -483,6 +499,7 @@ function setEdge(seg, edge, t) {
 
 function changed() {
   renderSets();
+  renderDings();
   requestDraw();
   scheduleSave();
 }
@@ -505,6 +522,7 @@ function renderSets() {
         <span class="num">${i + 1}</span>
         <input class="name" data-f="name" placeholder="DJ name" value="${esc(s.name)}">
         <input type="checkbox" data-f="enabled" title="Include in export" ${s.enabled === false ? '' : 'checked'}>
+        ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒</button>' : ''}
         <button class="ic" data-act="del" title="Delete set">✕</button>
       </div>
       <div class="set-row">
@@ -543,6 +561,10 @@ setsEl.addEventListener('click', (e) => {
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'del') { S.segments = S.segments.filter((s) => s !== seg); S.selected = null; changed(); }
+  if (act === 'merge') {
+    const prev = S.segments[S.segments.indexOf(seg) - 1];
+    if (prev) { prev.end = Math.max(prev.end, seg.end); S.segments = S.segments.filter((s) => s !== seg); S.selected = prev.id; changed(); }
+  }
   if (act === 'set-start') setEdge(seg, 'start', video.currentTime);
   if (act === 'set-end') setEdge(seg, 'end', video.currentTime);
   if (act === 'go-start') seek(seg.start);
@@ -599,9 +621,10 @@ function renderWarnings() {
     const label = s.name || `Set ${S.segments.indexOf(s) + 1}`;
     if (!s.name.trim()) w.push(`${label} has no DJ name.`);
     if (s.end <= s.start) w.push(`${label} ends before it starts.`);
+    if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(` runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
     if (S.duration && s.end > S.duration + 0.5) w.push(`${label} ends after the video does (${formatTime(S.duration)}). It will stop at the end of the video.`);
     const key = s.filename.trim().toLowerCase();
-    if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
+    if (!s.name.trim()) { /* already warned; its file name is a placeholder */ } else if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
     else seen.set(key, label);
     if (key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
     const next = on[i + 1];
@@ -613,6 +636,105 @@ function renderWarnings() {
   });
   $('#warnings').innerHTML = w.map((t) => `<div>⚠ ${esc(t)}</div>`).join('');
 }
+
+// ---- dings (the host's set-change sound) ----
+
+/**
+ * The show ends where the audio stops for good: the crew cuts to an end
+ * screen with no sound. Only silence that runs to the end of the file counts,
+ * so quiet moments mid-show are ignored.
+ */
+function findShowEnd(levels) {
+  if (!levels?.length) return null;
+  let i = levels.length;
+  while (i > 0 && levels[i - 1] < -70) i--;
+  return levels.length - i >= 10 ? i : null;
+}
+function dingOffset() {
+  return Number(S.config?.dingOffset ?? 2.5);
+}
+
+/** The set (if any) that starts close after this ding, i.e. a cut already made for it. */
+function setForDing(d) {
+  return S.segments.find((s) => s.start >= d.t - 5 && s.start <= d.t + d.dur + 20);
+}
+
+function renderDings() {
+  const box = $('#dings-box');
+  if (!S.loudness) { box.hidden = true; return; }
+  box.hidden = false;
+  const showQuiet = $('#dings-quiet').checked;
+  const loud = S.dings.filter((d) => d.loud);
+  $('#dings-count').textContent = S.dings.length
+    ? `${loud.length} loud · ${S.dings.length - loud.length} quiet`
+    : 'none found';
+  $('#dings-suggest').disabled = !loud.length;
+  const list = S.dings.filter((d) => d.loud || showQuiet);
+  const end = S.showEnd;
+  const last = S.segments.at(-1);
+  $('#show-end').innerHTML = end === null
+    ? '<span class="hint">No end screen found (the audio never goes silent for good).</span>'
+    : `<span>🏁 Show ends <span class="mono">${formatTime(end)}</span> <span class="hint">audio stops</span></span>
+       <button class="ic" data-end-listen title="Play the last 10 seconds before the audio stops">▸ Listen</button>
+       <button class="ic" data-end-set ${!last || Math.abs(last.end - end) < 1 ? 'disabled' : ''} title="Make the last set end here">Set as last set's end</button>`;
+  $('#dings-list').innerHTML = list.map((d) => {
+    const used = setForDing(d);
+    return `<li class="ding ${d.loud ? 'loud' : 'quiet'}">
+      <span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>
+      <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
+      <span class="hint">${d.level.toFixed(0)} dB</span>
+      <span class="used">${used ? `✓ ${esc(used.name || 'set')} starts ${formatTime(used.start)}` : ''}</span>
+      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▸ Listen</button>
+      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()}s after the ding">+ Cut here</button>
+    </li>`;
+  }).join('') || '<li class="hint">No dings to show.</li>';
+}
+
+$('#dings-quiet').addEventListener('change', renderDings);
+$('#show-end').addEventListener('click', (e) => {
+  if (e.target.closest('[data-end-listen]')) { seek(S.showEnd - 10); video.play().catch(() => {}); }
+  if (e.target.closest('[data-end-set]')) { const last = S.segments.at(-1); if (last) { last.end = S.showEnd; changed(); } }
+});
+$('#dings-list').addEventListener('click', (e) => {
+  const listen = e.target.closest('[data-ding-listen]');
+  const cut = e.target.closest('[data-ding-cut]');
+  if (listen) { seek(Number(listen.dataset.dingListen) - 8); video.play().catch(() => {}); }
+  if (cut) { const t = Number(cut.dataset.dingCut) + dingOffset(); seek(t); addCutAt(t); }
+});
+
+$('#dings-suggest').addEventListener('click', async () => {
+  const loud = S.dings.filter((d) => d.loud);
+  if (S.segments.length) {
+    const ok = await dialog({
+      title: 'Replace your sets?',
+      html: `<p>This replaces the ${S.segments.length} set${S.segments.length > 1 ? 's' : ''} you have with ${loud.length + 1} suggested ones, cut ${dingOffset()}s after each loud ding.</p>
+        <p class="hint">Not every loud ding is a set change. Listen to each one and use ⤒ on a set to merge away a wrong cut.</p>`,
+      ok: 'Replace',
+    });
+    if (!ok) return;
+  }
+  const old = S.segments.filter((s) => s.name.trim());
+  const dur = S.duration || video.duration;
+  const end = S.showEnd ?? dur;
+  const cuts = loud.map((d) => Math.round((d.t + d.dur + dingOffset()) * 10) / 10).filter((t) => t < end - 30);
+  const bounds = [0, ...cuts, end];
+  S.segments = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    S.segments.push({ id: ++segSeq, name: '', start: bounds[i], end: bounds[i + 1], enabled: true, customFile: false });
+  }
+  // Keep the DJ names you already typed: each one goes to the new set that
+  // overlaps its old time range the most.
+  const overlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+  for (const o of old) {
+    let best = null;
+    for (const s of S.segments) if (!s.name && overlap(o, s) > (best ? overlap(o, best) : 0)) best = s;
+    if (best) best.name = o.name;
+  }
+  for (const s of S.segments) s.filename = autoName(s);
+  S.selected = S.segments[0]?.id ?? null;
+  changed();
+  toast(`Made ${S.segments.length} sets from ${loud.length} loud dings. Set the first set's start (I) and check each cut.`, 'ok', 8000);
+});
 
 // ---- saving ----
 let saveTimer = null;
@@ -873,6 +995,34 @@ function drawTimeline(canvas, from, to, { overview }) {
     ctx.fillText(s.name || '(unnamed)', x1 + 4, 11);
     ctx.restore();
   });
+
+  // dings: tall yellow line = loud (likely set change), short tick = quiet
+  for (const d of S.dings) {
+    if (d.t < from || d.t > to) continue;
+    const dx = Math.round(x(d.t)) + 0.5;
+    ctx.strokeStyle = d.loud ? 'rgba(253, 224, 71, 0.95)' : 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = d.loud ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(dx, d.loud ? top : baseY - 12);
+    ctx.lineTo(dx, baseY);
+    ctx.stroke();
+    if (d.loud) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(dx, baseY - 1); ctx.lineTo(dx - 4, baseY + 5); ctx.lineTo(dx + 4, baseY + 5); ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // after the show ends: shade it out
+  if (S.showEnd !== null && S.showEnd < to) {
+    const ex = Math.max(0, x(S.showEnd));
+    ctx.fillStyle = 'rgba(15, 13, 24, 0.75)';
+    ctx.fillRect(ex, top, w - ex, baseY - top);
+    ctx.fillStyle = '#8880a3';
+    ctx.font = '10px Inter, Segoe UI, sans-serif';
+    if (w - ex > 40) ctx.fillText('end screen', ex + 4, baseY - 4);
+  }
 
   // ticks
   const step = niceStep(span, w);

@@ -20,6 +20,8 @@ export const DEFAULTS = {
   ffprobePath: 'ffprobe',
   encode: { mode: 'copy', preset: 'veryfast', crf: '' },
   autoRemux: true,
+  dingHz: 3150,
+  dingOffset: 2.5, // seconds after the ding ends
 };
 
 for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR]) fs.mkdirSync(dir, { recursive: true });
@@ -48,6 +50,8 @@ export function updateConfig(patch) {
     if (key === 'encode') next.encode = { ...current.encode, ...patch.encode };
     else if (key === 'retrySeconds') next.retrySeconds = Math.max(1, Number(patch.retrySeconds) || DEFAULTS.retrySeconds);
     else if (key === 'autoRemux') next.autoRemux = Boolean(patch.autoRemux);
+    else if (key === 'dingHz') next.dingHz = Math.min(3900, Math.max(200, Number(patch.dingHz) || DEFAULTS.dingHz));
+    else if (key === 'dingOffset') next.dingOffset = Number.isFinite(Number(patch.dingOffset)) ? Number(patch.dingOffset) : DEFAULTS.dingOffset;
     else next[key] = String(patch[key]).trim();
   }
   current = next;

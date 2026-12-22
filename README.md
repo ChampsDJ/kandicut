@@ -35,6 +35,21 @@ and doesn't re-encode). You can also do it by hand from the **Files** tab.
   (`spectral_redshift_mix_edc_discord_music_night_live_vol50.mp4`).
 - It warns you about overlapping sets, gaps, two sets that would write the
   same file, and sets that run past the end of the video.
+- **Ding detection.** The host plays a short ding (a ~3150 Hz tone) at each
+  set change. The audio analysis finds every ding, marks it on both timelines
+  (tall yellow line = loud, short tick = quiet), and lists it under **Dings**
+  with **Listen** and **Cut here** buttons. **Suggest sets from dings** cuts
+  2.5 seconds after every loud ding and keeps the DJ names you've already
+  typed. Some loud dings are other alerts, so merge away wrong cuts with ⤒.
+  On Vol 50, every set change from the 2nd set on had a loud ding, and the
+  suggested cuts landed within 1.5 s of the hand-picked ones (one was 10 s
+  off). There were also 5 loud dings that weren't set changes. The pitch
+  and the delay after the ding are in Settings.
+- **End of show.** The crew ends on a silent end screen. The app finds where
+  the audio stops for good (silence that runs to the end of the file, so
+  quiet moments mid-show don't count). It shades the end screen out on the
+  timeline, ends the last suggested set there, and warns you if the last set
+  runs past it.
 - **Export all sets** queues one ffmpeg job per set and shows progress and
   time left in the Jobs bar.
 - **Copy ffmpeg commands** gives you the same `&& ^` command list you used to

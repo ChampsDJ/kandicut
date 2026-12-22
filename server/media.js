@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE_DIR } from './config.js';
 import { formatTime } from '../public/js/time.js';
+import { DingDetector } from './ding.js';
 
 export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
@@ -30,29 +31,33 @@ export function probe(ffprobe, file) {
 }
 
 // ---- Loudness overview ------------------------------------------------------
-// Decodes the audio at a low sample rate and stores one RMS level (dBFS) per
-// second. Host talk between sets is usually much quieter than the mixes, so
-// the gaps show up clearly on the timeline.
+// Decodes the audio once at a low sample rate and stores:
+//  - one RMS level (dBFS) per second. Host talk between sets is usually much
+//    quieter than the mixes, so the gaps show up on the timeline.
+//  - every "ding" (see ding.js), which the host plays at set changes.
+// 8 kHz keeps the ding (~3.1 kHz) below the Nyquist limit.
 
-const LOUD_RATE = 2000; // samples per second, mono
+const ANALYSIS_RATE = 8000; // samples per second, mono
+const ANALYSIS_VERSION = 2;
 
-function cachePath(file, st) {
-  const key = `${path.basename(file)}-${st.size}-${Math.round(st.mtimeMs)}`.replace(/[^\w.-]/g, '_');
-  return path.join(CACHE_DIR, `${key}.loudness.json`);
+function cachePath(file, st, dingHz) {
+  const key = `${path.basename(file)}-${st.size}-${Math.round(st.mtimeMs)}-${dingHz}`.replace(/[^\w.-]/g, '_');
+  return path.join(CACHE_DIR, `${key}.analysis-v${ANALYSIS_VERSION}.json`);
 }
 
-export function readLoudness(file) {
+export function readLoudness(file, dingHz) {
   const st = fs.statSync(file);
   try {
-    return JSON.parse(fs.readFileSync(cachePath(file, st), 'utf8'));
+    return JSON.parse(fs.readFileSync(cachePath(file, st, dingHz), 'utf8'));
   } catch {
     return null;
   }
 }
 
-export function loudnessJob(ffmpeg, file, duration) {
+export function loudnessJob(ffmpeg, file, duration, dingHz) {
   const st = fs.statSync(file);
   const levels = [];
+  const detector = new DingDetector(ANALYSIS_RATE, dingHz);
   let sumSq = 0;
   let count = 0;
   let carry = null;
@@ -61,16 +66,17 @@ export function loudnessJob(ffmpeg, file, duration) {
     label: `Analyze audio: ${path.basename(file)}`,
     file: path.basename(file),
     bin: ffmpeg,
-    args: ['-hide_banner', '-v', 'error', '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(LOUD_RATE), '-f', 's16le', 'pipe:1'],
+    args: ['-hide_banner', '-v', 'error', '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(ANALYSIS_RATE), '-f', 's16le', 'pipe:1'],
     duration,
     onStdout(chunk, job) {
-      let buf = carry ? Buffer.concat([carry, chunk]) : chunk;
+      const buf = carry ? Buffer.concat([carry, chunk]) : chunk;
       const usable = buf.length - (buf.length % 2);
       carry = usable < buf.length ? buf.subarray(usable) : null;
       for (let i = 0; i < usable; i += 2) {
         const v = buf.readInt16LE(i) / 32768;
+        detector.push(v);
         sumSq += v * v;
-        if (++count === LOUD_RATE) {
+        if (++count === ANALYSIS_RATE) {
           levels.push(toDb(sumSq / count));
           sumSq = 0;
           count = 0;
@@ -81,7 +87,8 @@ export function loudnessJob(ffmpeg, file, duration) {
     onClose(job, code) {
       if (code !== 0 || job._canceled) return;
       if (count > 0) levels.push(toDb(sumSq / count));
-      fs.writeFileSync(cachePath(file, st), JSON.stringify({ rate: 1, levels }));
+      const dings = detector.finish();
+      fs.writeFileSync(cachePath(file, st, dingHz), JSON.stringify({ rate: 1, levels, dingHz, dings }));
     },
   };
 }

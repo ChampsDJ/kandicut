@@ -192,7 +192,7 @@ const routes = {
 
   'GET /api/loudness': (req, url) => {
     const file = resolveMedia(url.searchParams.get('file'));
-    return { data: readLoudness(file) };
+    return { data: readLoudness(file, getConfig().dingHz) };
   },
 
   'POST /api/loudness': async (req) => {
@@ -202,7 +202,7 @@ const routes = {
     if (running) return running;
     const cfg = getConfig();
     const info = await probe(cfg.ffprobePath, file);
-    return jobs.add(loudnessJob(cfg.ffmpegPath, file, info.duration));
+    return jobs.add(loudnessJob(cfg.ffmpegPath, file, info.duration, cfg.dingHz));
   },
 
   'GET /api/project': (req, url) => {

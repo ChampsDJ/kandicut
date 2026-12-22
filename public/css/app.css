@@ -202,3 +202,16 @@ dialog .actions { justify-content: flex-end; margin-top: 14px; }
 .tool-warn button { margin-left: 8px; }
 .ok-text { color: var(--green); }
 .bad-text { color: var(--red); }
+/* ---- dings ---- */
+.dings { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.dings summary { cursor: pointer; font-weight: 600; }
+.dings p { margin: 6px 0; }
+.dings label.check { display: flex; align-items: center; gap: 6px; }
+#dings-list { list-style: none; margin: 8px 0 0; padding: 0 4px 0 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; overflow-x: hidden; }
+.ding { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 6px; border-radius: 6px; background: var(--panel-2); }
+.ding.quiet { opacity: .6; }
+.ding .bell { width: 16px; text-align: center; }
+.ding .used { flex: 1; min-width: 0; color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ding .ic { padding: 2px 6px; font-size: 11px; }.show-end { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 8px; padding: 4px 6px; border-radius: 6px; background: var(--panel-2); }
+.show-end > span:first-child { flex: 1; }
+.show-end .ic { padding: 2px 6px; font-size: 11px; }
