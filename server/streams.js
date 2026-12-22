@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { toolCommand } from './jobs.js';
 
 // Asks streamlink which qualities a channel offers right now.
 // Twitch only reports them while the channel is live.
@@ -34,7 +35,7 @@ export function listStreams(bin, url) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_MS) return Promise.resolve({ ...hit.result, cached: true });
   return new Promise((resolve) => {
-    execFile(bin, ['--json', url], { windowsHide: true, timeout: 30_000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+    execFile(...toolCommand(bin, ['--json', url]), { windowsHide: true, timeout: 30_000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
       let result;
       if (stdout?.trim()) result = parseStreamsJson(stdout);
       else result = { live: false, streams: [], error: (stderr || err?.message || 'streamlink failed').trim() };

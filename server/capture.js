@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import { killTree, pushLog, quoteArg } from './jobs.js';
+import { killTree, pushLog, quoteArg, toolCommand } from './jobs.js';
 
 /** Runs a single streamlink capture and reports its state. */
 export class Capture extends EventEmitter {
@@ -43,7 +43,7 @@ export class Capture extends EventEmitter {
     };
     pushLog(this.state.log, `> ${this.state.command}`);
 
-    const proc = spawn(opts.bin, args, { windowsHide: true });
+    const proc = spawn(...toolCommand(opts.bin, args), { windowsHide: true });
     this.proc = proc;
     const onOutput = (chunk) => {
       const text = chunk.toString();

@@ -1,0 +1,144 @@
+// Shared test setup: run the real server on a spare port with throwaway
+// settings (MNL_DATA_DIR), and find ffmpeg/ffprobe/Chrome when present.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import net from 'node:net';
+import { spawn, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** ffmpeg (with libx264) or ffprobe: $FFMPEG/$FFPROBE, PATH, or D:\ffmpeg\bin. null if none. */
+export function findTool(name) {
+  const env = process.env[name.toUpperCase()];
+  const candidates = [env, name, process.platform === 'win32' ? `D:\\ffmpeg\\bin\\${name}.exe` : null].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      const out = execFileSync(c, name === 'ffmpeg' ? ['-hide_banner', '-encoders'] : ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      if (name === 'ffmpeg' && !out.includes('libx264')) continue;
+      return c;
+    } catch { /* try the next one */ }
+  }
+  return null;
+}
+
+export const FFMPEG = findTool('ffmpeg');
+export const FFPROBE = findTool('ffprobe');
+export const needsMedia = FFMPEG && FFPROBE ? {} : { skip: 'needs ffmpeg (with libx264) and ffprobe' };
+
+/** A test video (testsrc + a tone). */
+export function makeClip(file, { seconds = 60, format = null, size = '320x240' } = {}) {
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=${size}:rate=25`, '-f', 'lavfi', '-i', `sine=duration=${seconds}`,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-c:a', 'aac', '-shortest', ...(format ? ['-f', format] : []), file]);
+}
+
+export function mediaDuration(file) {
+  return Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }));
+}
+
+export function tempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), `mnl-${prefix}-`));
+}
+
+function freePort() {
+  return new Promise((resolve) => {
+    const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
+}
+
+/**
+ * Start the server with `config` as its saved settings. Returns helpers:
+ * api(method, url, body), raw(path, {host}), state(), waitJobs(ids), waitFor(fn), stop().
+ */
+export async function startServer({ config, env = {} }) {
+  const dataDir = path.join(tempDir('data'), 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
+    ffmpegPath: FFMPEG || 'ffmpeg-missing',
+    ffprobePath: FFPROBE || 'ffprobe-missing',
+    streamlinkPath: 'streamlink-missing',
+    sitePath: '',
+    ...config,
+  }));
+  const port = await freePort();
+  const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
+    env: { ...process.env, PORT: String(port), MNL_DATA_DIR: dataDir, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  proc.stdout.on('data', (c) => { log += c; });
+  proc.stderr.on('data', (c) => { log += c; });
+  const t0 = Date.now();
+  while (!log.includes('running at')) {
+    if (Date.now() - t0 > 15000 || proc.exitCode !== null) throw new Error(`server didn't start:\n${log}`);
+    await sleep(50);
+  }
+
+  async function api(method, url, body, headers = {}) {
+    const res = await fetch(`http://localhost:${port}${url}`, {
+      method,
+      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: res.status, json, text };
+  }
+
+  /** A raw request, for things fetch won't send (a foreign Host header, odd paths). */
+  function raw(pathname, { method = 'GET', host = `localhost:${port}` } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers: { Host: host } }, (res) => {
+        let text = '';
+        res.on('data', (c) => { text += c; });
+        res.on('end', () => resolve({ status: res.statusCode, text }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  const state = async (q = '') => (await api('GET', `/api/state${q}`)).json;
+
+  async function waitFor(check, { timeout = 30000, every = 100, what = 'condition' } = {}) {
+    const t0 = Date.now();
+    for (;;) {
+      const v = await check();
+      if (v) return v;
+      if (Date.now() - t0 > timeout) throw new Error(`timed out waiting for ${what}`);
+      await sleep(every);
+    }
+  }
+
+  async function waitJobs(ids, timeout = 60000) {
+    return waitFor(async () => {
+      const list = (await state()).jobs.filter((j) => ids.includes(j.id));
+      return list.every((j) => !['queued', 'running'].includes(j.status)) && list;
+    }, { timeout, every: 150, what: `jobs ${ids}` });
+  }
+
+  async function stop() {
+    if (proc.exitCode === null) {
+      proc.kill();
+      await new Promise((r) => proc.once('exit', r));
+    }
+    fs.rmSync(path.dirname(dataDir), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+
+  return { port, url: `http://localhost:${port}`, dataDir, api, raw, state, waitFor, waitJobs, stop, log: () => log };
+}
+
+/** Is the repo's real settings file unchanged? Take a stamp before, compare after. */
+export function realConfigStamp() {
+  try {
+    const st = fs.statSync(path.join(ROOT, 'data', 'config.json'));
+    return `${st.size}:${st.mtimeMs}`;
+  } catch {
+    return 'none';
+  }
+}

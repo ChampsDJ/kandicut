@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
+import { toolCommand } from './jobs.js';
 import path from 'node:path';
 import { getConfig, updateConfig } from './config.js';
 
 function run(bin, args) {
   return new Promise((resolve) => {
-    execFile(bin, args, { windowsHide: true, timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+    execFile(...toolCommand(bin, args), { windowsHide: true, timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
       resolve({ ok: !err, out: `${stdout || ''}${stderr || ''}`, error: err?.message });
     });
   });

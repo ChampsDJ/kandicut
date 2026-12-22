@@ -14,6 +14,14 @@ export function killTree(pid) {
   }
 }
 
+/**
+ * [command, args] to run a tool. A tool path ending in .js/.mjs is a Node
+ * script and runs with this Node (the tests use a fake streamlink like that).
+ */
+export function toolCommand(bin, args) {
+  return /\.[cm]?js$/i.test(String(bin)) ? [process.execPath, [bin, ...args]] : [bin, args];
+}
+
 /** Quote an argument for display as a Windows command line. */
 export function quoteArg(a) {
   return /[\s"&^|<>]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a;

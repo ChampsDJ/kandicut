@@ -8,123 +8,29 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import http from 'node:http';
-import net from 'node:net';
-import { spawn, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { startServer, makeClip, mediaDuration as duration, needsMedia as media, FFMPEG, tempDir, realConfigStamp } from './helpers/harness.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-server-test-'));
-const DATA = path.join(tmp, 'data');
+const tmp = tempDir('server-test');
 const REC = path.join(tmp, 'rec');
 const MEGA = path.join(tmp, 'mega');
 const SETS99 = path.join(MEGA, 'Discord_Music_Night_LIVE_Vol_99'); // made by hand, unpadded
-let port;
-let server;
-let serverLog = '';
-const realConfigStamp = () => { try { const st = fs.statSync(path.join(ROOT, 'data', 'config.json')); return `${st.size}:${st.mtimeMs}`; } catch { return 'none'; } };
 const REAL_CONFIG_BEFORE = realConfigStamp();
-
-function findTool(name) {
-  const env = process.env[name.toUpperCase()];
-  const candidates = [env, name, process.platform === 'win32' ? `D:\\ffmpeg\\bin\\${name}.exe` : null].filter(Boolean);
-  for (const c of candidates) {
-    try {
-      const out = execFileSync(c, name === 'ffmpeg' ? ['-hide_banner', '-encoders'] : ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      if (name === 'ffmpeg' && !out.includes('libx264')) continue;
-      return c;
-    } catch { /* try the next one */ }
-  }
-  return null;
-}
-const FFMPEG = findTool('ffmpeg');
-const FFPROBE = findTool('ffprobe');
-const media = FFMPEG && FFPROBE ? {} : { skip: 'needs ffmpeg (with libx264) and ffprobe' };
-
-function freePort() {
-  return new Promise((resolve) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
-  });
-}
-
-async function api(method, url, body, headers = {}) {
-  const res = await fetch(`http://localhost:${port}${url}`, {
-    method,
-    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
-    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* not JSON */ }
-  return { status: res.status, json, text };
-}
-
-/** A raw request, for things fetch won't send (a foreign Host header, odd paths). */
-function raw(pathname, { method = 'GET', host = `localhost:${port}` } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers: { Host: host } }, (res) => {
-      let text = '';
-      res.on('data', (c) => { text += c; });
-      res.on('end', () => resolve({ status: res.statusCode, text }));
-    });
-    req.on('error', reject);
-    req.end();
-  });
-}
-
-async function waitJobs(ids, timeout = 60000) {
-  const t0 = Date.now();
-  for (;;) {
-    const { json } = await api('GET', '/api/state');
-    const list = json.jobs.filter((j) => ids.includes(j.id));
-    if (list.every((j) => !['queued', 'running'].includes(j.status))) return list;
-    if (Date.now() - t0 > timeout) throw new Error(`jobs still running: ${JSON.stringify(list.map((j) => [j.label, j.status]))}`);
-    await new Promise((r) => setTimeout(r, 150));
-  }
-}
-
-function duration(file) {
-  return Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }));
-}
+let srv;
+const api = (...a) => srv.api(...a);
+const raw = (...a) => srv.raw(...a);
+const waitJobs = (...a) => srv.waitJobs(...a);
 
 before(async () => {
-  fs.mkdirSync(DATA, { recursive: true });
   fs.mkdirSync(REC, { recursive: true });
   fs.mkdirSync(SETS99, { recursive: true });
-  fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify({
-    outputDir: REC,
-    setsDir: MEGA,
-    sitePath: '',
-    ffmpegPath: FFMPEG || 'ffmpeg-missing',
-    ffprobePath: FFPROBE || 'ffprobe-missing',
-    streamlinkPath: 'streamlink-missing',
-  }));
-  if (FFMPEG) {
-    execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=60:size=320x240:rate=25', '-f', 'lavfi', '-i', 'sine=duration=60',
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-c:a', 'aac', '-shortest', path.join(REC, 'EDCMNL-99.mp4')]);
-  }
+  if (FFMPEG) makeClip(path.join(REC, 'EDCMNL-99.mp4'));
   fs.writeFileSync(path.join(REC, 'notes.txt'), 'not a video');
-  port = await freePort();
-  server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-    env: { ...process.env, PORT: String(port), MNL_DATA_DIR: DATA },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  server.stdout.on('data', (c) => { serverLog += c; });
-  server.stderr.on('data', (c) => { serverLog += c; });
-  const t0 = Date.now();
-  while (!serverLog.includes('running at')) {
-    if (Date.now() - t0 > 15000 || server.exitCode !== null) throw new Error(`server didn't start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  srv = await startServer({ config: { outputDir: REC, setsDir: MEGA } });
 });
 
 after(async () => {
-  if (server && server.exitCode === null) {
-    server.kill();
-    await new Promise((r) => server.once('exit', r));
-  }
+  await srv?.stop();
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -367,5 +273,5 @@ test('delete needs confirmation, a bare video file name, and the right folder', 
 
 test('the real settings file is never touched by these tests', () => {
   assert.equal(realConfigStamp(), REAL_CONFIG_BEFORE);
-  assert.ok(fs.existsSync(path.join(DATA, 'projects')), 'the server used the throwaway data folder');
+  assert.ok(fs.existsSync(path.join(srv.dataDir, 'projects')), 'the server used the throwaway data folder');
 });

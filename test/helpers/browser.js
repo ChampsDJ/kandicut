@@ -1,0 +1,162 @@
+// A tiny headless-Chrome driver over the DevTools protocol, for the page
+// tests. No dependencies: Node's built-in WebSocket and fetch. Clicks, typing
+// and drags are real input events, so they go through the page like a mouse.
+
+import fs from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { tempDir, sleep } from './harness.js';
+
+/** Chrome, Chromium or Edge: $CHROME, the usual install paths, or PATH. null if none. */
+export function findChrome() {
+  const candidates = [
+    process.env.CHROME,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].filter(Boolean);
+  for (const c of candidates) if (fs.existsSync(c)) return c;
+  if (process.platform !== 'win32') {
+    for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+      try { return execFileSync('which', [name], { encoding: 'utf8' }).trim(); } catch { /* next */ }
+    }
+  }
+  return null;
+}
+
+export async function openBrowser({ width = 1600, height = 1200 } = {}) {
+  const bin = findChrome();
+  const profile = tempDir('chrome');
+  const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+    '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
+  if (process.env.CI) args.unshift('--no-sandbox');
+  const chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  const wsUrl = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Chrome didn't start:\n${stderr}`)), 20000);
+    chrome.stderr.on('data', (c) => {
+      stderr += c;
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(stderr);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    });
+    chrome.on('exit', () => reject(new Error(`Chrome exited:\n${stderr}`)));
+  });
+  const port = new URL(wsUrl).port;
+  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
+
+  let seq = 0;
+  const pending = new Map();
+  const errors = []; // uncaught exceptions and console.error in the page
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && pending.has(m.id)) {
+      const { resolve, reject } = pending.get(m.id);
+      pending.delete(m.id);
+      if (m.error) reject(new Error(m.error.message)); else resolve(m.result);
+    }
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+
+  async function evaluate(expression) {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(`in page: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}\n${expression}`);
+    return r.result.value;
+  }
+
+  async function waitFor(expression, { timeout = 15000, what = expression } = {}) {
+    const t0 = Date.now();
+    for (;;) {
+      const v = await evaluate(expression).catch(() => null);
+      if (v) return v;
+      if (Date.now() - t0 > timeout) throw new Error(`timed out waiting for ${what}`);
+      await sleep(100);
+    }
+  }
+
+  /** Centre of the first element matching `selector`, scrolled into view and settled (smooth scrolling finished). */
+  async function center(selector) {
+    const r = await evaluate(`(async () => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      let last = '';
+      for (let i = 0; i < 60; i++) {
+        await frame();
+        const b = el.getBoundingClientRect();
+        const now = [b.left, b.top, b.width, b.height].join();
+        if (now === last) return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, left: b.left };
+        last = now;
+      }
+      return null;
+    })()`);
+    if (!r) throw new Error(`no element matches ${selector}`);
+    if (!r.w || !r.h) throw new Error(`${selector} isn't visible`);
+    return r;
+  }
+
+  const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra });
+
+  async function click(selector) {
+    const { x, y } = await center(selector);
+    await mouse('mouseMoved', x, y, { button: 'none' });
+    await mouse('mousePressed', x, y);
+    await mouse('mouseReleased', x, y);
+    await sleep(50);
+  }
+
+  /** Replace an input's text, typed like a person would. */
+  async function type(selector, text) {
+    await click(selector);
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).select()`);
+    await send('Input.insertText', { text });
+    await sleep(50);
+  }
+
+  async function key(k) {
+    const text = k.length === 1 ? k : undefined;
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k });
+    await sleep(50);
+  }
+
+  async function drag(from, to, steps = 8) {
+    await mouse('mouseMoved', from.x, from.y, { button: 'none' });
+    await mouse('mousePressed', from.x, from.y);
+    for (let i = 1; i <= steps; i++) {
+      await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+    }
+    await mouse('mouseReleased', to.x, to.y);
+    await sleep(100);
+  }
+
+  async function goto(url) {
+    await send('Page.navigate', { url });
+    await waitFor('document.readyState === "complete"', { what: `${url} to load` });
+  }
+
+  async function screenshot(file) {
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+  }
+
+  async function close() {
+    try { ws.close(); } catch { /* gone */ }
+    chrome.kill();
+    await new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once('exit', r)));
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+
+  return { evaluate, waitFor, center, click, type, key, drag, goto, screenshot, close, errors };
+}

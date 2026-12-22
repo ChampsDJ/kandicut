@@ -362,6 +362,7 @@ const routes = {
     const cfg = getConfig();
     const ep = String(body.episode ?? '').trim();
     if (!/^[\w-]+$/.test(ep)) throw new HttpError(400, 'Enter an episode number');
+    if (capture.busy) throw new HttpError(409, `A capture is already running (${capture.snapshot().file}). Stop it first.`);
     const fileName = safeFileName(fillTemplate(cfg.captureName, { episode: ep, name: '' }), '.ts');
     const outPath = resolveMedia(fileName);
     fs.mkdirSync(outDir(), { recursive: true });

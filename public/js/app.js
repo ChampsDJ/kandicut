@@ -1,4 +1,5 @@
 import { parseTime, formatTime, fillTemplate, formatBytes } from './time.js';
+import { findShowStart, findShowEnd, suggestBounds } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { initEpisode, showEpisode } from './episode.js';
 
@@ -155,7 +156,8 @@ document.addEventListener('click', (e) => {
 function onJob(job) {
   const prev = S.jobs.get(job.id);
   S.jobs.set(job.id, job);
-  if (!prev) $('#jobs').classList.add('open');
+  // New jobs open the drawer, except the audio analysis the cutter starts on its own (it shows its own progress).
+  if (!prev && job.type !== 'loudness') $('#jobs').classList.add('open');
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
     if (job.status === 'done') toast(`Done: ${job.label}`, 'ok');
     else toast(`Failed: ${job.label}\n${job.error || ''}`, 'error', 9000);
@@ -828,37 +830,7 @@ function renderWarnings() {
 
 // ---- dings (the host's set-change sound) ----
 
-/**
- * The stream opens with a countdown over steady "waiting room" music. The
- * show starts where the sound jumps well above that level and stays up.
- * Returns a time 2 s before the jump, or null if there's no waiting room.
- */
-function findShowStart(levels) {
-  if (!levels || levels.length < 300) return null;
-  const opening = levels.slice(5, 120).filter((v) => v > -70).sort((a, b) => a - b);
-  if (opening.length < 60) return null;
-  const base = opening[Math.floor(opening.length / 2)];
-  if (base > -30) return null; // the recording starts mid-show
-  const limit = Math.min(levels.length - 120, 45 * 60);
-  for (let t = 30; t < limit; t++) {
-    if (levels[t] < base + 10) continue;
-    const next = levels.slice(t, t + 120).filter((v) => v > -70);
-    const avg = next.reduce((a, v) => a + v, 0) / (next.length || 1);
-    if (avg > base + 8) return Math.max(0, t - 2);
-  }
-  return null;
-}
 
-/** * The show ends where the audio stops for good: the crew cuts to an end
- * screen with no sound. Only silence that runs to the end of the file counts,
- * so quiet moments mid-show are ignored.
- */
-function findShowEnd(levels) {
-  if (!levels?.length) return null;
-  let i = levels.length;
-  while (i > 0 && levels[i - 1] < -70) i--;
-  return levels.length - i >= 10 ? i : null;
-}
 function dingOffset() {
   return Number(S.config?.dingOffset ?? 2.5);
 }
@@ -935,10 +907,7 @@ $('#dings-suggest').addEventListener('click', async () => {
   }
   const old = S.segments.filter((s) => s.name.trim());
   const dur = S.duration || video.duration;
-  const end = S.showEnd ?? dur;
-  const cuts = loud.map((d) => Math.round((d.t + d.dur + dingOffset()) * 10) / 10).filter((t) => t < end - 30);
-  const begin = S.showStart ?? 0;
-  const bounds = [begin, ...cuts.filter((t) => t > begin + 30), end];
+  const bounds = suggestBounds(loud, { showStart: S.showStart, showEnd: S.showEnd, duration: dur, offset: dingOffset() });
   S.segments = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     S.segments.push({ id: ++segSeq, name: '', start: bounds[i], end: bounds[i + 1], enabled: true, customFile: false });
@@ -1371,6 +1340,8 @@ ov.addEventListener('pointerup', () => { ovDrag = false; });
 // ---------------------------------------------------------------------------
 
 $('#jobs-toggle').addEventListener('click', () => $('#jobs').classList.toggle('open'));
+// Keep room under the page for the Jobs drawer, so it never covers buttons at the bottom (Save Settings, Export).
+new ResizeObserver(() => { document.body.style.paddingBottom = `${$('#jobs').offsetHeight + 12}px`; }).observe($('#jobs'));
 $('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear'));
 
 function eta(j) {

@@ -151,15 +151,30 @@ Or run:
 npm start        # starts the app and opens the browser
 npm run dev      # restarts automatically when server files change
 npm test         # all tests (see below)
+npm run test:real  # cut accuracy on one of your real recordings (read-only)
 ```
 
-`npm test` runs the unit tests plus `test/server.test.js`, which starts the
-real server on a spare port with throwaway settings (`MNL_DATA_DIR`) and
-throwaway folders. It checks the security rules, settings validation,
-exporting into per-Vol folders, deleting, cancelling and double-clicks. The
-export tests make a short test video, so they need an ffmpeg build with
-libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`); without
-it they're skipped. Your real settings and folders are never touched.
+`npm test` runs every `test/*.test.js`. The end-to-end ones start the real
+server on a spare port with throwaway settings (`MNL_DATA_DIR`) and throwaway
+folders, so your real settings, recordings and sets are never touched:
+
+| File | What it checks |
+| --- | --- |
+| `server.test.js` | security rules, settings checks, exporting into per-Vol folders, deleting, cancelling, double-clicks |
+| `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, Stop, auto-convert, overwrite, errors |
+| `show.test.js` | a generated 7-minute show: the ding list, show start/end and Suggest Sets From Dings, through the real analysis |
+| `browser.test.js` | the page in headless Chrome: saving folders, making sets with the mouse, keys and timeline drag, export, reload, delete |
+| `names.test.js` | file names still match the sets already uploaded |
+
+The media tests make short test videos, so they need an ffmpeg build with
+libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
+test needs Chrome, Edge or Chromium (or set `CHROME`). Without them those
+tests are skipped.
+
+`npm run test:real` cuts a few minutes out of your newest `EDCMNL-*.mp4` (or
+`$MNL_REAL_VOD`) into a temp folder and lines each cut's audio up against the
+recording to measure where it really starts: original-quality cuts must land
+within 2 s, re-encoded ones within 0.1 s. The recording is only read.
 
 There are no dependencies to install. Leave the console window open while you
 use the app. Closing it stops the app and any running capture or export.

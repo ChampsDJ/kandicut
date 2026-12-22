@@ -1,0 +1,173 @@
+// Capture end to end, with a fake streamlink (test/fixtures/fake-streamlink.mjs)
+// that waits offline, goes live, writes a real .ts file, and can be stopped.
+// Runs in throwaway folders; needs ffmpeg for the test stream and the convert.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { startServer, makeClip, mediaDuration, needsMedia, FFMPEG, ROOT, tempDir, sleep } from './helpers/harness.js';
+
+const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
+const tmp = tempDir('capture-test');
+const REC = path.join(tmp, 'rec');
+const STREAM = path.join(tmp, 'stream.ts'); // what the fake "channel" sends: 20 s
+let srv;
+
+before(async () => {
+  fs.mkdirSync(REC, { recursive: true });
+  if (FFMPEG) makeClip(STREAM, { seconds: 20, format: 'mpegts' });
+  srv = await startServer({
+    config: { outputDir: REC, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true },
+    env: { FAKE_STREAM_TS: STREAM },
+  });
+});
+
+after(async () => {
+  await srv?.stop();
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+let lastJobId = 0; // jobs made after the latest start() are the ones to look at
+async function start(episode, extra = {}) {
+  lastJobId = Math.max(0, ...(await srv.state()).jobs.map((j) => j.id));
+  return srv.api('POST', '/api/capture/start', { episode, retrySeconds: 1, ...extra });
+}
+const captureOf = async () => (await srv.state()).capture;
+
+/** Wait for the capture to finish, noting every status it passed through. */
+async function watchCapture(timeout = 30000) {
+  const seen = [];
+  const final = await srv.waitFor(async () => {
+    const c = await captureOf();
+    if (seen.at(-1) !== c.status) seen.push(c.status);
+    return c.status === 'idle' && c;
+  }, { timeout, every: 50, what: 'the capture to end' });
+  return { seen, final };
+}
+
+async function convertJobFor(name) {
+  const job = await srv.waitFor(async () => (await srv.state()).jobs.find((j) => j.id > lastJobId && j.type === 'remux' && j.file === name), { timeout: 5000, what: `a convert job for ${name}` });
+  const [done] = await srv.waitJobs([job.id]);
+  return done;
+}
+
+test('the tool check sees the (fake) streamlink', needsMedia, async () => {
+  const tools = await srv.waitFor(async () => (await srv.state()).tools, { what: 'the tool check' });
+  assert.equal(tools?.streamlink?.ok, true, JSON.stringify(tools?.streamlink));
+});
+
+test('the Quality list asks streamlink, and an offline channel is not an error', needsMedia, async () => {
+  const live = await srv.api('GET', `/api/streams?url=${encodeURIComponent('https://fake.test/live')}`);
+  assert.equal(live.status, 200);
+  assert.equal(live.json.live, true);
+  assert.deepEqual(live.json.streams.map((s) => s.name), ['1080p60', '720p60', '360p', '160p', 'audio_only']);
+  const off = await srv.api('GET', `/api/streams?url=${encodeURIComponent('https://fake.test/offline')}`);
+  assert.deepEqual([off.json.live, off.json.error], [false, null]);
+});
+
+test('waits while the channel is offline, records when it goes live, then converts to .mp4', needsMedia, async () => {
+  const res = await start('50', { channelUrl: 'https://fake.test/offline-then-live' });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.json.status, 'waiting');
+  assert.equal(res.json.file, 'EDCMNL-50.ts');
+  assert.match(res.json.command, /--retry-streams 1 --output .*EDCMNL-50\.ts https:\/\/fake\.test\/offline-then-live best/);
+  const { seen, final } = await watchCapture();
+  assert.deepEqual(seen.filter((s) => s !== 'stopping'), ['waiting', 'recording', 'idle']);
+  assert.ok(final.log.filter((l) => /Waiting for streams/.test(l)).length >= 2, final.log.join('\n'));
+  assert.equal(final.bytes, fs.statSync(STREAM).size, 'the whole stream was saved');
+  assert.match(final.log.join('\n'), /Saved EDCMNL-50\.ts/);
+  const job = await convertJobFor('EDCMNL-50.ts');
+  assert.equal(job.status, 'done', job.error);
+  assert.ok(Math.abs(mediaDuration(path.join(REC, 'EDCMNL-50.mp4')) - 20) < 1.5);
+  assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-50.ts')), 'the .ts is kept');
+});
+
+test('while recording: no second capture, no deleting the file, no changing the folder; Stop keeps what was recorded', needsMedia, async () => {
+  const res = await start('51', { channelUrl: 'https://fake.test/slow' });
+  assert.equal(res.status, 200, res.text);
+  try {
+    await srv.waitFor(async () => (await captureOf()).status === 'recording', { what: 'recording' });
+    await sleep(2500); // some of the stream arrives
+    const again = await start('52', { channelUrl: 'https://fake.test/live' });
+    assert.equal(again.status, 409, again.text);
+    const del = await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-51.ts', confirm: true });
+    assert.equal(del.status, 409, del.text);
+    const move = await srv.api('PUT', '/api/config', { outputDir: path.join(tmp, 'elsewhere') });
+    assert.equal(move.status, 409, move.text);
+  } finally {
+    assert.equal((await srv.api('POST', '/api/capture/stop', {})).json.stopped, true);
+  }
+  const { final } = await watchCapture();
+  assert.ok(final.bytes > 0 && final.bytes < fs.statSync(STREAM).size, `partial: ${final.bytes}`);
+  const job = await convertJobFor('EDCMNL-51.ts');
+  assert.equal(job.status, 'done', job.error);
+  const d = mediaDuration(path.join(REC, 'EDCMNL-51.mp4'));
+  assert.ok(d > 0.5 && d < 19, `the part that was recorded plays: ${d}s`);
+});
+
+test('stopping before the channel goes live records nothing and converts nothing', needsMedia, async () => {
+  assert.equal((await start('53', { channelUrl: 'https://fake.test/offline' })).status, 200);
+  await sleep(1500);
+  assert.equal((await captureOf()).status, 'waiting');
+  await srv.api('POST', '/api/capture/stop', {});
+  const { final } = await watchCapture();
+  assert.equal(final.bytes, 0);
+  assert.match(final.log.join('\n'), /Nothing was recorded/);
+  assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-53.ts')));
+  await sleep(500);
+  assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), [], 'no convert job');
+});
+
+test('an existing recording is never overwritten without saying so', needsMedia, async () => {
+  const before = fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs;
+  const res = await start('50', { channelUrl: 'https://fake.test/live' });
+  assert.equal(res.status, 409);
+  assert.match(res.json.error, /already exists/);
+  assert.equal(fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs, before);
+
+  const ok = await start('50', { channelUrl: 'https://fake.test/live', overwrite: true });
+  assert.equal(ok.status, 200, ok.text);
+  assert.match(ok.json.command, /--force/);
+  const { final } = await watchCapture();
+  assert.equal(final.bytes, fs.statSync(STREAM).size);
+  assert.equal((await convertJobFor('EDCMNL-50.ts')).status, 'done');
+});
+
+test('with Auto-Convert off, a capture is left as .ts', needsMedia, async () => {
+  await srv.api('PUT', '/api/config', { autoRemux: false });
+  try {
+    assert.equal((await start('54', { channelUrl: 'https://fake.test/live' })).status, 200);
+    const { final } = await watchCapture();
+    assert.ok(final.bytes > 0);
+    await sleep(500);
+    assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), []);
+    assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-54.mp4')));
+  } finally {
+    await srv.api('PUT', '/api/config', { autoRemux: true });
+  }
+});
+
+test('streamlink errors end the capture with the reason in the log', needsMedia, async () => {
+  assert.equal((await start('55', { channelUrl: 'https://fake.test/live', quality: '4k' })).status, 200);
+  let { final } = await watchCapture();
+  assert.match(final.log.join('\n'), /could not be found/);
+  assert.equal(final.bytes, 0);
+
+  await srv.api('PUT', '/api/config', { streamlinkPath: path.join(tmp, 'no-such-streamlink.exe') });
+  try {
+    assert.equal((await start('56', { channelUrl: 'https://fake.test/live' })).status, 200);
+    ({ final } = await watchCapture());
+    assert.match(final.log.join('\n'), /is streamlink installed/);
+  } finally {
+    await srv.api('PUT', '/api/config', { streamlinkPath: FAKE });
+  }
+});
+
+test('the Vol # must be a plain number or name', async () => {
+  for (const episode of ['', '../50', '5 0', '50/..']) {
+    const res = await start(episode, { channelUrl: 'https://fake.test/live' });
+    assert.equal(res.status, 400, episode);
+  }
+  assert.equal((await captureOf()).status, 'idle');
+});
