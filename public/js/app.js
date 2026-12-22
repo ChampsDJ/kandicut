@@ -19,6 +19,7 @@ const S = {
   loudness: null,
   dings: [],
   showEnd: null, // seconds: where the audio stops for good (end screen)
+  showStart: null, // seconds: where the waiting-room music gives way to the show
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -383,6 +384,7 @@ async function selectSource(name) {
   S.loudness = null;
   S.dings = [];
   S.showEnd = null;
+  S.showStart = null;
   S.segments = [];
   S.selected = null;
   video.src = `/media/${encodeURIComponent(name)}`;
@@ -418,6 +420,7 @@ async function loadLoudness(startIfMissing = false) {
   S.loudness = data?.levels || null;
   S.dings = data?.dings || [];
   S.showEnd = findShowEnd(S.loudness);
+  S.showStart = findShowStart(S.loudness);
   renderDings();
   renderWarnings();
   if (!S.loudness && startIfMissing && !loudJob()) {
@@ -563,7 +566,16 @@ setsEl.addEventListener('click', (e) => {
   if (act === 'del') { S.segments = S.segments.filter((s) => s !== seg); S.selected = null; changed(); }
   if (act === 'merge') {
     const prev = S.segments[S.segments.indexOf(seg) - 1];
-    if (prev) { prev.end = Math.max(prev.end, seg.end); S.segments = S.segments.filter((s) => s !== seg); S.selected = prev.id; changed(); }
+    if (prev) {
+      prev.end = Math.max(prev.end, seg.end);
+      if (!prev.name.trim() && seg.name.trim()) {
+        prev.name = seg.name;
+        if (!prev.customFile) prev.filename = autoName(prev);
+      }
+      S.segments = S.segments.filter((s) => s !== seg);
+      S.selected = prev.id;
+      changed();
+    }
   }
   if (act === 'set-start') setEdge(seg, 'start', video.currentTime);
   if (act === 'set-end') setEdge(seg, 'end', video.currentTime);
@@ -621,6 +633,7 @@ function renderWarnings() {
     const label = s.name || `Set ${S.segments.indexOf(s) + 1}`;
     if (!s.name.trim()) w.push(`${label} has no DJ name.`);
     if (s.end <= s.start) w.push(`${label} ends before it starts.`);
+    if (S.showStart !== null && i === 0 && s.start < S.showStart - 5) w.push(` includes ${formatTime(S.showStart - s.start)} of waiting-room music (the show starts at ${formatTime(S.showStart)}).`);
     if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(` runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
     if (S.duration && s.end > S.duration + 0.5) w.push(`${label} ends after the video does (${formatTime(S.duration)}). It will stop at the end of the video.`);
     const key = s.filename.trim().toLowerCase();
@@ -640,7 +653,27 @@ function renderWarnings() {
 // ---- dings (the host's set-change sound) ----
 
 /**
- * The show ends where the audio stops for good: the crew cuts to an end
+ * The stream opens with a countdown over steady "waiting room" music. The
+ * show starts where the sound jumps well above that level and stays up.
+ * Returns a time 2 s before the jump, or null if there's no waiting room.
+ */
+function findShowStart(levels) {
+  if (!levels || levels.length < 300) return null;
+  const opening = levels.slice(5, 120).filter((v) => v > -70).sort((a, b) => a - b);
+  if (opening.length < 60) return null;
+  const base = opening[Math.floor(opening.length / 2)];
+  if (base > -30) return null; // the recording starts mid-show
+  const limit = Math.min(levels.length - 120, 45 * 60);
+  for (let t = 30; t < limit; t++) {
+    if (levels[t] < base + 10) continue;
+    const next = levels.slice(t, t + 120).filter((v) => v > -70);
+    const avg = next.reduce((a, v) => a + v, 0) / (next.length || 1);
+    if (avg > base + 8) return Math.max(0, t - 2);
+  }
+  return null;
+}
+
+/** * The show ends where the audio stops for good: the crew cuts to an end
  * screen with no sound. Only silence that runs to the end of the file counts,
  * so quiet moments mid-show are ignored.
  */
@@ -672,6 +705,13 @@ function renderDings() {
   const list = S.dings.filter((d) => d.loud || showQuiet);
   const end = S.showEnd;
   const last = S.segments.at(-1);
+  const start = S.showStart;
+  const first = S.segments[0];
+  $('#show-start').innerHTML = start === null
+    ? '<span class="hint">No countdown/waiting room found at the start.</span>'
+    : `<span>▶ Show starts <span class="mono">${formatTime(start)}</span> <span class="hint">waiting-room music ends</span></span>
+       <button class="ic" data-start-listen title="Play from 10 seconds before the show starts">▸ Listen</button>
+       <button class="ic" data-start-set ${!first || Math.abs(first.start - start) < 1 ? 'disabled' : ''} title="Make the first set start here">Set as first set's start</button>`;
   $('#show-end').innerHTML = end === null
     ? '<span class="hint">No end screen found (the audio never goes silent for good).</span>'
     : `<span>🏁 Show ends <span class="mono">${formatTime(end)}</span> <span class="hint">audio stops</span></span>
@@ -691,6 +731,10 @@ function renderDings() {
 }
 
 $('#dings-quiet').addEventListener('change', renderDings);
+$('#show-start').addEventListener('click', (e) => {
+  if (e.target.closest('[data-start-listen]')) { seek(S.showStart - 8); video.play().catch(() => {}); }
+  if (e.target.closest('[data-start-set]')) { const first = S.segments[0]; if (first) { first.start = S.showStart; changed(); } }
+});
 $('#show-end').addEventListener('click', (e) => {
   if (e.target.closest('[data-end-listen]')) { seek(S.showEnd - 10); video.play().catch(() => {}); }
   if (e.target.closest('[data-end-set]')) { const last = S.segments.at(-1); if (last) { last.end = S.showEnd; changed(); } }
@@ -717,7 +761,8 @@ $('#dings-suggest').addEventListener('click', async () => {
   const dur = S.duration || video.duration;
   const end = S.showEnd ?? dur;
   const cuts = loud.map((d) => Math.round((d.t + d.dur + dingOffset()) * 10) / 10).filter((t) => t < end - 30);
-  const bounds = [0, ...cuts, end];
+  const begin = S.showStart ?? 0;
+  const bounds = [begin, ...cuts.filter((t) => t > begin + 30), end];
   S.segments = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     S.segments.push({ id: ++segSeq, name: '', start: bounds[i], end: bounds[i + 1], enabled: true, customFile: false });
@@ -733,7 +778,7 @@ $('#dings-suggest').addEventListener('click', async () => {
   for (const s of S.segments) s.filename = autoName(s);
   S.selected = S.segments[0]?.id ?? null;
   changed();
-  toast(`Made ${S.segments.length} sets from ${loud.length} loud dings. Set the first set's start (I) and check each cut.`, 'ok', 8000);
+  toast(`Made ${S.segments.length} sets from ${loud.length} loud dings. ${S.showStart === null ? "Set the first set's start (I) and check each cut." : 'Check each cut.'}`, 'ok', 8000);
 });
 
 // ---- saving ----
@@ -1012,6 +1057,16 @@ function drawTimeline(canvas, from, to, { overview }) {
       ctx.moveTo(dx, baseY - 1); ctx.lineTo(dx - 4, baseY + 5); ctx.lineTo(dx + 4, baseY + 5); ctx.closePath();
       ctx.fill();
     }
+  }
+
+  // before the show starts (waiting room): shade it out
+  if (S.showStart !== null && S.showStart > from) {
+    const sx = Math.min(w, x(S.showStart));
+    ctx.fillStyle = 'rgba(15, 13, 24, 0.75)';
+    ctx.fillRect(0, top, sx, baseY - top);
+    ctx.fillStyle = '#8880a3';
+    ctx.font = '10px Inter, Segoe UI, sans-serif';
+    if (sx > 60) ctx.fillText('waiting room', Math.max(4, sx - 70), baseY - 4);
   }
 
   // after the show ends: shade it out

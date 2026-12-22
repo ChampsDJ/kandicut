@@ -45,6 +45,13 @@ and doesn't re-encode). You can also do it by hand from the **Files** tab.
   suggested cuts landed within 1.5 s of the hand-picked ones (one was 10 s
   off). There were also 5 loud dings that weren't set changes. The pitch
   and the delay after the ding are in Settings.
+- **Start of show.** The stream opens with a countdown over steady
+  "waiting room" music. The app learns that music's level from the first two
+  minutes and finds the first jump of 10 dB or more that stays loud. The show
+  starts 2 seconds before that jump (Vol 50: 0:09:50, the same as the
+  hand-picked start). The waiting room is shaded out, the first suggested set
+  starts there, and you get a warning if the first set includes waiting-room
+  music.
 - **End of show.** The crew ends on a silent end screen. The app finds where
   the audio stops for good (silence that runs to the end of the file, so
   quiet moments mid-show don't count). It shades the end screen out on the

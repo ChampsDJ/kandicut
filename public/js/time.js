@@ -33,20 +33,33 @@ function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-/** "Spectral Redshift" -> "spectral_redshift" */
+// Stylized letters DJs use that Unicode can't break down into plain ones.
+const LOOKALIKES = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l', đ: 'd', þ: 'th', δ: 'a', λ: 'a', σ: 's', π: 'n' };
+
+/**
+ * "Spectral Redshift" -> "spectral_redshift", "Georgio's" -> "georgios",
+ * "J.A.R." -> "jar", "PRØJECT: CHΔMPΔNDΔ" -> "project_champanda".
+ */
 export function slugify(name) {
   return String(name ?? '')
+    .replace(/(?<=\b\p{L})\.(?=\p{L}\b|\s|$)/gu, '') // dotted initials: J.A.R. -> JAR
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/[øæœßłđþδλσπ]/g, (c) => LOOKALIKES[c])
+    .replace(/\)['’`´]s\b/g, ')') // "(Ronin)'s" -> "(Ronin)"
+    .replace(/['’`´]/g, '') // apostrophes join the word: georgio's -> georgios
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 }
 
 /** Fill a filename template like "{slug}_mix_..._vol{ep}.mp4". */
 export function fillTemplate(template, { name, episode }) {
+  let slug = slugify(name) || 'set';
+  // "Georgio's Mix" with a "{slug}_mix_..." template: don't write "_mix_mix".
+  if (String(template).includes('{slug}_mix') && slug.endsWith('_mix')) slug = slug.slice(0, -4);
   return String(template)
-    .replaceAll('{slug}', slugify(name) || 'set')
+    .replaceAll('{slug}', slug)
     .replaceAll('{name}', String(name ?? '').trim())
     .replaceAll('{ep}', String(episode ?? ''));
 }

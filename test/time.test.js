@@ -22,6 +22,21 @@ test('formatTime', () => {
 test('slugify and templates', () => {
   assert.equal(slugify('Spectral Redshift'), 'spectral_redshift');
   assert.equal(slugify('DJ A b2b DJ B!'), 'dj_a_b2b_dj_b');
+  assert.equal(slugify("Georgio's Mix"), 'georgios_mix');
+  assert.equal(slugify("Champs' Mix"), 'champs_mix');
+  assert.equal(slugify('J.A.R.'), 'jar');
+  assert.equal(slugify("HXADCBL (Ronin)'s Mix"), 'hxadcbl_ronin_mix');
+  assert.equal(slugify('Mr.Blasty'), 'mr_blasty');
+  assert.equal(slugify('DJ Panda x Champs present PRØJECT: CHΔMPΔNDΔ'), 'dj_panda_x_champs_present_project_champanda');
+  assert.equal(slugify('Beyoncé'), 'beyonce');
+  assert.equal(
+    fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: "Georgio's Mix", episode: '51' }),
+    'georgios_mix_edc_discord_music_night_live_vol51.mp4',
+  );
+  assert.equal(
+    fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: 'Papabear mini', episode: '50' }),
+    'papabear_mini_mix_edc_discord_music_night_live_vol50.mp4',
+  );
   assert.equal(
     fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: 'Crux', episode: '50' }),
     'crux_mix_edc_discord_music_night_live_vol50.mp4',
