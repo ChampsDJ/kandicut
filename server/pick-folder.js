@@ -26,11 +26,38 @@ if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $
 $owner.Close()
 `;
 
+const IMAGE_SCRIPT = `
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+[Windows.Forms.Application]::EnableVisualStyles()
+$owner = New-Object Windows.Forms.Form
+$owner.TopMost = $true
+$owner.ShowInTaskbar = $false
+$owner.Opacity = 0
+$owner.StartPosition = 'CenterScreen'
+$owner.Show()
+$owner.Activate()
+$d = New-Object Windows.Forms.OpenFileDialog
+$d.Title = 'Choose the cover image (the main lineup flyer)'
+$d.Filter = 'Images (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp'
+if ($env:MNL_START_DIR -and (Test-Path -LiteralPath $env:MNL_START_DIR)) { $d.InitialDirectory = $env:MNL_START_DIR }
+if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }
+$owner.Close()
+`;
+
 let busy = false;
 
 export function pickFolder(startDir) {
-  if (process.platform !== 'win32') return Promise.reject(new Error('The folder picker only works on Windows. Type the path in Settings instead.'));
-  if (busy) return Promise.reject(new Error('A folder picker is already open. Look for it behind other windows.'));
+  return runPicker(SCRIPT, startDir);
+}
+
+export function pickImage(startDir) {
+  return runPicker(IMAGE_SCRIPT, startDir);
+}
+
+function runPicker(script, startDir) {
+  if (process.platform !== 'win32') return Promise.reject(new Error('The picker only works on Windows. Type the path instead.'));
+  if (busy) return Promise.reject(new Error('A picker is already open. Look for it behind other windows.'));
   busy = true;
   return new Promise((resolve, reject) => {
     const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', '-'], {
@@ -44,9 +71,9 @@ export function pickFolder(startDir) {
     ps.on('error', (e) => { busy = false; reject(e); });
     ps.on('close', (code) => {
       busy = false;
-      if (code !== 0 && !out.trim()) return reject(new Error(err.trim() || `Folder picker failed (exit ${code})`));
+      if (code !== 0 && !out.trim()) return reject(new Error(err.trim() || `Picker failed (exit ${code})`));
       resolve(out.trim() || null);
     });
-    ps.stdin.end(SCRIPT);
+    ps.stdin.end(script);
   });
 }

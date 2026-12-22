@@ -10,6 +10,7 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 export const DEFAULTS = {
   outputDir: 'C:\\streamlink-output',
+  setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: 'https://www.twitch.tv/edcdiscordmusicnight',
   quality: 'best',
   retrySeconds: 30,
@@ -22,6 +23,8 @@ export const DEFAULTS = {
   autoRemux: true,
   dingHz: 3150,
   dingOffset: 2.5, // seconds after the ding ends
+  sitePath: 'F:\\websites\\edcmnl-site',
+  foldersConfirmed: false, // true once the folders have been saved in Settings
 };
 
 for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR]) fs.mkdirSync(dir, { recursive: true });
@@ -49,7 +52,7 @@ export function updateConfig(patch) {
     if (!(key in patch)) continue;
     if (key === 'encode') next.encode = { ...current.encode, ...patch.encode };
     else if (key === 'retrySeconds') next.retrySeconds = Math.max(1, Number(patch.retrySeconds) || DEFAULTS.retrySeconds);
-    else if (key === 'autoRemux') next.autoRemux = Boolean(patch.autoRemux);
+    else if (key === 'autoRemux' || key === 'foldersConfirmed') next[key] = Boolean(patch[key]);
     else if (key === 'dingHz') next.dingHz = Math.min(3900, Math.max(200, Number(patch.dingHz) || DEFAULTS.dingHz));
     else if (key === 'dingOffset') next.dingOffset = Number.isFinite(Number(patch.dingOffset)) ? Number(patch.dingOffset) : DEFAULTS.dingOffset;
     else next[key] = String(patch[key]).trim();

@@ -1,4 +1,6 @@
 import { parseTime, formatTime, fillTemplate, formatBytes } from './time.js';
+import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
+import { initEpisode, showEpisode } from './episode.js';
 
 // ---------------------------------------------------------------------------
 // state & helpers
@@ -10,6 +12,9 @@ const S = {
   jobs: new Map(),
   files: [],
   dir: '',
+  setFiles: [], // exported sets (the sets folder, or the recordings folder)
+  setsDir: '',
+  setsSeparate: false,
   // cutter
   source: '',
   duration: 0,
@@ -22,60 +27,8 @@ const S = {
   showStart: null, // seconds: where the waiting-room music gives way to the show
 };
 
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const COLORS = ['#ff3d7f', '#35e8ff', '#fbbf24', '#a78bfa', '#4ade80', '#fb923c', '#f472b6', '#38bdf8', '#facc15', '#c084fc'];
 let segSeq = 0;
-
-async function api(method, url, body) {
-  const opts = { method, headers: {} };
-  if (method !== 'GET') {
-    opts.headers['Content-Type'] = 'application/json';
-    opts.body = JSON.stringify(body ?? {});
-  }
-  const res = await fetch(url, opts);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || res.statusText);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
-function toast(text, level = 'info', ms = 5000) {
-  const el = document.createElement('div');
-  el.className = `toast ${level}`;
-  el.textContent = text;
-  $('#toasts').append(el);
-  setTimeout(() => el.remove(), ms);
-}
-
-const dlg = $('#dlg');
-function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel' }) {
-  $('#dlg-title').textContent = title;
-  const body = $('#dlg-body');
-  body.innerHTML = html;
-  if (text !== null) {
-    const ta = document.createElement('textarea');
-    ta.readOnly = true;
-    ta.value = text;
-    body.append(ta);
-    setTimeout(() => ta.select(), 0);
-  }
-  $('#dlg-ok').textContent = ok;
-  $('#dlg-cancel').textContent = cancel;
-  $('#dlg-cancel').hidden = !cancel;
-  dlg.returnValue = '';
-  dlg.showModal();
-  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true }));
-}
-
-async function copyText(title, text) {
-  try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { /* shown below anyway */ }
-  await dialog({ title, text, ok: 'Close', cancel: '' });
-}
 
 // ---------------------------------------------------------------------------
 // tabs
@@ -89,6 +42,7 @@ function showView(name) {
   if (name === 'files') refreshFiles();
   if (name === 'capture' && S.config) checkQualities();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
+  if (name === 'episode' && S.config) showEpisode();
 }
 for (const b of $$('.tabs button')) b.addEventListener('click', () => showView(b.dataset.view));
 
@@ -99,7 +53,7 @@ for (const b of $$('.tabs button')) b.addEventListener('click', () => showView(b
 function connect() {
   const es = new EventSource('/api/events');
   es.addEventListener('hello', () => {
-    $('#conn').textContent = 'connected';
+    $('#conn').textContent = 'Connected';
     $('#conn').className = 'badge on';
     loadState();
   });
@@ -113,7 +67,7 @@ function connect() {
   });
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
-    $('#conn').textContent = 'offline — is the app running?';
+    $('#conn').textContent = 'Offline: is the app running?';
     $('#conn').className = 'badge off';
   };
 }
@@ -124,8 +78,7 @@ async function loadState() {
   S.tools = st.tools;
   S.capture = st.capture;
   S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
-  S.files = st.files;
-  S.dir = st.dir;
+  takeFiles(st);
   fillCaptureForm();
   fillSettings();
   renderCapture();
@@ -134,15 +87,40 @@ async function loadState() {
   renderSourceSelect();
   fillEncode();
   renderTools();
+  renderFolders();
+  if (!$('#view-episode').hidden) showEpisode();
+}
+
+function takeFiles(st) {
+  S.files = st.files;
+  S.dir = st.dir;
+  S.setFiles = st.setFiles || [];
+  S.setsDir = st.setsDir || st.dir;
+  S.setsSeparate = Boolean(st.setsSeparate);
 }
 
 async function refreshFiles() {
   const st = await api('GET', '/api/files');
-  S.files = st.files;
-  S.dir = st.dir;
+  takeFiles(st);
   renderFiles();
   renderSourceSelect();
 }
+
+/** Folder paths shown around the app, and the "set your folders" banner. */
+function renderFolders() {
+  if (!S.config) return;
+  $('#folder-warn').hidden = Boolean(S.config.foldersConfirmed);
+  $('#export-dir').textContent = S.config.setsDir || S.config.outputDir;
+  updateCapturePath();
+}
+
+function gotoSettings() {
+  showView('settings');
+  $('#folders-panel').scrollIntoView({ block: 'start' });
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-goto-settings]')) { e.preventDefault(); gotoSettings(); }
+});
 
 function onJob(job) {
   const prev = S.jobs.get(job.id);
@@ -189,9 +167,10 @@ function captureFileName() {
 }
 function updateCapturePath() {
   if (!S.config) return;
-  $('#capture-dir').textContent = S.config.outputDir;
-  $('#capture-dir').title = S.config.outputDir;
-  $('#capture-name').textContent = captureFileName();
+  const dir = S.config.outputDir.replace(/[\\/]+$/, '');
+  const full = `${dir}\\${captureFileName()}`;
+  $('#capture-path').textContent = full;
+  $('#capture-path').title = full;
 }
 capForm.episode.addEventListener('input', updateCapturePath);
 
@@ -206,36 +185,26 @@ async function browseFolder(start) {
   }
 }
 
-$('#capture-browse').addEventListener('click', async () => {
-  const dir = await browseFolder(S.config.outputDir);
-  if (!dir || dir === S.config.outputDir) return;
-  try {
-    S.config = await api('PUT', '/api/config', { outputDir: dir });
-    fillSettings();
-    updateCapturePath();
-    await refreshFiles();
-    toast(`Recordings will be saved to ${dir}`, 'ok');
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-});
-
-$('#settings-browse').addEventListener('click', async () => {
-  const dir = await browseFolder(setForm.outputDir.value);
-  if (dir) setForm.outputDir.value = dir; // saved with "Save settings"
-});
+// Browse… buttons in Settings fill their box; "Save Settings" saves them.
+for (const b of $$('[data-browse]')) {
+  b.addEventListener('click', async () => {
+    const input = setForm[b.dataset.browse];
+    const dir = await browseFolder(input.value || S.config?.outputDir);
+    if (dir) { input.value = dir; $('#settings-saved').textContent = 'Not saved yet'; }
+  });
+}
 
 // ---- quality choices ----
 // Live channel: the exact qualities it offers. Offline: standard choices with
 // streamlink fallbacks ("720p60,720p,best"), so a capture can't fail at go-live
 // because a resolution name doesn't exist.
 const OFFLINE_QUALITIES = [
-  ['best', 'best: highest available'],
-  ['1080p60,1080p,best', '1080p (or best available)'],
-  ['720p60,720p,best', '720p (or best available)'],
-  ['480p,best', '480p (or best available)'],
-  ['worst', 'worst: lowest available'],
-  ['audio_only', 'audio only'],
+  ['best', 'Best Available'],
+  ['1080p60,1080p,best', '1080p (or Best Available)'],
+  ['720p60,720p,best', '720p (or Best Available)'],
+  ['480p,best', '480p (or Best Available)'],
+  ['worst', 'Lowest Available'],
+  ['audio_only', 'Audio Only'],
 ];
 let quality = { url: '', live: false, streams: [], error: null, checking: false, checkedAt: 0 };
 
@@ -247,19 +216,20 @@ function renderQualityOptions() {
     const best = quality.streams.find((s) => s.best)?.name;
     const worst = quality.streams.find((s) => s.worst)?.name;
     opts = [
-      ['best', `best (${best || 'highest'})`],
+      ['best', `Best (${best || 'Highest'})`],
       ...quality.streams.filter((s) => s.name !== 'audio_only').map((s) => [s.name, s.name]),
-      ['worst', `worst (${worst || 'lowest'})`],
-      ...quality.streams.filter((s) => s.name === 'audio_only').map((s) => [s.name, 'audio only']),
+      ['worst', `Lowest (${worst || 'Lowest'})`],
+      ...quality.streams.filter((s) => s.name === 'audio_only').map((s) => [s.name, 'Audio Only']),
     ];
   } else {
     opts = OFFLINE_QUALITIES;
   }
-  if (!opts.some(([v]) => v === current)) opts = [...opts, [current, `${current} (your last choice)`]];
+  if (!opts.some(([v]) => v === current)) opts = [...opts, [current, `${current} (Your Last Choice)`]];
   sel.innerHTML = opts.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
   sel.value = current;
 
   const status = $('#quality-status');
+  $('#quality-refresh').classList.toggle('busy', quality.checking);
   if (quality.checking) status.textContent = 'Checking the channel…';
   else if (quality.error) status.textContent = `Couldn't check: ${quality.error}`;
   else if (quality.live) status.innerHTML = '<span style="color:var(--green)">● Live</span>: showing what the channel offers right now.';
@@ -308,7 +278,7 @@ capForm.addEventListener('submit', async (e) => {
       S.capture = await api('POST', '/api/capture/start', body);
     } catch (err) {
       if (err.status !== 409) throw err;
-      const ok = await dialog({ title: 'File already exists', html: `<p><code>${esc(captureFileName())}</code> is already in the recordings folder. Overwrite it?</p>`, ok: 'Overwrite' });
+      const ok = await dialog({ title: 'File Already Exists', html: `<p><code>${esc(captureFileName())}</code> is already in the recordings folder. Overwrite it?</p>`, ok: 'Overwrite' });
       if (!ok) return;
       S.capture = await api('POST', '/api/capture/start', { ...body, overwrite: true });
     }
@@ -319,7 +289,7 @@ capForm.addEventListener('submit', async (e) => {
 });
 
 $('#capture-stop').addEventListener('click', async () => {
-  const ok = await dialog({ title: 'Stop the capture?', html: '<p>Recording stops now. Everything recorded so far is kept.</p>', ok: 'Stop capture' });
+  const ok = await dialog({ title: 'Stop the Capture?', html: '<p>Recording stops now. Everything recorded so far is kept.</p>', ok: 'Stop Capture' });
   if (ok) api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
 });
 
@@ -330,9 +300,7 @@ function renderCapture() {
   $('#capture-start').disabled = active;
   $('#capture-stop').disabled = !active || c.status === 'stopping';
   for (const el of capForm.elements) if (el.name) el.disabled = active;
-  $('#capture-browse').disabled = active;
   $('#quality-refresh').disabled = active;
-  $('#capture-browse').title = active ? 'Stop the capture to change the folder' : 'Choose where recordings are saved';
 
   const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', stopping: 'Stopping…' }[c.status];
   const st = $('#cap-state');
@@ -369,34 +337,46 @@ setInterval(tickElapsed, 1000);
 // files
 // ---------------------------------------------------------------------------
 
+function fileRow(f, folder, names) {
+  const ext = f.name.split('.').pop().toLowerCase();
+  const base = f.name.replace(/\.[^.]+$/, '');
+  const recording = folder === 'recordings' && S.capture?.status !== 'idle' && S.capture?.file === f.name;
+  const actions = [];
+  if (!recording) {
+    if (folder === 'recordings' && ext === 'ts') {
+      const has = names.has(`${base}.mp4`.toLowerCase());
+      actions.push(`<button class="small" data-remux="${esc(f.name)}" data-has="${has}">${has ? 'Convert Again' : 'Convert to .mp4'}</button>`);
+    } else if (folder === 'recordings') {
+      actions.push(`<button class="small" data-open="${esc(f.name)}">Open in Cutter</button>`);
+    }
+    actions.push(`<button class="small danger" data-delete="${esc(f.name)}" data-folder="${folder}" title="Delete this file">Delete</button>`);
+  }
+  return `<tr><td><span class="ext ${ext}">${ext}</span>${esc(f.name)}${recording ? ' <span class="badge rec">Recording</span>' : ''}</td>
+    <td>${formatBytes(f.size)}</td><td>${new Date(f.mtime).toLocaleString()}</td><td><span class="row-actions">${actions.join('')}</span></td></tr>`;
+}
+
 function renderFiles() {
   $('#files-dir').textContent = S.dir;
   const names = new Set(S.files.map((f) => f.name.toLowerCase()));
-  const rows = S.files.map((f) => {
-    const ext = f.name.split('.').pop().toLowerCase();
-    const base = f.name.replace(/\.[^.]+$/, '');
-    let action = '';
-    if (ext === 'ts') {
-      const has = names.has(`${base}.mp4`.toLowerCase());
-      action = `<button class="small" data-remux="${esc(f.name)}" data-has="${has}">${has ? 'Convert again' : 'Convert to .mp4'}</button>`;
-    } else {
-      action = `<button class="small" data-open="${esc(f.name)}">Open in cutter</button>`;
-    }
-    const recording = S.capture?.status !== 'idle' && S.capture?.file === f.name;
-    return `<tr><td><span class="ext ${ext}">${ext}</span>${esc(f.name)}${recording ? ' <span class="badge rec">recording</span>' : ''}</td>
-      <td>${formatBytes(f.size)}</td><td>${new Date(f.mtime).toLocaleString()}</td><td>${recording ? '' : action}</td></tr>`;
-  });
-  $('#files-body').innerHTML = rows.join('') || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
+  $('#files-body').innerHTML = S.files.map((f) => fileRow(f, 'recordings', names)).join('')
+    || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
+  $('#sets-panel').hidden = !S.setsSeparate;
+  if (S.setsSeparate) {
+    $('#sets-dir').textContent = S.setsDir;
+    $('#sets-body').innerHTML = S.setFiles.map((f) => fileRow(f, 'sets', names)).join('')
+      || `<tr><td colspan="4" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
+  }
 }
 
-$('#files-body').addEventListener('click', async (e) => {
+async function onFileClick(e) {
   const remux = e.target.closest('[data-remux]');
   const open = e.target.closest('[data-open]');
+  const del = e.target.closest('[data-delete]');
   if (remux) {
     const file = remux.dataset.remux;
     let overwrite = false;
     if (remux.dataset.has === 'true') {
-      overwrite = await dialog({ title: 'Convert again?', html: `<p>The .mp4 for <code>${esc(file)}</code> already exists. Replace it?</p>`, ok: 'Replace' });
+      overwrite = await dialog({ title: 'Convert Again?', html: `<p>The .mp4 for <code>${esc(file)}</code> already exists. Replace it?</p>`, ok: 'Replace' });
       if (!overwrite) return;
     }
     api('POST', '/api/remux', { file, overwrite }).catch((err) => toast(err.message, 'error'));
@@ -405,9 +385,35 @@ $('#files-body').addEventListener('click', async (e) => {
     selectSource(open.dataset.open);
     showView('cut');
   }
-});
+  if (del) {
+    const name = del.dataset.delete;
+    const folder = del.dataset.folder;
+    const list = folder === 'sets' ? S.setFiles : S.files;
+    const size = list.find((f) => f.name === name)?.size;
+    const ok = await dialog({
+      title: 'Delete This File?',
+      html: `<p><code>${esc(name)}</code>${size ? ` (${formatBytes(size)})` : ''} will be deleted for good. It doesn't go to the Recycle Bin.</p>`,
+      ok: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    // Let the player drop the file first, so Windows doesn't see it as in use.
+    if (folder === 'recordings' && name === S.source) closeSource();
+    try {
+      await api('POST', '/api/files/delete', { folder, name, confirm: true });
+      toast(`Deleted ${name}`, 'ok');
+      await refreshFiles();
+    } catch (err) {
+      toast(err.message, 'error', 8000);
+    }
+  }
+}
+$('#files-body').addEventListener('click', onFileClick);
+$('#sets-body').addEventListener('click', onFileClick);
 $('#files-refresh').addEventListener('click', refreshFiles);
-$('#files-open').addEventListener('click', () => api('POST', '/api/open-folder').catch((err) => toast(err.message, 'error')));
+for (const b of $$('[data-open-folder]')) {
+  b.addEventListener('click', () => api('POST', '/api/open-folder', { folder: b.dataset.openFolder }).catch((err) => toast(err.message, 'error')));
+}
 
 // ---------------------------------------------------------------------------
 // settings
@@ -415,15 +421,16 @@ $('#files-open').addEventListener('click', () => api('POST', '/api/open-folder')
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k];
+  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
 }
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const patch = Object.fromEntries(new FormData(setForm));
+  const patch = { ...Object.fromEntries(new FormData(setForm)), foldersConfirmed: true };
   try {
     S.config = await api('PUT', '/api/config', patch);
     toast('Settings saved', 'ok');
-    updateCapturePath();
+    $('#settings-saved').textContent = `Saved at ${new Date().toLocaleTimeString()}`;
+    renderFolders();
     refreshFiles();
     refreshAutoFilenames();
     renderDings();
@@ -437,21 +444,21 @@ setForm.addEventListener('submit', async (e) => {
 function renderTools() {
   const t = S.tools;
   if (!t) return;
-  const row = (name, info, extra = '') => `<tr><td>${name}</td><td class="mono">${esc(info.bin)}</td>
-    <td>${info.ok ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}` : `<span class="bad-text">✗ not working: ${esc(info.error || '')}</span>`}</td></tr>`;
-  $('#tools-body').innerHTML = row('streamlink', t.streamlink)
-    + row('ffmpeg', t.ffmpeg, t.ffmpeg.ok ? (t.ffmpeg.libx264 ? ' · libx264 ✓' : ' · <span class="bad-text">no libx264: re-encoding won\'t work</span>') : '')
-    + row('ffprobe', t.ffprobe);
+  const status = (info, extra = '') => (info.ok
+    ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
+    : `<span class="bad-text">✗ Not working: ${esc(info.error || '')}</span>`);
+  $('#tool-streamlink').innerHTML = status(t.streamlink);
+  $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok ? (t.ffmpeg.libx264 ? ' · libx264 ✓' : ' · <span class="bad-text">no libx264, so re-encoding won\'t work</span>') : '');
+  $('#tool-ffprobe').innerHTML = status(t.ffprobe);
   const problems = [];
   if (!t.streamlink.ok) problems.push('streamlink isn\'t working, so capture won\'t start.');
   if (!t.ffmpeg.ok) problems.push('ffmpeg isn\'t working, so converting and cutting won\'t work.');
-  else if (!t.ffmpeg.libx264) problems.push('This ffmpeg can\'t encode H.264 (no libx264). Use “Stream copy” or point Settings at a full ffmpeg build.');
+  else if (!t.ffmpeg.libx264) problems.push('This ffmpeg can\'t encode H.264 (no libx264). Use “Original Quality” encoding, or point Settings at a full ffmpeg build.');
   if (!t.ffprobe.ok) problems.push('ffprobe isn\'t working, so the cutter can\'t read video lengths.');
   const warn = $('#tool-warn');
   warn.hidden = !problems.length;
-  warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open settings</button>' : '');
+  warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open Settings</button>' : '');
 }
-$('#tool-warn').addEventListener('click', (e) => { if (e.target.closest('[data-goto-settings]')) showView('settings'); });
 $('#tools-check').addEventListener('click', () => api('POST', '/api/tools/check', { autoFix: true }).catch((err) => toast(err.message, 'error')));
 
 // ---------------------------------------------------------------------------
@@ -473,13 +480,33 @@ function renderSourceSelect() {
   const full = files.filter((f) => /EDCMNL-\d+/i.test(f.name));
   const other = files.filter((f) => !full.includes(f));
   const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
-  sel.innerHTML = (full.length ? `<optgroup label="Full recordings">${full.map(opt).join('')}</optgroup>` : '')
-    + (other.length ? `<optgroup label="Other videos">${other.map(opt).join('')}</optgroup>` : '');
+  sel.innerHTML = (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
+    + (other.length ? `<optgroup label="Other Videos">${other.map(opt).join('')}</optgroup>` : '');
   if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
   else if (files.length && !$('#view-cut').hidden) selectSource((full[0] || files[0]).name);
 }
 
 $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value));
+
+/** Forget the open video (it was deleted). */
+function closeSource() {
+  flushSave();
+  S.source = '';
+  S.duration = 0;
+  S.loudness = null;
+  S.dings = [];
+  S.showEnd = null;
+  S.showStart = null;
+  S.segments = [];
+  S.selected = null;
+  video.removeAttribute('src');
+  video.load();
+  $('#src-info').textContent = '';
+  $('#cut-saved').textContent = '';
+  renderSets();
+  renderDings();
+  requestDraw();
+}
 
 async function selectSource(name) {
   if (!name || name === S.source) return;
@@ -545,7 +572,7 @@ function renderLoudStatus() {
   const el = $('#loud-status');
   if (S.loudness) el.innerHTML = 'Audio levels: louder = taller';
   else if (j) el.textContent = j.status === 'queued' ? 'Audio analysis queued…' : `Analyzing audio… ${Math.round(j.progress * 100)}%`;
-  else el.innerHTML = '<button class="link" id="loud-run">Analyze audio levels</button>';
+  else el.innerHTML = '<button class="link" id="loud-run">Analyze Audio Levels</button>';
   $('#loud-run')?.addEventListener('click', () => api('POST', '/api/loudness', { file: S.source }).catch((err) => toast(err.message, 'error')));
 }
 
@@ -616,7 +643,7 @@ function changed() {
 function renderSets() {
   const list = $('#sets');
   if (!S.segments.length) {
-    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first DJ starts and press <kbd>N</kbd> (or “+ New set here”). Each new set ends the previous one at that point, so host talk stays with the set it follows.</li>`;
+    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first DJ starts and press <kbd>N</kbd> (or “+ New Set Here”). Each new set ends the previous one at that point, so host talk stays with the set it follows.</li>`;
     renderWarnings();
     return;
   }
@@ -629,24 +656,27 @@ function renderSets() {
     return `<li class="set ${s.id === S.selected ? 'selected' : ''} ${s.enabled === false ? 'off' : ''}" data-id="${s.id}" style="--c:${color}">
       <div class="set-row">
         <span class="num">${i + 1}</span>
-        <input class="name" data-f="name" placeholder="DJ name" value="${esc(s.name)}">
-        <input type="checkbox" data-f="enabled" title="Include in export" ${s.enabled === false ? '' : 'checked'}>
-        ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒</button>' : ''}
-        <button class="ic" data-act="del" title="Delete set">✕</button>
+        <input class="name" data-f="name" placeholder="DJ Name" value="${esc(s.name)}">
+        <label class="include" title="Include this set when exporting"><input type="checkbox" data-f="enabled" ${s.enabled === false ? '' : 'checked'}> Export</label>
+        ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>' : ''}
+        <button class="ic del" data-act="del" title="Delete this set">✕</button>
       </div>
-      <div class="set-row">
-        <button class="ic" data-act="set-start" title="Start = playhead (I)">⇤</button>
-        <input class="t" data-f="start" value="${formatTime(s.start, true)}" title="Start">
-        <button class="ic" data-act="go-start" title="Jump to start">▸</button>
-        <span class="hint">to</span>
-        <button class="ic" data-act="set-end" title="End = playhead (O)">⇥</button>
-        <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End">
-        <button class="ic" data-act="go-end" title="Jump to 10s before the end">▸</button>
-        <span class="len" title="Length">${formatTime(Math.max(0, s.end - s.start))}</span>
+      <div class="set-row edge">
+        <span class="edge-label">Start</span>
+        <input class="t" data-f="start" value="${formatTime(s.start, true)}" title="Start time">
+        <button class="ic" data-act="set-start" title="Move the start to the playhead (I)">⤓ Use Playhead</button>
+        <button class="ic" data-act="go-start" title="Jump to the start">▶ Go</button>
+      </div>
+      <div class="set-row edge">
+        <span class="edge-label">End</span>
+        <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End time">
+        <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
+        <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
+        <span class="len" title="Length of the set">${formatTime(Math.max(0, s.end - s.start))}</span>
       </div>
       <div class="set-row">
         <input class="fn" data-f="filename" value="${esc(s.filename)}" title="Output file name">
-        ${s.customFile ? '<button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺</button>' : ''}
+        ${s.customFile ? '<button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺ Auto</button>' : ''}
       </div>
     </li>`;
   }).join('');
@@ -739,13 +769,13 @@ function renderWarnings() {
     const label = s.name || `Set ${S.segments.indexOf(s) + 1}`;
     if (!s.name.trim()) w.push(`${label} has no DJ name.`);
     if (s.end <= s.start) w.push(`${label} ends before it starts.`);
-    if (S.showStart !== null && i === 0 && s.start < S.showStart - 5) w.push(` includes ${formatTime(S.showStart - s.start)} of waiting-room music (the show starts at ${formatTime(S.showStart)}).`);
-    if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(` runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
+    if (S.showStart !== null && i === 0 && s.start < S.showStart - 5) w.push(`${label} includes ${formatTime(S.showStart - s.start)} of waiting-room music (the show starts at ${formatTime(S.showStart)}).`);
+    if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(`${label} runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
     if (S.duration && s.end > S.duration + 0.5) w.push(`${label} ends after the video does (${formatTime(S.duration)}). It will stop at the end of the video.`);
     const key = s.filename.trim().toLowerCase();
     if (!s.name.trim()) { /* already warned; its file name is a placeholder */ } else if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
     else seen.set(key, label);
-    if (key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
+    if (!S.setsSeparate && key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
     const next = on[i + 1];
     if (next) {
       const nextLabel = next.name || `Set ${S.segments.indexOf(next) + 1}`;
@@ -806,7 +836,7 @@ function renderDings() {
   const loud = S.dings.filter((d) => d.loud);
   $('#dings-count').textContent = S.dings.length
     ? `${loud.length} loud · ${S.dings.length - loud.length} quiet`
-    : 'none found';
+    : 'None found';
   $('#dings-suggest').disabled = !loud.length;
   const list = S.dings.filter((d) => d.loud || showQuiet);
   const end = S.showEnd;
@@ -815,14 +845,14 @@ function renderDings() {
   const first = S.segments[0];
   $('#show-start').innerHTML = start === null
     ? '<span class="hint">No countdown/waiting room found at the start.</span>'
-    : `<span>▶ Show starts <span class="mono">${formatTime(start)}</span> <span class="hint">waiting-room music ends</span></span>
-       <button class="ic" data-start-listen title="Play from 10 seconds before the show starts">▸ Listen</button>
-       <button class="ic" data-start-set ${!first || Math.abs(first.start - start) < 1 ? 'disabled' : ''} title="Make the first set start here">Set as first set's start</button>`;
+    : `<span><b>Show Starts</b> <span class="mono">${formatTime(start)}</span><br><span class="hint">Waiting-room music ends</span></span>
+       <button class="ic" data-start-listen title="Play from 8 seconds before the show starts">▶ Listen</button>
+       <button class="ic" data-start-set ${!first || Math.abs(first.start - start) < 1 ? 'disabled' : ''} title="Make the first set start here">Use as First Set's Start</button>`;
   $('#show-end').innerHTML = end === null
     ? '<span class="hint">No end screen found (the audio never goes silent for good).</span>'
-    : `<span>🏁 Show ends <span class="mono">${formatTime(end)}</span> <span class="hint">audio stops</span></span>
-       <button class="ic" data-end-listen title="Play the last 10 seconds before the audio stops">▸ Listen</button>
-       <button class="ic" data-end-set ${!last || Math.abs(last.end - end) < 1 ? 'disabled' : ''} title="Make the last set end here">Set as last set's end</button>`;
+    : `<span><b>Show Ends</b> <span class="mono">${formatTime(end)}</span><br><span class="hint">The audio stops (end screen)</span></span>
+       <button class="ic" data-end-listen title="Play the last 10 seconds before the audio stops">▶ Listen</button>
+       <button class="ic" data-end-set ${!last || Math.abs(last.end - end) < 1 ? 'disabled' : ''} title="Make the last set end here">Use as Last Set's End</button>`;
   $('#dings-list').innerHTML = list.map((d) => {
     const used = setForDing(d);
     return `<li class="ding ${d.loud ? 'loud' : 'quiet'}">
@@ -830,8 +860,8 @@ function renderDings() {
       <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
       <span class="hint">${d.level.toFixed(0)} dB</span>
       <span class="used">${used ? `✓ ${esc(used.name || 'set')} starts ${formatTime(used.start)}` : ''}</span>
-      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▸ Listen</button>
-      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()}s after the ding">+ Cut here</button>
+      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▶ Listen</button>
+      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()} seconds after the ding">+ Cut Here</button>
     </li>`;
   }).join('') || '<li class="hint">No dings to show.</li>';
 }
@@ -856,9 +886,9 @@ $('#dings-suggest').addEventListener('click', async () => {
   const loud = S.dings.filter((d) => d.loud);
   if (S.segments.length) {
     const ok = await dialog({
-      title: 'Replace your sets?',
+      title: 'Replace Your Sets?',
       html: `<p>This replaces the ${S.segments.length} set${S.segments.length > 1 ? 's' : ''} you have with ${loud.length + 1} suggested ones, cut ${dingOffset()}s after each loud ding.</p>
-        <p class="hint">Not every loud ding is a set change. Listen to each one and use ⤒ on a set to merge away a wrong cut.</p>`,
+        <p class="hint">Not every loud ding is a set change. Listen to each one and use ⤒ Merge Up on a set to undo a wrong cut.</p>`,
       ok: 'Replace',
     });
     if (!ok) return;
@@ -935,14 +965,14 @@ $('#export').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   flushSave();
-  const existing = new Set(S.files.map((f) => f.name.toLowerCase()));
-  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces existing)</b>' : ''}</td></tr>`).join('');
+  const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
+  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
   const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
   const ok = await dialog({
-    title: `Export ${segments.length} set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
-    ok: anyExisting ? 'Export and replace' : 'Export',
+    title: `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
+    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    ok: anyExisting ? 'Export and Replace' : 'Export',
   });
   if (!ok) return;
   try {
@@ -958,7 +988,7 @@ $('#copy-cmds').addEventListener('click', async () => {
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
     const { script } = await api('POST', '/api/export/preview', { source: S.source, segments, encode: encodeSettings() });
-    copyText('ffmpeg commands', script);
+    copyText('ffmpeg Commands', script);
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -974,7 +1004,7 @@ $('#copy-yaml').addEventListener('click', () => {
     '      - label: VOD',
     "        url: 'MEGA_LINK_PLACEHOLDER'",
   ])].join('\n');
-  copyText('Episode djs list (paste into the vol file, then add MEGA links)', yaml);
+  copyText('Episode DJ List (Paste Into the Vol File, Then Add the MEGA Links)', yaml);
 });
 
 // ---------------------------------------------------------------------------
@@ -1313,7 +1343,7 @@ function renderJobs() {
   if (running) parts.push(`${running} running`);
   if (queued) parts.push(`${queued} queued`);
   if (failed) parts.push(`${failed} failed`);
-  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'all done' : 'none');
+  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'None');
 
   // Keep open <details> open across re-renders.
   const open = new Set($$('#jobs-list details[open]').map((d) => d.dataset.id));
@@ -1327,7 +1357,7 @@ function renderJobs() {
       </div>
       ${j.status === 'running' ? `<div class="bar"><i style="width:${(j.progress * 100).toFixed(1)}%"></i></div>` : ''}
       ${j.error ? `<div class="err">${esc(j.error)}</div>` : ''}
-      <details data-id="${j.id}" ${open.has(String(j.id)) ? 'open' : ''}><summary>Command & log</summary><pre>${esc(j.command)}\n\n${esc(j.log.join('\n'))}</pre></details>
+      <details data-id="${j.id}" ${open.has(String(j.id)) ? 'open' : ''}><summary>Command &amp; Log</summary><pre>${esc(j.command)}\n\n${esc(j.log.join('\n'))}</pre></details>
     </li>`).join('');
 }
 $('#jobs-list').addEventListener('click', (e) => {
@@ -1340,5 +1370,6 @@ setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')
 // boot
 // ---------------------------------------------------------------------------
 
-showView(location.hash.slice(1) || 'capture');
+initEpisode({ getState: () => S });
 connect();
+showView(location.hash.slice(1) || 'capture');

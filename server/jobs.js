@@ -108,7 +108,7 @@ export class JobManager extends EventEmitter {
 
     let proc;
     try {
-      proc = spawn(spec.bin, spec.args, { windowsHide: true });
+      proc = spawn(spec.bin, spec.args, { windowsHide: true, cwd: spec.cwd });
     } catch (err) {
       return this.finish(job, -1, err.message);
     }
@@ -122,6 +122,7 @@ export class JobManager extends EventEmitter {
 
     proc.stdout.on('data', (chunk) => {
       if (spec.onStdout) { spec.onStdout(chunk, job); throttled(); return; }
+      if (spec.logStdout) { pushLog(job.log, chunk.toString()); throttled(); return; }
       // ffmpeg -progress pipe:1 output: key=value lines.
       stdoutBuf += chunk.toString();
       const lines = stdoutBuf.split('\n');

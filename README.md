@@ -6,23 +6,38 @@ stream with **streamlink** and cuts the recording into one video per DJ set
 with **ffmpeg**, from a page in your browser instead of the command line.
 
 ```
- 1 · Capture  ──►  2 · Convert (.ts → .mp4)  ──►  3 · Cut sets  ──►  upload to MEGA  ──►  site
+ 1 · Capture  ──►  2 · Convert (.ts → .mp4)  ──►  3 · Cut Sets  ──►  (MEGA sync)  ──►  4 · Episode Page
 ```
 
 ## What it does
 
-**1 · Capture.** Pick where recordings go with **Browse…** (a normal Windows
-folder picker; you can also do it under Settings). The file name follows the
-Vol number: `EDCMNL-51.ts`. Type the Vol number and press *Start capture*. It runs
+**First: set your folders.** Until you do, a yellow banner says *Make sure you
+set your folders!* Under **Settings → Folders**, pick (with **Browse…**):
+
+- the **Recordings Folder**, where full captures go;
+- the **Sets Folder**, where exported DJ sets go. Point it at the folder MEGA
+  syncs and each set uploads on its own. Leave it empty to use the recordings
+  folder;
+- the **Website Folder**, your copy of edcmnl-site, for the Episode Page tab.
+
+Then press **Save Settings**.
+
+**1 · Capture.** Type the Vol number and press **Start Capture**. The file name
+follows the Vol number (`EDCMNL-51.ts`) and goes in the recordings folder. It runs
 `streamlink --retry-streams 30 --output EDCMNL-<vol>.ts <channel> best`, waits
 for the channel to go live, then records. You see the elapsed time, file size
-and streamlink's log. *Stop capture* ends it, and so does the stream ending.
+and streamlink's log. **Stop Capture** ends it, and so does the stream ending.
+Click the **Quality** list (or **Refresh**) to see the qualities the channel
+offers while it's live.
 
 **2 · Convert.** When the capture ends, the `.ts` is converted to `.mp4`
 automatically (`ffmpeg -c copy -movflags +faststart`, which takes a few minutes
-and doesn't re-encode). You can also do it by hand from the **Files** tab.
+and doesn't re-encode). You can also do it by hand from the **Files** tab,
+which lists the recordings and exported sets with their sizes. **Delete**
+removes a file for good after you confirm (it refuses while the file is being
+recorded or used by a job).
 
-**3 · Cut sets.** A visual editor for the full recording:
+**3 · Cut Sets.** A visual editor for the full recording:
 
 - A video player with ±1s / 10s / 1 min jumps, 1–8× speed and a time box
   that jumps to any time you type.
@@ -32,17 +47,19 @@ and doesn't re-encode). You can also do it by hand from the **Files** tab.
 - Sets appear as colored blocks. Drag a block's edge to move it. Back-to-back
   sets move together, so no gap opens up and the host talk stays in the set
   it follows.
-- Press **N** where a DJ starts. That creates a new set and ends the previous
-  set at the same spot. Name it and the file name fills itself in
+- Press **N** (or **+ New Set Here**) where a DJ starts. That creates a new
+  set and ends the previous set at the same spot. Each set's start and end
+  have **Use Playhead** (or press **I** / **O**) and **Go** buttons. Name it and the file name fills itself in
   (`spectral_redshift_mix_edc_discord_music_night_live_vol50.mp4`).
 - It warns you about overlapping sets, gaps, two sets that would write the
   same file, and sets that run past the end of the video.
 - **Ding detection.** The host plays a short ding (a ~3150 Hz tone) at each
   set change. The audio analysis finds every ding, marks it on both timelines
-  (tall yellow line = loud, short tick = quiet), and lists it under **Dings**
-  with **Listen** and **Cut here** buttons. **Suggest sets from dings** cuts
-  2.5 seconds after every loud ding and keeps the DJ names you've already
-  typed. Some loud dings are other alerts, so merge away wrong cuts with ⤒.
+  (tall yellow line = loud, short tick = quiet), and lists it in **The Ding
+  List** with **Listen** and **+ Cut Here** buttons. **Suggest Sets From Dings**
+  cuts 2.5 seconds after every loud ding and keeps the DJ names you've already
+  typed. Some loud dings are other alerts, so undo wrong cuts with
+  **⤒ Merge Up**.
   On Vol 50, every set change from the 2nd set on had a loud ding, and the
   suggested cuts landed within 1.5 s of the hand-picked ones (one was 10 s
   off). There were also 5 loud dings that weren't set changes. The pitch
@@ -59,15 +76,37 @@ and doesn't re-encode). You can also do it by hand from the **Files** tab.
   quiet moments mid-show don't count). It shades the end screen out on the
   timeline, ends the last suggested set there, and warns you if the last set
   runs past it.
-- **Export all sets** queues one ffmpeg job per set and shows progress and
-  time left in the Jobs bar.
-- **Copy ffmpeg commands** gives you the same `&& ^` command list you used to
-  write by hand. **Copy site YAML** gives you the `djs:` block for the
+- **Export All Sets** queues one ffmpeg job per set, saves them in the sets
+  folder and shows progress and time left in the Jobs bar.
+- **Copy ffmpeg Commands** gives you the same `&& ^` command list you used to
+  write by hand. **Copy Site YAML** gives you the `djs:` block for the
   episode file in [edcmnl-site](https://github.com/ChampsDJ/edcmnl-site), with
   `MEGA_LINK_PLACEHOLDER` where each VOD link goes.
 
 Your sets are saved automatically (in `data/projects/`), so you can close the
 app and continue later.
+
+**4 · Episode Page.** Writes the episode's page for
+[edcmnl-site](https://github.com/ChampsDJ/edcmnl-site) in the site's own format:
+
+- It opens on the next Vol the site doesn't have yet. **Load From Cut Sets**
+  takes the DJ names in set order from the Cut Sets tab.
+- Each DJ's profile link is filled in from the newest past episode they played
+  (and their name is spelled the same way). b2b sets get one link per artist.
+  For other group names, press 👥 and list the artists.
+- Paste each MEGA link, add SoundCloud/Mixcloud/YouTube links, pick the cover
+  flyer and the air date. The excerpt and intro write themselves from the
+  month and the edition until you edit them.
+- **Write Files** adds `src/episodes/vol-NN.md` and the cover, links the
+  previous episode's "next show" text to the new page and updates the README
+  count. **Preview Files** shows all of it first.
+- **Build & Check Links** runs the site build and its MEGA/SoundCloud link
+  checker as jobs.
+- **Publish** commits only those files (`add vol 51; link vol 50 next show to
+  vol 51`) and pushes, after you confirm. It refuses if the files on disk
+  don't match the form, and only works on the `main` branch.
+
+Drafts are saved as you type (in `data/episodes/`).
 
 ## Requirements
 
@@ -114,21 +153,23 @@ use the app. Closing it stops the app and any running capture or export.
 | Setting | Default |
 | --- | --- |
 | Recordings folder | `C:\streamlink-output` |
+| Sets folder | (empty: same as the recordings folder) |
 | Capture file name | `EDCMNL-{ep}` (.ts is added) |
 | Set file name | `{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4` |
 | Channel | `https://www.twitch.tv/edcdiscordmusicnight` |
-| Encoding | Re-encode with libx264 `ultrafast`, copy audio |
+| Encoding | Original Quality (stream copy) |
+| Website folder | `F:\websites\edcmnl-site` |
 
 They're saved in `data/config.json`.
 
 ### Encoding options
 
-- **Original quality** (the default) copies the stream with no re-encoding
+- **Original Quality** (the default) copies the stream with no re-encoding
   (`-c copy`). It takes seconds per set and keeps exactly what Twitch sent.
   Each cut starts on the keyframe at or before the time you set. Twitch sends
   one every 2 seconds, so a set may start up to 2 seconds early, which falls
   in the host talk anyway.
-- **Re-encode** uses libx264 for frame-exact cuts. It takes minutes per set,
+- **Re-Encode** uses libx264 for frame-exact cuts. It takes minutes per set,
   and at fast presets it gives *lower* quality than the original. Set CRF to
   trade size for quality.
 
@@ -159,10 +200,13 @@ server/
   jobs.js      ffmpeg job queue (one at a time, progress, cancel)
   media.js     ffprobe, audio-level analysis, ffmpeg command builders
   tools.js     finds working streamlink/ffmpeg/ffprobe
+  ding.js      finds the host's set-change ding
+  site.js      episode pages for edcmnl-site (write, build, publish)
   config.js    settings in data/config.json
 public/
-  index.html, css/app.css, js/app.js, js/time.js
-data/          (git-ignored) settings, saved sets, audio-level cache
+  index.html, css/app.css
+  js/app.js (capture, files, cutter), js/episode.js, js/ui.js, js/time.js
+data/          (git-ignored) settings, saved sets, episode drafts, audio cache
 ```
 
 ### Safety
@@ -172,7 +216,10 @@ data/          (git-ignored) settings, saved sets, audio-level cache
 - Every request that changes something must be JSON. Browsers won't send JSON
   from another site without asking first, so other websites can't start
   captures or exports.
-- It reads and writes only plain file names inside the recordings folder.
+- It reads, writes and deletes only plain file names inside the recordings
+  and sets folders, and deletes only after you confirm in the page.
+  On the website it touches only the episode's own files, and pushes only
+  after you confirm.
 - It never overwrites a file without asking. A cancelled or failed job
   removes its half-written file.
 

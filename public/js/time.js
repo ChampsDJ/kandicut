@@ -71,3 +71,23 @@ export function formatBytes(n) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(i >= 3 ? 2 : i === 0 ? 0 : 1)} ${units[i]}`;
 }
+
+/**
+ * The artists in a b2b set name. Handles a group name in front:
+ * "A b2b B", "Group (A b2b B)", "Group: A b2b B". One artist -> [name].
+ */
+export function b2bArtists(name) {
+  let s = String(name ?? '').trim();
+  if (!/\sb2b\s/i.test(s)) return s ? [s] : [];
+  const paren = /\(([^()]*\sb2b\s[^()]*)\)/i.exec(s);
+  if (paren) s = paren[1];
+  else if (s.includes(':')) s = s.slice(s.lastIndexOf(':') + 1);
+  s = s.replace(/\s*\([^()]*\)/g, ''); // "(Afters)" and the like
+  return s.split(/\s+b2b\s+/i).map((a) => a.trim()).filter(Boolean);
+}
+
+/** A DJ entry's artists: the typed list ("A, B, C") if there is one, else from the b2b name. */
+export function djArtists(name, typed) {
+  const list = String(typed ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+  return list.length ? list : b2bArtists(name);
+}

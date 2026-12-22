@@ -2,13 +2,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { ROOT, PROJECTS_DIR, getConfig, updateConfig } from './config.js';
+import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig } from './config.js';
 import { JobManager, quoteArg } from './jobs.js';
 import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, sendFile } from './media.js';
 import { parseTime, fillTemplate } from '../public/js/time.js';
 import { checkTools } from './tools.js';
-import { pickFolder } from './pick-folder.js';
+import { pickFolder, pickImage } from './pick-folder.js';
+import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
 import { listStreams } from './streams.js';
 
 const PORT = Number(process.env.PORT) || 4545;
@@ -37,6 +38,26 @@ async function refreshTools(opts) {
 
 // ---- helpers -----------------------------------------------------------------
 
+const SENT = Symbol('response already sent');
+const draftPath = (vol) => path.join(DATA_DIR, 'episodes', `vol-${vol}.json`);
+
+// Cover images the user chose (picker or a saved draft). The preview route
+// serves only these, never an arbitrary file a web page asks for.
+const pickedImages = new Set();
+const imageKey = (p) => path.resolve(String(p)).toLowerCase();
+function isChosenImage(p) {
+  if (!isImagePath(p)) return false;
+  if (pickedImages.has(imageKey(p))) return true;
+  try {
+    for (const f of fs.readdirSync(path.join(DATA_DIR, 'episodes'))) {
+      if (!f.endsWith('.json')) continue;
+      const cover = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'episodes', f), 'utf8')).coverPath;
+      if (cover && imageKey(cover) === imageKey(p)) return true;
+    }
+  } catch { /* no drafts yet */ }
+  return false;
+}
+
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -45,11 +66,35 @@ function outDir() {
   return getConfig().outputDir;
 }
 
-/** Resolve a bare file name inside the output folder. Rejects anything that tries to escape it. */
-function resolveMedia(name) {
+/** Where exported sets go: their own folder (e.g. a MEGA sync folder) or the recordings folder. */
+function setsDir() {
+  return getConfig().setsDir || outDir();
+}
+
+const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+/** Resolve a bare file name inside a folder. Rejects anything that tries to escape it. */
+function resolveIn(dir, name) {
   const base = path.basename(String(name || ''));
   if (!base || base !== name || base.startsWith('.')) throw new HttpError(400, `Bad file name: ${name}`);
-  return path.join(outDir(), base);
+  return path.join(dir, base);
+}
+
+/** Resolve a bare file name inside the recordings folder. */
+function resolveMedia(name) {
+  return resolveIn(outDir(), name);
+}
+
+/** Check a folder setting: a full path we can create. Empty is allowed when `optional`. */
+function checkFolder(value, label, { optional = false } = {}) {
+  const dir = String(value ?? '').trim();
+  if (!dir && optional) return;
+  if (!path.isAbsolute(dir)) throw new HttpError(400, `The ${label} must be a full path, like C:\\streamlink-output`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (err) {
+    throw new HttpError(400, `Can't use ${dir} as the ${label}: ${err.message}`);
+  }
 }
 
 function safeFileName(name, ext = '.mp4') {
@@ -76,20 +121,27 @@ function send(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function listFiles() {
-  const dir = outDir();
+function listDir(dir) {
   let names = [];
-  try { names = fs.readdirSync(dir); } catch { return { dir, exists: false, files: [] }; }
+  try { names = fs.readdirSync(dir); } catch { return { exists: false, files: [] }; }
   const files = [];
   for (const name of names) {
     if (!/\.(ts|mp4|mkv)$/i.test(name)) continue;
     try {
       const st = fs.statSync(path.join(dir, name));
-      if (st.isFile()) files.push({ name, size: st.size, mtime: st.mtimeMs });
+      if (st.isFile()) files.push({ name, size: st.size, mtime: st.mtimeMs, created: st.birthtimeMs || st.mtimeMs });
     } catch { /* vanished */ }
   }
   files.sort((a, b) => b.mtime - a.mtime);
-  return { dir, exists: true, files };
+  return { exists: true, files };
+}
+
+/** The recordings folder, plus the sets folder when it's a different one. */
+function listFiles() {
+  const dir = outDir();
+  const rec = listDir(dir);
+  const sets = sameDir(setsDir(), dir) ? null : listDir(setsDir());
+  return { dir, exists: rec.exists, files: rec.files, setsDir: setsDir(), setFiles: sets ? sets.files : rec.files, setsSeparate: Boolean(sets) };
 }
 
 function queueRemux(name, overwrite = false) {
@@ -147,14 +199,12 @@ const routes = {
   'PUT /api/config': async (req) => {
     const patch = await readJson(req);
     if ('outputDir' in patch) {
-      const dir = String(patch.outputDir || '').trim();
-      if (!path.isAbsolute(dir)) throw new HttpError(400, 'The recordings folder must be a full path, like C:\\streamlink-output');
-      if (path.resolve(dir) !== path.resolve(outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
-      try {
-        fs.mkdirSync(dir, { recursive: true });
-      } catch (err) {
-        throw new HttpError(400, `Can't use ${dir}: ${err.message}`);
-      }
+      checkFolder(patch.outputDir, 'recordings folder');
+      if (!sameDir(String(patch.outputDir).trim(), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
+    }
+    if ('setsDir' in patch) checkFolder(patch.setsDir, 'sets folder', { optional: true });
+    if ('sitePath' in patch && String(patch.sitePath ?? '').trim() && !path.isAbsolute(String(patch.sitePath).trim())) {
+      throw new HttpError(400, 'The website folder must be a full path, like F:\\websites\\edcmnl-site');
     }
     return updateConfig(patch);
   },
@@ -170,10 +220,97 @@ const routes = {
     return { path: await pickFolder(body.start || outDir()) };
   },
 
+  'POST /api/pick-image': async (req) => {
+    const body = await readJson(req);
+    const picked = await pickImage(body.start || '');
+    if (picked) pickedImages.add(imageKey(picked));
+    return { path: picked };
+  },
+
+  // ---- episode page for the website ----
+  'GET /api/site/info': () => siteInfo(getConfig().sitePath),
+
+  'GET /api/site/image': (req, url, res) => {
+    const p = url.searchParams.get('path');
+    if (!isChosenImage(p)) throw new HttpError(403, 'Only the cover image you picked can be previewed');
+    sendFile(req, res, p);
+    return SENT;
+  },
+
+  'GET /api/site/draft': (req, url) => {
+    const vol = Number(url.searchParams.get('vol'));
+    if (!Number.isInteger(vol)) throw new HttpError(400, 'Bad Vol');
+    try { return { draft: JSON.parse(fs.readFileSync(draftPath(vol), 'utf8')) }; } catch { return { draft: null }; }
+  },
+
+  'PUT /api/site/draft': async (req) => {
+    const ep = await readJson(req);
+    const vol = Number(ep.vol);
+    if (!Number.isInteger(vol) || vol < 1) throw new HttpError(400, 'Bad Vol');
+    fs.mkdirSync(path.dirname(draftPath(vol)), { recursive: true });
+    fs.writeFileSync(draftPath(vol), JSON.stringify({ ...ep, savedAt: Date.now() }, null, 2) + '\n');
+    return { ok: true };
+  },
+
+  'POST /api/site/preview': async (req) => {
+    const ep = await readJson(req);
+    const plan = planEpisode(getConfig().sitePath, ep);
+    return { ...plan, changes: plan.changes.map(({ abs, before, ...c }) => c) };
+  },
+
+  'POST /api/site/write': async (req) => {
+    const { episode, overwrite } = await readJson(req);
+    const sitePath = getConfig().sitePath;
+    const plan = planEpisode(sitePath, episode);
+    const replacing = plan.changes.filter((c) => c.kind === 'replace').map((c) => c.path);
+    if (replacing.length && !overwrite) throw new HttpError(409, `Already exists: ${replacing.join(', ')}`);
+    writeEpisode(sitePath, episode);
+    return { written: plan.changes.map((c) => `${c.kind === 'update' ? 'updated' : 'wrote'} ${c.path}`), warnings: plan.warnings };
+  },
+
+  'POST /api/site/build': async (req) => {
+    const { vol } = await readJson(req);
+    const sitePath = getConfig().sitePath;
+    checkSite(sitePath);
+    if (!fs.existsSync(path.join(sitePath, 'src', 'episodes', `vol-${Number(vol)}.md`))) throw new HttpError(400, `Write vol-${vol}.md first`);
+    return buildJobs(sitePath, Number(vol)).map((spec) => jobs.add(spec));
+  },
+
+  'POST /api/site/publish': async (req) => {
+    const { episode } = await readJson(req);
+    const sitePath = getConfig().sitePath;
+    const plan = planEpisode(sitePath, episode);
+    // Only publish what's on disk now, and only if it matches this page.
+    const stale = plan.changes.filter((c) => c.content !== undefined && (!fs.existsSync(c.abs) || fs.readFileSync(c.abs, 'utf8') !== c.content));
+    if (stale.length) throw new HttpError(409, `Press "Write files" first. Not written yet or changed since: ${stale.map((c) => c.path).join(', ')}`);
+    return publish(sitePath, Number(episode.vol), episode.airDate);
+  },
+
   'GET /api/files': () => listFiles(),
 
-  'POST /api/open-folder': () => {
-    const dir = outDir();
+  /** Delete a recording or an exported set. The page asks for confirmation first. */
+  'POST /api/files/delete': async (req) => {
+    const { folder, name, confirm } = await readJson(req);
+    if (confirm !== true) throw new HttpError(400, 'Deleting needs confirmation');
+    const dir = folder === 'sets' ? setsDir() : outDir();
+    const file = resolveIn(dir, name);
+    if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
+    if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
+    if (capture.busy && sameDir(dir, outDir()) && capture.snapshot().file === name) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
+    const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
+      && ((j.file === name && sameDir(dir, outDir())) || (j.output && path.resolve(j.output).toLowerCase() === path.resolve(file).toLowerCase())));
+    if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
+    try {
+      fs.unlinkSync(file);
+    } catch (err) {
+      throw new HttpError(500, `Couldn't delete ${name}: ${err.code === 'EBUSY' || err.code === 'EPERM' ? 'another program has it open' : err.message}`);
+    }
+    return { deleted: name };
+  },
+
+  'POST /api/open-folder': async (req) => {
+    const { folder } = await readJson(req);
+    const dir = folder === 'sets' ? setsDir() : outDir();
     fs.mkdirSync(dir, { recursive: true });
     spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
     return { ok: true };
@@ -253,7 +390,7 @@ const routes = {
     const segs = validateSegments(body.segments, 0);
     const encode = { ...cfg.encode, ...(body.encode || {}) };
     const lines = segs.map((s) =>
-      [cfg.ffmpegPath, ...cutArgs({ input, output: path.join(outDir(), s.filename), start: s.start, end: s.end, encode, overwrite: false, forDisplay: true })]
+      [cfg.ffmpegPath, ...cutArgs({ input, output: path.join(setsDir(), s.filename), start: s.start, end: s.end, encode, overwrite: false, forDisplay: true })]
         .map(quoteArg).join(' '));
     return { script: lines.join(' && ^\n') };
   },
@@ -269,14 +406,15 @@ const routes = {
     for (const s of segs) {
       if (names.has(s.filename.toLowerCase())) throw new HttpError(400, `Two sets would both write ${s.filename}`);
       names.add(s.filename.toLowerCase());
-      if (s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
+      if (sameDir(setsDir(), outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
     }
-    const existing = segs.filter((s) => fs.existsSync(path.join(outDir(), s.filename))).map((s) => s.filename);
+    fs.mkdirSync(setsDir(), { recursive: true });
+    const existing = segs.filter((s) => fs.existsSync(path.join(setsDir(), s.filename))).map((s) => s.filename);
     if (existing.length && !body.overwrite) throw new HttpError(409, `Already exists: ${existing.join(', ')}`);
     const encode = { ...cfg.encode, ...(body.encode || {}) };
     if (body.encode) updateConfig({ encode });
     return segs.map((s) => {
-      const output = path.join(outDir(), s.filename);
+      const output = path.join(setsDir(), s.filename);
       const end = Math.min(s.end, info.duration || s.end);
       return jobs.add({
         type: 'cut',
@@ -325,7 +463,8 @@ async function handle(req, res) {
   const route = routes[`${req.method} ${url.pathname}`];
   if (route) {
     try {
-      send(res, 200, await route(req, url));
+      const result = await route(req, url, res);
+      if (result !== SENT) send(res, 200, result);
     } catch (err) {
       send(res, err.status || 500, { error: err.message });
     }

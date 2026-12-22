@@ -1,0 +1,55 @@
+// Small helpers shared by every part of the page.
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export async function api(method, url, body) {
+  const opts = { method, headers: {} };
+  if (method !== 'GET') {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body ?? {});
+  }
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || res.statusText);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export function toast(text, level = 'info', ms = 5000) {
+  const el = document.createElement('div');
+  el.className = `toast ${level}`;
+  el.textContent = text;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+export const dlg = $('#dlg');
+export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
+  $('#dlg-title').textContent = title;
+  const body = $('#dlg-body');
+  body.innerHTML = html;
+  if (text !== null) {
+    const ta = document.createElement('textarea');
+    ta.readOnly = true;
+    ta.value = text;
+    body.append(ta);
+    setTimeout(() => ta.select(), 0);
+  }
+  $('#dlg-ok').textContent = ok;
+  $('#dlg-ok').className = danger ? 'danger-solid' : 'primary';
+  $('#dlg-cancel').textContent = cancel;
+  $('#dlg-cancel').hidden = !cancel;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true }));
+}
+
+export async function copyText(title, text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { /* shown below anyway */ }
+  await dialog({ title, text, ok: 'Close', cancel: '' });
+}
