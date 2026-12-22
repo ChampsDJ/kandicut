@@ -44,10 +44,14 @@ export function writeShowWav(file, show, rate = 8000) {
 /** A video like a capture (H.264 + 48 kHz AAC) with `wav` as its sound and a still `image` (or black) as its picture. */
 export function makeShowVideo(ffmpeg, wav, out, { image = null, size = '160x120', fps = 5 } = {}) {
   const [w, h] = size.split('x');
+  // The video gets the sound's exact length. Don't rely on -shortest alone:
+  // some ffmpeg builds keep encoding an endless picture source.
+  const head = fs.readFileSync(wav).subarray(0, 44);
+  const seconds = (fs.statSync(wav).size - 44) / head.readUInt32LE(28);
   const video = image
     ? ['-loop', '1', '-framerate', String(fps), '-i', image]
-    : ['-f', 'lavfi', '-i', `color=c=black:s=${size}:r=${fps}`];
+    : ['-f', 'lavfi', '-i', `color=c=black:s=${size}:r=${fps}:d=${seconds}`];
   const filter = image ? ['-vf', `scale=-2:${Math.round(h * 0.6)},pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x14121f,format=yuv420p`] : [];
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...video, '-i', wav, ...filter,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-shortest', out]);
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-t', String(seconds), '-shortest', out]);
 }
