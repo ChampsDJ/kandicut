@@ -1,0 +1,235 @@
+# Changelog
+
+What changed in each version of MNL VODs, newest first. The same notes are on
+the [Releases page](https://github.com/ChampsDJ/mnl-vods/releases).
+
+Versions are `0.MINOR.PATCH`: a new minor version adds features or changes how
+something works, a patch only fixes things. Versions 0.1.0 to 0.5.0 were
+tagged afterwards from the commit history, so `package.json` still says
+`0.1.0` in those.
+
+## [0.6.0] - 2026-12-22
+
+**Tested from capture to page, with a labeled guide to every tab.** This
+version fixes what a full set of end-to-end tests turned up, and the README is
+now a complete manual with screenshots.
+
+### New
+
+- The README explains every tab with a numbered screenshot, plus a show-night
+  walkthrough, how the detection works, and troubleshooting.
+- `npm run test:real` measures cut accuracy on your newest real recording. It
+  only reads the recording.
+- `npm run screenshots` remakes the README pictures from a made-up demo show.
+- This changelog, and tagged releases.
+
+### Changed
+
+- Opening a recording in Cut Sets no longer pops the Jobs bar open for the
+  automatic audio analysis. Other jobs still open it.
+- The check before exporting is wider and keeps each time range on one line.
+
+### Fixed
+
+- The open Jobs bar covered buttons at the bottom of the page, such as Save
+  Settings and Export.
+- Starting a second capture gave a server error. It now says which capture is
+  already running.
+- "Stop the Capture?" stayed open after the stream ended by itself.
+
+### Under the hood
+
+- 73 tests now cover capture (with a fake streamlink), the audio analysis (on
+  a generated show) and the page itself in headless Chrome. They use throwaway
+  settings and folders, never your real ones.
+- Show start, show end and set suggestions moved to `public/js/show.js`.
+- Test runs on GitHub have time limits, and Chrome is fully closed after each
+  browser test.
+
+### Known limits
+
+- Original Quality cuts can start up to 2 s early. Use Re-Encode for
+  frame-exact cuts.
+- Not every loud ding is a set change, so listen to suggested cuts before
+  exporting.
+- Built for Windows 10/11. macOS and Linux are untested, and the Browse…
+  buttons only work on Windows.
+
+## [0.5.0] - 2026-12-22
+
+**Sets land in the right Vol's folder, and MEGA never sees a half-finished
+one.**
+
+### New
+
+- **Episode Folder** setting: each Vol's sets go in their own folder inside the
+  Sets Folder, such as `Discord_Music_Night_LIVE_Vol_051`. If the Vol already
+  has a folder, it's used whatever its zero padding; if not, it's created.
+- The Files tab has a **Vol #** box to look at any Vol's exported sets.
+
+### Changed
+
+- Sets are written as `name.mp4.tmp` and renamed when they're finished. MEGA
+  ignores `*.tmp`, so it never uploads a partial set.
+- Exporting into per-Vol folders needs the Vol number first.
+- Shorter names in the Encoding list.
+
+### Fixed
+
+- Clicking Export twice queued the same set twice.
+- Malformed web addresses and missing recordings gave server errors instead of
+  a clear message.
+- Long folder paths stretched the Cut Sets page, and the Encoding list
+  overflowed.
+
+### Security
+
+- File names containing `\`, `/` or `:` are refused on every platform.
+
+### Upgrade notes
+
+- If you set a Sets Folder in 0.4.0, new sets now go in a Vol folder inside it.
+  Sets already exported aren't moved. To keep the old behavior, clear
+  **Settings → Episode Folder**.
+
+### Under the hood
+
+- End-to-end tests run the real server with throwaway settings
+  (`MNL_DATA_DIR`), and file names are checked against sets already uploaded.
+
+## [0.4.0] - 2026-12-22
+
+**From finished sets to a published episode page.**
+
+### New
+
+- **Episode Page** tab. It writes the Vol's page for edcmnl-site:
+  - DJ names come from Cut Sets, and profile links from past episodes.
+  - It copies the cover, links the previous episode to the new one and updates
+    the site's README count.
+  - Preview Files shows every change first. Build & Check Links runs the site's
+    own build and link checker.
+  - Publish commits only the episode's files and pushes, after you confirm.
+  - Drafts save as you type.
+- **Sets Folder** setting, so exported sets can go straight into a MEGA sync
+  folder.
+- **Website Folder** setting, and a banner on every tab until your folders are
+  saved.
+- **Delete** for recordings and exported sets on the Files tab. It asks first,
+  and refuses while the file is being recorded or used by a job.
+
+### Changed
+
+- Bigger, clearer controls across the app, with Title Case labels.
+- The dings panel is now called **The Ding List**.
+- Folders are chosen in Settings.
+
+### Fixed
+
+- Waiting-room and end-screen warnings didn't say which set they were about.
+- Tool paths you had typed but not saved could be reset.
+
+### Upgrade notes
+
+- Open **Settings → Folders**, check the folders and press **Save Settings** to
+  clear the banner.
+- Delete is permanent. It doesn't use the Recycle Bin.
+- The Episode Page needs Git, your copy of edcmnl-site, and `npm install` run
+  once in that folder.
+
+## [0.3.0] - 2026-12-22
+
+**Opens like a normal desktop app.**
+
+### New
+
+- MNL icon, and a desktop shortcut made by `scripts\install-shortcut.ps1`.
+- **Browse…** opens a Windows folder picker for the recordings folder.
+- The Quality list shows what the channel offers while it's live.
+
+### Changed
+
+- Starting the app when it's already running opens the page again.
+- The recordings folder must be a full path. It's created if it's missing, and
+  it can't be changed during a capture.
+
+### Upgrade notes
+
+- To get the shortcut, run this once in the app's folder:
+  `powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1`
+
+## [0.2.0] - 2026-12-22
+
+**The app finds the set changes for you, and exports take seconds.**
+
+### New
+
+- **Ding detection:** finds the host's set-change ding, marks each one on the
+  timelines and lists them with Listen and Cut buttons.
+- **Suggest sets from dings** makes all the sets at once and keeps DJ names
+  you've already typed.
+- **Show start and end detection:** the waiting room and the silent end screen
+  are shaded, and you're warned if a set includes them.
+- Settings for the ding's pitch and how long after it to cut.
+
+### Changed
+
+- Exports copy the original video by default instead of re-encoding. In a
+  60-second test clip this took 0.4 s, against 5.5 s re-encoded and 117 s with
+  the old hand-written command. Cuts can start up to 2 s early; re-encoding is
+  still there for frame-exact cuts.
+- Merging a set into an unnamed one keeps the DJ name.
+
+### Fixed
+
+- Cleaner file names: `Georgio's` gives `georgios`, `J.A.R.` gives `jar`,
+  stylized letters become plain ones, and a name ending in "Mix" no longer
+  gives `_mix_mix`.
+
+### Upgrade notes
+
+- If you saved settings in 0.1.0, your old encoding choice is kept. Pick
+  **Original quality** once in the cutter to switch.
+- Each recording's audio is analyzed again the first time you open it.
+
+### Known issues
+
+- Waiting-room and end-screen warnings leave out the set's name (fixed in
+  0.4.0).
+
+## [0.1.0] - 2026-12-22
+
+**First version: record the stream and cut it into DJ sets from a page in your
+browser.**
+
+### New
+
+- **Capture:** waits for the Twitch channel to go live, then records it with
+  streamlink, showing time, file size and log.
+- **Convert:** turns the `.ts` into an `.mp4` when the capture ends, without
+  re-encoding.
+- **Cut sets:** a video player with whole-show and zoomed timelines that show
+  the audio level. Make sets with the mouse or keyboard, and drag their edges.
+- File names are filled in from the DJ name and Vol number, with warnings for
+  overlaps, gaps and duplicate names.
+- **Export:** one ffmpeg job per set, with progress, time left and Cancel. You
+  can also copy the ffmpeg commands or the site's YAML.
+- Sets save as you work.
+- Finds a full ffmpeg build if the first one on PATH can't encode H.264.
+
+### Security
+
+- The app only listens on your own PC (`127.0.0.1`), and other websites can't
+  start captures or exports.
+
+### Requirements
+
+- Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
+  are no packages to install.
+
+[0.6.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/ChampsDJ/mnl-vods/tree/v0.1.0

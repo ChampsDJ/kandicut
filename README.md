@@ -1,5 +1,8 @@
 # MNL VODs
 
+**Current version: 0.6.0** · [What's new](CHANGELOG.md) ·
+[Releases](https://github.com/ChampsDJ/mnl-vods/releases)
+
 **MNL VODs** turns a live
 [EDC Discord Music Night LIVE](https://www.edcdiscordmusicnight.live) Twitch
 show into one video per DJ set, ready to upload and post, from a page in your
@@ -28,6 +31,7 @@ Publish.
 - [How it works](#how-it-works)
 - [Troubleshooting](#troubleshooting)
 - [Development and tests](#development-and-tests)
+- [Versions and releases](#versions-and-releases)
 
 ## Quick start
 
@@ -38,17 +42,41 @@ Publish.
    libx264 (for example from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)).
    There's nothing else to install: the app has no dependencies. It's built
    for Windows 10/11; macOS and Linux should work but are untested.
-2. Make the desktop shortcut (with the MNL icon):
+2. Get the app, with [Git](https://git-scm.com):
+
+   ```powershell
+   git clone https://github.com/ChampsDJ/mnl-vods.git
+   cd mnl-vods
+   ```
+
+   The repo is private, so sign in with a GitHub account that has access.
+3. Make the desktop shortcut (with the MNL icon):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
    ```
 
-3. Double-click **MNL VODs** on your desktop. The page opens at
+4. Double-click **MNL VODs** on your desktop. The page opens at
    http://localhost:4545.
-4. Go to **Settings → Folders**, choose your folders (see below), and press
+5. Go to **Settings → Folders**, choose your folders (see below), and press
    **Save Settings**. Until you do, a yellow *Make sure you set your folders!*
    banner shows on every tab.
+
+The **Episode Page** tab also needs your own copy of edcmnl-site, with
+`npm install` run once in it. The other tabs work without it.
+
+### Update
+
+Close the app's console window (not during a capture or export), then run this
+in the app's folder and start the app again:
+
+```powershell
+git pull
+```
+
+Your settings, saved sets and drafts are in `data/`, which updates don't touch.
+Check the *Upgrade notes* in the [changelog](CHANGELOG.md) for anything to do
+by hand.
 
 ### A show night
 
@@ -529,6 +557,32 @@ Folder for the Episode Page picture, but never writes to it.
 The desktop icon is `assets/mnl-vods.ico`, built from `assets/icon.svg` and
 `assets/icon-small.svg` by `node scripts/build-icon.mjs`.
 
+## Versions and releases
+
+[CHANGELOG.md](CHANGELOG.md) lists what's new, changed and fixed in each
+version. Each one is also a tagged
+[release](https://github.com/ChampsDJ/mnl-vods/releases) with the same notes.
+
+| Version | In short |
+| --- | --- |
+| [0.6.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.6.0) | End-to-end tests, the fixes they led to, and the full guide |
+| [0.5.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.5.0) | A folder per Vol, and exports that are safe to sync |
+| [0.4.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.4.0) | Episode Page, Sets Folder, deleting files |
+| [0.3.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.3.0) | Desktop shortcut, folder picker, live quality list |
+| [0.2.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.2.0) | Ding and show start/end detection, exports in seconds |
+| [0.1.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.1.0) | First version: capture, convert, cut, export |
+
+To make a new release:
+
+1. Add a section to the top of `CHANGELOG.md` (New, Changed, Fixed, and
+   Upgrade notes if there's something to do by hand) and its link at the
+   bottom.
+2. Set the same version in `package.json`, at the top of this README and in
+   the table above.
+3. Run `npm test`, commit, push, and wait for GitHub Actions to pass.
+4. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
+   the changelog section as its notes.
+
 ## License
 
-MIT
+[MIT](LICENSE)
