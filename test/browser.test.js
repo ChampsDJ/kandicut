@@ -341,6 +341,10 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
   assert.deepEqual(await at(['recording', 'waiting']), ['● Recording Show 0.ts · Waiting for the stream', true]);
 });
 
+/** Every system has its own letters. Wider ones, about as wide as on Linux, may not push anything out. */
+const letters = (wide) => page.evaluate(`(() => { const c = new CSSStyleSheet(); c.replaceSync(${q(wide ? '* { font-family: Verdana !important; letter-spacing: .5px }' : '')}); document.adoptedStyleSheets = [c]; })()`);
+const nothingSticksOut = () => page.evaluate(`[document.documentElement, document.querySelector('#page'), document.querySelector('#sets')].every((e) => e.scrollWidth <= e.clientWidth)`);
+
 test('the sets get the height of the page, with Export always in view', ready, async () => {
   const box = (sel) => page.evaluate(`JSON.stringify(document.querySelector(${q(sel)}).getBoundingClientRect())`).then(JSON.parse);
   const source = 'EDCMNL-99.mp4';
@@ -359,13 +363,19 @@ test('the sets get the height of the page, with Export always in view', ready, a
       const [view, sets, first, button, start, end] = await Promise.all(['#page', '#sets', row(1), '#export', `${row(1)} [data-f="start"]`, `${row(1)} [data-f="end"]`].map(box));
       assert.ok(sets.height > 1.2 * first.height, `${w}: ${sets.height} px for sets of ${first.height} px`);
       if (w >= 1500) assert.ok(button.bottom < view.bottom, `${w}: Export is in view`);
-      if (w >= 1500) assert.ok(sets.height > 2.3 * first.height && start.top === end.top, `${w}: ${sets.height} px for sets of ${first.height} px`);
-      assert.equal(await page.evaluate(`document.querySelector('#page').scrollWidth <= document.querySelector('#page').clientWidth && document.querySelector('#sets').scrollWidth <= document.querySelector('#sets').clientWidth`), true, `${w}: nothing sticks out sideways`);
+      if (w >= 1500) assert.ok(sets.height > 300, `${w}: ${sets.height} px for the sets`);
+      if (w >= 1900) assert.equal(start.top, end.top, 'Start and End side by side');
+      assert.ok(await nothingSticksOut(), `${w}: nothing sticks out sideways`);
       if (w < 1500) continue; // a low window: the page scrolls to Export
       await page.evaluate(`document.querySelector('#page').scrollTop = 9999`);
       await sleep(100);
       assert.ok((await box('#export')).bottom < view.bottom && (await box('#set-add')).top > view.top, `${w}: also after scrolling down to the timelines`);
       await page.evaluate(`document.querySelector('#page').scrollTop = 0`);
+    }
+    await letters(true);
+    for (const w of [626, 720, 1280, 1500, 1600]) {
+      await page.viewport(w, 914);
+      assert.ok(await nothingSticksOut(), `${w}, with wide letters`);
     }
     assert.deepEqual(page.errors, []);
   } finally {
@@ -488,15 +498,16 @@ test('the smallest window, also with everything larger, never scrolls sideways',
   const views = JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('nav [data-view]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.view))`));
   assert.ok(views.length >= 4);
   try {
-    for (const width of [720, Math.floor(720 / sizeFactor('large')), 900, 1190]) {
+    for (const wide of [false, true]) for (const width of [720, Math.floor(720 / sizeFactor('large')), 900, 1190]) {
+      await letters(wide);
       await page.viewport(width, 800);
       for (const view of views) {
         await page.click(`nav [data-view="${view}"]`);
         await sleep(80);
-        assert.ok(await page.evaluate(`[document.documentElement, document.querySelector('#page')].every((e) => e.scrollWidth <= e.clientWidth)`), `${view} at ${width}`);
+        assert.ok(await nothingSticksOut(), `${view} at ${width}${wide ? ', with wide letters' : ''}`);
       }
     }
-  } finally { await page.viewport(1500, 1000); }
+  } finally { await letters(false); await page.viewport(1500, 1000); }
 });
 
 test('the page inside the app: its menu, sizes, and what moves the window', ready, async () => {
@@ -574,7 +585,8 @@ test("the app's usual window: Start Capture in view, no empty log, and the click
     await page.viewport(1500, 914); // 950 less the window's own bar
     await page.goto(`${srv.url}/?window=1`);
     await page.waitFor(`document.querySelector('#preset .name')?.textContent === 'Any Show'`);
-    await page.evaluate(`document.querySelector('#tool-warn').hidden = true`); // the tests have no streamlink
+    // The machine that runs this may have no streamlink or yt-dlp. The app always does.
+    await page.evaluate(`document.querySelector('#tool-warn').hidden = document.querySelector('#ytdlp-missing').hidden = true`);
     assert.ok(await page.evaluate(`document.querySelector('#capture-start').getBoundingClientRect().bottom < document.querySelector('#page').getBoundingClientRect().bottom`), 'Start Capture is in view');
     assert.equal(await visible('.capture .log'), false, 'nothing to show yet');
     await page.click('nav [data-view="files"]');

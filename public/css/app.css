@@ -329,7 +329,7 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .set .edge-label { width: 38px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .set .edge .ic { padding-inline: 7px; }
 @container sets (min-width: 585px) {
-  .edges { grid-template-columns: repeat(2, max-content); column-gap: min(3cqw, 32px); }
+  .edges { display: flex; flex-wrap: wrap; column-gap: min(3cqw, 32px); } /* it wraps where letters are wider, as on Linux */
   .edge { display: grid; grid-template-columns: repeat(3, max-content); }
   .set .edge-label { grid-column: 1 / -1; width: auto; }
 }
@@ -508,9 +508,9 @@ textarea { width: 100%; padding: 10px 12px; font-size: 15px; line-height: 1.5; r
 .ep-djs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ep-dj { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; display: grid; gap: 5px; }
 .ep-dj input, .ep-dj button { min-height: 36px; padding-block: 4px; }
-.ep-dj-head { display: flex; gap: 8px; align-items: center; }
+.ep-dj-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ep-dj-head .num { font: 600 15px var(--mono); color: var(--ink-faint); width: 22px; }
-.ep-dj-head input { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; }
+.ep-dj-head input { flex: 1 1 120px; min-width: 0; font-weight: 600; font-size: 16px; }
 .ep-dj .ic { min-width: 40px; padding: 4px 10px; }
 /* Two links side by side, each next to its name. */
 .ep-dj .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; }
