@@ -94,6 +94,12 @@ npm run screenshots  # remake docs/images/*.png for the README
   tar writer (`scripts/tar.mjs`) exists because Windows' tar loses the
   executable permission. Only the package for this computer can be started and
   checked; say so for the others.
+- **The guide must match the app.** `test/docs.test.js` compares the README's
+  tables with the labels in `scripts/screenshots.mjs`, and checks button names,
+  links and versions. If a control changes: change the label, run
+  `npm run screenshots`, look at the pictures, and paste the new table.
+- The repo is public (since 2026-12-22): nothing private in commits, issues or
+  release notes.
 - **Slow jobs:** `test/fixtures/slow-ffmpeg.mjs` (with `$REAL_FFMPEG`) gives
   time to cancel or look at a running job.
 

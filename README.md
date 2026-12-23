@@ -15,10 +15,14 @@ for you. Each set is saved straight into that Vol's folder in your MEGA sync
 folder, and the app can then write and publish the episode's page on the
 website.
 
-It runs on your own computer and drives the same tools you used by hand,
-**streamlink** and **ffmpeg**. The app itself never uploads anything: MEGA's
-own sync uploads the sets, and the website is only pushed when you press
-Publish.
+It runs on your own computer and drives two free tools, **streamlink** and
+**ffmpeg**. The app itself never uploads anything: MEGA's own sync uploads the
+sets, and the website is only pushed when you press Publish.
+
+It's made for the MNL crew, but it's open source and most of it isn't tied to
+MNL: the channel, folders, file names and ding pitch are all settings. Only the
+Episode Page tab is specific to the
+[MNL website](https://github.com/ChampsDJ/edcmnl-site), and you can ignore it.
 
 ```
  1 · Capture  ──►  2 · Convert (.ts → .mp4)  ──►  3 · Cut Sets  ──►  MEGA sync  ──►  4 · Episode Page
@@ -32,6 +36,7 @@ Publish.
 - [Troubleshooting](#troubleshooting)
 - [Development and tests](#development-and-tests)
 - [Versions and releases](#versions-and-releases)
+- [Questions and ideas](#questions-and-ideas)
 
 ## Quick start
 
@@ -40,8 +45,7 @@ Publish.
 1. Download the file for your computer from the
    [latest release](https://github.com/ChampsDJ/mnl-vods/releases/latest).
    Node.js, streamlink and ffmpeg are inside, so there's nothing else to
-   install. The repo is private, so sign in with a GitHub account that has
-   access.
+   install.
 
    | Computer | File ends in |
    | --- | --- |
@@ -185,8 +189,8 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
 - **Stop Capture** asks first, then ends it. So does the stream ending.
   Whatever was recorded is kept and converted.
 - It always records the best quality the channel offers.
-- It won't overwrite an existing recording (`.ts` or `.mp4`) without asking. Only one capture
-  runs at a time.
+- It won't overwrite an existing recording (`.ts` or `.mp4`) without asking.
+  Only one capture runs at a time.
 
 ### 2 · Files
 
@@ -208,8 +212,8 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
   +faststart`). It takes a few minutes and doesn't re-encode. This happens
   automatically after each capture, unless you untick **Convert to .mp4
   automatically when the capture ends** on the Capture tab.
-- **Delete** removes a file for good, not to the Recycle Bin or Trash. It always asks
-  first, and it refuses while the file is being recorded or used by a job.
+- **Delete** removes a file for good, not to the Recycle Bin or Trash. It
+  always asks first, and it refuses while the file is being recorded or used by a job.
 - **Convert Again** replaces the `.mp4` only once the new one is finished.
 - Type a **Vol #** in Exported Sets to look at another Vol's sets.
 
@@ -438,7 +442,7 @@ hand-written command. A copy starts on the video keyframe at or just before
 the cut, which lands in the host talk.
 
 **The audio analysis** decodes the recording's audio once to 8 kHz mono
-through ffmpeg, and the result is cached in `data/cache/`. From it, the app
+through ffmpeg, and the result is cached with your [settings](#update). From it, the app
 works out four things:
 
 - **Levels**: one loudness value per second, drawn on the timelines.
@@ -472,7 +476,7 @@ server/
   tools.js       finds working streamlink/ffmpeg/ffprobe
   platform.js    everything that differs between Windows, macOS and Linux
   pick-folder.js the system's own folder and image pickers
-  config.js      settings in data/config.json
+  config.js      settings, and where they are saved
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
@@ -483,7 +487,9 @@ public/
 start.cmd        starts the app on Windows
 start.sh         starts the app on macOS and Linux
 test/            see Development and tests
-data/            (git-ignored) settings, saved sets, episode drafts, audio cache
+scripts/         downloads, desktop shortcut, screenshots, icon
+data/            (git-ignored) settings, saved sets, drafts and audio cache of a
+                 copy from Git
 ```
 
 ### Safety
@@ -509,9 +515,9 @@ your desktop and you open it at `localhost`.
 ## Troubleshooting
 
 - **The page doesn't open:** make sure the MNL VODs console or terminal window
-  is open (on Windows it starts minimized). Closing it stops the app. If the app is already
-  running, the shortcut just opens the page again. To start it without the
-  shortcut, run `start.cmd` or `./start.sh`.
+  is open (from the Windows shortcut it starts minimized). Closing it stops the
+  app. If the app is already running, the shortcut just opens the page again.
+  To start it without the shortcut, run `start.cmd` or `./start.sh`.
 - **macOS says it can't be opened or is damaged:** do step 3 of
   [Install](#install-once).
 - **Captures stop working after Twitch changes something:** you may need a newer
@@ -565,6 +571,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `jobs.test.js` | the job queue: finishing, cancelling, closing |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
+| `docs.test.js` | this README against the app: screenshot tables, button names, links and versions |
 | `config.test.js` | loading settings from an older version or another system |
 | `time.test.js`, `ding.test.js`, `folders.test.js` | the smaller pieces |
 
@@ -577,13 +584,14 @@ Windows picker and `start.cmd`) only on Windows.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
 `$MNL_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
-recording to measure where the cut really starts, which must be within 2 s. The recording
-is only read.
+recording to measure where the cut really starts, which must be within 2 s. The
+recording is only read.
 
 `npm run screenshots` remakes the pictures in this README. It builds a
 made-up show in temp folders (with the fake streamlink), drives the app in
 headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It
-prints each picture's legend table to paste here. It reads your Website
+prints each picture's legend table to paste here, and `docs.test.js` fails if you
+forget. It reads your Website
 Folder for the Episode Page picture, but never writes to it.
 
 `npm run package` builds one download per system in `dist/`. It gets the
@@ -627,6 +635,12 @@ To make a new release:
    the changelog section as its notes and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
 
+## Questions and ideas
+
+Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/mnl-vods/issues).
+Say which system you're on, and copy the **Command & Log** text if a job failed.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The downloads also contain Node.js, ffmpeg (GPL), streamlink and
+Python under their own licenses, listed in `tools/THIRD-PARTY.txt`.
