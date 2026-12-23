@@ -3,34 +3,44 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
+import { formatTime } from '../public/js/time.js';
 
-/** Runs a single streamlink capture and reports its state. */
+const TS_PACKET = 188; // a .ts file is a row of these
+
+/**
+ * Records one show with streamlink and reports its state. When the stream
+ * drops, it looks for it again every few seconds and records on into the same
+ * file. Only when it stays away for a while does the capture end.
+ */
 export class Capture extends EventEmitter {
   constructor() {
     super();
+    this.active = false;
     this.reset();
   }
 
   reset() {
-    this.state = { status: 'idle', file: null, path: null, startedAt: null, recordingSince: null, bytes: 0, command: null, log: this.state?.log || [], exitCode: null };
+    this.state = { status: 'idle', file: null, path: null, startedAt: null, recordingSince: null, bytes: 0, command: null, log: this.state?.log || [], exitCode: null, drops: [], reconnectUntil: null };
     this.proc = null;
   }
 
   get busy() {
-    return this.proc !== null;
+    return this.active;
   }
 
   snapshot() {
     return { ...this.state, log: this.state.log.slice(-80) };
   }
 
-  /** opts: { bin, url, retrySeconds, outPath, fileName, force, onEnd(state) } */
+  /** opts: { bin, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const args = ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath];
     if (opts.force) args.push('--force');
     args.push(opts.url, 'best');
 
+    this.opts = opts;
+    this.active = true;
     this.state = {
       status: 'waiting',
       file: opts.fileName,
@@ -41,10 +51,20 @@ export class Capture extends EventEmitter {
       command: [opts.bin, ...args].map((a) => quoteArg(a)).join(' '),
       log: [],
       exitCode: null,
+      drops: [], // { at, bytes, seconds: how long it was away }
+      reconnectUntil: null,
     };
     pushLog(this.state.log, `> ${this.state.command}`);
+    this.run(args);
 
-    const proc = spawn(...toolCommand(opts.bin, args), { windowsHide: true });
+    // Watch the file grow so the UI can show size and know recording really started.
+    this.poll = setInterval(() => this.check(), 1000);
+    this.emitState();
+  }
+
+  /** Start streamlink. With `append` (an open file), it writes the stream there. */
+  run(args, append = null) {
+    const proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'] });
     this.proc = proc;
     const onOutput = (chunk) => {
       const text = chunk.toString();
@@ -52,60 +72,121 @@ export class Capture extends EventEmitter {
       if (/Opening stream|Writing output to/i.test(text)) this.markRecording();
       this.emitState();
     };
-    proc.stdout.on('data', onOutput);
+    proc.stdout?.on('data', onOutput);
     proc.stderr.on('data', onOutput);
     proc.on('error', (err) => {
       pushLog(this.state.log, `${err.message} (is streamlink installed and on PATH?)`);
-      this.end(-1, opts.onEnd);
+      this.ended(proc, -1);
     });
-    proc.on('close', (code) => this.end(code, opts.onEnd));
+    proc.on('close', (code) => this.ended(proc, code));
+  }
 
-    // Watch the file grow so the UI can show size and know recording really started.
-    this.poll = setInterval(() => {
-      fs.stat(opts.outPath, (err, st) => {
-        if (err || !this.proc) return;
-        if (st.size > 0 && st.size !== this.state.bytes) {
-          this.state.bytes = st.size;
-          this.markRecording();
-          this.emitState();
-        }
-      });
-    }, 2000);
-    this.emitState();
+  size() {
+    try { return fs.statSync(this.state.path).size; } catch { return 0; }
+  }
+
+  check() {
+    if (!this.active) return;
+    const { reconnectUntil } = this.state;
+    if (reconnectUntil && Date.now() > reconnectUntil && this.state.status === 'reconnecting') {
+      pushLog(this.state.log, `The stream didn't come back within ${formatWait(this.opts.reconnectSeconds)}.`);
+      if (!this.proc) return this.finish(this.state.exitCode);
+      this.givingUp = true;
+      return stopProcess(this.proc);
+    }
+    const bytes = this.size();
+    if (bytes > 0 && bytes !== this.state.bytes) {
+      this.state.bytes = bytes;
+      this.markRecording();
+      this.emitState();
+    }
   }
 
   markRecording() {
     if (this.state.status === 'waiting') {
       this.state.status = 'recording';
       this.state.recordingSince = Date.now();
+    } else if (this.state.status === 'reconnecting' && !this.givingUp) {
+      const drop = this.state.drops.at(-1);
+      drop.seconds = Math.round((Date.now() - drop.at) / 1000);
+      this.state.status = 'recording';
+      this.state.reconnectUntil = null;
+      pushLog(this.state.log, `The stream is back after ${formatTime(drop.seconds)}. Recording on into ${this.state.file}.`);
     }
   }
 
   stop() {
-    if (!this.proc) return false;
+    if (!this.active) return false;
     this.state.status = 'stopping';
     pushLog(this.state.log, 'Stopping capture...');
     this.emitState();
-    stopProcess(this.proc);
+    if (this.proc) stopProcess(this.proc);
+    else this.finish(this.state.exitCode); // between two checks for a dropped stream
     return true;
   }
 
-  end(code, onEnd) {
-    if (!this.proc) return;
-    clearInterval(this.poll);
+  /** streamlink has quit: the stream dropped or ended, it was stopped, or something is wrong. */
+  ended(proc, code) {
+    if (this.proc !== proc) return; // error + close can both fire
     this.proc = null;
-    let bytes = 0;
-    try { bytes = fs.statSync(this.state.path).size; } catch { /* nothing written */ }
-    this.state.bytes = bytes;
     this.state.exitCode = code;
-    this.state.status = 'idle';
-    this.state.endedAt = Date.now();
+    const bytes = this.size();
+    const wasRecording = this.state.status === 'recording';
+    this.state.bytes = bytes;
+    if (this.state.status === 'stopping' || this.givingUp || !bytes || !(this.opts.reconnectSeconds > 0)) return this.finish(code);
+    if (wasRecording) {
+      const now = Date.now();
+      Object.assign(this.state, { status: 'reconnecting', reconnectUntil: now + this.opts.reconnectSeconds * 1000 });
+      this.state.drops.push({ at: now, bytes, seconds: null });
+      pushLog(this.state.log, `The stream stopped. Looking for it again for ${formatWait(this.opts.reconnectSeconds)}...`);
+      this.emitState();
+      return this.reconnect();
+    }
+    // Still away, and streamlink gave up by itself: try again in a moment.
+    this.retry = setTimeout(() => this.reconnect(), this.retryEvery() * 1000);
+  }
+
+  retryEvery() {
+    return Math.min(5, this.opts.retrySeconds);
+  }
+
+  /** Look for the stream again, and add it to the end of the same file. */
+  reconnect() {
+    let fd;
+    try {
+      // Whole packets only, so what's added lines up.
+      fs.truncateSync(this.state.path, this.size() - (this.size() % TS_PACKET));
+      fd = fs.openSync(this.state.path, 'a');
+    } catch (err) {
+      pushLog(this.state.log, `Can't add to ${this.state.file}: ${err.message}`);
+      return this.finish(-1);
+    }
+    this.state.bytes = this.size();
+    try {
+      this.run(['--retry-streams', String(this.retryEvery()), '--stdout', this.opts.url, 'best'], fd);
+    } finally {
+      fs.closeSync(fd); // streamlink has its own
+    }
+  }
+
+  finish(code) {
+    if (!this.active) return;
+    clearInterval(this.poll);
+    clearTimeout(this.retry);
+    this.active = false;
+    this.givingUp = false;
+    const bytes = this.size();
+    Object.assign(this.state, { bytes, exitCode: code, status: 'idle', endedAt: Date.now(), reconnectUntil: null });
+    // The last "drop" was simply the end of the show.
+    if (this.state.drops.at(-1)?.seconds === null) this.state.endedAt = this.state.drops.pop().at;
     pushLog(this.state.log, bytes > 0 ? `Capture ended. Saved ${this.state.file}.` : 'Capture ended. Nothing was recorded.');
     this.emitState();
-    onEnd?.(this.state);
+    this.opts.onEnd?.(this.state);
   }
 
   emitState() {
     this.emit('state', this.snapshot());
   }
 }
+
+const formatWait = (s) => (s >= 60 ? `${Math.round(s / 60)} minute${s >= 90 ? 's' : ''}` : `${s} seconds`);

@@ -1,6 +1,6 @@
 # MNL VODs
 
-**Current version: 2.0.0** · Windows, macOS and Linux · [What's new](CHANGELOG.md) ·
+**Current version: 2.1.0** · Windows, macOS and Linux · [What's new](CHANGELOG.md) ·
 [Releases](https://github.com/ChampsDJ/mnl-vods/releases)
 
 **MNL VODs** turns a live
@@ -213,7 +213,7 @@ them with `npm run screenshots`.)
 | 6 | **Start** | Starts waiting for the stream, then records. |
 | 7 | **Stop** | Stops early. What was recorded is kept and converted. |
 | 8 | **Recording** | Shows on every tab while a capture is running. |
-| 9 | **Status** | Waiting for the stream, recording (with the file size), or idle. |
+| 9 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
 | 10 | **Time Recorded** | How long it has been recording. |
 | 11 | **streamlink's Log** | Exactly what streamlink is doing, starting with the command it was given. |
 
@@ -225,8 +225,13 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
 
 - If the channel isn't live yet, it checks again every 30 seconds until it
   is. You can start it well before the show.
-- **Stop Capture** asks first, then ends it. So does the stream ending.
-  Whatever was recorded is kept and converted.
+- **If the stream drops,** the app looks for it every 5 seconds, for 3 minutes.
+  When it's back, it records on into the same file. Only what aired while it was
+  away is missing, and the Capture tab says when and for how long.
+- **When the show is over,** those 3 minutes pass first, then the capture ends and
+  is converted. Press **Stop Capture** if you don't want to wait.
+- **Stop Capture** asks first, then ends it. Whatever was recorded is kept and
+  converted.
 - It always records the best quality the channel offers.
 - It won't overwrite an existing recording (`.ts` or `.mp4`) without asking.
   Only one capture runs at a time.
@@ -571,6 +576,8 @@ your own computer.
   To start it without the shortcut, run `start.cmd` or `./start.sh`.
 - **macOS says it can't be opened or is damaged:** do step 3 of
   [Install](#install-once).
+- **The stream was away for more than 3 minutes:** the capture has ended. Start a
+  new one with another Vol #, like `52b`, so the first part isn't replaced.
 - **Captures stop working after Twitch changes something:** you may need a newer
   streamlink than the one in your download. Get the latest release of this app,
   or install the newest streamlink and put its full path in **Settings → Tools**.
@@ -613,9 +620,9 @@ folders, so your real settings, recordings and sets are never touched:
 
 | File | What it checks |
 | --- | --- |
-| `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, then it's converted, cut by the dings, exported and published to a throwaway website |
+| `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut by the dings, exported and published to a throwaway website |
 | `server.test.js` | security rules, settings checks, exporting into per-Vol folders, deleting, cancelling, double-clicks |
-| `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, Stop, auto-convert, overwrite, errors |
+| `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `show.test.js` | a generated 7-minute show: the ding list, show start/end and Suggest Sets From Dings, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: saving folders, making sets with the mouse, keys and timeline drag, export, reload, delete |
 | `names.test.js` | file names still match the sets already uploaded |
@@ -671,6 +678,7 @@ version. Each one is also a tagged
 
 | Version | In short |
 | --- | --- |
+| [2.1.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v2.1.0) | Carries on when the stream drops |
 | [2.0.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v2.0.0) | A real desktop app with its own window; open source |
 | [1.0.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v1.0.0) | Windows, macOS and Linux downloads with everything included, and always the original quality |
 | [0.6.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.6.0) | End-to-end tests, the fixes they led to, and the full guide |

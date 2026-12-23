@@ -5,6 +5,8 @@
 //   /offline-then-live offline for 2 checks, then as /live
 //   /slow              live, but streams the clip slowly (to stop it mid-way)
 //   /offline           never goes live (keeps retrying until stopped)
+//   /drops             live, stops halfway; back after 2 checks with the rest
+//   /drops-for-good    live, stops halfway and never comes back
 //   /no-streams        fails: the channel doesn't offer the quality asked for
 // $FAKE_MODE overrides the URL. The "stream" is the file in $FAKE_STREAM_TS.
 
@@ -12,7 +14,7 @@ import fs from 'node:fs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const say = (line) => process.stdout.write(`${line}\n`);
+const say = (line) => (args.includes('--stdout') ? process.stderr : process.stdout).write(`${line}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const QUALITIES = ['audio_only', '160p', '360p', '720p60', '1080p60'];
 
@@ -22,6 +24,7 @@ const url = args.at(-2);
 const mode = process.env.FAKE_MODE || new URL(url).pathname.replace(/^\/+/, ''); // FAKE_MODE: use with a real-looking URL
 
 const out = opt('--output');
+const again = args.includes('--stdout'); // looking for a stream that dropped: write it to stdout
 const retry = Number(opt('--retry-streams') || 1);
 const quality = args.at(-1);
 say(`[cli][info] Found matching plugin twitch for URL ${url}`);
@@ -29,12 +32,12 @@ if (mode === 'no-streams') {
   say(`error: The specified stream(s) '${quality}' could not be found`);
   process.exit(1);
 }
-if (fs.existsSync(out) && !args.includes('--force')) {
+if (out && fs.existsSync(out) && !args.includes('--force')) {
   say(`error: File ${out} already exists, use --force to overwrite it.`);
   process.exit(1);
 }
 
-const offlineChecks = mode === 'offline' ? Infinity : mode === 'offline-then-live' ? 2 : 0;
+const offlineChecks = mode === 'offline' || (again && mode === 'drops-for-good') ? Infinity : again ? 2 : mode === 'offline' ? Infinity : mode === 'offline-then-live' ? 2 : 0;
 for (let i = 0; i < offlineChecks; i++) {
   say(`[cli][info] Waiting for streams, retrying every ${retry} second(s)`);
   await sleep(retry * 1000);
@@ -42,15 +45,17 @@ for (let i = 0; i < offlineChecks; i++) {
 
 say(`[cli][info] Available streams: ${QUALITIES.join(', ')} (best)`);
 say(`[cli][info] Opening stream: ${quality} (hls)`);
-say(`[cli][info] Writing output to\n${out}`);
-const data = fs.readFileSync(process.env.FAKE_STREAM_TS);
-const fd = fs.openSync(out, 'w');
+if (out) say(`[cli][info] Writing output to\n${out}`);
+let data = fs.readFileSync(process.env.FAKE_STREAM_TS);
+const half = Math.floor(data.length / 2 / 188) * 188;
+if (mode.startsWith('drops')) data = again ? data.subarray(half) : data.subarray(0, half);
+const fd = again ? 1 : fs.openSync(out, 'w');
 const chunk = 188 * 200; // whole TS packets
 const pause = mode === 'slow' ? 150 : 5;
 for (let i = 0; i < data.length; i += chunk) {
   fs.writeSync(fd, data.subarray(i, i + chunk));
   await sleep(pause);
 }
-fs.closeSync(fd);
+if (!again) fs.closeSync(fd);
 say('[cli][info] Stream ended');
 process.exit(0);

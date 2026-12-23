@@ -1,6 +1,8 @@
 // A live channel on this computer, for the real streamlink: a made-up show
 // served as HLS, the way Twitch serves its streams. Offline (404) until
-// goLive(); then new pieces of the show keep appearing until it ends.
+// goLive(); then new pieces of the show keep appearing. In the middle of the
+// second set the stream drops, and comes back a moment later with its clock
+// started over, like Twitch does when the streamer reconnects.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,6 +16,7 @@ export const SHOW = {
   start: 150, // waiting room before this
   end: 390, // silent end screen after this
   dings: [200, 260, 320],
+  drop: 230, // the stream stops here for a moment, but the show waits for it
   sets: [
     { name: 'Spectral Redshift', color: 'red', rgb: [255, 0, 0] },
     { name: "Georgio's Mix", color: 'lime', rgb: [0, 255, 0] },
@@ -32,32 +35,45 @@ export async function startChannel(ffmpeg, dir) {
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...parts, '-i', wav,
     '-filter_complex', `${colors.map((_, i) => `[${i}:v]`).join('')}concat=n=${colors.length}:v=1:a=0,format=yuv420p[v]`, '-map', '[v]', '-map', `${colors.length}:a`,
     '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-t', String(SHOW.length),
-    '-f', 'hls', '-hls_time', '10', '-hls_list_size', '0', '-hls_segment_filename', path.join(dir, 'show%03d.ts'), path.join(dir, 'show.m3u8')]);
-  const pieces = [...fs.readFileSync(path.join(dir, 'show.m3u8'), 'utf8').matchAll(/(#EXTINF:.+),\s+(\S+\.ts)/g)].map(([, inf, file]) => `${inf},\n${file}`);
+    path.join(dir, 'show.mkv')]);
+  const broadcasts = [['a', 0, SHOW.drop], ['b', SHOW.drop, SHOW.length]].map(([name, from, to]) => {
+    const list = path.join(dir, `${name}.m3u8`);
+    execFileSync(ffmpeg, ['-v', 'error', '-y', '-ss', String(from), '-to', String(to), '-i', path.join(dir, 'show.mkv'), '-c', 'copy',
+      '-f', 'hls', '-hls_time', '10', '-hls_list_size', '0', '-hls_segment_filename', path.join(dir, `${name}%03d.ts`), list]);
+    return [...fs.readFileSync(list, 'utf8').matchAll(/(#EXTINF:.+),\s+(\S+\.ts)/g)].map(([, inf, file]) => `${inf},\n${file}`);
+  });
 
   let live = false;
-  let since = 0; // when the first viewer joined
+  let broadcast = 0; // 0: before the drop, 1: after it
+  let since = 0; // when the first viewer joined this broadcast
+  let offlineChecks = 0;
   const requests = [];
   // Three pieces for the first viewer, then five more every second. (streamlink
   // joins a live stream at its last three pieces, so more would be skipped.)
   const playlist = () => {
     since ||= Date.now();
+    const pieces = broadcasts[broadcast];
     const n = Math.min(pieces.length, 3 + 5 * Math.floor((Date.now() - since) / 1000));
     // A short target duration makes streamlink look for new pieces every second.
+    if (n === pieces.length) { live = false; offlineChecks = 0; } // over, or dropped
     return ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:1', '#EXT-X-MEDIA-SEQUENCE:0', ...pieces.slice(0, n), ...(n === pieces.length ? ['#EXT-X-ENDLIST'] : []), ''].join('\n');
   };
   const server = http.createServer((req, res) => {
     const name = path.posix.basename(new URL(req.url, 'http://x').pathname);
     requests.push(name);
     const send = (type, body) => { res.setHeader('Content-Type', type); res.end(body); };
-    if (!live) { res.statusCode = 404; return res.end(); }
+    const piece = /^[ab]\d+\.ts$/.test(name); // the last ones may still be fetched after the stream stopped
+    if (!live && since && !broadcast && name === 'channel.m3u8' && ++offlineChecks > 1) {
+      [live, broadcast, since] = [true, 1, 0];
+    }
+    if (!live && !piece) { res.statusCode = 404; return res.end(); }
     if (name === 'channel.m3u8') {
       return send('application/vnd.apple.mpegurl', ['#EXTM3U',
         '#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=284x160', 'low.m3u8',
         '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080', 'high.m3u8', ''].join('\n'));
     }
     if (name === 'high.m3u8' || name === 'low.m3u8') return send('application/vnd.apple.mpegurl', playlist());
-    if (/^show\d+\.ts$/.test(name) && fs.existsSync(path.join(dir, name))) return send('video/mp2t', fs.readFileSync(path.join(dir, name)));
+    if (piece && fs.existsSync(path.join(dir, name))) return send('video/mp2t', fs.readFileSync(path.join(dir, name)));
     res.statusCode = 404;
     return res.end();
   });

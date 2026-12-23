@@ -84,8 +84,6 @@ nobody, so the common ones get explanations and *Custom* reaches the rest.
 - **Paste the set times** and get the cuts. The app knows when the recording
   started, so no set-change sound is needed.
 - **Record several stages at once.**
-- **Carry on after an interruption:** if the stream drops, wait for it, record on,
-  and join the parts.
 - **Start and stop at set times**, for overnight and other time zones.
 - **A warning before the disk is full**, with how many hours still fit.
 

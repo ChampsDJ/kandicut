@@ -43,7 +43,7 @@ async function wholeShow({ command, args = [], cwd, tools, desktop }) {
   const exe = process.platform === 'win32' ? '.exe' : '';
   const [ffmpeg, ffprobe] = ['ffmpeg', 'ffprobe'].map((t) => path.join(tools, 'ffmpeg', t + exe));
   const [port, debug] = [await freePort(), await freePort()];
-  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), MNL_HIDDEN: '1', ...GIT_ENV, ...(desktop ? { MNL_DEBUG_PORT: String(debug) } : {}) });
+  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), MNL_HIDDEN: '1', MNL_RECONNECT_SECONDS: '8', ...GIT_ENV, ...(desktop ? { MNL_DEBUG_PORT: String(debug) } : {}) });
   // Publishing uses the git you have installed: the one program that isn't inside.
   // (On Windows that's the one in Git\cmd; the others only work inside Git Bash.)
   const gits = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);

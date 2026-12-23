@@ -78,6 +78,11 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   channel.goLive();
   await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'the page to say Recording', timeout: 30000 });
   say('recording');
+  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Reconnecting')`, { what: 'the page to notice the dropped stream', timeout: 40000 });
+  assert.match(await text('#cap-meta'), /is safe in EDCMNL-51\.ts/);
+  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'the capture to go on', timeout: 30000 });
+  assert.match(await text('#cap-meta'), /dropped once/);
+  say('dropped and reconnected');
   await until(async () => (await state()).capture.status === 'idle', 'the capture to end with the stream');
   await until(() => fs.existsSync(path.join(REC, 'EDCMNL-51.mp4')), 'the .mp4');
   assert.ok(!channel.requests.includes('low.m3u8'), 'only the best quality is recorded');

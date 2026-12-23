@@ -48,7 +48,7 @@ makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '6
 
 const srv = await startServer({
   config: { outputDir: REC, setsDir: MEGA, sitePath: SITE, streamlinkPath: FAKE, foldersConfirmed: false },
-  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
+  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), MNL_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
 const page = await openBrowser({ width: 1600, height: 2400 });
 
@@ -236,7 +236,7 @@ try {
       { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the stream, then records.' },
       { sel: '#capture-stop', label: 'Stop', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
-      { sel: '.cap-head > div:first-child', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), or idle.' },
+      { sel: '.cap-head > div:first-child', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
       { sel: '#cap-elapsed', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
       { sel: '#cap-log', label: "streamlink's Log", pos: 'inside-br', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
     ],

@@ -20,6 +20,8 @@ process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(p
 
 const jobs = new JobManager();
 const capture = new Capture();
+// How long to look for a stream that dropped, before calling it the end of the show.
+const RECONNECT_SECONDS = Number(process.env.MNL_RECONNECT_SECONDS ?? 180);
 const clients = new Set();
 let closing = false;
 
@@ -410,6 +412,7 @@ const routes = {
       outPath,
       fileName,
       force: Boolean(body.overwrite),
+      reconnectSeconds: RECONNECT_SECONDS,
       onEnd: (state) => {
         if (closing || !state.bytes || !getConfig().autoRemux) return;
         queueRemux(state.file, Boolean(body.overwrite)).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));

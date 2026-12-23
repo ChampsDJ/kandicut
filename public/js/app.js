@@ -263,7 +263,7 @@ capForm.addEventListener('submit', async (e) => {
 let stopAsking = false; // the "Stop the Capture?" dialog is open
 $('#capture-stop').addEventListener('click', async () => {
   stopAsking = true;
-  const ok = await dialog({ title: 'Stop the Capture?', html: '<p>Recording stops now. Everything recorded so far is kept.</p>', ok: 'Stop Capture' });
+  const ok = await dialog({ title: 'Stop the Capture?', html: '<p>Recording stops now, without looking for the stream again. Everything recorded so far is kept.</p>', ok: 'Stop Capture' });
   stopAsking = false;
   if (ok && S.capture?.status !== 'idle') api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
 });
@@ -278,20 +278,24 @@ function renderCapture() {
   $('#capture-stop').disabled = !active || c.status === 'stopping';
   for (const el of capForm.elements) if (el.name) el.disabled = active;
 
-  const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', stopping: 'Stopping…' }[c.status];
+  const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', reconnecting: 'Stream dropped. Reconnecting…', stopping: 'Stopping…' }[c.status];
   const st = $('#cap-state');
   st.textContent = label;
-  st.className = `cap-state ${c.status === 'recording' ? 'rec' : c.status === 'waiting' ? 'wait' : ''}`;
+  st.className = `cap-state ${c.status === 'recording' ? 'rec' : ['waiting', 'reconnecting'].includes(c.status) ? 'wait' : ''}`;
 
   let meta = 'Not recording.';
   if (c.status === 'waiting') meta = `Channel isn't live yet. Checking every ${S.config?.retrySeconds ?? 30}s. Saving to ${c.file}.`;
+  else if (c.status === 'reconnecting') meta = `Everything so far is safe in ${c.file} (${formatBytes(c.bytes)}). Checking every few seconds until ${new Date(c.reconnectUntil).toLocaleTimeString()}, then the capture ends.`;
   else if (c.status === 'recording' || c.status === 'stopping') meta = `${c.file} · ${formatBytes(c.bytes)}`;
   else if (c.file && c.endedAt) meta = c.bytes ? `Last capture: ${c.file} · ${formatBytes(c.bytes)}` : 'Last capture ended without recording anything. Check the log.';
+  // Drops that it got over: where in the recording, and how much is missing.
+  const drops = (c.drops || []).filter((d) => d.seconds !== null);
+  if (drops.length) meta += ` The stream dropped ${drops.length === 1 ? 'once' : `${drops.length} times`} (away ${drops.map((d) => `${formatTime(d.seconds)} at ${new Date(d.at).toLocaleTimeString()}`).join(', ')}).`;
   $('#cap-meta').textContent = meta;
 
   const badge = $('#capture-badge');
   badge.hidden = !active;
-  badge.textContent = c.status === 'recording' ? `● REC ${formatBytes(c.bytes)}` : label;
+  badge.textContent = c.status === 'recording' ? `● REC ${formatBytes(c.bytes)}` : c.status === 'reconnecting' ? 'Reconnecting…' : label;
   badge.className = `badge ${c.status === 'recording' ? 'rec' : 'wait'}`;
 
   const log = $('#cap-log');

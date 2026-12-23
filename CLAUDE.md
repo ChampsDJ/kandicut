@@ -80,6 +80,11 @@ npm run screenshots  # remake docs/images/*.png for the README
   `$FAKE_STREAM_TS` is the "stream". A streamlink path ending in `.js/.mjs`
   runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it. The same
   goes for ffmpeg.
+- **A dropped stream** (`server/capture.js`): streamlink quits, and a new one
+  appends to the same `.ts` through `--stdout` and an open file, for
+  `MNL_RECONNECT_SECONDS` (180; the tests set it lower, 0 turns it off). ffmpeg
+  copes with the clock starting over in the middle of the file. Tried with a real
+  Twitch drop on 2026-12-22.
 - **Whole show:** `test/helpers/walkthrough.js` clicks through everything from
   Settings to Publish with the real streamlink on a local live channel. It runs
   in `full-show.test.js` and, on a release's own app and browser version, in

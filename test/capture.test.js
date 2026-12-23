@@ -19,7 +19,7 @@ before(async () => {
   if (FFMPEG) makeClip(STREAM, { seconds: 20, format: 'mpegts' });
   srv = await startServer({
     config: { outputDir: REC, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true },
-    env: { FAKE_STREAM_TS: STREAM },
+    env: { FAKE_STREAM_TS: STREAM, MNL_RECONNECT_SECONDS: '0' }, // here, the end of the stream is the end
   });
 });
 
@@ -179,6 +179,47 @@ test('Ctrl+C or closing the terminal stops streamlink, keeps the recording and q
     }
   }
 });
+
+/** The same, but looking for a dropped stream for `seconds`. */
+async function withReconnect(seconds, run) {
+  const rec = path.join(tmp, `drops-${seconds}`);
+  const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM, MNL_RECONNECT_SECONDS: String(seconds) } });
+  try { await run(s, rec); } finally { await s.stop(); }
+}
+const statusIs = (s, status) => s.waitFor(async () => { const c = (await s.state()).capture; return c.status === status && c; }, { every: 40, what: status });
+
+test('a stream that drops and comes back is recorded into the same file', needsMedia, () => withReconnect(15, async (s, rec) => {
+  await s.api('POST', '/api/capture/start', { episode: '61', channelUrl: 'https://fake.test/drops' });
+  const c = await statusIs(s, 'reconnecting');
+  assert.ok(c.reconnectUntil > Date.now(), 'says until when it looks');
+  assert.equal((await s.api('POST', '/api/capture/start', { episode: '62', channelUrl: 'https://fake.test/live' })).status, 409, 'still busy');
+  assert.equal((await s.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-61.ts', confirm: true })).status, 409, 'the file is still in use');
+  assert.deepEqual((await s.state()).jobs, [], 'not converted yet');
+  const back = await statusIs(s, 'recording');
+  assert.equal(back.drops.length, 1);
+  assert.ok(back.drops[0].seconds >= 1 && back.drops[0].seconds < 10, JSON.stringify(back.drops));
+  // It ends (which looks like another drop), and Stop says: that was all.
+  await statusIs(s, 'reconnecting');
+  await s.api('POST', '/api/capture/stop', {});
+  const end = await statusIs(s, 'idle');
+  assert.equal(end.drops.length, 1, 'the end of the show is no drop');
+  assert.ok(fs.readFileSync(path.join(rec, 'EDCMNL-61.ts')).equals(fs.readFileSync(STREAM)), 'both halves, in order, in one file');
+  await s.waitFor(() => fs.existsSync(path.join(rec, 'EDCMNL-61.mp4')), { what: 'the .mp4' });
+  assert.ok(Math.abs(mediaDuration(path.join(rec, 'EDCMNL-61.mp4')) - 20) < 1.5);
+  assert.deepEqual(fs.readdirSync(rec).sort(), ['EDCMNL-61.mp4', 'EDCMNL-61.ts']);
+}));
+
+test('a stream that stays away ends the capture, keeps the recording and converts it', needsMedia, () => withReconnect(3, async (s, rec) => {
+  const t0 = Date.now();
+  await s.api('POST', '/api/capture/start', { episode: '63', channelUrl: 'https://fake.test/drops-for-good' });
+  await statusIs(s, 'reconnecting');
+  const end = await statusIs(s, 'idle');
+  assert.ok(Date.now() - t0 < 15000);
+  assert.match(end.log.join('\n'), /didn't come back within 3 seconds/);
+  assert.deepEqual(end.drops, []);
+  assert.ok(end.bytes > 0 && end.bytes < fs.statSync(STREAM).size);
+  await s.waitFor(() => fs.existsSync(path.join(rec, 'EDCMNL-63.mp4')), { what: 'the .mp4' });
+}));
 
 test('streamlink errors end the capture with the reason in the log', needsMedia, async () => {
   assert.equal((await start('55', { channelUrl: 'https://fake.test/no-streams' })).status, 200);

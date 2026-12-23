@@ -1,6 +1,6 @@
 // A whole show from start to finish, clicked through in Chrome: the real
-// streamlink waits for a live channel on this computer and records it, then the
-// show is converted, cut, exported and published to a throwaway website.
+// streamlink waits for a live channel on this computer, records it and gets over a
+// dropped stream, then the show is converted, cut, exported and published to a throwaway website.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ test('a whole show: waiting, recording, converting, cutting, exporting and publi
   let srv;
   let page;
   try {
-    srv = await startServer({ config: { outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: GIT_ENV });
+    srv = await startServer({ config: { outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { ...GIT_ENV, MNL_RECONNECT_SECONDS: '8' } });
     page = await openBrowser();
     await page.goto(`${srv.url}/`);
     await walkthrough({ page, url: srv.url, channel, site, dir, ffmpeg: FFMPEG, ffprobe: FFPROBE, say: (m) => t.diagnostic(m) });

@@ -8,6 +8,36 @@ fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [2.1.0] - 2026-12-23
+
+**A stream that drops no longer ends the recording.**
+
+### New
+
+- When the stream drops, the app looks for it every 5 seconds, for 3 minutes. When
+  it's back, it records on into the same file, so there's nothing to join. Before,
+  the capture ended there, and the rest of the show was lost.
+- The Capture tab says that it's reconnecting, and afterwards when the stream
+  dropped and for how long.
+
+### Changed
+
+- After a show, the capture ends 3 minutes later than before: the app can't know
+  whether the stream is over or only dropped. **Stop Capture** ends it right away.
+
+### Tested with a real stream
+
+- Vol 50 was streamed again on Twitch and recorded with 2.0.0: 1 hour 25 minutes
+  without a missing frame, with the show start and set-change dings where they are
+  in the original. Then the stream was stopped for half a minute, which is where
+  this version comes from.
+
+### Upgrade notes
+
+- Download the new version and use it in place of the old one. Your settings, saved
+  sets and drafts stay. The app isn't signed: on Windows press **More info → Run
+  anyway**, on a Mac run the command from the README (Install, step 3).
+
 ## [2.0.0] - 2026-12-22
 
 **MNL VODs is now a desktop app with its own window, and it's open source.**
@@ -347,6 +377,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[2.1.0]: https://github.com/ChampsDJ/mnl-vods/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.5.0...v0.6.0
