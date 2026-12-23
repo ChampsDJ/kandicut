@@ -8,6 +8,16 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.3.1] - 2026-12-23
+
+**A fix for exports that never finish.**
+
+### Fixed
+
+- Exports in another format than *Original*, clips, Same Loudness, fades and Open Video could stay at the same
+  spot forever when the sound started after complete silence. The new ffmpeg inside 3.3 caused it. If
+  one is stuck, cancel it in the Jobs bar and export again with this version.
+
 ## [3.3] - 2026-12-23
 
 **The biggest one yet: more formats, tools for a whole weekend, clips, and a watch list.**
@@ -602,6 +612,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.3...v3.3.1
 [3.3]: https://github.com/ChampsDJ/kandicut/compare/v3.2.1...v3.3
 [3.2.1]: https://github.com/ChampsDJ/kandicut/compare/v3.2...v3.2.1
 [3.2]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2

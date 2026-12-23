@@ -2,7 +2,7 @@
 // like any other. The file itself is only read: never moved, changed or deleted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { encodeArgs } from './encode.js';
+import { AAC, encodeArgs } from './encode.js';
 import { ONLY_VIDEO } from './media.js';
 import { cleanExport } from '../public/js/formats.js';
 
@@ -25,7 +25,7 @@ export function planFor(info, { hevc = false } = {}) {
 /** The ffmpeg command that makes an .mp4 of it, copying whatever can stay as it is. */
 export function openArgs({ input, output, info, plan, gpu = null }) {
   const made = plan.video === 'make' ? encodeArgs(cleanExport({ format: 'h264', quality: 'high', gpu: true }), { info, gpu }) : null;
-  const args = made ? made.args : ['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', ...(info.video.codec === 'hevc' ? ['-tag:v', 'hvc1'] : []), '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart'];
+  const args = made ? made.args : ['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', ...(info.video.codec === 'hevc' ? ['-tag:v', 'hvc1'] : []), ...AAC, '-b:a', '256k', '-movflags', '+faststart'];
   return ['-hide_banner', '-y', ...(made?.before || []), ...ONLY_VIDEO, '-i', input, ...args, ...(plan.audio === 'copy' ? ['-c:a', 'copy'] : []), '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
 }
 

@@ -21,7 +21,7 @@ before(async () => {
   for (const dir of [REC, SETS]) fs.mkdirSync(dir);
   execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', "color=black:s=640x360:r=25:d=40,drawbox=enable='gte(t,10)':color=white:t=fill",
     '-f', 'lavfi', '-i', "sine=frequency=440:sample_rate=48000:duration=40,volume='if(lt(t,10),0,if(lt(t,20),0.3,3))':eval=frame",
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '100', '-sc_threshold', '0', '-c:a', 'aac', path.join(REC, 'show.mp4')]);
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '100', '-sc_threshold', '0', '-c:a', 'aac', '-aac_coder', 'twoloop', path.join(REC, 'show.mp4')]);
   execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=2000x1000', '-frames:v', '1', path.join(tmp, 'My Cover.png')]);
   srv = await startServer({ config: { outputDir: REC, setsDir: SETS, preset: 'Any Show', presets: builtInPresets() } });
 });
@@ -88,7 +88,7 @@ test('the same loudness: a quiet and a loud set end up alike, and Original keeps
 test('picture and sound stay together in any recording: 29.97 fps, B-frames, .mkv, a clock that starts late', media, async () => {
   // White with a tone from 12.012 s on. Keyframes every 60 frames (2.002 s); cuts right after one, in between, and right before the next.
   const make = (name, more) => execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', "color=black:s=320x180:r=30000/1001:d=30,drawbox=enable='gte(t,12.012)':color=white:t=fill",
-    '-f', 'lavfi', '-i', "sine=frequency=440:sample_rate=48000:duration=30,volume='if(lt(t,12.012),0,1)':eval=frame", '-c:v', 'libx264', '-bf', '3', '-pix_fmt', 'yuv420p', '-g', '60', '-sc_threshold', '0', '-c:a', 'aac', ...more, path.join(REC, name)]);
+    '-f', 'lavfi', '-i', "sine=frequency=440:sample_rate=48000:duration=30,volume='if(lt(t,12.012),0,1)':eval=frame", '-c:v', 'libx264', '-bf', '3', '-pix_fmt', 'yuv420p', '-g', '60', '-sc_threshold', '0', '-c:a', 'aac', '-aac_coder', 'twoloop', ...more, path.join(REC, name)]);
   make('b.mkv', []);
   make('b.ts', ['-output_ts_offset', '7', '-f', 'mpegts']);
   execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', path.join(REC, 'b.ts'), '-c', 'copy', path.join(REC, 'b.mp4')]);

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE_DIR, DATA_DIR } from './config.js';
 import { ONLY_VIDEO } from './media.js';
-import { encodeArgs } from './encode.js';
+import { AAC, encodeArgs } from './encode.js';
 import { canDo, cropOf, LOUDNESS, shapeOf } from '../public/js/extras.js';
 import { AUDIO_EXTS, extOf } from '../public/js/formats.js';
 
@@ -126,7 +126,7 @@ export function exportArgs({ exportAs, extras, info = {}, gpu = null, length, so
 function original(sound, info) {
   const same = ['-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'];
   if (!sound.length) return { before: [], args: ['-c', 'copy', ...same] };
-  return { before: [], args: [...(info.video === null ? [] : ['-map', '0:v:0']), '-map', '0:a:0', '-c:v', 'copy', '-af', sound.join(','), '-c:a', 'aac', '-b:a', '256k', ...same] };
+  return { before: [], args: [...(info.video === null ? [] : ['-map', '0:v:0']), '-map', '0:a:0', '-c:v', 'copy', '-af', sound.join(','), ...AAC, '-b:a', '256k', ...same] };
 }
 
 /**

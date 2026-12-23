@@ -110,7 +110,8 @@ Rules that keep it honest:
    fixes things; only `package.json` always needs three numbers (`3.2.0`). While a version is only being
    tried, its changelog section starts with *Not released yet*, the README keeps the last
    released one, and new things in the guide say which version they're in. Take those notes out now.
-3. Run `npm test`. When everything passes, commit and push.
+3. Run `npm test`, also with the ffmpeg from `npm run package` first on PATH: it's newer than most, and
+   can behave differently. When everything passes, commit and push.
 4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg,
    streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
    the two for your computer. Use them yourself for a while before you publish.

@@ -34,7 +34,7 @@ export const needsMedia = FFMPEG && FFPROBE ? {} : { skip: 'needs ffmpeg (with l
 /** A test video (testsrc + a tone). */
 export function makeClip(file, { seconds = 60, format = null, size = '320x240', pix = '' } = {}) {
   execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=${size}:rate=25`, '-f', 'lavfi', '-i', `sine=duration=${seconds}`,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', ...(pix ? ['-pix_fmt', pix] : []), '-c:a', 'aac', '-shortest', ...(format ? ['-f', format] : []), file]);
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', ...(pix ? ['-pix_fmt', pix] : []), '-c:a', 'aac', '-aac_coder', 'twoloop', '-shortest', ...(format ? ['-f', format] : []), file]);
 }
 
 export function mediaDuration(file) {

@@ -34,7 +34,7 @@ export async function startChannel(ffmpeg, dir) {
   const parts = colors.flatMap((c, i) => ['-f', 'lavfi', '-i', `color=c=${c}:s=320x240:r=5:d=${at[i + 1] - at[i]}`]);
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...parts, '-i', wav,
     '-filter_complex', `${colors.map((_, i) => `[${i}:v]`).join('')}concat=n=${colors.length}:v=1:a=0,format=yuv420p[v]`, '-map', '[v]', '-map', `${colors.length}:a`,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-t', String(SHOW.length),
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'aac', '-aac_coder', 'twoloop', '-ar', '48000', '-b:a', '128k', '-t', String(SHOW.length),
     path.join(dir, 'show.mkv')]);
   const broadcasts = [['a', 0, SHOW.drop], ['b', SHOW.drop, SHOW.length]].map(([name, from, to]) => {
     const list = path.join(dir, `${name}.m3u8`);

@@ -71,7 +71,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await tab('settings');
   // A video that's already on the computer goes straight to Cut Sets.
   const own = path.join(dir, 'My Own Show.mkv');
-  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', own]);
+  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-aac_coder', 'twoloop', own]);
   await tab('capture');
   await page.click('[data-way="open"]');
   await fill('#video-path', own);
@@ -252,6 +252,8 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await fill('#ep-cover', cover);
   await page.click('#ep-write');
   await result('Files written');
+  // The line above the buttons gets longer after that, and moves them.
+  await page.waitFor(`document.querySelector('#ep-site-status').textContent.includes('uncommitted')`, { what: 'the page to see the new files' });
   await page.click('#ep-build');
   await jobsDone('site', 2);
   assert.equal(site.published('log', '--format=%s', 'main').trim(), 'init', 'nothing is published before you say so');

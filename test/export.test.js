@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { openArgs } from '../server/open-video.js';
 import { cardsFor, customArgs, encodeArgs, tryArgs } from '../server/encode.js';
 import { bitrate, cleanExport, DEFAULT_EXPORT, describe, FORMATS, resultOf, sizeOf, withExt } from '../public/js/formats.js';
 import { hoursLeft, hoursText, usualRate } from '../public/js/space.js';
@@ -20,7 +21,7 @@ before(async () => {
   for (const dir of [REC, SETS]) fs.mkdirSync(dir);
   execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=640x360:r=50:d=20,drawbox=enable='gte(t,${CHANGE})':color=white:t=fill`,
     '-f', 'lavfi', '-i', `sine=frequency=440:sample_rate=48000:duration=20,volume='if(gte(t,${CHANGE}),4,0)':eval=frame`,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '1000', '-c:a', 'aac', path.join(REC, 'show.mp4')]);
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '1000', '-c:a', 'aac', '-aac_coder', 'twoloop', path.join(REC, 'show.mp4')]);
   srv = await startServer({ config: { outputDir: REC, setsDir: SETS } });
 });
 after(async () => {
@@ -63,6 +64,18 @@ test('every format makes a file that plays, cut exactly where it was set', media
     if (kind !== 'audio') assert.ok(Math.abs(lights(file) - 1) < 0.03, `${format}: the picture is at ${lights(file)}`);
   }
   assert.ok(fs.readdirSync(SETS).every((f) => !f.endsWith('.tmp')));
+});
+
+test('AAC never uses the coder that hangs when sound starts after silence', () => {
+  const info = { video: { codec: 'prores', width: 640, height: 360, fps: 50 }, audio: { codec: 'pcm_s16le' } };
+  const lists = [
+    ...['h264', 'h265', 'av1', 'aac'].map((format) => encodeArgs(cleanExport({ format }), { info, sound: ['volume=1'] }).args),
+    encodeArgs(cleanExport({ format: 'custom', options: '-c:v libx264 -c:a aac' }), { info }).args,
+    openArgs({ input: 'a', output: 'b', info, plan: { video: 'make', audio: 'make' } }),
+    openArgs({ input: 'a', output: 'b', info, plan: { video: 'copy', audio: 'make' } }),
+  ];
+  for (const args of lists) assert.equal(args[args.indexOf('-aac_coder') + 1], 'twoloop', args.join(' '));
+  for (const f of fs.readdirSync('server').filter((n) => n !== 'encode.js')) assert.doesNotMatch(fs.readFileSync(path.join('server', f), 'utf8'), /'-c:a', 'aac'/, `${f} takes AAC from encode.js`);
 });
 
 test('size, frame rate and file size do what they say', media, async () => {

@@ -1,6 +1,9 @@
 // The ffmpeg options behind each export format, and which graphics card can help.
 import { AUDIO_EXTS, bitrate, extOf, formatOf, resultOf, SOUND, VIDEO_SOUND } from '../public/js/formats.js';
 
+/** ffmpeg 9.1's own choice of coder never finishes when sound starts after complete silence. This one is in every version. */
+const AAC_CODER = ['-aac_coder', 'twoloop'];
+export const AAC = ['-c:a', 'aac', ...AAC_CODER];
 const CPU = { h264: 'libx264', h265: 'libx265', av1: 'libsvtav1' };
 const LEVEL = { // lower is better; every encoder has its own scale
   libx264: { high: 18, normal: 21, small: 26 },
@@ -99,12 +102,12 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null, sound: sound
   const { kind } = formatOf(x.format);
   const ext = extOf(x);
   const web = ['mp4', 'm4a', 'mov'].includes(ext) && kind !== 'edit' ? ['-movflags', '+faststart'] : [];
-  if (kind === 'custom') return { before: [], args: [...(AUDIO_EXTS.includes(ext) ? ['-map', '0:a:0'] : ['-map', '0:v:0?', '-map', '0:a:0?']), ...web, ...customArgs(x.options)] };
+  if (kind === 'custom') return { before: [], args: [...(AUDIO_EXTS.includes(ext) ? ['-map', '0:a:0'] : ['-map', '0:v:0?', '-map', '0:a:0?']), ...web, ...AAC_CODER, ...customArgs(x.options)] };
   const af = soundFilters.length ? ['-af', soundFilters.join(',')] : [];
   if (kind === 'audio') {
     const sound = ['-map', '0:a:0', '-vn', ...af];
     // What Twitch and YouTube stream is AAC already: copied, nothing is lost.
-    if (x.format === 'aac') return { before: [], args: [...sound, ...(!af.length && (!info.audio || info.audio.codec === 'aac') ? ['-c:a', 'copy', '-copypriorss', '0'] : ['-c:a', 'aac', '-b:a', '256k']), ...web] };
+    if (x.format === 'aac') return { before: [], args: [...sound, ...(!af.length && (!info.audio || info.audio.codec === 'aac') ? ['-c:a', 'copy', '-copypriorss', '0'] : [...AAC, '-b:a', '256k']), ...web] };
     if (x.format === 'flac') return { before: [], args: [...sound, '-c:a', 'flac', '-sample_fmt', 's16'] };
     if (x.format === 'wav') return { before: [], args: [...sound, '-c:a', 'pcm_s16le', '-rf64', 'auto'] };
     return { before: [], args: [...sound, '-c:a', x.format === 'mp3' ? 'libmp3lame' : 'libopus', '-b:a', `${SOUND[x.format][x.quality] || SOUND[x.format].normal}k`] };
@@ -134,5 +137,5 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null, sound: sound
   }
   filters.push('format=yuv420p', ...pixels(encoder));
   const usual = bitrate({ ...x, quality: level }, { video }) - VIDEO_SOUND * 1000;
-  return { before: isVaapi(encoder) ? VAAPI : [], args: [...map, '-vf', filters.join(','), ...videoArgs(encoder, x.format, { level, bits, usual }), ...af, '-c:a', 'aac', '-b:a', `${VIDEO_SOUND}k`, ...web] };
+  return { before: isVaapi(encoder) ? VAAPI : [], args: [...map, '-vf', filters.join(','), ...videoArgs(encoder, x.format, { level, bits, usual }), ...af, ...AAC, '-b:a', `${VIDEO_SOUND}k`, ...web] };
 }
