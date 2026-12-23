@@ -8,6 +8,51 @@ fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [2.0.0] - 2026-12-22
+
+**MNL VODs is now a desktop app with its own window, and it's open source.**
+
+### New
+
+- **The app:** `MNL VODs.exe` on Windows, an app on macOS and Linux. No browser,
+  console window or address to remember. streamlink and ffmpeg are inside, so
+  there's nothing else to install.
+  - It asks before you quit during a capture or a job.
+  - It keeps your computer awake while it's recording or working.
+  - **Browse…** opens on top of the app, and needs nothing extra on Linux.
+  - The cutter plays recordings on every system, whatever your browser supports.
+  - **File → Make Desktop Shortcut** on Windows and Linux.
+- **Open source:** the code is public under the MIT license. Bugs and ideas are
+  welcome as [issues](https://github.com/ChampsDJ/mnl-vods/issues).
+
+### Changed
+
+- The browser version is still here, as the downloads with `browser-version` in
+  the name. It's the same program with the same settings, in a smaller download.
+
+### Upgrade notes
+
+- **From a 1.0.0 download:** your settings, saved sets and drafts are picked up on
+  their own.
+- **From a Git copy:** `git pull` still gives you the browser version. To move to
+  the app, copy what's in `data/` to the settings folder listed in the README
+  under *Update*.
+- The app isn't signed. Windows may show *Windows protected your PC* (press **More
+  info → Run anyway**), and on a Mac you run one command first (README, Install,
+  step 3).
+
+### Known limits
+
+- The Windows app was started and checked. The macOS and Linux apps are put
+  together the same way and their contents were checked, but nobody has started
+  them on a real computer yet. If something is off there, please open an issue.
+
+### Under the hood
+
+- One codebase for both: the app is Electron around the same server and page.
+  Still no dependencies to install and nothing to compile.
+- A new test keeps the README's guide in step with the app.
+
 ## [1.0.0] - 2026-12-22
 
 **MNL VODs now runs on Windows, macOS and Linux, and always keeps the stream's
@@ -302,6 +347,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[2.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.4.0...v0.5.0

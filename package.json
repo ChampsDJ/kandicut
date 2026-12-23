@@ -1,7 +1,7 @@
 {
   "name": "mnl-vods",
-  "version": "1.0.0",
-  "description": "Local web app to capture the EDC Discord Music Night LIVE Twitch stream and cut it into individual DJ sets with streamlink and ffmpeg.",
+  "version": "2.0.0",
+  "description": "Desktop app to capture the EDC Discord Music Night LIVE Twitch stream and cut it into individual DJ sets with streamlink and ffmpeg.",
   "type": "module",
   "private": true,
   "license": "MIT",

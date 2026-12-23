@@ -7,7 +7,8 @@ import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { parseTime, fillTemplate, episodeFolderName, matchesEpisodeFolder } from '../public/js/time.js';
 import { checkTools } from './tools.js';
-import { pickFolder, pickImage } from './pick-folder.js';
+import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
+import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
 
@@ -29,6 +30,17 @@ function broadcast(event, data) {
 jobs.on('job', (job) => broadcast('job', job));
 jobs.on('jobs', (list) => broadcast('jobs', list));
 capture.on('state', (state) => broadcast('capture', state));
+
+// The app window asks before quitting while something runs.
+let publishing = false;
+let lastStatus = '';
+function tellStatus() {
+  const working = jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
+  const s = { type: 'status', capturing: capture.busy, working, publishing };
+  if (JSON.stringify(s) !== lastStatus) tellDesktop(s);
+  lastStatus = JSON.stringify(s);
+}
+if (inDesktop) for (const [from, event] of [[jobs, 'job'], [jobs, 'jobs'], [capture, 'state']]) from.on(event, () => setImmediate(tellStatus));
 
 let tools = null;
 async function refreshTools(opts) {
@@ -276,12 +288,12 @@ const routes = {
 
   'POST /api/pick-folder': async (req) => {
     const body = await readJson(req);
-    return { path: await pickFolder(body.start || outDir()) };
+    return { path: await (inDesktop ? pickInDesktop('folder', nearestFolder(body.start || outDir())) : pickFolder(body.start || outDir())) };
   },
 
   'POST /api/pick-image': async (req) => {
     const body = await readJson(req);
-    const picked = await pickImage(body.start || '');
+    const picked = await (inDesktop ? pickInDesktop('image', nearestFolder(body.start || '')) : pickImage(body.start || ''));
     if (picked) pickedImages.add(pathKey(picked));
     return { path: picked };
   },
@@ -342,7 +354,11 @@ const routes = {
     // Only publish what's on disk now, and only if it matches this page.
     const stale = plan.changes.filter((c) => c.content !== undefined && (!fs.existsSync(c.abs) || fs.readFileSync(c.abs, 'utf8') !== c.content));
     if (stale.length) throw new HttpError(409, `Press "Write files" first. Not written yet or changed since: ${stale.map((c) => c.path).join(', ')}`);
-    return publish(sitePath, Number(episode.vol), episode.airDate);
+    if (publishing) throw new HttpError(409, 'Already publishing.');
+    if (closing) throw new HttpError(503, 'The app is closing.');
+    publishing = true;
+    tellStatus();
+    try { return await publish(sitePath, Number(episode.vol), episode.airDate); } finally { publishing = false; tellStatus(); }
   },
 
   'GET /api/files': (req, url) => listFiles(url.searchParams.get('setsEp')),
@@ -575,6 +591,7 @@ function openBrowser(link) {
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
+    if (inDesktop) return process.send({ type: 'port-in-use' }, () => process.exit(0));
     // Started again (e.g. from the desktop shortcut) while already running:
     // just bring the page up.
     console.log(`MNL VODs is already running at http://localhost:${PORT}`);
@@ -590,6 +607,7 @@ server.listen(PORT, HOST, () => {
   console.log(`MNL VODs running at ${link}  (Ctrl+C to quit)`);
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
+  tellDesktop({ type: 'ready' });
 });
 
 // Ctrl+C, or the terminal window closing: stop streamlink and ffmpeg, give them
@@ -605,9 +623,14 @@ function shutdown(signal) {
   closingSince = Date.now();
   capture.stop();
   jobs.close();
-  const giveUp = Date.now() + (process.platform === 'win32' ? 4000 : 10000);
-  setInterval(() => { if ((!capture.busy && !jobs.running) || Date.now() > giveUp) process.exit(0); }, 100);
+  const waitMs = process.platform === 'win32' ? 4000 : 10000;
+  setInterval(() => {
+    // A publish that was committed but not pushed couldn't be repeated, so that gets more time.
+    const over = Date.now() - closingSince > (publishing ? 60000 : waitMs);
+    if ((!capture.busy && !jobs.running && !publishing) || over) process.exit(0);
+  }, 100);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);
+listenToDesktop(() => shutdown('quit'));
 // With the terminal gone, printing fails; that mustn't cut the shutdown short.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => {});

@@ -13,7 +13,7 @@ import {
   extendedPath, findOnPath, quoteArg, joinCommands, makeFolderCommand, stopProcess,
 } from '../server/platform.js';
 import { pickerCommand, pickerResult, runPicker, nearestFolder } from '../server/pick-folder.js';
-import { macCommand, desktopEntry } from '../scripts/install-shortcut.mjs';
+import { macCommand, desktopEntry } from '../scripts/shortcut-files.mjs';
 import { ROOT, tempDir, sleep } from './helpers/harness.js';
 
 const WIN = process.platform === 'win32';

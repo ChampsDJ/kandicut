@@ -1,0 +1,296 @@
+// The app with its own window: how the server and the window talk, what the
+// window allows, and how the app is put together for each system. The finished
+// app itself is started and checked by `npm run package`.
+
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fork, execFileSync } from 'node:child_process';
+import { isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from '../desktop/logic.mjs';
+import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
+import { APP_FILES, isProgram } from '../scripts/package.mjs';
+import { desktopEntry } from '../scripts/shortcut-files.mjs';
+import { readZip } from '../scripts/zip.mjs';
+import { writeTarGz } from '../scripts/tar.mjs';
+import { FFMPEG, FFPROBE, ROOT, makeClip, needsMedia, sleep, tempDir } from './helpers/harness.js';
+
+const WIN = process.platform === 'win32';
+const tmp = tempDir('desktop-test');
+after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+
+// ---- the window's rules ----------------------------------------------------------
+
+test('only the app\'s own page opens in the window; web links go to the browser', () => {
+  const page = 'http://localhost:4545/';
+  assert.ok(isOwnPage('http://localhost:4545/#cut', page));
+  for (const url of ['http://localhost:4546/', 'https://localhost:4545/', 'http://localhost:4545.evil.test/', 'file:///C:/x', 'nonsense']) assert.ok(!isOwnPage(url, page), url);
+  assert.ok(isWebLink('https://www.edcdiscordmusicnight.live/episodes/vol-51/'));
+  for (const url of ['file:///C:/Windows/System32/calc.exe', 'ms-settings:', 'javascript:alert(1)', '']) assert.ok(!isWebLink(url), url);
+});
+
+test('quitting asks first only while something is running', () => {
+  assert.match(quitQuestion({ capturing: true, working: true }).message, /capture is running/);
+  assert.match(quitQuestion({ capturing: false, working: true }).message, /job is still running/);
+  assert.match(quitQuestion({ publishing: true }).message, /being published/);
+  assert.equal(quitQuestion({ capturing: false, working: false }), null);
+});
+
+test('a server the app didn\'t start is followed through its state', () => {
+  const s = (capture, jobs) => statusOf({ capture: { status: capture }, jobs });
+  assert.deepEqual(s('idle', [{ status: 'done', type: 'cut' }, { status: 'running', type: 'loudness' }]), { capturing: false, working: false, publishing: false });
+  assert.equal(s('waiting', []).capturing, true);
+  assert.equal(s('idle', [{ status: 'running', type: 'loudness' }, { status: 'queued', type: 'cut' }]).working, true);
+});
+
+test('nothing the app loads depends on how it was started', () => {
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(!text.includes('process.argv'), `${path.relative(ROOT, file)} looks at process.argv`);
+    for (const [, from] of text.matchAll(/^import .* from '(\.[^']+)'/gm)) {
+      const next = path.resolve(path.dirname(file), from);
+      assert.match(path.relative(ROOT, next).replaceAll('\\', '/'), DESKTOP_FILES, 'it is in the download');
+      visit(next);
+    }
+  };
+  visit(path.join(ROOT, 'desktop', 'main.mjs'));
+  assert.ok(seen.size >= 4);
+});
+
+test('the window remembers its size, and ignores nonsense', () => {
+  assert.deepEqual(savedBounds({ x: -5000, y: 0, width: 1200.4, height: 800 }), { width: 1200, height: 800 });
+  for (const bad of [null, {}, { width: 10, height: 10 }, { width: 'x', height: 900 }]) assert.deepEqual(savedBounds(bad), { width: 1500, height: 950 });
+});
+
+// ---- the server as the window's child --------------------------------------------
+
+const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+
+/** Start the server the way desktop/main.mjs does. */
+async function asDesktop({ config = {}, port, env = {} } = {}) {
+  const data = fs.mkdtempSync(path.join(tmp, 'data-'));
+  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: data, ffmpegPath: FFMPEG || 'none', ffprobePath: FFPROBE || 'none', streamlinkPath: 'none', sitePath: '', ...config }));
+  port ||= await freePort();
+  const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, MNL_DESKTOP: '1', PORT: String(port), MNL_DATA_DIR: data, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const got = [];
+  proc.on('message', (m) => got.push(m));
+  const exited = new Promise((r) => proc.once('exit', r));
+  const message = async (check, what) => {
+    for (let i = 0; i < 400; i++) { const m = got.find(check); if (m) return m; await sleep(25); }
+    throw new Error(`no message: ${what}`);
+  };
+  const api = async (url, body) => {
+    const res = await fetch(`http://localhost:${port}${url}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json() };
+  };
+  return { proc, data, port, got, exited, message, api };
+}
+
+test('Browse… opens the window\'s own picker, one at a time', async () => {
+  const d = await asDesktop();
+  try {
+    await d.message((m) => m.type === 'ready', 'ready');
+    const first = d.api('/api/pick-folder', { start: path.join(d.data, 'not', 'there') });
+    const ask = await d.message((m) => m.type === 'pick', 'the picker');
+    assert.deepEqual([ask.kind, ask.start], ['folder', d.data], 'starts in the nearest folder that exists');
+    assert.match((await d.api('/api/pick-image', {})).json.error, /already open/);
+    d.proc.send({ type: 'picked', id: ask.id, path: '/chosen' });
+    assert.deepEqual((await first).json, { path: '/chosen' });
+
+    for (const [answer, check] of [[{ path: null }, (r) => assert.deepEqual(r.json, { path: null })], [{ error: 'boom' }, (r) => assert.match(r.json.error, /boom/)]]) {
+      d.got.length = 0;
+      const next = d.api('/api/pick-image', {});
+      const { id, kind } = await d.message((m) => m.type === 'pick', 'the next picker');
+      assert.equal(kind, 'image');
+      d.proc.send({ type: 'picked', id, ...answer });
+      check(await next);
+    }
+  } finally {
+    d.proc.send({ type: 'quit' });
+    assert.equal(await d.exited, 0, 'quits when the window says so');
+  }
+});
+
+test('quitting during a capture keeps the recording, on every system', needsMedia, async () => {
+  const stream = path.join(tmp, 'stream.ts');
+  makeClip(stream, { seconds: 60, format: 'mpegts' });
+  const d = await asDesktop({ config: { streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: true }, env: { FAKE_STREAM_TS: stream } });
+  await d.message((m) => m.type === 'ready', 'ready');
+  await d.api('/api/capture/start', { episode: '70', channelUrl: 'https://fake.test/slow' });
+  await d.message((m) => m.type === 'status' && m.capturing, 'that a capture is running');
+  const file = path.join(d.data, 'EDCMNL-70.ts');
+  for (let i = 0; i < 200 && !(fs.existsSync(file) && fs.statSync(file).size); i++) await sleep(50);
+  d.proc.send({ type: 'quit' });
+  assert.equal(await d.exited, 0);
+  const { size } = fs.statSync(file);
+  assert.ok(size > 0);
+  await sleep(500);
+  assert.equal(fs.statSync(file).size, size, 'streamlink stopped too');
+  assert.ok(!fs.existsSync(path.join(d.data, 'EDCMNL-70.mp4')), 'no convert was started on the way out');
+});
+
+test('exports waiting behind the audio analysis count as work', needsMedia, async () => {
+  const d = await asDesktop({ config: { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') }, env: { REAL_FFMPEG: FFMPEG } });
+  try {
+    await d.message((m) => m.type === 'ready', 'ready');
+    makeClip(path.join(d.data, 'EDCMNL-71.mp4'), { seconds: 5 });
+    await d.api('/api/loudness', { file: 'EDCMNL-71.mp4' });
+    const { json } = await d.api('/api/export', { source: 'EDCMNL-71.mp4', episode: '71', segments: [{ name: 'A', start: 0, end: 4, filename: 'a_vol71.mp4' }] });
+    await d.message((m) => m.type === 'status' && m.working, 'that work is waiting');
+    const jobs = (await d.api('/api/state')).json.jobs;
+    assert.equal(jobs.find((j) => j.id === json[0].id).status, 'queued', 'still behind the analysis');
+  } finally {
+    d.proc.send({ type: 'quit' });
+    await d.exited;
+  }
+});
+
+test('if the window crashes, the server doesn\'t stay behind', async () => {
+  const d = await asDesktop();
+  await d.message((m) => m.type === 'ready', 'ready');
+  d.proc.disconnect();
+  assert.equal(await d.exited, 0);
+});
+
+test('when MNL VODs already runs, the window is told instead of failing', async () => {
+  const first = await asDesktop();
+  await first.message((m) => m.type === 'ready', 'ready');
+  const second = await asDesktop({ port: first.port });
+  await second.message((m) => m.type === 'port-in-use', 'that the port is taken');
+  assert.equal(await second.exited, 0);
+  assert.equal((await first.api('/api/state')).status, 200, 'the first one is still fine');
+  first.proc.send({ type: 'quit' });
+  await first.exited;
+});
+
+// ---- putting the app together ----------------------------------------------------
+
+/** A small zip: [{ name, data, mode, link }]. */
+function makeZip(file, entries) {
+  const locals = [];
+  const central = [];
+  let at = 0;
+  for (const { name, data = '', mode = 0o644, link } of entries) {
+    const body = Buffer.from(link ?? data);
+    const packed = link ? body : zlib.deflateRawSync(body);
+    const n = Buffer.from(name);
+    const l = Buffer.alloc(30);
+    l.writeUInt32LE(0x04034b50, 0);
+    l.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0);
+    c.writeUInt16LE(link ? 0 : 8, 10);
+    c.writeUInt32LE(zlib.crc32(body), 16);
+    c.writeUInt32LE(packed.length, 20);
+    c.writeUInt32LE(body.length, 24);
+    c.writeUInt16LE(n.length, 28);
+    c.writeUInt32LE((((link ? 0o120000 : 0o100000) | mode) << 16) >>> 0, 38);
+    c.writeUInt32LE(at, 42);
+    locals.push(l, n, packed);
+    central.push(c, n);
+    at += 30 + n.length + packed.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(at, 16);
+  fs.writeFileSync(file, Buffer.concat([...locals, dir, end]));
+}
+
+const PLIST = `<plist><dict>${['CFBundleDisplayName', 'CFBundleName', 'CFBundleIdentifier', 'CFBundleIconFile', 'CFBundleShortVersionString', 'CFBundleVersion', 'LSApplicationCategoryType', 'CFBundleExecutable'].map((k) => `\n\t<key>${k}</key>\n\t<string>Electron</string>`).join('')}
+\t<key>ElectronAsarIntegrity</key>
+\t<dict>
+\t\t<key>Resources/default_app.asar</key>
+\t\t<dict>
+\t\t\t<key>hash</key>
+\t\t\t<string>abc</string>
+\t\t</dict>
+\t</dict>
+\t<key>NSCameraUsageDescription</key>
+\t<string>This app needs access to the camera</string>
+\t<key>LSMinimumSystemVersion</key>
+\t<string>13.0</string>
+</dict></plist>`;
+
+test('the Mac app gets our name, and none of Electron\'s permissions', () => {
+  const xml = infoPlist(PLIST, '2.0.0');
+  assert.match(xml, /<key>CFBundleName<\/key>\s*<string>MNL VODs</);
+  assert.match(xml, /<key>CFBundleVersion<\/key>\s*<string>2\.0\.0</);
+  assert.match(xml, /<key>CFBundleExecutable<\/key>\s*<string>Electron</, 'the program keeps its name');
+  assert.match(xml, /<key>LSMinimumSystemVersion<\/key>\s*<string>13\.0</);
+  assert.doesNotMatch(xml, /Camera|AsarIntegrity|default_app/);
+  assert.equal(xml.match(/<dict>/g).length, xml.match(/<\/dict>/g).length);
+  assert.throws(() => infoPlist('<plist/>', '1'), /no CFBundle/);
+});
+
+test('the Mac app keeps its links and permissions all the way into the download', async () => {
+  const zip = path.join(tmp, 'electron.zip');
+  const fw = 'Electron.app/Contents/Frameworks/X.framework';
+  makeZip(zip, [
+    { name: 'LICENSE', data: 'mit' },
+    { name: 'Electron.app/Contents/', data: '' },
+    { name: 'Electron.app/Contents/Info.plist', data: PLIST },
+    { name: 'Electron.app/Contents/MacOS/Electron', data: 'program '.repeat(500), mode: 0o755 },
+    { name: 'Electron.app/Contents/Resources/default_app.asar', data: 'demo' },
+    { name: `${fw}/Versions/A/X`, data: 'lib', mode: 0o755 },
+    { name: `${fw}/Versions/Current`, link: 'A' },
+  ]);
+  const entries = macApp(zip, { version: '2.0.0', icon: Buffer.from('png'), ours: [{ name: 'tools/ffmpeg/ffmpeg', data: Buffer.from('ff'), mode: 0o755 }] });
+  const out = path.join(tmp, 'mac.tar.gz');
+  await writeTarGz(out, entries);
+  const list = execFileSync(WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', ['-tvf', out], { encoding: 'utf8' }).trim().split(/\r?\n/);
+  const find = (s) => list.find((l) => l.includes(s));
+  assert.match(find('MacOS/Electron'), /^-rwxr-xr-x/);
+  assert.match(find('Versions/Current'), /^lrwxrwxrwx.*Versions\/Current -> A$/);
+  assert.match(find('Resources/app/tools/ffmpeg/ffmpeg'), /^-rwxr-xr-x/);
+  assert.ok(find('Resources/mnl-vods.icns') && find('electron-LICENSE'));
+  assert.ok(!find('default_app'));
+  assert.ok(list.every((l) => l.includes(' MNL VODs.app/')), 'everything is inside the app');
+});
+
+test('a damaged zip is refused', () => {
+  const zip = path.join(tmp, 'bad.zip');
+  makeZip(zip, [{ name: 'a', link: 'hello' }]);
+  assert.deepEqual(readZip(zip), [{ name: 'a', link: 'hello' }]);
+  const buf = fs.readFileSync(zip);
+  buf[31] ^= 1; // the first byte of the content
+  fs.writeFileSync(zip, buf);
+  assert.throws(() => readZip(zip), /damaged/);
+  assert.throws(() => { fs.writeFileSync(zip, 'not a zip'); readZip(zip); }, /isn't a zip/);
+});
+
+test('the icon file is a valid icns with a 256 pixel PNG', () => {
+  const png = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
+  const file = icns(png);
+  assert.deepEqual([file.toString('latin1', 0, 4), file.readUInt32BE(4), file.toString('latin1', 8, 12), file.readUInt32BE(12)], ['icns', file.length, 'ic08', png.length + 8]);
+  assert.equal(png.readUInt32BE(16), 256);
+});
+
+test('each download gets the right files', () => {
+  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
+  for (const f of ['test/desktop.test.js', 'start.cmd', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
+  assert.doesNotMatch('desktop/main.mjs', APP_FILES, 'the browser version has no window');
+  for (const f of ['mnl-vods', 'mnl-vods-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
+  assert.ok(!isProgram('resources/app/server/index.js'));
+  const pkg = JSON.parse(appPackageJson('2.0.0'));
+  assert.ok(fs.existsSync(path.join(ROOT, pkg.main)));
+});
+
+test('the Linux app starts from any folder, and its shortcut needs no terminal', { skip: WIN && !fs.existsSync('C:/Program Files/Git/bin/sh.exe') && 'needs sh' }, () => {
+  const dir = path.join(tmp, "DJ's app");
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'mnl-vods'), LINUX_START, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'mnl-vods-app'), '#!/bin/sh\necho "started $*"\n', { mode: 0o755 });
+  const out = execFileSync(WIN ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh', [path.join(dir, 'mnl-vods').replaceAll('\\', '/'), 'x'], { encoding: 'utf8' });
+  assert.match(out, /^started (--no-sandbox )?x\n$/);
+  const entry = desktopEntry('/opt/app/resources/app', { start: '/opt/app/mnl-vods', terminal: false });
+  assert.match(entry, /^Exec=\/bin\/sh "\/opt\/app\/mnl-vods"$/m);
+  assert.match(entry, /^Terminal=false$/m);
+});

@@ -1,6 +1,7 @@
-// Builds the ready-to-run downloads for a release: the app plus the newest
-// Node.js, ffmpeg and streamlink for each system, checked against their
-// published SHA-256 sums.
+// Builds the ready-to-run downloads for a release, two per system: the app with
+// its own window (Electron), and the browser version (Node.js). Both have the
+// newest ffmpeg and streamlink inside. Everything is checked against published
+// SHA-256 sums.
 // Usage: npm run package [-- windows-x64 linux-x64 …]   (default: all)
 // Needs Python with pip (to fetch streamlink's parts for the other systems).
 import fs from 'node:fs';
@@ -15,12 +16,16 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
+import { DESKTOP_FILES, appPackageJson, macApp, renameElectron } from './desktop-package.mjs';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const CACHE = path.join(DIST, 'cache');
 const PY = '3.13';
+
+// Gives the Windows app its icon and name. The newest release has no published checksum, so it's pinned here.
+const RCEDIT = { url: 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe', name: 'rcedit-x64.exe', sha256: '3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a' };
 
 export const TARGETS = {
   'windows-x64': { os: 'win32', cpu: 'x64', node: 'win-x64.zip', ffmpeg: 'win64-gpl-shared' },
@@ -127,10 +132,10 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 1
 exec "$here/../../python/bin/python${PY}" -I -m streamlink "$@"
 `;
 
-export const APP_FILES = /^(server\/|public\/|assets\/|docs\/images\/|scripts\/install-shortcut|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
+export const APP_FILES = /^(server\/|public\/|assets\/|docs\/images\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
 
 /** Files that must be runnable in the macOS and Linux downloads. */
-export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
+export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(mnl-vods|mnl-vods-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
 
 const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
 
@@ -144,8 +149,8 @@ async function build(id, sources, version) {
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
   // The app itself: only files that are in git.
-  const { stdout } = await run('git', ['ls-files', '-z'], { cwd: ROOT });
-  for (const f of stdout.split('\0').filter((n) => APP_FILES.test(n))) put(path.join(ROOT, f), path.join(app, f));
+  const inGit = (await run('git', ['ls-files', '-z'], { cwd: ROOT })).stdout.split('\0');
+  for (const f of inGit.filter((n) => APP_FILES.test(n))) put(path.join(ROOT, f), path.join(app, f));
   if (win) fs.writeFileSync(path.join(app, 'Make Desktop Shortcut.cmd'), '@echo off\r\ncd /d "%~dp0"\r\ntools\\node\\node.exe scripts\\install-shortcut.mjs\r\npause\r\n');
   else {
     fs.writeFileSync(path.join(app, 'make-shortcut.sh'), '#!/bin/sh\ncd "$(dirname "$0")" && exec tools/node/node scripts/install-shortcut.mjs\n');
@@ -215,10 +220,9 @@ async function build(id, sources, version) {
   }
   for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
 
-  fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `MNL VODs ${version} comes with these programs, unmodified:
+  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `MNL VODs ${version} comes with these programs, unmodified:
 
-Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
-  https://nodejs.org   source: https://github.com/nodejs/node
+${runtime}
 ffmpeg ${ffVersion} (GPL version 3)
   builds: ${t.os === 'darwin' ? sources.macFfmpeg : 'https://github.com/BtbN/FFmpeg-Builds'}
   source: https://ffmpeg.org/download.html   license: https://www.gnu.org/licenses/gpl-3.0.html
@@ -227,38 +231,137 @@ streamlink ${slVersion} (BSD 2-Clause)
 Python and streamlink's own packages (PSF and others, see their folders)
   https://www.python.org${win ? '   builds: https://github.com/streamlink/windows-builds' : '   builds: https://github.com/astral-sh/python-build-standalone'}
 `);
-
-  // Try it for real when it's for this computer, then pack it.
+  const pack = async (name, entries) => {
+    const out = path.join(DIST, name);
+    const part = path.join(work, name); // only a finished file gets its name in dist/
+    await entries(part);
+    fs.renameSync(part, out);
+    return out;
+  };
+  const files = (dir, under) => walk(dir).sort().map((name) => ({ name: `${under}${name}`, file: path.join(dir, name), mode: isProgram(name) ? 0o755 : 0o644 }));
   const native = isNative(t);
+  const outs = [];
+
+  // The browser version. Try it for real when it's for this computer, then pack it.
+  thirdParty(`Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
+  https://nodejs.org   source: https://github.com/nodejs/node`);
   if (native) await tryOut(app, { ffVersion, slVersion });
-  const out = path.join(DIST, `mnl-vods-${version}-${id}.${win ? 'zip' : 'tar.gz'}`);
-  const part = path.join(work, path.basename(out)); // only a finished file gets its name in dist/
-  if (win) await run(BSDTAR, ['-a', '-cf', part, '-C', work, 'mnl-vods'], { maxBuffer: 16 << 20 });
-  else await writeTarGz(part, walk(app).sort().map((name) => ({ name: `mnl-vods/${name}`, file: path.join(app, name), mode: isProgram(name) ? 0o755 : 0o644 })));
-  fs.renameSync(part, out);
+  outs.push(await pack(`mnl-vods-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'mnl-vods'], { maxBuffer: 16 << 20 })
+    : writeTarGz(part, files(app, 'mnl-vods/')))));
+
+  // The app: the same files and tools, inside Electron instead of next to Node.js.
+  const electron = await download(asset(sources.electron.assets.find((a) => a.name === `electron-${sources.electron.tag_name}-${t.os}-${t.cpu}.zip`)));
+  fs.rmSync(path.join(tools, 'node'), { recursive: true });
+  thirdParty(`Electron ${sources.electron.tag_name} (MIT and others, see its LICENSE files)
+  https://www.electronjs.org   source: https://github.com/electron/electron`);
+  const inner = path.join(work, 'inner');
+  for (const f of inGit.filter((n) => DESKTOP_FILES.test(n))) put(path.join(ROOT, f), path.join(inner, f));
+  fs.writeFileSync(path.join(inner, 'package.json'), appPackageJson(version));
+  fs.renameSync(tools, path.join(inner, 'tools'));
+  if (t.os === 'darwin') {
+    const icon = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
+    outs.push(await pack(`mnl-vods-${version}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
+  } else {
+    const folder = win ? 'MNL VODs' : 'mnl-vods-app';
+    const dir = await unpack(electron, path.join(work, folder));
+    renameElectron(dir, win);
+    const program = path.join(dir, win ? 'MNL VODs.exe' : 'mnl-vods-app');
+    checkProgram(program, t);
+    if (win) {
+      if (process.platform !== 'win32') throw new Error('The Windows app can only be built on Windows (its icon and name are set by a Windows program)');
+      const text = { ProductName: 'MNL VODs', FileDescription: 'MNL VODs', CompanyName: 'ChampsDJ', LegalCopyright: 'MIT License', OriginalFilename: 'MNL VODs.exe', InternalName: 'MNL VODs' };
+      const rcedit = await download(RCEDIT);
+      await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'mnl-vods.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
+    }
+    fs.renameSync(inner, path.join(dir, 'resources', 'app'));
+    if (native) await tryDesktop(program, { ffVersion, slVersion });
+    outs.push(await pack(`mnl-vods-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+      ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
+      : writeTarGz(part, files(dir, `${folder}/`)))));
+  }
+
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB  node ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
-  return out;
+  for (const out of outs) console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
+  console.log(`  ${id}: Electron ${sources.electron.tag_name}, Node.js ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}`);
+  return outs;
+}
+
+const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+
+/** An environment with nothing but the system's own programs on PATH, and settings in a throwaway folder. */
+function bareEnv(home, extra) {
+  const PATH = process.platform === 'win32' ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|mnl_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
+}
+
+function checkTools(tools, expected, log) {
+  for (const name of ['ffmpeg', 'ffprobe', 'streamlink']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
+  if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version)) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
+}
+
+async function until(check, what, log, tries = 240) {
+  for (let i = 0; i < tries; i++) {
+    const v = await check().catch(() => null);
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`The packed app: timed out waiting for ${what}\n${log()}`);
+}
+
+/** Open the packed app's window (hidden), look at its page, and close it the way a user does. */
+export async function tryDesktop(program, expected) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-try-'));
+  const [port, debug] = [await freePort(), await freePort()];
+  // With an option, as the Linux launcher passes one: that must never stop it from starting.
+  const proc = spawn(program, ['--no-first-run'], { env: bareEnv(home, { PORT: String(port), MNL_HIDDEN: '1', MNL_DEBUG_PORT: String(debug) }), stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
+  const gone = new Promise((r) => proc.once('exit', r));
+  try {
+    const state = await until(async () => { const s = await fetch(`http://127.0.0.1:${port}/api/state`).then((r) => r.json()); return s.tools && s; }, 'its server', () => log);
+    checkTools(state.tools, expected, log);
+    const page = await until(async () => (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find((p) => p.type === 'page' && p.url.startsWith(`http://localhost:${port}/`)), 'its window', () => log);
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0;
+    const evaluate = (expression) => new Promise((resolve, reject) => {
+      const mine = ++id;
+      const on = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.id !== mine) return;
+        ws.removeEventListener('message', on);
+        if (m.error || m.result.exceptionDetails) reject(new Error(JSON.stringify(m.error || m.result.exceptionDetails))); else resolve(m.result.result.value);
+      };
+      ws.addEventListener('message', on);
+      ws.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+    });
+    await until(() => evaluate(`document.querySelector('#conn').textContent === 'Connected'`), 'the page to connect', () => log);
+    const page2 = await evaluate(`({ node: typeof require + typeof process, h264: document.createElement('video').canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"') })`);
+    if (page2.node !== 'undefinedundefined') throw new Error('The page can reach Node.js, which it must not');
+    if (page2.h264 !== 'probably') throw new Error('The window can\'t play the recordings (no H.264)');
+    ws.send(JSON.stringify({ id: ++id, method: 'Runtime.evaluate', params: { expression: 'document.title = "close the window"' } }));
+    const code = await Promise.race([gone, new Promise((r) => setTimeout(() => r('still open'), 20000))]);
+    if (code !== 0) throw new Error(`Closing the window didn't quit the app (${code})\n${log}`);
+    if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) throw new Error('The server kept running after the window closed');
+    if (!walk(home).some((f) => f.endsWith('window/bounds.json'))) throw new Error('The app skipped its closing steps');
+  } finally {
+    stopProcess(proc);
+    await gone;
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  }
 }
 
 /** Start the packed app with nothing else on PATH: it must find its own tools and keep its settings outside its folder. */
 export async function tryOut(app, expected) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-try-'));
-  const port = await new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-  const win = process.platform === 'win32';
-  const PATH = win ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|mnl_.*)$/i.test(k))), PATH, PORT: String(port), HOME: home, APPDATA: home, XDG_CONFIG_HOME: home };
-  const proc = spawn(path.join(app, 'tools', 'node', win ? 'node.exe' : 'node'), ['server/index.js'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const port = await freePort();
+  const proc = spawn(path.join(app, 'tools', 'node', process.platform === 'win32' ? 'node.exe' : 'node'), ['server/index.js'], { cwd: app, env: bareEnv(home, { PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
   try {
-    let tools;
-    for (let i = 0; i < 480 && !tools?.streamlink; i++) {
-      await new Promise((r) => setTimeout(r, 250));
-      tools = await fetch(`http://127.0.0.1:${port}/api/state`).then(async (r) => (await r.json()).tools, () => null);
-    }
-    for (const name of ['ffmpeg', 'ffprobe', 'streamlink']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
-    if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version)) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
+    const { tools } = await until(async () => { const s = await fetch(`http://127.0.0.1:${port}/api/state`).then((r) => r.json()); return s.tools && s; }, 'its server', () => log);
+    checkTools(tools, expected, log);
     if (fs.existsSync(path.join(app, 'data'))) throw new Error('The packed app wrote its settings into its own folder');
   } finally {
     const gone = new Promise((r) => (proc.exitCode === null ? proc.once('exit', r) : r()));
@@ -276,15 +379,15 @@ async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-  const [nodes, ffmpeg, streamlink, python, pypi] = await Promise.all([
+  const [nodes, electron, ffmpeg, streamlink, python, pypi] = await Promise.all([
     get('https://nodejs.org/dist/index.json').then((r) => r.json()),
-    latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
+    latest('electron/electron'), latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
     get('https://pypi.org/pypi/streamlink/json').then((r) => r.json()),
   ]);
   const node = { version: nodes.find((n) => n.lts).version };
   node.base = `https://nodejs.org/dist/${node.version}`;
   node.sums = await (await get(`${node.base}/SHASUMS256.txt`)).text();
-  const sources = { node, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
+  const sources = { node, electron, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
 
   // Old downloads go first, so dist/ never mixes two builds. The one that gets
   // started here is built last, with the computer to itself.
@@ -292,7 +395,7 @@ async function main() {
   const wanted = ids.length ? ids : Object.keys(TARGETS);
   const failed = [];
   const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));
-  const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))];
+  const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))].flat();
   if (failed.length) throw new Error(failed.join('\n✖ '));
   const sums = [];
   for (const f of outs) {

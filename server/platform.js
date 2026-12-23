@@ -46,7 +46,9 @@ export function openCommand(platform = process.platform) {
 
 /** Open a folder or web page. A missing opener is reported, never thrown: it mustn't take the server down. */
 export function openPath(target, onError = () => {}, bin = openCommand()) {
-  const proc = spawn(bin, [target], { detached: true, stdio: 'ignore' });
+  // Without the app window's own setting, which would break other Electron apps.
+  const { ELECTRON_RUN_AS_NODE, ...env } = process.env;
+  const proc = spawn(bin, [target], { detached: true, stdio: 'ignore', env });
   proc.on('error', (err) => onError(new Error(`Couldn't open ${target} (${bin}: ${err.code || err.message})`)));
   proc.unref();
 }

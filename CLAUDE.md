@@ -1,6 +1,7 @@
 # CLAUDE.md — mnl-vods
 
-Local web app (Node, no dependencies; Windows, macOS and Linux) that captures the MNL Twitch stream with
+Desktop app and browser version from one codebase (Node, no dependencies;
+Windows, macOS and Linux) that captures the MNL Twitch stream with
 streamlink, converts it to .mp4, cuts it into per-DJ sets with ffmpeg (into
 the Vol's folder in the MEGA sync folder), and writes/publishes the episode
 page for edcmnl-site. Read `README.md` first: it documents every tab, with
@@ -87,8 +88,17 @@ npm run screenshots  # remake docs/images/*.png for the README
   locally before every push. The media and browser tests skip themselves if
   ffmpeg or Chrome is missing. On Windows only the Ctrl+C test may be skipped.
 - macOS and Linux have not been tried on real machines (as of 1.0.0).
-- **Release downloads:** `scripts/package.mjs` bundles the newest Node LTS,
-  ffmpeg and streamlink into `tools/` (checksums verified) for five targets.
+- **The app (2.0)** is `desktop/main.mjs` in Electron. It forks
+  `server/index.js` (`MNL_DESKTOP=1`, messages in `server/desktop.js`) and shows
+  its page. Electron isn't an npm dependency: `scripts/desktop-package.mjs` puts
+  our files into Electron's prebuilt zips. Don't fork the repo or the page per
+  version. `electron` can only be imported in `desktop/main.mjs`; decisions go in
+  `desktop/logic.mjs`, where tests reach them. Test hooks: `MNL_HIDDEN`,
+  `MNL_DEBUG_PORT`. Nothing the app imports may look at `process.argv`: a
+  packaged app has other arguments there (that once stopped it from starting).
+- **Release downloads:** `scripts/package.mjs` bundles the newest Electron or Node
+  LTS, ffmpeg and streamlink (checksums verified) for five targets, two downloads
+  each.
   Every release attaches them plus `SHA256SUMS.txt`. An app with `tools/` puts
   those first on PATH and keeps settings in `userDataDir()`, not `data/`. The
   tar writer (`scripts/tar.mjs`) exists because Windows' tar loses the

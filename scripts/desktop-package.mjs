@@ -1,0 +1,69 @@
+// Turns Electron's ready-made builds into the MNL VODs app for each system:
+// our name and icon, with the app's files and tools inside. Used by package.mjs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { readZip } from './zip.mjs';
+
+/** Files of ours that go into the app (from git). */
+export const DESKTOP_FILES = /^(server\/|public\/|desktop\/|assets\/|scripts\/shortcut-files\.mjs$|LICENSE$)/;
+
+export const appPackageJson = (version) => JSON.stringify({ name: 'mnl-vods', productName: 'MNL VODs', version, type: 'module', main: 'desktop/main.mjs', license: 'MIT' }, null, 2);
+
+/**
+ * Linux: starts the app, from any folder. Chromium's sandbox needs user
+ * namespaces, which some systems (like Ubuntu 24.04) turn off for downloaded
+ * programs; without them the app wouldn't start at all. It only ever shows
+ * its own local page, so there it runs without that sandbox.
+ */
+export const LINUX_START = `#!/bin/sh
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd) || exit 1
+limited=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)
+if [ "$limited" != 1 ] && unshare -Ur true 2>/dev/null; then
+  exec "$here/mnl-vods-app" "$@"
+else
+  exec "$here/mnl-vods-app" --no-sandbox "$@"
+fi
+`;
+
+/** A macOS icon file from a 256×256 PNG. */
+export function icns(png) {
+  const head = (type, len) => { const b = Buffer.alloc(8); b.write(type, 'latin1'); b.writeUInt32BE(len + 8, 4); return b; };
+  return Buffer.concat([head('icns', png.length + 8), head('ic08', png.length), png]);
+}
+
+/** Electron's Info.plist with our name, version and icon, and without permissions we never ask for. */
+export function infoPlist(text, version) {
+  const set = (xml, key, value) => {
+    const re = new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`);
+    if (!re.test(xml)) throw new Error(`Info.plist has no ${key}`);
+    return xml.replace(re, `$1${value}$2`);
+  };
+  let xml = text;
+  for (const [key, value] of Object.entries({
+    CFBundleDisplayName: 'MNL VODs', CFBundleName: 'MNL VODs', CFBundleIdentifier: 'com.champsdj.mnl-vods', CFBundleIconFile: 'mnl-vods.icns',
+    CFBundleShortVersionString: version, CFBundleVersion: version, LSApplicationCategoryType: 'public.app-category.video',
+  })) xml = set(xml, key, value);
+  xml = xml.replace(/\s*<key>NS\w+UsageDescription<\/key>\s*<string>[^<]*<\/string>/g, '');
+  return xml.replace(/\s*<key>ElectronAsarIntegrity<\/key>\s*<dict>\s*<key>[^<]*<\/key>\s*<dict>[\s\S]*?<\/dict>\s*<\/dict>/, '');
+}
+
+/** The Mac app as entries for writeTarGz. `ours`: [{ name, file | data, mode }] for the app's own files. */
+export function macApp(electronZip, { version, icon, ours }) {
+  const res = 'MNL VODs.app/Contents/Resources';
+  const entries = readZip(electronZip)
+    .filter((e) => e.name.startsWith('Electron.app/') && !/\/Resources\/(default_app\.asar|electron\.icns)$/.test(e.name))
+    .map((e) => ({ ...e, name: e.name.replace(/^Electron\.app/, 'MNL VODs.app') }));
+  const plist = entries.find((e) => e.name === 'MNL VODs.app/Contents/Info.plist');
+  plist.data = Buffer.from(infoPlist(plist.data.toString('utf8'), version));
+  entries.push({ name: `${res}/mnl-vods.icns`, mode: 0o644, data: icns(icon) });
+  const licenses = readZip(electronZip).filter((e) => /^LICENSE/.test(e.name)).map((e) => ({ ...e, name: `${res}/electron-${e.name}` }));
+  return [...entries, ...licenses, ...ours.map((e) => ({ ...e, name: `${res}/app/${e.name}` }))];
+}
+
+/** Rename Electron's program in an unpacked Windows or Linux folder, and drop its demo app. */
+export function renameElectron(dir, win) {
+  fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'MNL VODs.exe' : 'mnl-vods-app'));
+  fs.rmSync(path.join(dir, 'resources', 'default_app.asar'));
+  fs.renameSync(path.join(dir, 'LICENSE'), path.join(dir, 'LICENSE.electron.txt'));
+  if (!win) fs.writeFileSync(path.join(dir, 'mnl-vods'), LINUX_START);
+}

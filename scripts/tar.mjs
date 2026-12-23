@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createGzip } from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 
-function header({ name, mode, size, mtime }) {
+function header({ name, mode = 0o777, size, mtime, link = '' }) {
   let prefix = '';
   let base = name;
   if (Buffer.byteLength(base) > 100) { // long paths are split at a slash
@@ -22,20 +22,23 @@ function header({ name, mode, size, mtime }) {
   octal(size, 124, 12);
   octal(Math.floor(mtime / 1000), 136, 12);
   h.write('        ', 148);
-  h.write('0', 156);
+  if (Buffer.byteLength(link) > 100) throw new Error(`Link too long: ${link}`);
+  h.write(link ? '2' : '0', 156);
+  h.write(link, 157);
   h.write('ustar\x0000', 257, 'latin1');
   h.write(prefix, 345);
   h.write(`${h.reduce((a, b) => a + b, 0).toString(8).padStart(6, '0')}\0 `, 148, 'latin1');
   return h;
 }
 
-/** entries: [{ name, file, mode }] */
+/** entries: [{ name, mode, file }], with data (a Buffer) instead of file, or just { name, link }. */
 export async function writeTarGz(out, entries) {
   async function* parts() {
-    for (const { name, file, mode } of entries) {
-      const { size, mtimeMs } = fs.statSync(file);
+    for (const { name, file, data, link, mode } of entries) {
+      if (link) { yield header({ name, link, size: 0, mtime: Date.now() }); continue; }
+      const { size, mtimeMs } = data ? { size: data.length, mtimeMs: Date.now() } : fs.statSync(file);
       yield header({ name, mode, size, mtime: mtimeMs });
-      yield* fs.createReadStream(file);
+      if (data) yield data; else yield* fs.createReadStream(file);
       if (size % 512) yield Buffer.alloc(512 - (size % 512));
     }
     yield Buffer.alloc(1024);

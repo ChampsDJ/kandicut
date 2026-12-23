@@ -1,12 +1,12 @@
 # MNL VODs
 
-**Current version: 1.0.0** · Windows, macOS and Linux · [What's new](CHANGELOG.md) ·
+**Current version: 2.0.0** · Windows, macOS and Linux · [What's new](CHANGELOG.md) ·
 [Releases](https://github.com/ChampsDJ/mnl-vods/releases)
 
 **MNL VODs** turns a live
 [EDC Discord Music Night LIVE](https://www.edcdiscordmusicnight.live) Twitch
-show into one video per DJ set, ready to upload and post, from a page in your
-browser.
+show into one video per DJ set, ready to upload and post. It's a desktop app for
+Windows, macOS and Linux, and there's a version that runs in your browser too.
 
 On show night it records the stream. When the show ends, it converts the
 recording to `.mp4`. Then you cut it into sets on a visual timeline. The
@@ -42,10 +42,9 @@ Episode Page tab is specific to the
 
 ### Install (once)
 
-1. Download the file for your computer from the
+1. Download the app for your computer from the
    [latest release](https://github.com/ChampsDJ/mnl-vods/releases/latest).
-   Node.js, streamlink and ffmpeg are inside, so there's nothing else to
-   install.
+   streamlink and ffmpeg are inside, so there's nothing else to install.
 
    | Computer | File ends in |
    | --- | --- |
@@ -55,24 +54,32 @@ Episode Page tab is specific to the
    | Linux | `linux-x64.tar.gz` |
    | Linux on ARM | `linux-arm64.tar.gz` |
 
-2. Unpack it somewhere it can stay. You get a folder called `mnl-vods`. On
-   Windows, right-click the .zip and choose **Extract All**; don't run it from
-   inside the .zip.
-3. **Mac only:** the app isn't signed with Apple, so macOS blocks it at first.
-   Open Terminal, type `xattr -dr com.apple.quarantine ` (with a space at the
-   end), drag the `mnl-vods` folder into the window and press Enter. That
-   tells macOS you trust this folder.
-4. Start it. The page opens at http://localhost:4545.
+   The files with `browser-version` in the name are for the
+   [browser version](#app-or-browser-version).
 
-   | System | Start | Desktop shortcut |
+2. Unpack it somewhere it can stay.
+   - **Windows:** right-click the .zip and choose **Extract All**; don't run it
+     from inside the .zip.
+   - **Mac:** double-click it, and drag **MNL VODs** into Applications.
+   - **Linux:** unpack it anywhere, like your home folder.
+3. Get past the warning. The app isn't signed, because that costs money every
+   year, so your system doesn't know it.
+   - **Windows:** if *Windows protected your PC* shows, press **More info → Run
+     anyway**.
+   - **Mac:** open Terminal and run this once. It tells macOS you trust the app:
+
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/MNL VODs.app"
+     ```
+
+4. Start it.
+
+   | System | Start | Shortcut |
    | --- | --- | --- |
-   | Windows | double-click `start.cmd` | double-click `Make Desktop Shortcut.cmd` |
-   | macOS | double-click `MNL VODs.command` | run `./make-shortcut.sh` in the folder |
-   | Linux | run `./start.sh` in the folder | run `./make-shortcut.sh` in the folder |
+   | Windows | `MNL VODs.exe` in the `MNL VODs` folder | **File → Make Desktop Shortcut** |
+   | macOS | **MNL VODs** in Applications | drag it to the Dock |
+   | Linux | `./mnl-vods` in the `mnl-vods-app` folder | **File → Make Desktop Shortcut** (also adds it to your app menu) |
 
-   On Linux the shortcut is also in your app menu. If the desktop icon doesn't
-   start, right-click it and choose **Allow Launching**. **Browse…** needs
-   `zenity` or `kdialog`; most desktops have one.
 5. Go to **Settings → Folders**, choose your folders (see below), and press
    **Save Settings**. Until you do, a yellow *Make sure you set your folders!*
    banner shows on every tab.
@@ -82,9 +89,9 @@ The **Episode Page** tab also needs your own copy of edcmnl-site, with
 
 ### Update
 
-Close the app's console or terminal window (not during a capture or export).
-Then replace the `mnl-vods` folder with the one from the new release, in the
-same place, so your shortcut keeps working (on a Mac, do step 3 again).
+Close the app (not during a capture or export), and replace its folder, or on a
+Mac the app itself, with the one from the new release. Keep it in the same place
+so your shortcut still works. On a Mac, do step 3 again.
 
 Your settings, saved sets and drafts aren't in that folder, so they stay:
 
@@ -97,10 +104,36 @@ Your settings, saved sets and drafts aren't in that folder, so they stay:
 Check the *Upgrade notes* in the [changelog](CHANGELOG.md) for anything to do
 by hand.
 
+### App or browser version?
+
+They're the same program with the same settings, so you can switch any time.
+Only one runs at a time: if the browser version is already open, the app shows
+that one.
+
+| | App | Browser version |
+| --- | --- | --- |
+| Opens in | its own window | your browser, next to a console or terminal window |
+| Closing it during a capture | asks first | closing the page is fine; closing the console window stops it |
+| Computer going to sleep | kept awake during captures and jobs | up to your computer's settings |
+| Inside | Electron, streamlink, ffmpeg | Node.js, streamlink, ffmpeg (a smaller download) |
+
+To use the browser version, download the file with `browser-version` in its name
+and unpack it. You get a folder called `mnl-vods`.
+
+| System | Start | Desktop shortcut |
+| --- | --- | --- |
+| Windows | double-click `start.cmd` | double-click `Make Desktop Shortcut.cmd` |
+| macOS | run `xattr -dr com.apple.quarantine` on the folder once, then double-click `MNL VODs.command` | run `./make-shortcut.sh` in the folder |
+| Linux | run `./start.sh` in the folder | run `./make-shortcut.sh` in the folder |
+
+The page opens at http://localhost:4545. On Linux, if the desktop icon doesn't
+start, right-click it and choose **Allow Launching**. **Browse…** needs `zenity`
+or `kdialog` there; most desktops have one.
+
 ### Running it from Git instead
 
-A copy from Git uses the programs on your computer and keeps its settings in
-its own `data/` folder. Install [Node.js](https://nodejs.org) 20 or newer,
+A copy from Git is the browser version. It uses the programs on your computer and
+keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 20 or newer,
 [streamlink](https://streamlink.github.io) and a **full** ffmpeg build with
 libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
 `brew install node streamlink ffmpeg`; Linux: your package manager, and
@@ -421,7 +454,10 @@ gives `jar`. Settings are saved in `config.json` ([where](#update)).
 ## How it works
 
 The app is a small Node.js web server on your computer with a plain HTML/CSS/JS
-page as its front end: no dependencies and no build step. The page talks to
+page as its front end: no dependencies and no build step. The desktop app is
+[Electron](https://www.electronjs.org) showing that same page in its own window.
+It starts the server, and stops it when you close the window. The browser version
+is the server on its own. The page talks to
 the server, and the server runs streamlink and ffmpeg for you and streams
 progress back to the page (Server-Sent Events). It only listens on
 `127.0.0.1`, so nothing outside your computer can reach it.
@@ -477,6 +513,10 @@ server/
   platform.js    everything that differs between Windows, macOS and Linux
   pick-folder.js the system's own folder and image pickers
   config.js      settings, and where they are saved
+  desktop.js     talks to the app window (only when that started it)
+desktop/
+  main.mjs       the app window: menu, Browse…, quitting, staying awake
+  logic.mjs      its decisions, kept apart so the tests can check them
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
@@ -484,8 +524,8 @@ public/
   js/show.js     show start/end and set suggestions from the audio
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
-start.cmd        starts the app on Windows
-start.sh         starts the app on macOS and Linux
+start.cmd        starts the browser version on Windows
+start.sh         starts the browser version on macOS and Linux
 test/            see Development and tests
 scripts/         downloads, desktop shortcut, screenshots, icon
 data/            (git-ignored) settings, saved sets, drafts and audio cache of a
@@ -503,6 +543,8 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
   and sets folders, and deletes only after you confirm in the page.
 - It never overwrites a recording or a set without asking. A cancelled or
   failed job removes its half-written file.
+- The app's window shows only its own page, which has no access to Node.js.
+  Links open in your browser.
 - On the website it touches only the episode's own files, and pushes only
   after you confirm.
 
@@ -510,11 +552,14 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 
 The MNL site is a static site on GitHub Pages. It can't run programs on your
 computer, and a public page that could would be a risk. So this app runs on
-your desktop and you open it at `localhost`.
+your own computer.
 
 ## Troubleshooting
 
-- **The page doesn't open:** make sure the MNL VODs console or terminal window
+- **"Another program is using port 4545":** something else on your computer has
+  the app's address. Close it, or start the app with the `PORT` environment
+  variable set to another number.
+- **The page doesn't open (browser version):** make sure the MNL VODs console or terminal window
   is open (from the Windows shortcut it starts minimized). Closing it stops the
   app. If the app is already running, the shortcut just opens the page again.
   To start it without the shortcut, run `start.cmd` or `./start.sh`.
@@ -528,11 +573,11 @@ your desktop and you open it at `localhost`.
   Homebrew, pipx and snap folders. Some apps install a cut-down ffmpeg and put
   it first on PATH. The app spots that and switches to a full build it finds
   elsewhere, and tells you when it does.
-- **Browse… doesn't open (Linux):** install `zenity` or `kdialog`, or type the
+- **Browse… doesn't open (browser version on Linux):** install `zenity` or `kdialog`, or type the
   path.
-- **The video doesn't play in the cutter:** the browser has no H.264 support,
-  as in some Linux Chromium builds. Use Chrome, or install your system's media
-  codecs. Exporting works either way.
+- **The video doesn't play in the cutter (browser version):** the browser has no H.264 support,
+  as in some Linux Chromium builds. Use the app or Chrome, or install your system's
+  media codecs. Exporting works either way.
 - **Export says "Enter the Vol # first":** with an Episode Folder set, sets
   go in that Vol's folder, so the cutter needs the Vol number.
 - **"Already exists" when exporting:** the set is already in the Vol's
@@ -547,13 +592,13 @@ your desktop and you open it at `localhost`.
 ## Development and tests
 
 ```bash
-npm start          # start the app and open the browser
+npm start          # start the browser version
 npm run dev        # restart automatically when server files change
 npm test           # all tests, about 15 seconds (needs Node.js 22 or newer)
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots in docs/images/
 npm run shortcut   # make the desktop shortcut
-npm run package    # build the downloads for a release, in dist/
+npm run package    # build the app and the browser version for every system, in dist/
 ```
 
 `npm test` runs every `test/*.test.js`. The end-to-end ones start the real
@@ -572,6 +617,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `jobs.test.js` | the job queue: finishing, cancelling, closing |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | this README against the app: screenshot tables, button names, links and versions |
+| `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
 | `config.test.js` | loading settings from an older version or another system |
 | `time.test.js`, `ding.test.js`, `folders.test.js` | the smaller pieces |
 
@@ -594,13 +640,17 @@ prints each picture's legend table to paste here, and `docs.test.js` fails if yo
 forget. It reads your Website
 Folder for the Episode Page picture, but never writes to it.
 
-`npm run package` builds one download per system in `dist/`. It gets the
-newest Node.js LTS, ffmpeg release and streamlink at that moment, checks each
-download against its published SHA-256 checksum, and writes the versions to
-`tools/THIRD-PARTY.txt`. It starts the one for your own computer and checks that
-it runs with only its own programs; for the others it checks that every program
-is built for the right system. It needs Python with pip, and `bsdtar` on Linux.
-Add a name like `-- windows-x64` to build just one.
+`npm run package` builds two downloads per system in `dist/`: the app and the
+browser version. It gets the newest Electron, Node.js LTS, ffmpeg release and
+streamlink at that moment, checks each one against its published SHA-256
+checksum, and writes the versions to `tools/THIRD-PARTY.txt`. It takes Electron's
+ready-made program for each system and puts the app's files, name and icon in, so
+there's nothing to compile. The ones for your own computer are started and
+checked: do they run with only their own programs, does the window show the page
+and play H.264, does everything stop when it closes? For the other systems it
+checks that every program is built for the right one. It needs Python with pip,
+and Windows for the Windows app. Add a name like `-- windows-x64` to build one
+system.
 
 The desktop icon is `assets/mnl-vods.ico`, built from `assets/icon.svg` and
 `assets/icon-small.svg` by `node scripts/build-icon.mjs`.
@@ -613,6 +663,7 @@ version. Each one is also a tagged
 
 | Version | In short |
 | --- | --- |
+| [2.0.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v2.0.0) | A real desktop app with its own window; open source |
 | [1.0.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v1.0.0) | Windows, macOS and Linux downloads with everything included, and always the original quality |
 | [0.6.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.6.0) | End-to-end tests, the fixes they led to, and the full guide |
 | [0.5.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.5.0) | A folder per Vol, and exports that are safe to sync |
@@ -629,7 +680,7 @@ To make a new release:
 2. Set the same version in `package.json`, at the top of this README and in
    the table above.
 3. Run `npm test`. When everything passes, commit and push.
-4. Run `npm run package`. It includes the newest Node.js, ffmpeg and
+4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg and
    streamlink.
 5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
    the changelog section as its notes and the `.zip`, `.tar.gz` and
@@ -642,5 +693,5 @@ Say which system you're on, and copy the **Command & Log** text if a job failed.
 
 ## License
 
-[MIT](LICENSE). The downloads also contain Node.js, ffmpeg (GPL), streamlink and
+[MIT](LICENSE). The downloads also contain Electron or Node.js, ffmpeg (GPL), streamlink and
 Python under their own licenses, listed in `tools/THIRD-PARTY.txt`.

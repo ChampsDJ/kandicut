@@ -1,0 +1,34 @@
+// The app window's decisions, apart from Electron so the tests can check them.
+
+/** Pages that may open inside the window: only the app's own. */
+export function isOwnPage(url, page) {
+  try { return new URL(url).origin === new URL(page).origin; } catch { return false; }
+}
+
+/** Links that may be handed to the browser. Never file:, or a program's own scheme. */
+export function isWebLink(url) {
+  try { return ['https:', 'http:'].includes(new URL(url).protocol); } catch { return false; }
+}
+
+/** What to ask before quitting, or null if nothing is running. */
+export function quitQuestion({ capturing, working, publishing }) {
+  if (capturing) return { message: 'A capture is running. Quit anyway?', detail: 'The recording stops here. What was recorded so far is kept.' };
+  if (working) return { message: 'A job is still running. Quit anyway?', detail: 'Unfinished converts and exports are cancelled. Your recordings and finished sets are kept.' };
+  if (publishing) return { message: 'The episode page is being published. Quit anyway?', detail: 'It\'s finished first, but you won\'t see whether it worked.' };
+  return null;
+}
+
+/** The same status, read from the state of a server the app didn't start. */
+export function statusOf(state) {
+  return {
+    capturing: Boolean(state.capture && state.capture.status !== 'idle'),
+    working: (state.jobs || []).some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness'),
+    publishing: false,
+  };
+}
+
+/** The window's size from last time, if it makes sense. Without a position, the system centers it. */
+export function savedBounds(saved) {
+  const ok = saved && ['width', 'height'].every((k) => Number.isFinite(saved[k]) && saved[k] >= 500 && saved[k] <= 10000);
+  return ok ? { width: Math.round(saved.width), height: Math.round(saved.height) } : { width: 1500, height: 950 };
+}
