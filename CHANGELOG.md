@@ -8,6 +8,15 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.2.1] - 2026-12-23
+
+**A small layout fix for 3.2.**
+
+### Fixed
+
+- Where letters are wider, as on Linux, a few buttons stuck out sideways on Cut Sets, and on the
+  Episode Page in its smallest window. They go to the next line now.
+
 ## [3.2] - 2026-12-23
 
 **YouTube: record live streams, and download finished videos.**
@@ -536,6 +545,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.2.1]: https://github.com/ChampsDJ/kandicut/compare/v3.2...v3.2.1
 [3.2]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2
 [3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0
 [3.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
