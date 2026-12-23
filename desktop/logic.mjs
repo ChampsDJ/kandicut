@@ -10,6 +10,11 @@ export function isWebLink(url) {
   try { return ['https:', 'http:'].includes(new URL(url).protocol); } catch { return false; }
 }
 
+/** Colors for the window's buttons, if the page sent real ones. */
+export function frameColors({ color, symbolColor } = {}) {
+  return [color, symbolColor].every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? { color, symbolColor } : null;
+}
+
 /** What to ask before quitting, or null if nothing is running. */
 export function quitQuestion({ capturing, working, publishing }) {
   if (capturing) return { message: 'A capture is running. Quit anyway?', detail: 'The recording stops here. What was recorded so far is kept.' };
@@ -21,7 +26,7 @@ export function quitQuestion({ capturing, working, publishing }) {
 /** The same status, read from the state of a server the app didn't start. */
 export function statusOf(state) {
   return {
-    capturing: Boolean(state.capture && state.capture.status !== 'idle'),
+    capturing: (state.captures || []).some((c) => c.status !== 'idle'),
     working: (state.jobs || []).some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness'),
     publishing: false,
   };

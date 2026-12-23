@@ -237,7 +237,7 @@ try {
   await page.type('[name="event"]', 'Neon Picnic Day 2');
   await checkDemoSettings();
   await page.click('#capture-start');
-  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'recording' });
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'recording' });
   await sleep(4500);
   await shot('capture', {
     title: 'Capture',
@@ -252,14 +252,14 @@ try {
       { sel: '#capture-stop', label: 'Stop', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
       { sel: '.cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
-      { sel: '#cap-elapsed', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
-      { sel: '#cap-log', label: "streamlink's Log", pos: 'inside-br', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
+      { sel: '.cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
+      { sel: '.capture .log', label: "streamlink's Log", pos: 'inside-br', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
     ],
   });
   await page.click('#capture-stop');
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the stop dialog' });
   await page.click('#dlg-ok');
-  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Idle')`, { what: 'the capture to stop' });
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Idle')`, { what: 'the capture to stop' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
 
   // Cut Sets: open Vol 51, suggest sets from the dings, name them.
@@ -458,7 +458,7 @@ try {
 } catch (err) {
   console.error(err.message);
   console.error('cover:', await page.evaluate(`(async () => { const i = document.querySelector('#ep-cover-img'); const r = i?.src ? await fetch(i.src) : null; return [document.querySelector('#ep-cover').value, i?.src, i?.hidden, r?.status, r ? (await r.text()).slice(0, 120) : ''].join(' | '); })()`).catch((e) => e.message));
-  console.error('state:', await page.evaluate(`[document.querySelector('#cap-state')?.textContent, document.querySelector('#cap-log')?.textContent.slice(-600), document.querySelector('#toasts')?.innerText].join('\\n---\\n')`).catch(() => ''));
+  console.error('state:', await page.evaluate(`[document.querySelector('.cap-state')?.textContent, document.querySelector('.capture .log')?.textContent.slice(-600), document.querySelector('#toasts')?.innerText].join('\\n---\\n')`).catch(() => ''));
   await page.screenshot(path.join(tmp, '..', 'kandi-screenshot-failure.png')).catch(() => {});
   process.exitCode = 1;
 } finally {

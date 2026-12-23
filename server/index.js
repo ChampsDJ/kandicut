@@ -4,9 +4,10 @@ import path from 'node:path';
 import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { JobManager } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
-import { Capture } from './capture.js';
+import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
+import { themesCss } from '../public/js/themes.js';
 import { checkTools } from './tools.js';
 import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
@@ -17,10 +18,11 @@ const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PLATFORM = platformInfo();
+const { version: VERSION } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(path.delimiter);
 
 const jobs = new JobManager();
-const capture = new Capture();
+const captures = new Captures();
 // How long to look for a stream that dropped, before calling it the end of the show.
 const RECONNECT_SECONDS = Number(process.env.KANDI_RECONNECT_SECONDS ?? 180);
 const clients = new Set();
@@ -32,18 +34,19 @@ function broadcast(event, data) {
 }
 jobs.on('job', (job) => broadcast('job', job));
 jobs.on('jobs', (list) => broadcast('jobs', list));
-capture.on('state', (state) => broadcast('capture', state));
+captures.on('state', (state) => broadcast('capture', state));
+captures.on('list', (list) => broadcast('captures', list));
 
 // The app window asks before quitting while something runs.
 let publishing = false;
 let lastStatus = '';
 function tellStatus() {
   const working = jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
-  const s = { type: 'status', capturing: capture.busy, working, publishing };
+  const s = { type: 'status', capturing: captures.busy, working, publishing };
   if (JSON.stringify(s) !== lastStatus) tellDesktop(s);
   lastStatus = JSON.stringify(s);
 }
-if (inDesktop) for (const [from, event] of [[jobs, 'job'], [jobs, 'jobs'], [capture, 'state']]) from.on(event, () => setImmediate(tellStatus));
+if (inDesktop) for (const [from, event] of [[jobs, 'job'], [jobs, 'jobs'], [captures, 'state']]) from.on(event, () => setImmediate(tellStatus));
 
 let tools = null;
 async function refreshTools(opts) {
@@ -241,7 +244,7 @@ function validateSegments(segments, duration) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), jobs: jobs.list(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -249,7 +252,7 @@ const routes = {
     const patch = await readJson(req);
     if ('outputDir' in patch) {
       checkFolder(patch.outputDir, 'recordings folder');
-      if (!samePath(expandHome(patch.outputDir), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
+      if (!samePath(expandHome(patch.outputDir), outDir()) && captures.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
     }
     if ('setsDir' in patch) checkFolder(patch.setsDir, 'exports folder', { optional: true });
     if ('sitePath' in patch && expandHome(patch.sitePath) && !path.isAbsolute(expandHome(patch.sitePath))) {
@@ -258,13 +261,17 @@ const routes = {
     return updateConfig(patch);
   },
 
-  /** Presets: use one, keep the settings as a new one, or delete one. */
+  /** Presets: use one, make a new one (with its own link and folders), or delete one. */
   'POST /api/preset': async (req) => {
-    const { action, name } = await readJson(req);
-    if (capture.busy) throw new HttpError(409, 'Stop the capture before changing presets.');
+    const { action, name, ...own } = await readJson(req);
+    if (captures.busy) throw new HttpError(409, 'Stop the capture before changing presets.');
     const act = { use: usePreset, add: addPreset, delete: deletePreset }[action];
     if (!act) throw new HttpError(400, 'Unknown action');
-    return act(name);
+    if (action === 'add') {
+      if ('outputDir' in own) checkFolder(own.outputDir, 'recordings folder');
+      if ('setsDir' in own) checkFolder(own.setsDir, 'exports folder', { optional: true });
+    }
+    return act(name, own);
   },
 
   'POST /api/pick-folder': async (req) => {
@@ -342,6 +349,18 @@ const routes = {
     try { return await publish(sitePath, Number(episode.vol), episode.airDate); } finally { publishing = false; tellStatus(); }
   },
 
+  // The page itself, already in the right colors so it never flashes in others.
+  'GET /': (req, url, res) => {
+    const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8').replace('data-theme="dark"', `data-theme="${getConfig().theme}"`);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).end(html);
+    return SENT;
+  },
+
+  'GET /css/themes.css': (req, url, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' }).end(themesCss());
+    return SENT;
+  },
+
   'GET /api/files': () => listFiles(),
 
   /** Delete a recording or an exported set. The page asks for confirmation first. */
@@ -352,7 +371,7 @@ const routes = {
     const file = resolveIn(dir, name);
     if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
-    if (capture.busy && samePath(dir, outDir()) && capture.snapshot().file === name) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
+    if (captures.busy && samePath(dir, outDir()) && captures.writing(name)) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
       && ((j.file === name && samePath(dir, outDir())) || [j.output, j.target].some((o) => o && samePath(o, file))));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
@@ -380,14 +399,19 @@ const routes = {
     if (event.length > 120) throw new HttpError(400, 'That event name is too long');
     const link = String(body.channelUrl || cfg.channelUrl || '').trim();
     if (!/^https?:\/\/[^\s]+$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
-    if (capture.busy) throw new HttpError(409, `A capture is already running (${capture.snapshot().file}). Stop it first.`);
-    const fileName = safeFileName(fillTemplate(cfg.captureName, { event, artist: '' }), '.ts');
+    const stage = fileSafe(body.stage || '').slice(0, 60);
+    const running = captures.recording(link);
+    if (running) throw new HttpError(409, `That stream is being recorded right now (${running.state.file}).`);
+    const base = fillTemplate(cfg.captureName, { event, artist: '' });
+    const fileName = safeFileName(stage ? `${base} - ${stage}` : base, '.ts');
+    if (captures.writing(fileName)) throw new HttpError(409, `${fileName} is being recorded right now. Give this stream a stage name of its own.`);
     const outPath = resolveMedia(fileName);
     fs.mkdirSync(outDir(), { recursive: true });
     // Converting afterwards writes the .mp4 too, so an old one counts as well.
     const wouldReplace = [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
     if (wouldReplace.length && !body.overwrite) throw new HttpError(409, `${wouldReplace.join(' and ')} already exist${wouldReplace.length > 1 ? '' : 's'}`);
-    capture.start({
+    return captures.start({
+      stage,
       bin: cfg.streamlinkPath,
       url: link,
       retrySeconds: body.retrySeconds || cfg.retrySeconds,
@@ -400,10 +424,10 @@ const routes = {
         queueRemux(state.file, Boolean(body.overwrite)).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
       },
     });
-    return capture.snapshot();
   },
 
-  'POST /api/capture/stop': () => ({ stopped: capture.stop() }),
+  /** Stop one capture, or without an id all of them. */
+  'POST /api/capture/stop': async (req) => ({ stopped: captures.stop((await readJson(req)).id) }),
 
   'POST /api/remux': async (req) => {
     const body = await readJson(req);
@@ -612,13 +636,13 @@ function shutdown(signal) {
   }
   closing = true;
   closingSince = Date.now();
-  capture.stop();
+  captures.stop();
   jobs.close();
   const waitMs = process.platform === 'win32' ? 4000 : 10000;
   setInterval(() => {
     // A publish that was committed but not pushed couldn't be repeated, so that gets more time.
     const over = Date.now() - closingSince > (publishing ? 60000 : waitMs);
-    if ((!capture.busy && !jobs.running && !publishing) || over) process.exit(0);
+    if ((!captures.busy && !jobs.running && !publishing) || over) process.exit(0);
   }, 100);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);

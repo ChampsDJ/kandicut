@@ -38,6 +38,13 @@ test('settings from version 2 become the MNL preset, with the same file names', 
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
 });
 
+test('only MNL keeps an Episode Page, and an unknown theme is the usual one', () => {
+  const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp };
+  const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }] });
+  assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.presets.map((p) => p.settings.episodePage)], [false, '', 'dark', [false, true]]);
+  assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test' }], 'the link of before is its first stream');
+});
+
 test('a new install knows no show', () => {
   assert.deepEqual([DEFAULTS.preset, DEFAULTS.channelUrl, DEFAULTS.captureName, DEFAULTS.dingOn, DEFAULTS.episodePage], ['Any Show', '', '{event}', false, false]);
 });

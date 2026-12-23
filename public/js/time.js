@@ -58,6 +58,17 @@ export function fileSafe(name) {
   return String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
 }
 
+/**
+ * Does a folder look like it's for this numbered event? "…_Vol_051" is for 51,
+ * and for "MNL 51". Its name has to end in the number, so the folder that holds
+ * all the Vols isn't mistaken for one of them.
+ */
+export function isFolderOf(dir, event) {
+  const number = Number(eventNumber(event));
+  const name = String(dir).replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  return Number(/(\d+)\D*$/.exec(name)?.[1] ?? NaN) === number;
+}
+
 /** The number of an event: "51" and "MNL 51" are 51, "Festival Day 2" is 2. Without one, its name. */
 export function eventNumber(event) {
   return /(\d+)(?!.*\d)/.exec(String(event ?? ''))?.[1] ?? fileSafe(event);

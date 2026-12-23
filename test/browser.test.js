@@ -181,6 +181,55 @@ test('there is nothing to choose about quality', ready, async () => {
   assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
 });
 
+test('a new preset asks for its own folders, and has nothing of MNL', ready, async () => {
+  assert.ok(await visible('.tabs [data-view="episode"]'));
+  await page.click('#preset');
+  await page.click('#preset-menu [data-preset-new]');
+  await page.waitFor(`document.querySelector('#np-name')`);
+  assert.match(await text('#np-note'), /Same recordings and exports folders as MNL/);
+  await page.type('#np-name', 'Desert Fest');
+  await page.type('#np-out', path.join(tmp, 'desert'));
+  assert.match(await text('#np-note'), /Same exports folder as MNL/);
+  await page.type('#np-sets', path.join(tmp, 'desert sets'));
+  assert.equal(await visible('#np-note'), false);
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Desert Fest'`, { what: 'the new preset' });
+  await page.waitFor(`!document.querySelector('#view-settings').hidden`);
+  assert.equal(await value('[name="outputDir"]'), path.join(tmp, 'desert'));
+  assert.equal(await visible('[name="sitePath"]'), false, 'no Website Folder');
+  assert.equal(await visible('.tabs [data-view="episode"]'), false, 'no Episode Page');
+});
+
+test('a preset keeps several streams', ready, async () => {
+  await page.click('nav [data-view="capture"]');
+  await page.type('.stream [name="channelUrl"]', 'https://example.com/main');
+  await page.click('#stream-add');
+  await page.type('.stream[data-i="0"] [name="stage"]', 'Main');
+  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
+  await page.type('.stream[data-i="1"] [name="channelUrl"]', 'https://example.com/tent');
+  await page.evaluate('document.activeElement.blur()');
+  assert.equal(await text('#capture-start'), '● Start 2 Captures');
+  await srv.waitFor(async () => (await srv.state()).config.streams.length === 2, { what: 'the streams to be saved' });
+  await page.click('#preset');
+  await page.click('#preset-menu [data-preset="MNL"]');
+  await page.waitFor(`document.querySelectorAll('.stream').length === 1`, { what: "MNL's one stream" });
+  await page.click('#preset');
+  await page.click('#preset-menu [data-preset="Desert Fest"]');
+  await page.waitFor(`document.querySelectorAll('.stream').length === 2`, { what: 'both streams again' });
+  await page.click('#preset');
+  await page.click('#preset-menu [data-preset="MNL"]');
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL'`);
+});
+
+test('a theme is used at once and stays', ready, async () => {
+  await page.click('nav [data-view="settings"]');
+  await page.click('.theme:nth-child(2) .look');
+  await srv.waitFor(async () => (await srv.state()).config.theme === 'light', { what: 'the theme to be saved' });
+  assert.ok((await (await fetch(`${srv.url}/`)).text()).includes('data-theme="light"'), 'the page starts in it');
+  assert.equal(await page.evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(238, 240, 243)');
+  await page.click('.theme:nth-child(1) .look');
+});
+
 test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('#capture-form [name="event"]', '100');

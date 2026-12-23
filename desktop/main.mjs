@@ -1,7 +1,7 @@
 // The KandiCUT app: the same page as the browser version, in its own window.
 // It starts server/index.js, shows its page, and stops it again on quit.
 // Runs in Electron, which scripts/package.mjs puts around it.
-import { app, BrowserWindow, Menu, dialog, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fork } from 'node:child_process';
@@ -9,11 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
-import { isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from './logic.mjs';
+import { themeOf } from '../public/js/themes.js';
+import { frameColors, isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
 const PAGE = `http://localhost:${PORT}/`;
+const MAC = process.platform === 'darwin';
+const BAR = 36; // the height of the bar at the top; .titlebar in app.css
 const REPO = 'https://github.com/ChampsDJ/mnl-vods';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
 const WINDOW_DIR = path.join(DATA, 'window'); // Chromium's own files, and the window's size
@@ -118,21 +121,35 @@ async function pick({ kind, start }) {
 function openWindow() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(BOUNDS, 'utf8')); } catch { /* first start */ }
+  let theme;
+  try { theme = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).theme; } catch { /* first start */ }
+  const { colors } = themeOf(theme);
   win = new BrowserWindow({
     ...savedBounds(saved),
+    // The page draws the bar at the top, with the menu in it. The system puts its own buttons on it.
+    titleBarStyle: 'hidden',
+    ...(MAC ? {} : { titleBarOverlay: { color: colors.panel, symbolColor: colors.ink, height: BAR } }),
     minWidth: 720,
     minHeight: 500,
     show: false,
-    backgroundColor: '#150a2e',
+    backgroundColor: colors.bg,
     ...(process.platform === 'linux' ? { icon: path.join(ROOT, 'assets', 'icon-256.png') } : {}),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+    webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
+  const page = win.webContents;
   if (saved?.maximized) win.maximize();
   if (!process.env.KANDI_HIDDEN) win.once('ready-to-show', () => win.show());
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
 
+  // Esc always leaves full screen, whatever the page is doing.
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'Escape' || !win.isFullScreen()) return;
+    e.preventDefault();
+    win.setFullScreen(false);
+  });
+  for (const [event, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(event, () => page.send('full-screen', on));
+
   // Only our own page opens in here. Links to the web go to the browser.
-  const page = win.webContents;
   page.setWindowOpenHandler(({ url }) => {
     if (isWebLink(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -149,14 +166,29 @@ function openWindow() {
   return win.loadURL(PAGE);
 }
 
+let asking = null; // { id, asked, resolve }
+/** Ask in the page. If it doesn't react, the system's own question comes instead, so closing always works. */
+async function askQuit(question) {
+  if (asking) return false; // already on the screen
+  const id = Date.now();
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  const answer = new Promise((resolve) => { asking = { id, resolve }; });
+  win.webContents.send('ask', { what: 'quit', id, ...question });
+  const slow = new Promise((r) => setTimeout(() => r('no answer'), 2000));
+  const asked = new Promise((r) => { asking.asked = () => r('asked'); });
+  try {
+    if (await Promise.race([asked, slow]) === 'asked') return await answer;
+  } finally { asking = null; }
+  const { response } = await dialog.showMessageBox(win, { type: 'warning', title: 'KandiCUT', ...question, buttons: ['Keep Running', 'Quit Anyway'], defaultId: 0, cancelId: 0, noLink: true });
+  return response === 1;
+}
+
 /** Close the app: ask if something is running, save, stop the server, quit. */
 async function leave() {
   if (leaving) return;
   const question = quitQuestion(status);
-  if (server && question) {
-    const { response } = await dialog.showMessageBox(win, { type: 'warning', title: 'KandiCUT', ...question, buttons: ['Keep Running', 'Quit Anyway'], defaultId: 0, cancelId: 0, noLink: true });
-    if (response !== 1) return;
-  }
+  if (server && question && !await askQuit(question)) return;
   if (leaving) return;
   leaving = true;
   try { fs.writeFileSync(BOUNDS, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch { /* the usual size next time */ }
@@ -188,44 +220,72 @@ function fail(err) {
 
 // ---- the menu --------------------------------------------------------------------
 
-async function makeShortcut() {
-  try {
-    if (process.platform === 'win32') {
-      const link = path.join(app.getPath('desktop'), 'KandiCUT.lnk');
-      if (fs.existsSync(link)) {
-        const { response } = await dialog.showMessageBox(win, { type: 'question', message: 'There is already a KandiCUT shortcut on your desktop.', detail: 'Replace it with one that opens this app?', buttons: ['Cancel', 'Replace'], defaultId: 1, cancelId: 0, noLink: true });
-        if (response !== 1) return;
-      }
-      if (!shell.writeShortcutLink(link, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), description: 'Record live streams and cut them into sets', appUserModelId: 'ChampsDJ.KandiCUT' })) throw new Error('Windows refused to write it.');
-    } else {
-      installLinux(ROOT, { start: path.join(path.dirname(process.execPath), 'kandicut'), terminal: false });
-    }
-    await dialog.showMessageBox(win, { type: 'info', message: 'The shortcut is on your desktop.' });
-  } catch (err) {
-    dialog.showErrorBox('Couldn\'t make the shortcut', err.message);
-  }
+/** Returns { exists: true } instead of replacing one without being told to. */
+function makeShortcut(replace) {
+  if (process.platform !== 'win32') return installLinux(ROOT, { start: path.join(path.dirname(process.execPath), 'kandicut'), terminal: false }), {};
+  const link = path.join(app.getPath('desktop'), 'KandiCUT.lnk');
+  if (fs.existsSync(link) && !replace) return { exists: true };
+  if (!shell.writeShortcutLink(link, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), description: 'Record live streams and cut them into sets', appUserModelId: 'ChampsDJ.KandiCUT' })) throw new Error('Windows refused to write it.');
+  return {};
 }
 
-function buildMenu() {
-  const mac = process.platform === 'darwin';
-  const quit = { label: mac ? 'Quit KandiCUT' : 'Quit', accelerator: 'CmdOrCtrl+Q', click: leave };
-  const about = { label: 'About KandiCUT', click: () => app.showAboutPanel() };
-  app.setAboutPanelOptions({ applicationName: 'KandiCUT', applicationVersion: app.getVersion(), copyright: `MIT License\n${REPO}`, iconPath: path.join(ROOT, 'assets', 'icon-256.png') });
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(mac ? [{ label: 'KandiCUT', submenu: [about, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, quit] }] : []),
-    { label: 'File', submenu: [
-      { label: 'Open in Browser', click: () => shell.openExternal(PAGE) },
-      ...(mac ? [] : [{ label: 'Make Desktop Shortcut', click: makeShortcut }, { type: 'separator' }, quit]),
-    ] },
-    { role: 'editMenu' },
-    { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] },
-    { role: 'help', submenu: [
-      { label: 'Guide', click: () => shell.openExternal(`${REPO}#using-it-tab-by-tab`) },
-      { label: 'What\'s New', click: () => shell.openExternal(`${REPO}/releases`) },
-      { label: 'Report a Problem', click: () => shell.openExternal(`${REPO}/issues`) },
-      ...(mac ? [] : [{ type: 'separator' }, about]),
-    ] },
-  ]));
+const ask = (what) => () => win?.webContents.send('ask', { what });
+const page = (fn) => () => fn(win.webContents);
+const zoom = (by) => page((p) => p.setZoomLevel(by ? Math.max(-3, Math.min(4, p.getZoomLevel() + by)) : 0));
+const edit = (label, accelerator, fn) => ({ label, accelerator, registerAccelerator: false, click: page(fn) }); // the page handles these keys itself
+const LINE = { type: 'separator' };
+
+/** The menu. On a Mac the system shows it; elsewhere the page does (public/js/desktop.js), and the keys work through this one. */
+const about = { label: 'About KandiCUT', click: ask('about') };
+const quit = { label: MAC ? 'Quit KandiCUT' : 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => leave() };
+const MENU = [
+  ...(MAC ? [{ label: 'KandiCUT', submenu: [about, LINE, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, LINE, quit] }] : []),
+  { label: 'File', submenu: [
+    { label: 'Open in Browser', click: () => shell.openExternal(PAGE) },
+    ...(MAC ? [] : [{ label: 'Make Desktop Shortcut', click: ask('shortcut') }, LINE, quit]),
+  ] },
+  MAC ? { role: 'editMenu' } : { label: 'Edit', submenu: [
+    edit('Undo', 'Ctrl+Z', (p) => p.undo()), edit('Redo', 'Ctrl+Y', (p) => p.redo()), LINE,
+    edit('Cut', 'Ctrl+X', (p) => p.cut()), edit('Copy', 'Ctrl+C', (p) => p.copy()), edit('Paste', 'Ctrl+V', (p) => p.paste()), edit('Select All', 'Ctrl+A', (p) => p.selectAll()),
+  ] },
+  { label: 'View', submenu: [
+    { label: 'Full Screen', accelerator: MAC ? 'Ctrl+Cmd+F' : 'F11', click: () => win.setFullScreen(!win.isFullScreen()) }, LINE,
+    { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: zoom(0.5) }, { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, LINE,
+    { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: page((p) => p.reload()) },
+    { label: 'Developer Tools', accelerator: MAC ? 'Alt+Cmd+I' : 'Ctrl+Shift+I', click: page((p) => p.toggleDevTools()) },
+  ] },
+  { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
+    { label: 'Tutorials', click: () => shell.openExternal(`${REPO}/tree/main/tutorials`) },
+    { label: 'What\'s New', click: () => shell.openExternal(`${REPO}/releases`) },
+    { label: 'Report a Problem', click: () => shell.openExternal(`${REPO}/issues`) },
+    { label: 'KandiCUT on GitHub', click: () => shell.openExternal(REPO) },
+    ...(MAC ? [] : [LINE, about]),
+  ] },
+];
+
+/** What the page may ask of the window (desktop/preload.cjs). Only our own page may. */
+function listenToPage() {
+  const own = (e) => win && e.sender === win.webContents && isOwnPage(e.senderFrame?.url || '', PAGE);
+  const handle = (name, fn) => ipcMain.handle(name, (e, ...args) => { if (!own(e)) throw new Error('Not allowed'); return fn(...args); });
+  const on = (name, fn) => ipcMain.on(name, (e, ...args) => { if (own(e)) fn(...args); });
+  handle('start', () => ({
+    mac: MAC,
+    fullScreen: win.isFullScreen(),
+    menus: MAC ? [] : MENU.map((m) => ({ label: m.label, items: m.submenu.map((i) => (i.type === 'separator' ? { separator: true } : { label: i.label, keys: (i.accelerator || '').replace('CmdOrCtrl', 'Ctrl').replace('Plus', '+') })) })),
+  }));
+  handle('shortcut', makeShortcut);
+  on('menu', (id) => { const [m, i] = id.split('.').map(Number); if (!MAC) MENU[m]?.submenu[i]?.click?.(); });
+  on('frame', (colors) => { const c = frameColors(colors); if (!c) return; win.setBackgroundColor(c.color); if (!MAC) win.setTitleBarOverlay?.({ ...c, height: BAR }); });
+  on('window', (what) => {
+    if (what === 'full') win.setFullScreen(false);
+    if (what === 'minimize') win.minimize();
+    if (what === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
+    if (what === 'close') win.close();
+  });
+  on('answer', ({ id, value }) => {
+    if (asking?.id !== id) return;
+    if (value === 'asking') asking.asked(); else asking.resolve(value === true);
+  });
 }
 
 // ---- start -----------------------------------------------------------------------
@@ -242,7 +302,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (e) => { if (!leaving && win) { e.preventDefault(); leave(); } });
   app.on('window-all-closed', () => { if (!leaving) app.exit(0); });
   app.whenReady().then(async () => {
-    buildMenu();
+    Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
+    listenToPage();
     await startServer();
     await openWindow();
   }).catch(fail);

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
-import { builtInPresets, fromVersion2, PRESET_KEYS } from './presets.js';
+import { builtInPresets, fromVersion2, FRESH, hasEpisodePage, PRESET_KEYS } from './presets.js';
+import { THEMES } from '../public/js/themes.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // KANDI_DATA_DIR lets tests run the server with throwaway settings. A downloaded
@@ -16,7 +17,8 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 export const DEFAULTS = {
   outputDir: defaultFolders().outputDir,
   setsDir: '', // where exported sets go; empty = the recordings folder
-  channelUrl: '',
+  channelUrl: '', // the first of the streams
+  streams: [], // [{ stage, url }]: a festival has several at once
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
@@ -26,6 +28,7 @@ export const DEFAULTS = {
   dingOffset: 2.5, // seconds after the sound ends
   episodePage: false, // the Episode Page tab
   sitePath: '',
+  theme: THEMES[0].id,
   streamlinkPath: 'streamlink',
   ffmpegPath: 'ffmpeg',
   ffprobePath: 'ffprobe',
@@ -59,6 +62,12 @@ export function fromSaved(saved) {
   for (const key of Object.keys(DEFAULTS)) if (key in saved) cfg[key] = saved[key];
   cfg.presets = cfg.presets.filter((p) => p?.name && p.settings);
   if (!cfg.presets.some((p) => p.name === cfg.preset)) cfg.presets.unshift({ name: cfg.preset, settings: pick(cfg) });
+  // Until 3.0's first test build, a new preset copied MNL's Episode Page along.
+  const show = (name, s) => { if (s.episodePage && !hasEpisodePage(name)) Object.assign(s, { episodePage: false, sitePath: '' }); };
+  show(cfg.preset, cfg);
+  for (const p of cfg.presets) show(p.name, p.settings);
+  cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
+  if (!THEMES.some((t) => t.id === cfg.theme)) cfg.theme = DEFAULTS.theme;
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -73,7 +82,16 @@ export function getConfig() {
   return current;
 }
 
+/** The streams of a show. Always at least one row, and the first is the show's own link. */
+function cleanStreams(list, channelUrl = '') {
+  const rows = (Array.isArray(list) ? list : []).slice(0, 20)
+    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim() })).filter((s) => s.stage || s.url);
+  return rows.length ? rows : [{ stage: '', url: channelUrl }];
+}
+
 function clean(key, value) {
+  if (key === 'streams') return cleanStreams(value);
+  if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'retrySeconds') return Math.max(1, Number(value) || DEFAULTS.retrySeconds);
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
   if (key === 'dingHz') return Math.min(3900, Math.max(200, Number(value) || DEFAULTS.dingHz));
@@ -92,6 +110,9 @@ function save(next) {
 export function updateConfig(patch) {
   const next = { ...current };
   for (const key of EDITABLE) if (key in patch) next[key] = clean(key, patch[key]);
+  if ('streams' in patch) next.channelUrl = next.streams[0].url;
+  else if ('channelUrl' in patch) next.streams = [{ stage: '', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
+  if (!hasEpisodePage(next.preset)) next.episodePage = false;
   next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: pick(next) } : p));
   return save(next);
 }
@@ -109,15 +130,19 @@ export function usePreset(name) {
     if (!(key in settings) || (FOLDERS.includes(key) && settings[key] === null)) continue;
     next[key] = clean(key, settings[key]);
   }
+  next.streams = cleanStreams(settings.streams, next.channelUrl);
   return save(next);
 }
 
-/** A new preset with the settings as they are now. It becomes the one in use. */
-export function addPreset(name) {
+/** A new preset, with its own link and folders. It becomes the one in use. */
+export function addPreset(name, { channelUrl = '', outputDir = current.outputDir, setsDir = current.setsDir } = {}) {
   name = String(name ?? '').trim().slice(0, 60);
   if (!name) fail('Give the preset a name.');
   if (current.presets.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`There's already a preset called ${name}.`);
-  return save({ ...current, preset: name, presets: [...current.presets, { name, settings: pick(current) }] });
+  const own = { ...structuredClone(FRESH), channelUrl: clean('channelUrl', channelUrl), outputDir: clean('outputDir', outputDir), setsDir: clean('setsDir', setsDir) };
+  own.streams = cleanStreams([], own.channelUrl);
+  const next = { ...current, ...own, preset: name };
+  return save({ ...next, presets: [...current.presets, { name, settings: pick(next) }] });
 }
 
 export function deletePreset(name) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventFromFile, eventNumber, fillTemplate } from '../public/js/time.js';
+import { eventFromFile, isFolderOf, eventNumber, fillTemplate } from '../public/js/time.js';
 import { MNL } from '../server/presets.js';
 
 // Real set names from the website and the file names already uploaded to
@@ -98,4 +98,11 @@ test('the number of an event, and the event of a recording', () => {
   assert.equal(eventFromFile('{event}', 'Festival Day 2.ts'), 'Festival Day 2');
   assert.equal(eventFromFile('rec (a+b) {event}', 'rec (a+b) Night.mp4'), 'Night');
   assert.equal(eventFromFile('always the same', 'always the same.mp4'), '');
+});
+
+test('the folder of a Vol is told apart from others', () => {
+  for (const [dir, event, ok] of [
+    ['F:\\MNLVODs\\Discord_Music_Night_LIVE_Vol_051', '51', true], ['/mega/Vol 51/', 'MNL 51', true], ['/mega/Discord_Music_Night_LIVE_Vol_050', '51', false],
+    ['F:\\MNLVODs', '51', false], ['F:\\2027\\MNLVODs', '27', false], ['/mega/Vol_051', '', false], ['/mega/Vol_151', '51', false],
+  ]) assert.equal(isFolderOf(dir, event), ok, `${dir} for ${event}`);
 });

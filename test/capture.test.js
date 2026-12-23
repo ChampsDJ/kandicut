@@ -33,7 +33,7 @@ async function start(event, extra = {}) {
   lastJobId = Math.max(0, ...(await srv.state()).jobs.map((j) => j.id));
   return srv.api('POST', '/api/capture/start', { event, retrySeconds: 1, ...extra });
 }
-const captureOf = async () => (await srv.state()).capture;
+const captureOf = async () => (await srv.state()).captures.at(-1) ?? { status: 'idle' };
 
 /** Wait for the capture to finish, noting every status it passed through. */
 async function watchCapture(timeout = 30000) {
@@ -74,14 +74,17 @@ test('waits while the channel is offline, records when it goes live, then conver
   assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-50.ts')), 'the .ts is kept');
 });
 
-test('while recording: no second capture, no deleting the file, no changing the folder; Stop keeps what was recorded', needsMedia, async () => {
+test('while recording: not the same stream or file twice, no deleting the file, no changing the folder; Stop keeps what was recorded', needsMedia, async () => {
   const res = await start('51', { channelUrl: 'https://fake.test/slow' });
   assert.equal(res.status, 200, res.text);
   try {
     await srv.waitFor(async () => (await captureOf()).status === 'recording', { what: 'recording' });
     await sleep(2500); // some of the stream arrives
-    const again = await start('52', { channelUrl: 'https://fake.test/live' });
-    assert.equal(again.status, 409, again.text);
+    for (const [event, link] of [['52', 'https://fake.test/slow/'], ['51', 'https://fake.test/live']]) {
+      const again = await start(event, { channelUrl: link });
+      assert.equal(again.status, 409, again.text);
+      assert.match(again.text, /being recorded right now/);
+    }
     const del = await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-51.ts', confirm: true });
     assert.equal(del.status, 409, del.text);
     const move = await srv.api('PUT', '/api/config', { outputDir: path.join(tmp, 'elsewhere') });
@@ -95,6 +98,29 @@ test('while recording: no second capture, no deleting the file, no changing the 
   assert.equal(job.status, 'done', job.error);
   const d = mediaDuration(path.join(REC, 'EDCMNL-51.mp4'));
   assert.ok(d > 0.5 && d < 19, `the part that was recorded plays: ${d}s`);
+});
+
+test('several streams at once, each in its own file; stopping one leaves the others', needsMedia, async () => {
+  const captures = async () => (await srv.state()).captures;
+  for (const stage of ['Main Stage', 'Tent']) assert.equal((await start('60', { stage, channelUrl: `https://fake.test/slow?${stage[0]}` })).status, 200, stage);
+  assert.equal((await start('60', { stage: 'tent', channelUrl: 'https://fake.test/slow?other' })).status, 409, 'two stages with one name');
+  try {
+    await srv.waitFor(async () => (await captures()).filter((c) => c.status === 'recording').length === 2, { what: 'both recording' });
+    await sleep(2000);
+    const [main] = await captures();
+    assert.equal((await srv.api('POST', '/api/capture/stop', { id: main.id })).json.stopped, true);
+    await srv.waitFor(async () => (await captures())[0].status === 'idle', { what: 'the first to stop' });
+    const [a, b] = await captures();
+    assert.deepEqual([a.stage, a.file, b.stage, b.status], ['Main Stage', 'EDCMNL-60 - Main Stage.ts', 'Tent', 'recording']);
+    assert.equal((await srv.api('PUT', '/api/config', { outputDir: path.join(tmp, 'elsewhere') })).status, 409, 'one still records');
+    assert.equal((await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: b.file, confirm: true })).status, 409);
+  } finally { await srv.api('POST', '/api/capture/stop', {}); }
+  await srv.waitFor(async () => (await captures()).every((c) => c.status === 'idle'), { what: 'all to stop' });
+  for (const stage of ['Main Stage', 'Tent']) {
+    assert.equal((await convertJobFor(`EDCMNL-60 - ${stage}.ts`)).status, 'done');
+    assert.ok(mediaDuration(path.join(REC, `EDCMNL-60 - ${stage}.mp4`)) > 0.5, stage);
+  }
+  lastJobId = Math.max(...(await srv.state()).jobs.map((j) => j.id));
 });
 
 test('stopping before the channel goes live records nothing and converts nothing', needsMedia, async () => {
@@ -186,13 +212,13 @@ async function withReconnect(seconds, run) {
   const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM, KANDI_RECONNECT_SECONDS: String(seconds) } });
   try { await run(s, rec); } finally { await s.stop(); }
 }
-const statusIs = (s, status) => s.waitFor(async () => { const c = (await s.state()).capture; return c.status === status && c; }, { every: 40, what: status });
+const statusIs = (s, status) => s.waitFor(async () => { const c = (await s.state()).captures.at(-1); return c.status === status && c; }, { every: 40, what: status });
 
 test('a stream that drops and comes back is recorded into the same file', needsMedia, () => withReconnect(15, async (s, rec) => {
   await s.api('POST', '/api/capture/start', { event: '61', channelUrl: 'https://fake.test/drops' });
   const c = await statusIs(s, 'reconnecting');
   assert.ok(c.reconnectUntil > Date.now(), 'says until when it looks');
-  assert.equal((await s.api('POST', '/api/capture/start', { event: '62', channelUrl: 'https://fake.test/live' })).status, 409, 'still busy');
+  assert.equal((await s.api('POST', '/api/capture/start', { event: '62', channelUrl: 'https://fake.test/drops' })).status, 409, 'still busy with that stream');
   assert.equal((await s.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-61.ts', confirm: true })).status, 409, 'the file is still in use');
   assert.deepEqual((await s.state()).jobs, [], 'not converted yet');
   const back = await statusIs(s, 'recording');

@@ -1,4 +1,4 @@
-// "4 · Episode page": builds src/episodes/vol-NN.md for the website.
+// The Episode Page tab (only for the MNL preset): builds src/episodes/vol-NN.md for the website.
 import { $, esc, api, toast, dialog } from './ui.js';
 import { djArtists } from './time.js';
 
@@ -109,6 +109,8 @@ async function setsForVol(vol) {
 async function loadVol(vol) {
   vol = Number(vol);
   if (!vol) return;
+  setStep(1);
+  $('#ep-result').hidden = true;
   const { draft } = await api('GET', `/api/site/draft?vol=${vol}`).catch(() => ({}));
   if (draft) {
     E = { ...blank(vol), ...draft, vol };
@@ -153,7 +155,39 @@ function render() {
   renderDjs();
 }
 
+/** How many MEGA links are still to paste. */
+function renderProgress() {
+  const left = E.djs.filter((d) => !d.vod.trim()).length;
+  $('#ep-progress').innerHTML = !E.djs.length ? '' : left ? `<b>${E.djs.length - left} of ${E.djs.length} MEGA links added.</b>` : '<b class="ok-text">✓ All MEGA links added.</b>';
+}
+
+/** Which publishing step is next; the ones before it are done. */
+function setStep(next) {
+  for (const el of document.querySelectorAll('.step')) {
+    const n = Number(el.dataset.step);
+    el.classList.toggle('done', n < next);
+    el.classList.toggle('next', n === next);
+    el.querySelector('.bead').textContent = n < next ? '✓' : n;
+    el.querySelector('button').classList.toggle('primary', n === next);
+  }
+}
+
+let building = new Set(); // the build's jobs that aren't done yet
+export function siteJob(job) {
+  if (!building.has(job.id)) return;
+  if (job.status === 'done') {
+    building.delete(job.id);
+    if (building.size) return;
+    setStep(3);
+    showResult('<b>The site builds and its links work.</b> Next: Publish.');
+  } else {
+    building = new Set();
+    showResult(`${esc(job.label)}: ${esc(job.error || job.status)}. The log is in Jobs.`, true);
+  }
+}
+
 function renderDjs() {
+  renderProgress();
   const list = $('#ep-djs');
   if (!E.djs.length) {
     list.innerHTML = '<li class="hint">No DJs yet. Use “Load From Cut Sets” or “+ Add DJ”.</li>';
@@ -168,10 +202,10 @@ function renderDjs() {
       <span class="src">Each artist gets their own link on the page.</span>` : '';
     const linkRows = parts.length > 1
       ? parts.map((p) => `
-        <label class="row"><span>${esc(p)}</span><input data-f="artist" data-artist="${esc(p)}" value="${esc(dj.artistLinks?.[p] || '')}" placeholder="Profile Link"></label>
-        ${dj.artistFrom?.[p] ? `<span class="src found">✓ from ${esc(dj.artistFrom[p])}</span>` : ''}`).join('')
-      : `<label class="row"><span>Profile Link</span><input data-f="link" value="${esc(dj.link)}" placeholder="https://soundcloud.com/…"></label>
-        ${dj.linkEdited ? '<span class="src">Typed by you.</span>' : dj.linkFrom ? `<span class="src found">✓ Newest link, from ${esc(dj.linkFrom)}.</span>` : dj.name ? '<span class="src">Not on any past episode. Add a link or leave it empty.</span>' : ''}`;
+        <label class="row"><span>${esc(p)}'s Profile Link</span><input data-f="artist" data-artist="${esc(p)}" value="${esc(dj.artistLinks?.[p] || '')}" placeholder="https://soundcloud.com/…">
+        ${dj.artistFrom?.[p] ? `<span class="src found">✓ From ${esc(dj.artistFrom[p])}.</span>` : ''}</label>`).join('')
+      : `<label class="row"><span>Profile Link</span><input data-f="link" value="${esc(dj.link)}" placeholder="https://soundcloud.com/…">
+        ${dj.linkEdited ? '<span class="src">Typed by you.</span>' : dj.linkFrom ? `<span class="src found">✓ Newest link, from ${esc(dj.linkFrom)}.</span>` : dj.name ? '<span class="src">Not on any past episode. Add a link or leave it empty.</span>' : ''}</label>`;
     const extras = (dj.extras || []).map((x, j) => `
       <div class="extra" data-j="${j}">
         <input data-f="x-label" list="ep-link-labels" value="${esc(x.label)}" title="Label: pick one or type your own, like Afters VOD">
@@ -188,16 +222,20 @@ function renderDjs() {
         <button type="button" class="ic" data-act="del" title="Remove DJ">✕</button>
       </div>
       ${artistsRow}
-      ${linkRows}
-      <label class="row"><span>VOD (MEGA)</span><input data-f="vod" value="${esc(dj.vod)}" placeholder="https://mega.nz/file/…"></label>
+      <div class="links">
+        ${linkRows}
+        <label class="row"><span>MEGA Link</span><input data-f="vod" value="${esc(dj.vod)}" placeholder="https://mega.nz/file/…"></label>
+      </div>
       ${extras}
-      <button type="button" class="small add-link" data-act="x-add">+ Add a SoundCloud, Mixcloud or YouTube Link</button>
+      <button type="button" class="link add-link" data-act="x-add">+ Add a SoundCloud, Mixcloud or YouTube Link</button>
     </li>`;
   }).join('');
 }
 
 // ---- saving ----
 function changed({ rerender = false } = {}) {
+  renderProgress();
+  setStep(1); // what's written isn't what's here any more
   if (rerender) renderDjs();
   refreshAutoTexts();
   clearTimeout(saveTimer);
@@ -357,6 +395,7 @@ export function initEpisode(appApi) {
         r = await api('POST', '/api/site/write', { episode: payload(), overwrite: true });
       }
       showResult(`<b>Files written.</b><ul>${r.written.map((w) => `<li>${esc(w)}</li>`).join('')}</ul><p class="hint">Next: Build &amp; Check Links.</p>`);
+      setStep(2);
       await loadInfo();
     } catch (err) {
       showResult(esc(err.message), true);
@@ -365,7 +404,7 @@ export function initEpisode(appApi) {
 
   $('#ep-build').addEventListener('click', async () => {
     try {
-      await api('POST', '/api/site/build', { vol: Number(E.vol) });
+      building = new Set((await api('POST', '/api/site/build', { vol: Number(E.vol) })).map((j) => j.id));
       $('#jobs').classList.add('open');
       toast('Building the site and checking links. Watch the Jobs bar.', 'info');
     } catch (err) { toast(err.message, 'error', 8000); }
@@ -390,6 +429,7 @@ export function initEpisode(appApi) {
     try {
       const r = await api('POST', '/api/site/publish', { episode: payload() });
       showResult(`<b>Published</b> ${r.files.length} file${r.files.length > 1 ? 's' : ''}. Commit: “${esc(r.message)}”. The page will be live in about a minute at <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>.`);
+      setStep(4);
       await loadInfo();
     } catch (err) {
       showResult(esc(err.message), true);

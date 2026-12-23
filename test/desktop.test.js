@@ -39,7 +39,7 @@ test('quitting asks first only while something is running', () => {
 });
 
 test('a server the app didn\'t start is followed through its state', () => {
-  const s = (capture, jobs) => statusOf({ capture: { status: capture }, jobs });
+  const s = (capture, jobs) => statusOf({ captures: capture ? [{ status: 'idle' }, { status: capture }] : [], jobs });
   assert.deepEqual(s('idle', [{ status: 'done', type: 'cut' }, { status: 'running', type: 'loudness' }]), { capturing: false, working: false, publishing: false });
   assert.equal(s('waiting', []).capturing, true);
   assert.equal(s('idle', [{ status: 'running', type: 'loudness' }, { status: 'queued', type: 'cut' }]).working, true);

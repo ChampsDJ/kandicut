@@ -1,13 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KandiCUT</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/themes.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
+  <!-- The app window's own bar; the browser version has the browser's. -->
+  <div class="titlebar" id="titlebar" hidden>
+    <img src="/favicon.svg" alt="">
+    <nav class="menus" id="menus" aria-label="Menu"></nav>
+    <span class="drag"></span>
+    <div class="win-buttons" id="win-buttons" hidden>
+      <button type="button" class="exit-full" data-win="full" title="Leave full screen (Esc or F11)">Exit Full Screen</button>
+      <button type="button" data-win="minimize" title="Minimize" aria-label="Minimize">—</button>
+      <button type="button" data-win="maximize" title="Maximize" aria-label="Maximize">▢</button>
+      <button type="button" data-win="close" title="Close" aria-label="Close">✕</button>
+    </div>
+  </div>
   <header class="topbar">
     <img class="brand" src="/logo.svg" alt="KandiCUT" width="330" height="42">
     <nav class="tabs" role="tablist">
@@ -18,9 +31,12 @@
       <button role="tab" data-view="settings">Settings</button>
     </nav>
     <div class="status-line">
-      <label class="preset-pick" title="The settings of one show, kept together. Make and delete them in Settings."><span>Preset</span> <select id="preset"></select></label>
       <span id="capture-badge" class="badge" hidden></span>
       <span id="conn" class="badge off" title="Connection to the local app">Offline</span>
+      <div class="preset-pick">
+        <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
+        <div class="menu" id="preset-menu" role="menu" hidden></div>
+      </div>
     </div>
   </header>
 
@@ -30,6 +46,7 @@
     <button class="small" data-goto-settings>Set Folders</button>
   </div>
   <div id="tool-warn" class="tool-warn" hidden></div>
+  <div id="page">
   <main>
     <!-- CAPTURE -->
     <section id="view-capture" class="view">
@@ -37,29 +54,30 @@
         <div class="panel-head">
           <div>
             <h2>Record a Live Stream</h2>
-            <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.</p>
+            <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends. Several streams can record at once.</p>
           </div>
         </div>
         <form id="capture-form" class="fields">
-          <label class="field span-2">
+          <label class="field span-3">
             <span class="field-label">Event Name</span>
             <input name="event" required maxlength="120" placeholder="Festival Day 1">
           </label>
-          <label class="field span-2">
-            <span class="field-label">Stream Link</span>
-            <input name="channelUrl" required placeholder="https://www.twitch.tv/…">
-          </label>
           <label class="field">
-            <span class="field-label">Retry Every (Seconds)</span>
+            <span class="field-label">Retry Every (Sec)</span>
             <input name="retrySeconds" type="number" min="1">
           </label>
-          <div class="field span-3">
+          <div class="field span-4">
+            <span class="field-label" id="streams-label">Stream Link</span>
+            <div id="streams" class="streams"></div>
+            <div><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
+          </div>
+          <div class="field span-4">
             <span class="field-label">Saves To</span>
             <div class="folder-row">
               <code id="capture-path" class="folder-path">…</code>
               <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
             </div>
-            <span class="field-hint">Named after the event.</span>
+            <span class="field-hint" id="capture-named">Named after the event.</span>
           </div>
           <label class="check span-4"><input type="checkbox" name="autoRemux"> Convert to .mp4 automatically when the capture ends</label>
           <div class="actions span-4">
@@ -69,15 +87,7 @@
         </form>
       </div>
       <div class="panel capture-status">
-        <div class="cap-head">
-          <svg class="bracelet" id="bracelet" viewBox="0 0 64 64" aria-hidden="true"></svg>
-          <div class="cap-now">
-            <div class="cap-state" id="cap-state">Idle</div>
-            <div class="cap-meta" id="cap-meta">Not recording.</div>
-          </div>
-          <div class="cap-big" id="cap-elapsed">00:00:00</div>
-        </div>
-        <pre class="log" id="cap-log"></pre>
+        <div id="captures" class="captures"></div>
       </div>
     </section>
 
@@ -159,7 +169,10 @@
             <select id="rate" title="Playback speed">
               <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
             </select>
-            <label class="volume" title="Volume">🔊 <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+            <div class="volume">
+              <div class="pop"><div><input id="volume" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volume"></div></div>
+              <button type="button" id="mute" title="Volume. Click to mute."></button>
+            </div>
           </div>
 
           <div class="timeline-block">
@@ -203,7 +216,8 @@
           </details>
 
           <div class="export">
-            <p class="export-to">Sets are saved to <code id="export-dir">…</code> <button class="link" id="export-browse">Change</button></p>
+            <div id="folder-note" class="folder-note" hidden></div>
+            <div class="export-to"><span>Sets are saved to</span><code id="export-dir">…</code><button class="link" id="export-browse">Change Exports Folder</button></div>
             <div class="actions">
               <button id="export" class="primary big">Export All Sets</button>
               <button id="copy-cmds">Copy ffmpeg Commands</button>
@@ -217,6 +231,7 @@
     <!-- EPISODE PAGE -->
     <section id="view-episode" class="view" hidden>
       <div class="episode-grid">
+        <div class="episode-side">
         <div class="panel">
           <div class="panel-head">
             <div>
@@ -271,8 +286,38 @@
         <div class="panel">
           <div class="panel-head">
             <div>
+              <h2>Publish</h2>
+              <p class="section-sub">Three steps, in order.</p>
+            </div>
+            <button id="ep-preview">Preview Files</button>
+          </div>
+          <div id="ep-warnings" class="warnings"></div>
+          <ol class="publish-steps">
+            <li class="step" data-step="1">
+              <span class="bead">1</span>
+              <span class="hint">Puts the page and cover in your website folder. Nothing is online yet.</span>
+              <button id="ep-write">Write Files</button>
+            </li>
+            <li class="step" data-step="2">
+              <span class="bead">2</span>
+              <span class="hint">Builds the site and tests every link. Progress shows in Jobs.</span>
+              <button id="ep-build">Build &amp; Check Links</button>
+            </li>
+            <li class="step" data-step="3">
+              <span class="bead">3</span>
+              <span class="hint">Puts the page online, after you confirm.</span>
+              <button id="ep-publish">Publish</button>
+            </li>
+          </ol>
+          <div id="ep-result" class="ep-result" hidden></div>
+        </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
               <h2>DJs</h2>
-              <p class="section-sub">In set order. Profile links come from past episodes.</p>
+              <p class="section-sub">In set order. Profile links come from past episodes. <span id="ep-progress"></span></p>
             </div>
             <div class="actions">
               <button id="ep-from-sets" title="Take the DJ names and order from the Cut Sets tab">Load From Cut Sets</button>
@@ -281,38 +326,13 @@
           </div>
           <ol id="ep-djs" class="ep-djs"></ol>
         </div>
-
-        <div class="panel span-all">
-          <div class="panel-head">
-            <div>
-              <h2>Publish</h2>
-              <p class="section-sub">Write the files, check them, then put the page live.</p>
-            </div>
-            <button id="ep-preview">Preview Files</button>
-          </div>
-          <div id="ep-warnings" class="warnings"></div>
-          <div class="publish-steps">
-            <div class="step">
-              <button id="ep-write" class="primary">1 · Write Files</button>
-              <span class="hint">Adds the page and cover to the website folder, links the previous episode to it and updates the README count.</span>
-            </div>
-            <div class="step">
-              <button id="ep-build">2 · Build &amp; Check Links</button>
-              <span class="hint">Runs the site build and its link checker (MEGA, SoundCloud…). Progress shows in Jobs.</span>
-            </div>
-            <div class="step">
-              <button id="ep-publish">3 · Publish</button>
-              <span class="hint">Commits and pushes the website. The page goes live in about a minute.</span>
-            </div>
-          </div>
-          <div id="ep-result" class="ep-result" hidden></div>
-        </div>
       </div>
     </section>
 
     <!-- SETTINGS -->
     <section id="view-settings" class="view" hidden>
       <form id="settings-form" class="settings">
+        <div>
         <div class="panel" id="presets-panel">
           <div class="panel-head">
             <div>
@@ -321,7 +341,7 @@
             </div>
           </div>
           <ul id="preset-list" class="preset-list"></ul>
-          <div class="input-with-button preset-new"><input id="preset-new" maxlength="60" placeholder="Name of a new preset, like a festival"><button type="button" id="preset-add">+ New Preset</button></div>
+          <button type="button" id="preset-add" class="accent">+ New Preset</button>
         </div>
 
         <div class="panel" id="folders-panel">
@@ -341,6 +361,7 @@
               <span class="field-label">Exports Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
               <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own. Leave it empty to use the recordings folder.</span>
+              <span class="field-hint" data-episode-page>For MNL, choose the folder of the Vol you're cutting. The app warns you when it looks like another one.</span>
             </div>
             <div class="field span-4" data-episode-page>
               <span class="field-label">Website Folder</span>
@@ -348,6 +369,18 @@
               <span class="field-hint">Your copy of the edcmnl-site repo. The Episode Page tab writes here.</span>
             </div>
           </div>
+        </div>
+
+        </div>
+        <div>
+        <div class="panel" id="themes-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Colors</h2>
+              <p class="section-sub">How KandiCUT looks, for every preset. Changes right away.</p>
+            </div>
+          </div>
+          <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
         </div>
 
         <div class="panel">
@@ -410,13 +443,17 @@
           </table>
         </div>
 
+        </div>
         <div class="settings-save">
+          <button type="button" class="link" id="about">About KandiCUT</button>
+          <span style="flex:1"></span>
           <span class="hint" id="settings-saved"></span>
           <button class="primary big" type="submit">Save Settings</button>
         </div>
       </form>
     </section>
   </main>
+  </div>
 
   <!-- JOBS DRAWER -->
   <aside class="jobs" id="jobs">
@@ -432,7 +469,7 @@
     <form method="dialog">
       <h3 id="dlg-title"></h3>
       <div id="dlg-body"></div>
-      <div class="actions"><button value="cancel" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
+      <div class="actions"><button type="button" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
     </form>
   </dialog>
 

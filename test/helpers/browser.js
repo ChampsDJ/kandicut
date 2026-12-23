@@ -109,7 +109,7 @@ async function drive(wsUrl, { width, height, end }) {
       })()`);
       if (!over) break;
       if (i === 60) throw new Error(`${selector} is covered by ${over}`);
-      await evaluate(`window.scrollBy({ top: ${i % 2 ? -150 : 150}, behavior: 'instant' })`);
+      await evaluate(`(document.querySelector('#page') || window).scrollBy({ top: ${i % 2 ? -150 : 150}, behavior: 'instant' })`);
       await sleep(200);
       const b = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
       ({ x, y } = b);

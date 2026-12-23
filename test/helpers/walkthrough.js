@@ -42,7 +42,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
       if (v) return v;
       if (Date.now() - t0 > timeout) {
         const s = await state().catch(() => null);
-        throw new Error(`timed out waiting for ${what}\n${JSON.stringify({ capture: s?.capture, jobs: s?.jobs }, null, 1)}`);
+        throw new Error(`timed out waiting for ${what}\n${JSON.stringify({ capture: s?.captures, jobs: s?.jobs }, null, 1)}`);
       }
       await sleep(150);
     }
@@ -60,7 +60,8 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.waitFor(`document.querySelector('#conn').textContent === 'Connected'`, { what: 'the page to connect' });
   await tab('settings');
   // A new install starts on Any Show. The Episode Page and the dings are in MNL's preset.
-  await page.evaluate(`(() => { const el = document.querySelector('#preset'); el.value = 'MNL'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.click('#preset');
+  await page.click('#preset-menu [data-preset="MNL"]');
   await until(async () => (await state()).config.preset === 'MNL', 'the MNL preset');
   await page.waitFor(`document.querySelector('[name="sitePath"]').getClientRects().length`, { what: 'the Website Folder setting' });
   await fill('[name="outputDir"]', REC);
@@ -77,17 +78,17 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await fill('#capture-form [name="retrySeconds"]', '1');
   await page.click('#capture-start');
   await until(() => channel.requests.length >= 2, 'streamlink to check the channel twice');
-  assert.match(await text('#cap-state'), /Waiting for the stream/);
+  assert.match(await text('.cap-state'), /Waiting for the stream/);
   assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-51.ts')), false, 'nothing is recorded while the channel is offline');
   channel.goLive();
-  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'the page to say Recording', timeout: 30000 });
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'the page to say Recording', timeout: 30000 });
   say('recording');
-  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Reconnecting')`, { what: 'the page to notice the dropped stream', timeout: 40000 });
-  assert.match(await text('#cap-meta'), /is safe in EDCMNL-51\.ts/);
-  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'the capture to go on', timeout: 30000 });
-  assert.match(await text('#cap-meta'), /dropped once/);
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Reconnecting')`, { what: 'the page to notice the dropped stream', timeout: 40000 });
+  assert.match(await text('.cap-meta'), /is safe in EDCMNL-51\.ts/);
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'the capture to go on', timeout: 30000 });
+  assert.match(await text('.cap-meta'), /dropped once/);
   say('dropped and reconnected');
-  await until(async () => (await state()).capture.status === 'idle', 'the capture to end with the stream');
+  await until(async () => (await state()).captures.every((c) => c.status === 'idle'), 'the capture to end with the stream');
   await until(() => fs.existsSync(path.join(REC, 'EDCMNL-51.mp4')), 'the .mp4');
   assert.ok(!channel.requests.includes('low.m3u8'), 'only the best quality is recorded');
   const length = seconds(path.join(REC, 'EDCMNL-51.mp4'));

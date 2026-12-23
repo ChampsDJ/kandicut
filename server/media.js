@@ -140,7 +140,7 @@ const open = new Set(); // { file, stream } being sent to the browser
 
 /** Stream a file to the browser. A read error, or the browser hanging up, ends it and closes the file. */
 function pipeFile(res, file, range) {
-  const entry = { file, stream: fs.createReadStream(file, range) };
+  const entry = { file, stream: fs.createReadStream(file, { ...range, highWaterMark: 1 << 20 }) };
   open.add(entry);
   pipeline(entry.stream, res, (err) => { open.delete(entry); if (err) res.destroy(); });
 }

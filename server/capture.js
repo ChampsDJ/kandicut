@@ -32,7 +32,7 @@ export class Capture extends EventEmitter {
     return { ...this.state, log: this.state.log.slice(-80) };
   }
 
-  /** opts: { bin, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
+  /** opts: { id, stage, bin, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const args = ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath];
@@ -42,6 +42,10 @@ export class Capture extends EventEmitter {
     this.opts = opts;
     this.active = true;
     this.state = {
+      id: opts.id,
+      stage: opts.stage || '',
+      url: opts.url,
+      retrySeconds: opts.retrySeconds,
       status: 'waiting',
       file: opts.fileName,
       path: opts.outPath,
@@ -188,5 +192,40 @@ export class Capture extends EventEmitter {
     this.emit('state', this.snapshot());
   }
 }
+
+/** Every capture: the ones running, and those that ended since the last time nothing ran. */
+export class Captures extends EventEmitter {
+  constructor() {
+    super();
+    this.all = [];
+    this.lastId = 0;
+  }
+
+  get active() { return this.all.filter((c) => c.busy); }
+  get busy() { return this.active.length > 0; }
+  list() { return this.all.map((c) => c.snapshot()); }
+
+  /** The capture that is writing this file, if any. */
+  writing(fileName) { return this.active.find((c) => c.state.file.toLowerCase() === fileName.toLowerCase()); }
+  recording(url) { return this.active.find((c) => sameLink(c.state.url, url)); }
+
+  start(opts) {
+    // A new round starts with a clean list; during one, only this stream's last try makes way.
+    this.all = this.busy ? this.all.filter((c) => c.busy || !sameLink(c.state.url, opts.url)) : [];
+    const capture = new Capture();
+    capture.on('state', (state) => this.emit('state', state));
+    this.all.push(capture);
+    capture.start({ ...opts, id: ++this.lastId });
+    this.emit('list', this.list());
+    return capture.snapshot();
+  }
+
+  /** Stop one, or all of them. */
+  stop(id) {
+    return this.active.filter((c) => id === undefined || c.state.id === id).map((c) => c.stop()).some(Boolean);
+  }
+}
+
+const sameLink = (a, b) => [a, b].map((u) => String(u).trim().replace(/\/+$/, '').toLowerCase()).every((u, _, l) => u === l[0]);
 
 const formatWait = (s) => (s >= 60 ? `${Math.round(s / 60)} minute${s >= 90 ? 's' : ''}` : `${s} seconds`);

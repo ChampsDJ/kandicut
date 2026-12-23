@@ -29,8 +29,10 @@ export function toast(text, level = 'info', ms = 5000) {
 }
 
 export const dlg = $('#dlg');
-export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
+export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false }) {
   $('#dlg-title').textContent = title;
+  $('#dlg-title').hidden = !title;
+  dlg.classList.toggle('slim', slim);
   const body = $('#dlg-body');
   body.innerHTML = html;
   if (text !== null) {
@@ -48,6 +50,8 @@ export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Can
   dlg.showModal();
   return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true }));
 }
+
+$('#dlg-cancel').addEventListener('click', () => dlg.close(''));
 
 export async function copyText(title, text) {
   try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { /* shown below anyway */ }

@@ -1,6 +1,6 @@
 // Presets: the settings that belong to one show, kept together under a name.
 
-export const PRESET_KEYS = ['channelUrl', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'dingOn', 'dingHz', 'dingOffset', 'episodePage', 'sitePath'];
+export const PRESET_KEYS = ['channelUrl', 'streams', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'dingOn', 'dingHz', 'dingOffset', 'episodePage', 'sitePath'];
 
 /** EDC Discord Music Night LIVE, the show this app was first made for. */
 export const MNL = {
@@ -15,6 +15,12 @@ export const MNL = {
     episodePage: true,
   },
 };
+
+/** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
+export const FRESH = { channelUrl: '', streams: [], captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '' };
+
+/** The Episode Page writes one website's pages, so only that show has it. */
+export const hasEpisodePage = (name) => name === MNL.name;
 
 /** What a new install starts with. The first is in use. */
 export const builtInPresets = () => structuredClone([
