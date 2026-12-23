@@ -141,7 +141,7 @@ export async function showEpisode() {
 function render() {
   $('#ep-vol').value = E.vol;
   const exists = info?.existingVols?.includes(Number(E.vol));
-  $('#ep-vol-hint').textContent = exists ? `Vol ${E.vol} is already on the site; writing replaces it.` : info ? `New page (site has up to Vol ${info.latestVol})` : '';
+  $('#ep-vol-hint').textContent = exists ? `Vol ${E.vol} is already on the site; writing replaces it.` : info ? `New (site is at Vol ${info.latestVol})` : '';
   $('#ep-date').value = E.airDate;
   const rec = recordingDate(E.vol);
   $('#ep-date-hint').textContent = rec && rec === E.airDate ? 'From the recording date. Check it.' : 'From the flyer';
@@ -186,6 +186,9 @@ export function siteJob(job) {
   }
 }
 
+/** A link's name. Green when it came from a past episode; the tip says which. */
+const from = (episode, name, title) => (episode ? `<span class="found" title="${esc(title)}, from ${esc(episode)}">✓ ${esc(name)}</span>` : `<span title="${esc(title)}">${esc(name)}</span>`);
+
 function renderDjs() {
   renderProgress();
   const list = $('#ep-djs');
@@ -198,14 +201,11 @@ function renderDjs() {
     const parts = djArtists(dj.name, dj.artistsText);
     const group = parts.length > 1 || dj.group;
     const artistsRow = group ? `
-      <label class="row"><span>Artists</span><input data-f="artists" value="${esc(dj.artistsText || (parts.length > 1 ? parts.join(', ') : ''))}" placeholder="Comma-separated, e.g. BlueDimension, J.A.R., Floorpocket"></label>
-      <span class="src">Each artist gets their own link on the page.</span>` : '';
+      <label class="row"><span>Artists</span><input data-f="artists" value="${esc(dj.artistsText || (parts.length > 1 ? parts.join(', ') : ''))}" placeholder="BlueDimension, J.A.R., Floorpocket" title="Comma-separated. Each artist gets their own link on the page."></label>` : '';
     const linkRows = parts.length > 1
       ? parts.map((p) => `
-        <label class="row"><span>${esc(p)}'s Profile Link</span><input data-f="artist" data-artist="${esc(p)}" value="${esc(dj.artistLinks?.[p] || '')}" placeholder="https://soundcloud.com/…">
-        ${dj.artistFrom?.[p] ? `<span class="src found">✓ From ${esc(dj.artistFrom[p])}.</span>` : ''}</label>`).join('')
-      : `<label class="row"><span>Profile Link</span><input data-f="link" value="${esc(dj.link)}" placeholder="https://soundcloud.com/…">
-        ${dj.linkEdited ? '<span class="src">Typed by you.</span>' : dj.linkFrom ? `<span class="src found">✓ Newest link, from ${esc(dj.linkFrom)}.</span>` : dj.name ? '<span class="src">Not on any past episode. Add a link or leave it empty.</span>' : ''}</label>`;
+        <label class="row">${from(dj.artistFrom?.[p], p, `${p}'s profile link`)}<input data-f="artist" data-artist="${esc(p)}" value="${esc(dj.artistLinks?.[p] || '')}" placeholder="https://soundcloud.com/…"></label>`).join('')
+      : `<label class="row">${from(!dj.linkEdited && dj.linkFrom, 'Profile', 'Profile link')}<input data-f="link" value="${esc(dj.link)}" placeholder="${dj.name ? 'Not on a past episode' : 'https://soundcloud.com/…'}"></label>`;
     const extras = (dj.extras || []).map((x, j) => `
       <div class="extra" data-j="${j}">
         <input data-f="x-label" list="ep-link-labels" value="${esc(x.label)}" title="Label: pick one or type your own, like Afters VOD">
@@ -216,18 +216,18 @@ function renderDjs() {
       <div class="ep-dj-head">
         <span class="num">${i + 1}</span>
         <input data-f="name" value="${esc(dj.name)}" placeholder="DJ Name, as on Past Episodes">
+        <button type="button" class="ic add-link" data-act="x-add" title="Add a SoundCloud, Mixcloud or YouTube link">+ Link</button>
         <button type="button" class="ic ${group ? 'on' : ''}" data-act="group" title="Group set: list each artist separately (b2b names do this automatically)">Group</button>
         <button type="button" class="ic" data-act="up" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="ic" data-act="down" title="Move down" ${i === E.djs.length - 1 ? 'disabled' : ''}>↓</button>
         <button type="button" class="ic" data-act="del" title="Remove DJ">✕</button>
       </div>
-      ${artistsRow}
       <div class="links">
+        ${artistsRow}
         ${linkRows}
-        <label class="row"><span>MEGA Link</span><input data-f="vod" value="${esc(dj.vod)}" placeholder="https://mega.nz/file/…"></label>
+        <label class="row"><span>MEGA</span><input data-f="vod" value="${esc(dj.vod)}" placeholder="https://mega.nz/file/…"></label>
       </div>
       ${extras}
-      <button type="button" class="link add-link" data-act="x-add">+ Add a SoundCloud, Mixcloud or YouTube Link</button>
     </li>`;
   }).join('');
 }

@@ -31,8 +31,9 @@
 
 Converting, exporting, the audio analysis, downloading a video and building the site are
 jobs. They run one at a time, in order; only downloads run next to the others. The bar
-sits at the bottom of every tab and says what's going on, also while you record. Its
-rainbow line moves as long as something is running.
+sits at the bottom of every tab and says what's going on, captures included: whether one is
+still waiting for the stream or recording. Its rainbow line only moves while something
+records or a job runs.
 
 ![The Jobs bar](../docs/images/jobs.png)
 

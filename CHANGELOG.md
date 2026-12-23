@@ -29,7 +29,12 @@ tagged afterwards from the commit history, so `package.json` still says
 ### Changed
 
 - **The *MNL* preset** only has what it needs: one stream. Switching to it always brings back
-  its Twitch channel.
+  its Twitch channel. The ding's settings are gone from Settings; it just works.
+- **Episode Page:** Publish is next to the DJs, and everything is more compact. Six DJs fit
+  in the app's window without scrolling, and with more of them Publish stays in view.
+- **Presets** has its label back, above the menu, at every window size.
+- **The Jobs bar** says when a capture is still waiting for its stream. The rainbow only
+  flows once it records.
 
 ### Fixed
 

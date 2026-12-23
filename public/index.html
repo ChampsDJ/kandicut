@@ -246,12 +246,11 @@
     <!-- EPISODE PAGE -->
     <section id="view-episode" class="view" hidden>
       <div class="episode-grid">
-        <div class="episode-side">
-        <div class="panel">
+        <div class="panel episode-side">
           <div class="panel-head">
             <div>
               <h2>Episode Page</h2>
-              <p class="section-sub">Builds this episode's page for edcdiscordmusicnight.live. Everything saves as you type.</p>
+              <p class="section-sub">Everything saves as you type.</p>
             </div>
           </div>
           <p class="site-status"><span id="ep-site-status"></span> <button class="link" data-goto-settings>Change Website Folder</button></p>
@@ -277,19 +276,18 @@
               <span class="field-hint">From the flyer. Optional.</span>
             </label>
             <div class="field span-4">
-              <span class="field-label">Cover Image (the Main Lineup Flyer)</span>
+              <span class="field-label" title="The site makes its own sizes">Cover: the Main Lineup Flyer, Uncropped</span>
               <div class="cover-row">
                 <img id="ep-cover-img" alt="" hidden>
                 <div class="cover-pick">
                   <span class="input-with-button"><input id="ep-cover" data-example="cover"><button type="button" id="ep-cover-browse">Browse…</button></span>
-                  <span class="field-hint">Copied to the site as vol-NN.jpg. Don't crop it; the site makes its own sizes.</span>
                 </div>
               </div>
             </div>
             <div class="field span-4">
               <span class="field-label"><label for="ep-excerpt">Excerpt</label> <button type="button" class="link" id="ep-excerpt-reset" hidden>↺ Automatic</button></span>
               <input id="ep-excerpt">
-              <span class="field-hint">Shown under the episode on the homepage. It fills itself in until you edit it.</span>
+              <span class="field-hint">Shown on the homepage. Fills itself in until you edit it.</span>
             </div>
             <div class="field span-4">
               <span class="field-label"><label for="ep-intro">Intro</label> <button type="button" class="link" id="ep-intro-reset" hidden>↺ Automatic</button></span>
@@ -298,7 +296,21 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel episode-djs">
+          <div class="panel-head">
+            <div>
+              <h2>DJs</h2>
+              <p class="section-sub">In set order. <span id="ep-progress"></span></p>
+            </div>
+            <div class="actions">
+              <button id="ep-from-sets" title="Take the DJ names and order from the Cut Sets tab">Load From Cut Sets</button>
+              <button id="ep-add-dj">+ Add DJ</button>
+            </div>
+          </div>
+          <ol id="ep-djs" class="ep-djs"></ol>
+        </div>
+
+        <div class="panel episode-publish">
           <div class="panel-head">
             <div>
               <h2>Publish</h2>
@@ -325,21 +337,6 @@
             </li>
           </ol>
           <div id="ep-result" class="ep-result" hidden></div>
-        </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2>DJs</h2>
-              <p class="section-sub">In set order. Profile links come from past episodes. <span id="ep-progress"></span></p>
-            </div>
-            <div class="actions">
-              <button id="ep-from-sets" title="Take the DJ names and order from the Cut Sets tab">Load From Cut Sets</button>
-              <button id="ep-add-dj">+ Add DJ</button>
-            </div>
-          </div>
-          <ol id="ep-djs" class="ep-djs"></ol>
         </div>
       </div>
     </section>
@@ -426,28 +423,6 @@
               <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
               <label><input type="radio" name="size" value="large"><span>Larger</span></label>
             </div>
-          </div>
-        </div>
-
-        <div class="panel" id="ding-panel" data-episode-page>
-          <div class="panel-head">
-            <div>
-              <h2>The Ding</h2>
-              <p class="section-sub">The sound the host plays at every set change. Cut Sets lists each one and cuts right after it.</p>
-            </div>
-          </div>
-          <div class="fields">
-            <label class="check span-4"><input type="checkbox" name="dingOn"> Find the dings</label>
-            <label class="field span-2">
-              <span class="field-label">Sound's Pitch (Hz)</span>
-              <input name="dingHz" type="number" min="200" max="3900">
-              <span class="field-hint">A steady tone between 200 and 3900 Hz.</span>
-            </label>
-            <label class="field span-2">
-              <span class="field-label">Cut After the Sound (Seconds)</span>
-              <input name="dingOffset" type="number" step="0.5">
-              <span class="field-hint">Counted from the end of the sound.</span>
-            </label>
           </div>
         </div>
 

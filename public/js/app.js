@@ -639,8 +639,7 @@ for (const b of $$('[data-open-folder]')) {
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ytdlpPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
-  setForm.dingOn.checked = S.config.dingOn;
+  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ytdlpPath', 'ffmpegPath', 'ffprobePath']) setForm[k].value = S.config[k] ?? '';
 }
 
 /** The preset in use, and what only shows for some presets. */
@@ -757,7 +756,7 @@ $('#preset-list').addEventListener('click', async (e) => {
 });
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const patch = { ...Object.fromEntries(new FormData(setForm)), dingOn: setForm.dingOn.checked, foldersConfirmed: true };
+  const patch = { ...Object.fromEntries(new FormData(setForm)), foldersConfirmed: true };
   try {
     S.config = await api('PUT', '/api/config', patch);
     toast('Settings saved', 'ok');
@@ -767,7 +766,7 @@ setForm.addEventListener('submit', async (e) => {
     refreshFiles();
     refreshAutoFilenames();
     renderDings();
-    if (S.source) loadLoudness(true); // ding pitch may have changed
+    if (S.source) loadLoudness(true); // it may work now, with another ffmpeg
     api('POST', '/api/tools/check', { autoFix: false }).catch(() => {});
   } catch (err) {
     toast(err.message, 'error');
@@ -1536,20 +1535,27 @@ function eta(j) {
   return ` · ~${formatTime(elapsed / j.progress - elapsed)} left`;
 }
 
-/** The Jobs bar says what's going on, and the rainbow lines flow while something records or a job runs. */
+/** The Jobs bar says what's going on. The rainbow lines only flow while something really records or a job runs, not while it waits. */
 function renderBusy() {
   const jobs = [...S.jobs.values()];
   const count = (status) => jobs.filter((j) => j.status === status).length;
   const now = jobs.find((j) => j.status === 'running');
-  const rec = running().filter((c) => c.status !== 'waiting');
   const parts = [];
-  if (rec.length) parts.push(`● Recording ${rec.length > 1 ? `${rec.length} streams` : rec[0].file}`);
+  const say = (status, words) => {
+    const list = running().filter((c) => c.status === status);
+    if (list.length) parts.push(`${words} ${list.length > 1 ? `${list.length} streams` : status === 'recording' ? list[0].file : list[0].stage || 'the stream'}`);
+    return list.length;
+  };
+  const recording = say('recording', '● Recording');
+  say('reconnecting', 'Reconnecting to');
+  say('waiting', 'Waiting for');
+  say('stopping', 'Stopping');
   if (now) parts.push(`${now.label} ${Math.round(now.progress * 100)}%`);
   if (count('running') > 1) parts.push(`${count('running') - 1} more running`);
   if (count('queued')) parts.push(`${count('queued')} queued`);
   if (count('failed')) parts.push(`${count('failed')} failed`);
-  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'Nothing running. Converting and exporting show up here.');
-  document.body.classList.toggle('busy', Boolean(rec.length || now));
+  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'Nothing running. Captures, downloads, converting and exporting show up here.');
+  document.body.classList.toggle('busy', Boolean(recording || now));
 }
 
 function renderJobs() {

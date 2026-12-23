@@ -99,7 +99,7 @@ These work when you're not typing in a box.
 EDC Discord Music Night LIVE plays a ding at every set change. With the *MNL* preset this
 part is called **The Ding List**: it lists every ding instead of guessing, and **Suggest Sets
 From Dings** cuts 2.5 s after each loud one. A few loud dings are other alerts, so listen
-to them first. The ding's pitch and the 2.5 s are in Settings, under **The Ding**.
+to them first.
 
 ### Export
 

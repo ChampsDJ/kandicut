@@ -299,6 +299,53 @@ test('the default preset is on top, says so, and can\'t be deleted', ready, asyn
   assert.match(await text('#preset-menu button:first-child'), /Any Show\s+Default/);
 });
 
+test('the Episode Page shows six DJs and Publish without scrolling, in the app\'s usual window', ready, async () => {
+  const before = (await srv.state()).config.preset;
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
+  await page.goto(`${srv.url}/?ep=1#episode`);
+  await page.viewport(1500, 910);
+  await page.evaluate(`document.querySelector('#tool-warn').hidden = true`);
+  for (let i = 1; i <= 6; i++) {
+    await page.click('#ep-add-dj');
+    await page.type('#ep-djs .ep-dj:last-child [data-f="name"]', i === 6 ? 'One b2b Two' : `DJ ${i}`);
+    await page.evaluate('document.activeElement.blur()');
+  }
+  await page.waitFor(`document.querySelectorAll('[data-f="artist"]').length === 2`, { what: 'a link for each of the two' });
+  const box = JSON.parse(await page.evaluate(`(() => {
+    const el = document.querySelector('#page'), at = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; };
+    return JSON.stringify({ over: el.scrollHeight - el.clientHeight, side: at('.episode-side'), djs: at('.episode-djs'), publish: at('.episode-publish') });
+  })()`));
+  assert.ok(box.over <= 0, `${box.over}px too tall`);
+  assert.ok(box.side.right < box.djs.left && box.djs.right < box.publish.left && box.djs.top === box.publish.top, 'side by side');
+  await page.viewport(1500, 1000);
+  await srv.api('POST', '/api/preset', { action: 'use', name: before });
+  await page.goto(`${srv.url}/?ep=2`);
+});
+
+test('the Jobs bar waits with the stream, and flows once it records', ready, async () => {
+  const busy = () => page.evaluate(`document.body.classList.contains('busy')`);
+  const at = async (status) => {
+    await page.initScript(`{
+      const real = window.fetch;
+      window.fetch = async (url, opts) => {
+        const res = await real(url, opts);
+        if (!String(url).startsWith('/api/state')) return res;
+        const st = await res.json();
+        st.jobs = [];
+        st.captures = ${JSON.stringify(status)}.map((s, i) => ({ id: 'x' + i, stage: '', tool: 'streamlink', url: 'https://fake.test/' + i, file: 'Show ' + i + '.ts', status: s, log: [], drops: [], bytes: 0, retrySeconds: 30 }));
+        return Response.json(st);
+      };
+    }`);
+    await page.goto(`${srv.url}/?bar=${status}`);
+    await page.waitFor(`document.querySelector('#capture-path').textContent`, { what: 'the page to load' });
+    return [await text('#jobs-summary'), await busy()];
+  };
+  assert.deepEqual(await at([]), ['Nothing running. Captures, downloads, converting and exporting show up here.', false]);
+  assert.deepEqual(await at(['waiting']), ['Waiting for the stream', false]);
+  assert.deepEqual(await at(['reconnecting']), ['Reconnecting to the stream', false]);
+  assert.deepEqual(await at(['recording', 'waiting']), ['● Recording Show 0.ts · Waiting for the stream', true]);
+});
+
 test('dings are for MNL; any other show gets best guesses from the sound', ready, async () => {
   const before = (await srv.state()).config.preset;
   // Pretend the short clip is a long show with two breaks: only its analysis is looked at.
@@ -321,15 +368,13 @@ test('dings are for MNL; any other show gets best guesses from the sound', ready
   assert.deepEqual([any.title, any.button, any.rows], ['Suggested Cuts', 'Suggest Sets', 2]);
   assert.ok(!/ding/i.test(await text('#dings-box')), 'no word about dings');
   assert.match(await text('#dings-list'), /00:33:.*Likely.*01:07:/s);
-  await page.click('nav [data-view="settings"]');
-  assert.equal(await visible('#ding-panel'), false, 'nor in Settings');
   const saved = await srv.api('PUT', '/api/config', { dingOn: true });
   assert.equal(saved.json.dingOn, false, 'and it can\'t be turned on');
   const mnl = await open('MNL');
   assert.deepEqual([mnl.title, mnl.button, mnl.rows], ['The Ding List', 'Suggest Sets From Dings', 1]);
   assert.match(await text('#dings-list'), /00:11:40/);
-  await page.click('nav [data-view="settings"]');
-  assert.ok(await visible('#ding-panel'));
+  assert.equal(await count('#settings-form [name^="ding"]'), 0, 'the sound is not a setting');
+  assert.equal((await srv.api('PUT', '/api/config', { dingOn: false })).json.dingOn, true, 'so it can\'t get lost either');
   assert.deepEqual(page.errors, []);
   await srv.api('POST', '/api/preset', { action: 'use', name: before });
   await page.goto(`${srv.url}/?marks=done`);
@@ -413,6 +458,7 @@ test('the tabs are all one size, in the middle of the bar', ready, async () => {
       const { widths, off } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); return JSON.stringify({ widths: r.map((b) => Math.round(b.width)), off: (r[0].left + r.at(-1).right) / 2 - innerWidth / 2 }); })()`));
       assert.equal(new Set(widths).size, 1, `${widths}`);
       assert.ok(Math.abs(off) <= 1, `${off} px off the middle at ${width}`);
+      assert.ok(await visible('#preset-label'), `the Presets label shows at ${width}`);
     }
   } finally { await page.viewport(1500, 1000); }
 });

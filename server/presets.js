@@ -24,8 +24,8 @@ export const MNL_STREAMS = [{ stage: '', url: MNL.settings.channelUrl, tool: 'st
 /** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
 export const FRESH = { channelUrl: '', streams: [], ...BEST, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '', oneStream: false };
 
-/** What only MNL has: the Episode Page for its website, a sound at set changes, and just one channel. */
-export const ownParts = (name) => (name === MNL.name ? { oneStream: true } : { episodePage: false, sitePath: '', dingOn: false, oneStream: false });
+/** What only MNL has: the Episode Page for its website, a sound at set changes (always on, not in Settings), and just one channel. */
+export const ownParts = (name) => (name === MNL.name ? { oneStream: true, dingOn: true } : { episodePage: false, sitePath: '', dingOn: false, oneStream: false });
 
 /** MNL's streams: its own channel, unless there's exactly one other link that streamlink records. */
 export const oneStream = (streams) => (streams.length === 1 && streams[0].url && streams[0].tool === 'streamlink' ? [{ ...streams[0], stage: '' }] : structuredClone(MNL_STREAMS));

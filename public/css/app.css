@@ -122,10 +122,11 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs button[aria-selected="true"] { color: #1c1f26; background: var(--b); border-color: transparent; font-weight: 700; box-shadow: var(--shine); }
 .status-line { min-width: 0; justify-content: flex-end; display: flex; gap: 10px; align-items: center; }
 /* The preset menu: a bead with the show's name. */
-.preset-pick { min-width: 0; position: relative; display: flex; align-items: center; gap: 10px; }
-.pick-label { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+/* Its label sits on top, where it takes no room from the tabs. The bar stays as low as it was. */
+.preset-pick { min-width: 0; position: relative; display: grid; gap: 4px; margin-block: -8px; }
+.pick-label { padding-left: 12px; font-size: 12px; line-height: 14px; font-weight: 600; color: var(--ink-soft); }
 .tag { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--panel-3); color: var(--ink-soft); font-size: 12px; font-weight: 600; }
-.preset-pick > button { min-width: 0; min-height: 40px; max-width: 260px; display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 8px; font-weight: 650; }
+.preset-pick > button { min-width: 0; min-height: 38px; max-width: 260px; display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 8px; font-weight: 650; }
 .preset-pick .bead { width: 20px; height: 24px; border-radius: 8px; flex: none; }
 .preset-pick .name { overflow: hidden; text-overflow: ellipsis; }
 .preset-pick > button::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 2px; border: solid var(--ink-soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -454,7 +455,6 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
 .tool-warn { background: color-mix(in srgb, var(--red) 14%, transparent); border-bottom: 1px solid var(--red); color: var(--ink); padding: 10px 24px; font-size: 15px; }
 .tool-warn button { margin-left: 10px; }
 
-@media (max-width: 1600px) { .pick-label { display: none; } }
 /* Narrow windows: the tabs get their own row. */
 @media (max-width: 1380px) {
   .topbar { grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; }
@@ -487,47 +487,58 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
 
 /* ---- episode page ---- */
 textarea { width: 100%; padding: 10px 12px; font-size: 15px; line-height: 1.5; resize: vertical; }
-.episode-grid { display: grid; grid-template-columns: clamp(420px, 36%, 680px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.episode-side { display: grid; gap: 18px; min-width: 0; }
-.episode-side .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Details, DJs and Publish side by side, so a normal night needs no scrolling. With more DJs, Publish stays in view. */
+.episode-grid { display: grid; grid-template: 'side djs publish' / clamp(360px, 27%, 560px) minmax(0, 1fr) clamp(270px, 20%, 380px); gap: 18px; align-items: start; }
+.episode-side { grid-area: side; }
+.episode-djs { grid-area: djs; }
+.episode-publish { grid-area: publish; position: sticky; top: 22px; }
+.episode-grid > .panel { min-width: 0; padding: 18px 20px; }
+.episode-grid .panel-head { margin-bottom: 12px; }
+.episode-side .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field-label .link { font-size: 13px; font-weight: 500; margin-left: 8px; }
-.site-status { margin: 0 0 18px; font-size: 14px; color: var(--ink-soft); }
+.site-status { margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); }
 .site-status code { color: var(--ink); }
 .cover-row { display: flex; gap: 16px; align-items: flex-start; }
-.cover-row img { width: 132px; height: 132px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); flex: none; }
+.cover-row img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); flex: none; }
 .cover-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 
-.ep-djs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: dj; }
-.ep-dj { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; }
+.ep-djs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ep-dj { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; display: grid; gap: 5px; }
+.ep-dj input, .ep-dj button { min-height: 36px; padding-block: 4px; }
 .ep-dj-head { display: flex; gap: 8px; align-items: center; }
 .ep-dj-head .num { font: 600 15px var(--mono); color: var(--ink-faint); width: 22px; }
 .ep-dj-head input { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; }
 .ep-dj .ic { min-width: 40px; padding: 4px 10px; }
-/* Two links side by side, each under its name. */
-.ep-dj .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 14px; align-items: start; }
-.ep-dj .row { display: grid; gap: 4px; min-width: 0; }
-.ep-dj .row > span:first-child { font-size: 14px; color: var(--ink-soft); font-weight: 600; }
-.ep-dj .row input { width: 100%; font-size: 14px; }
-.ep-dj .src { font-size: 13px; color: var(--ink-faint); }
-.ep-dj .src.found { color: var(--green); }
+/* Two links side by side, each next to its name. */
+.ep-dj .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; }
+.ep-dj .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ep-dj .row > span { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+.ep-dj .row > .found { color: var(--green); }
+.ep-dj .row input { flex: 1; min-width: 0; font-size: 14px; }
 .ep-dj .extra { display: grid; grid-template-columns: 140px minmax(0, 1fr) 40px; gap: 8px; }
 .ep-dj .extra input { font-size: 14px; }
-.ep-dj .add-link { justify-self: start; }
 
 .publish-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.step { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px 12px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .step .bead { --c: #8f97a6; width: 28px; height: 32px; font-weight: 800; font-size: 14px; color: #1c1f26; }
 .step.next { border-color: var(--link); }
 .step.next .bead { --c: #74bfe0; }
 .step.done .bead { --c: #78cb9f; }
-.step .hint { font-size: 14px; }
+.step .hint { font-size: 14px; grid-row: 2; grid-column: 1 / -1; }
 .ep-result { margin-top: 16px; background: color-mix(in srgb, var(--green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); border-radius: 14px; padding: 12px 16px; font-size: 15px; }
 .ep-result.error { background: color-mix(in srgb, var(--red) 10%, transparent); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
 .ep-result ul { margin: 6px 0 0; padding-left: 20px; }
 .ep-result a { color: var(--link); }
 
-@media (max-width: 1200px) {
-  .episode-grid { grid-template-columns: 1fr; }
+/* Narrower: Publish is a row on top of the DJs. */
+@media (max-width: 1360px) {
+  .episode-grid { grid-template: 'side publish' 'side djs' 1fr / 360px minmax(0, 1fr); }
+  .episode-publish { position: static; }
+  .publish-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .episode-grid { grid-template: 'side' 'djs' 'publish' / minmax(0, 1fr); }
+  .publish-steps { grid-template-columns: minmax(0, 1fr); }
 }
 .ep-dj .ic.on { border-color: var(--link); color: var(--link); }
 #folders-panel { scroll-margin-top: 16px; }

@@ -19,7 +19,7 @@ the **Website Folder** in Settings.
 | 8 | **Intro** | The same. |
 | 9 | **Load From Cut Sets** | The DJ names, in set order, from Cut Sets. |
 | 10 | **Add DJ** | Add one by hand. |
-| 11 | **Profile Link** | Filled in from the newest past episode the DJ played. |
+| 11 | **Profile Link** | Filled in from the newest past episode the DJ played. Then it has a green ✓; point at it to see which one. |
 | 12 | **MEGA Link** | Paste the set's MEGA link. |
 | 13 | **More Links** | SoundCloud, Mixcloud or YouTube. |
 | 14 | **Group · Move · Remove** | **Group** lists a group's artists; ↑ ↓ reorder; ✕ removes. |
