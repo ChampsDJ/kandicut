@@ -17,15 +17,14 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.1**
+**Current version: 3.2**
 
 ## What It Does
 
 - **Records on its own.** Start it before the show. It waits, records, and stops when
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
-- **Takes YouTube too** *(in 3.2, which isn't released yet)*: it records live streams,
-  and downloads finished videos to cut.
+- **Takes YouTube too:** it records live streams, and downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
 - **Exports in seconds,** in the quality that was streamed.

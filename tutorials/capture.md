@@ -50,8 +50,6 @@ YouTube space.
 
 ## YouTube and Finished Videos
 
-*New in 3.2, which isn't released yet.*
-
 Paste the link in the second space. **Start Capture** looks at what it is:
 
 - **A live stream** is recorded, in 1080p at most. A channel's own link, like
@@ -83,7 +81,7 @@ and converted.
 
 - **Quality** is *Best* unless you choose something else. Every channel offers other sizes, so
   *Up to 720p* takes the best one that isn't larger. A smaller one saves disk space and
-  internet speed. *(In 3.2, which isn't released yet.)*
+  internet speed.
 - It never replaces an existing recording without asking.
 - The first space works with Twitch and the other sites
   [streamlink knows](https://streamlink.github.io/plugins.html). Twitch and YouTube are

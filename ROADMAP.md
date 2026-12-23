@@ -11,16 +11,15 @@ streams at once and the new name.
 
 Each version waits for feedback on the one before it.
 
-## 3.2: YouTube and Downloads
+## More YouTube
 
-Built, and being tried: yt-dlp inside the app, recording a YouTube live stream,
-downloading a finished video to cut, and choosing the quality. Still to come:
+Version 3.2 records YouTube live streams and downloads finished videos. Still to come:
 
 - **Record a live stream from its start.** yt-dlp calls that experimental.
 - **Update the tools from the app.** Sites change often and break these tools, so
   a fix shouldn't have to wait for a new version of the app.
 
-**What it could cover** (checked 2026-12-22):
+**What the tools cover** (checked 2026-12-22):
 
 | Tool | Best at | Sites |
 | --- | --- | --- |

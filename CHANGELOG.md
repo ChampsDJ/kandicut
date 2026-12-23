@@ -10,8 +10,6 @@ tagged afterwards from the commit history, so `package.json` still says
 
 ## [3.2] - 2026-12-23
 
-*Not released yet: it's still being tried.*
-
 **YouTube: record live streams, and download finished videos.**
 
 ### New
