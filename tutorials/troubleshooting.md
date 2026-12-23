@@ -15,7 +15,7 @@
   streamlink or yt-dlp. Press **Check for Updates** in **Settings → Tools**.
 - **No notifications:** press **Try One** in Settings. If nothing appears, your system hides them: look at its
   notification settings, and at Do Not Disturb or Focus.
-- **The watch list says something else than "Not live":** that's what streamlink or yt-dlp answered. The app
+- **The watch list says anything other than "Not live":** that's what streamlink or yt-dlp answered. The app
   keeps trying every minute.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
   address for a while. Try later. The app can't sign in.

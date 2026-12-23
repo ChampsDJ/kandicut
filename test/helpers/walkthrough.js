@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { FORMATS } from '../../public/js/formats.js';
+import { localIn, positionAt } from '../../public/js/lineup.js';
+import { formatTime } from '../../public/js/time.js';
 import { SHOW } from './live-channel.js';
 import { sleep } from './harness.js';
 
@@ -157,9 +159,14 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.click('#lineup');
   await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-start')`, { what: 'Paste Set Times' });
   assert.match(await text('.lineup .fields .field-hint'), /The app kept this/);
-  await page.evaluate(`{ const from = document.querySelector('#st-start').value.slice(11, 16).split(':'); const t = (Number(from[0]) * 60 + Number(from[1]) + 2) % 1440; const el = document.querySelector('#st-text');
-    el.value = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' Crux'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
-  await page.waitFor(`/^Crux00:0[12]:/.test(document.querySelector('#st-found').textContent.trim())`, { what: 'the set to be found' });
+  // A set at the second whole minute after the start. The stream was away for a moment before that, which isn't in the video.
+  const kept = await (await fetch(`${url}/api/recording?file=EDCMNL-51.mp4`)).json();
+  assert.ok(kept.drops.length === 1 && kept.drops[0].seconds > 0, `the drop is remembered: ${JSON.stringify(kept)}`);
+  const at = (Math.floor(kept.startedAt / 60000) + 2) * 60000;
+  const starts = formatTime(positionAt(at, kept.startedAt, kept.drops));
+  await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = '${localIn(at).slice(11)} Crux'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  say(`a set time found at ${starts}, after ${kept.drops[0].seconds} s away`);
+  await page.waitFor(`document.querySelector('#st-found').textContent.trim().startsWith('Crux${starts}')`, { what: `the set to be found at ${starts}` });
   await page.click('#dlg-cancel');
 
   // Every format, with the ffmpeg and the graphics card there are: 3 seconds each.

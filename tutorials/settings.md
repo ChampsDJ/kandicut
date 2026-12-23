@@ -87,7 +87,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Exports Folder | empty (sets go with the recordings) |
 | Stream Link | empty |
 | Quality (one for channels, one for YouTube and finished videos) | Best |
-| Retry Every | 30 s |
+| Retry Every | 30 s (at most an hour) |
 | Convert to .mp4 when it ends | on |
 | Capture File Name | `{event}` (`.ts` is added) |
 | Set File Name | `{artist} - {event}.mp4` |
