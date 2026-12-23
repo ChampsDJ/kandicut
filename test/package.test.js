@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { APP_FILES, TARGETS, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
+import { APP_FILES, TARGETS, checksumNotes, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { bundledDirs, bundledTool, userDataDir } from '../server/platform.js';
 import { ROOT, tempDir } from './helpers/harness.js';
@@ -28,6 +28,12 @@ test('a missing or broken checksum stops the build', () => {
   assert.equal(sumFor(`${'b'.repeat(64)}  x.zip.asc\n${good}  x.zip\n`, 'x.zip'), good);
   assert.throws(() => sumFor(`${good}  y.zip`, 'x.zip'), /No checksum/);
   assert.throws(() => sumFor('<html>404</html>', 'x.zip'), /No checksum/);
+});
+
+test('the release notes list the checksum of every download, and of the .exe itself', () => {
+  const text = checksumNotes([{ name: 'a.zip', sha256: '1'.repeat(64) }, { name: 'MNL VODs.exe', sha256: '2'.repeat(64) }]);
+  assert.match(text, /^## Checksums \(SHA-256\)$/m);
+  assert.ok(text.includes(`| \`a.zip\` | \`${'1'.repeat(64)}\` |`) && text.includes(`| \`MNL VODs.exe\` | \`${'2'.repeat(64)}\` |`));
 });
 
 test('recognises what system a program is for', () => {
@@ -92,5 +98,5 @@ test('start.cmd uses the Node.js that comes with the app', { skip: !WIN && 'Wind
   fs.copyFileSync(process.execPath, path.join(root, 'tools', 'node', 'node.exe'));
   fs.writeFileSync(path.join(root, 'server', 'index.js'), 'console.log(process.execPath)');
   const out = execFileSync('cmd.exe', ['/d', '/c', '.\\start.cmd'], { cwd: root, encoding: 'utf8' });
-  assert.equal(path.resolve(out.trim()).toLowerCase(), path.join(fs.realpathSync.native(root), 'tools', 'node', 'node.exe').toLowerCase());
+  assert.equal(fs.realpathSync.native(out.trim()).toLowerCase(), path.join(fs.realpathSync.native(root), 'tools', 'node', 'node.exe').toLowerCase());
 });

@@ -72,6 +72,10 @@ Episode Page tab is specific to the
      xattr -dr com.apple.quarantine "/Applications/MNL VODs.app"
      ```
 
+   To check first that your download is the real one, compare its SHA-256 with
+   the list in the release notes: `Get-FileHash <file>` in PowerShell, or
+   `shasum -a 256 <file>` on macOS and Linux.
+
 4. Start it.
 
    | System | Start | Shortcut |
@@ -683,7 +687,7 @@ To make a new release:
 4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg and
    streamlink.
 5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
-   the changelog section as its notes and the `.zip`, `.tar.gz` and
+   the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
 6. On GitHub, open **Actions → Check a release → Run workflow** and type the
    version. It runs the tests and starts the release's downloads on real Mac,

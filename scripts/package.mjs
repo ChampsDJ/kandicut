@@ -139,6 +139,22 @@ export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(mnl-vods|m
 
 const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
 
+/** The checksums as a section for the release notes. */
+export const checksumNotes = (files) => `## Checksums (SHA-256)
+
+| File | SHA-256 |
+| --- | --- |
+${files.map((f) => `| \`${f.name}\` | \`${f.sha256}\` |`).join('\n')}
+`;
+
+async function sha256(file) {
+  const hash = crypto.createHash('sha256');
+  await pipeline(fs.createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+const programs = []; // the .exe inside the Windows app, for the release notes
+
 async function build(id, sources, version) {
   const t = TARGETS[id];
   const win = t.os === 'win32';
@@ -276,6 +292,7 @@ Python and streamlink's own packages (PSF and others, see their folders)
     }
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     if (native) await tryDesktop(program, { ffVersion, slVersion });
+    if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
     outs.push(await pack(`mnl-vods-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
       : writeTarGz(part, files(dir, `${folder}/`)))));
@@ -391,19 +408,16 @@ async function main() {
 
   // Old downloads go first, so dist/ never mixes two builds. The one that gets
   // started here is built last, with the computer to itself.
-  for (const f of fs.readdirSync(DIST)) if (/^(mnl-vods-.*\.(zip|tar\.gz)|SHA256SUMS\.txt)$/.test(f)) fs.rmSync(path.join(DIST, f));
+  for (const f of fs.readdirSync(DIST)) if (/^(mnl-vods-.*\.(zip|tar\.gz)|SHA256SUMS\.txt|CHECKSUMS\.md)$/.test(f)) fs.rmSync(path.join(DIST, f));
   const wanted = ids.length ? ids : Object.keys(TARGETS);
   const failed = [];
   const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));
   const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))].flat();
   if (failed.length) throw new Error(failed.join('\n✖ '));
-  const sums = [];
-  for (const f of outs) {
-    const hash = crypto.createHash('sha256');
-    await pipeline(fs.createReadStream(f), hash);
-    sums.push(`${hash.digest('hex')}  ${path.basename(f)}`);
-  }
-  fs.writeFileSync(path.join(DIST, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
+  const files = [];
+  for (const f of outs) files.push({ name: path.basename(f), sha256: await sha256(f) });
+  fs.writeFileSync(path.join(DIST, 'SHA256SUMS.txt'), files.map((f) => `${f.sha256}  ${f.name}\n`).join(''));
+  fs.writeFileSync(path.join(DIST, 'CHECKSUMS.md'), checksumNotes([...files, ...programs]));
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {

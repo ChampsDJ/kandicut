@@ -102,7 +102,8 @@ npm run screenshots  # remake docs/images/*.png for the README
 - **Release downloads:** `scripts/package.mjs` bundles the newest Electron or Node
   LTS, ffmpeg and streamlink (checksums verified) for five targets, two downloads
   each.
-  Every release attaches them plus `SHA256SUMS.txt`. An app with `tools/` puts
+  Every release attaches them plus `SHA256SUMS.txt`, and its notes end with
+  `dist/CHECKSUMS.md` (all downloads and the .exe; the user asked for this). An app with `tools/` puts
   those first on PATH and keeps settings in `userDataDir()`, not `data/`. The
   tar writer (`scripts/tar.mjs`) exists because Windows' tar loses the
   executable permission. Only the package for this computer can be started and
