@@ -59,6 +59,10 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   // Settings
   await page.waitFor(`document.querySelector('#conn').textContent === 'Connected'`, { what: 'the page to connect' });
   await tab('settings');
+  // A new install starts on Any Show. The Episode Page and the dings are in MNL's preset.
+  await page.evaluate(`(() => { const el = document.querySelector('#preset'); el.value = 'MNL'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await until(async () => (await state()).config.preset === 'MNL', 'the MNL preset');
+  await page.waitFor(`document.querySelector('[name="sitePath"]').getClientRects().length`, { what: 'the Website Folder setting' });
   await fill('[name="outputDir"]', REC);
   await fill('[name="setsDir"]', SETS);
   await fill('[name="sitePath"]', site.dir);
