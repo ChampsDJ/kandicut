@@ -343,6 +343,19 @@ test('a preset keeps several streams', ready, async () => {
   await page.type('.stream[data-i="0"] [name="stage"]', 'Main');
   await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
   await page.type('.stream[data-i="1"] [name="channelUrl"]', 'https://example.com/tent');
+  // Every file is named, as you type.
+  const files = async () => JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('#capture-files li')].map((e) => e.textContent))`));
+  await page.type('#capture-form [name="event"]', '');
+  assert.deepEqual(await files(), ['event name - Main.ts', 'event name - Tent.ts']);
+  await page.type('#capture-form [name="event"]', 'Day 1');
+  assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - Tent.ts']);
+  await page.type('.stream[data-i="1"] [name="stage"]', 'main');
+  assert.deepEqual(await files(), ['Day 1 - Main.tsNeeds a different stage name', 'Day 1 - main.tsNeeds a different stage name']);
+  await page.type('.stream[data-i="1"] [name="stage"]', '');
+  assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - stage 2 name.ts']);
+  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent: B/C');
+  assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - Tent_ B_C.ts'], 'as the file will really be called');
+  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
   await page.evaluate('document.activeElement.blur()');
   assert.equal(await text('#capture-start'), '● Start 2 Captures');
   await srv.waitFor(async () => (await srv.state()).config.streams.length === 2, { what: 'the streams to be saved' });
@@ -357,6 +370,17 @@ test('a preset keeps several streams', ready, async () => {
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL'`);
 });
 
+test('the tabs are all one size, in the middle of the bar', ready, async () => {
+  try {
+    for (const width of [1500, 1390, 1100]) {
+      await page.viewport(width, 900);
+      const { widths, off } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); return JSON.stringify({ widths: r.map((b) => Math.round(b.width)), off: (r[0].left + r.at(-1).right) / 2 - innerWidth / 2 }); })()`));
+      assert.equal(new Set(widths).size, 1, `${widths}`);
+      assert.ok(Math.abs(off) <= 1, `${off} px off the middle at ${width}`);
+    }
+  } finally { await page.viewport(1500, 1000); }
+});
+
 test('a theme is used at once and stays', ready, async () => {
   await page.click('nav [data-view="settings"]');
   await page.click('.theme:nth-child(2) .look');
@@ -369,7 +393,7 @@ test('a theme is used at once and stays', ready, async () => {
 test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('#capture-form [name="event"]', '100');
-  assert.equal(await text('#capture-path'), path.join(REC, 'EDCMNL-100.ts'));
+  assert.deepEqual([await text('#capture-path'), await text('#capture-files')], [REC, 'EDCMNL-100.ts']);
 });
 
 test('the smallest window, also with everything larger, never scrolls sideways', ready, async () => {
@@ -436,8 +460,8 @@ for (const os of ['darwin', 'linux']) {
       }`);
       await other.goto(`${srv.url}/`);
       const get = (sel, prop) => other.evaluate(`document.querySelector(${q(sel)}).${prop}`);
-      await other.waitFor(`document.querySelector('#capture-path').textContent.includes('EDCMNL')`, { what: 'the page to load' });
-      assert.match(await get('#capture-path', 'textContent'), /^\/home\/dj\/KandiCUT\/EDCMNL-/);
+      await other.waitFor(`document.querySelector('#capture-path').textContent.includes('/')`, { what: 'the page to load' });
+      assert.equal(await get('#capture-path', 'textContent'), '/home/dj/KandiCUT');
       assert.equal(await get('[name="sitePath"]', 'placeholder'), '/home/dj/websites/my-site');
       assert.equal(await get('#ep-cover', 'placeholder'), '/home/dj/Pictures/flyer.jpg');
       assert.equal(await get('#alt-key', 'textContent'), os === 'darwin' ? 'Option' : 'Alt');

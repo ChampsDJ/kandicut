@@ -1,4 +1,4 @@
-import { parseTime, formatTime, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
+import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd, guessSetChanges, suggestBounds } from './show.js';
@@ -254,12 +254,6 @@ function fillCaptureForm() {
   updateCapturePath();
 }
 
-function captureFileName() {
-  const name = fillTemplate(S.config.captureName, { event: capForm.event.value.trim() || '…' });
-  const { stage } = S.streams[0] || {};
-  return `${S.streams.length > 1 ? `${name} - ${stage?.trim() || '(stage)'}` : name}.ts`;
-}
-
 const running = () => S.captures.filter((c) => c.status !== 'idle');
 const sameLink = (a, b) => [a, b].map((u) => u.trim().replace(/\/+$/, '').toLowerCase()).every((u, _, l) => u === l[0]);
 const isRecording = (s) => s.url.trim() && running().some((c) => sameLink(c.url, s.url));
@@ -270,8 +264,10 @@ function renderStreams() {
   const many = S.streams.length > 1;
   $('#streams').className = `streams${many ? ' many' : ''}`;
   $('#streams-label').textContent = many ? 'Streams' : 'Stream Link';
-  $('#capture-named').textContent = many ? 'One file per stream, named after the event and the stage.' : 'Named after the event.';
-  $('#streams').innerHTML = S.streams.map((s, i) => {
+  $('#capture-named').innerHTML = many
+    ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
+    : 'Named after the <b class="part-event">event name</b>.';
+  $('#streams').innerHTML = (many ? '<div class="stream-heads field-hint" aria-hidden="true"><span>Stage Name</span><span>Stream Link</span></div>' : '') + S.streams.map((s, i) => {
     const live = isRecording(s);
     return `<div class="stream" data-i="${i}">
       ${many ? `<input name="stage" maxlength="60" placeholder="Stage ${i + 1}" aria-label="Stage" value="${esc(s.stage)}" ${live ? 'disabled' : ''}>` : ''}
@@ -314,9 +310,23 @@ async function saveStreams() {
 function updateCapturePath() {
   if (!S.config) return;
   const dir = S.config.outputDir.replace(/[\\/]+$/, '');
-  const full = `${dir}${S.platform.sep}${captureFileName()}`;
-  $('#capture-path').textContent = full;
-  $('#capture-path').title = full;
+  $('#capture-path').textContent = dir;
+  $('#capture-path').title = dir;
+  // Every file this will make, as you type. One that's being recorded keeps the name it started with.
+  const many = S.streams.length > 1;
+  const event = capForm.event.value.trim();
+  const stages = S.streams.map((s) => fileSafe(s.stage).slice(0, 60));
+  const html = S.streams.map((s, i) => {
+    const live = s.url.trim() && running().find((c) => sameLink(c.url, s.url));
+    if (live) return `<li><code>${esc(live.file)}</code><span class="now ${captureClass(live)}">${LABELS[live.status]}</span></li>`;
+    const twice = many && stages[i] && stages.some((n, j) => j !== i && n.toLowerCase() === stages[i].toLowerCase());
+    const note = twice ? 'Needs a different stage name' : many && !s.url.trim() ? 'No link yet' : '';
+    const part = (kind, text, missing) => `<span class="part-${kind}${text ? '' : ' missing'}">${esc(text || missing)}</span>`;
+    const name = part('event', event && fillTemplate(S.config.captureName, { event }), 'event name');
+    return `<li><code>${name}${many ? ` - ${part('stage', stages[i], `stage ${i + 1} name`)}` : ''}.ts</code>${note ? `<span class="note">${note}</span>` : ''}</li>`;
+  }).join('');
+  const list = $('#capture-files');
+  if (list.innerHTML !== html) list.innerHTML = html;
 }
 capForm.event.addEventListener('input', updateCapturePath);
 
@@ -412,6 +422,8 @@ function renderCaptures() {
   $('#capture-stop').textContent = active.length > 1 ? `■ Stop All ${active.length} Captures` : '■ Stop Capture';
   const ids = active.map((c) => c.id).join();
   if (S.config && ids !== wasRunning) renderStreams(); // a row is locked while it records
+  updateCapturePath();
+  renderBusy();
   wasRunning = ids;
 
   const list = S.captures.length ? S.captures : [IDLE];
@@ -1480,7 +1492,10 @@ ov.addEventListener('pointerup', () => { ovDrag = false; });
 
 $('#jobs-toggle').addEventListener('click', () => $('#jobs').classList.toggle('open'));
 // Messages stay above the Jobs drawer.
-new ResizeObserver(() => { $('#toasts').style.bottom = `${$('#jobs').offsetHeight + 16}px`; }).observe($('#jobs'));
+new ResizeObserver(() => {
+  $('#toasts').style.bottom = `${$('#jobs').offsetHeight + 16}px`;
+  $('#jobs-toggle').setAttribute('aria-expanded', $('#jobs').classList.contains('open'));
+}).observe($('#jobs'));
 new ResizeObserver(() => requestDraw()).observe($('.player-col'));
 $('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear'));
 
@@ -1490,16 +1505,25 @@ function eta(j) {
   return ` · ~${formatTime(elapsed / j.progress - elapsed)} left`;
 }
 
+/** The Jobs bar says what's going on, and the rainbow lines flow while something records or a job runs. */
+function renderBusy() {
+  const jobs = [...S.jobs.values()];
+  const count = (status) => jobs.filter((j) => j.status === status).length;
+  const now = jobs.find((j) => j.status === 'running');
+  const rec = running().filter((c) => c.status !== 'waiting');
+  const parts = [];
+  if (rec.length) parts.push(`● Recording ${rec.length > 1 ? `${rec.length} streams` : rec[0].file}`);
+  if (now) parts.push(`${now.label} ${Math.round(now.progress * 100)}%`);
+  if (count('running') > 1) parts.push(`${count('running') - 1} more running`);
+  if (count('queued')) parts.push(`${count('queued')} queued`);
+  if (count('failed')) parts.push(`${count('failed')} failed`);
+  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'Nothing running. Converting and exporting show up here.');
+  document.body.classList.toggle('busy', Boolean(rec.length || now));
+}
+
 function renderJobs() {
   const jobs = [...S.jobs.values()].sort((a, b) => b.id - a.id);
-  const running = jobs.filter((j) => j.status === 'running').length;
-  const queued = jobs.filter((j) => j.status === 'queued').length;
-  const failed = jobs.filter((j) => j.status === 'failed').length;
-  const parts = [];
-  if (running) parts.push(`${running} running`);
-  if (queued) parts.push(`${queued} queued`);
-  if (failed) parts.push(`${failed} failed`);
-  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'None');
+  renderBusy();
 
   // Keep open <details> open across re-renders.
   const open = new Set($$('#jobs-list details[open]').map((d) => d.dataset.id));

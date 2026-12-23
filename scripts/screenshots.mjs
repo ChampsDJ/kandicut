@@ -266,7 +266,7 @@ try {
       { sel: '#streams', label: 'Streams', pos: 'top', desc: 'The link of each live stream, like a Twitch channel. With more than one, each has a stage name.' },
       { sel: '#stream-add', label: 'Add a Stream', pos: 'right', desc: 'Record another one at the same time.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
-      { sel: '#capture-path', label: 'Saves To', desc: 'The Recordings Folder. Change it in Settings.' },
+      { sel: '.saves', label: 'Saves To', desc: 'The Recordings Folder, and every file that goes in it. The names change as you type.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
       { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the streams, then records.' },
       { sel: '#capture-stop', label: 'Stop All', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
@@ -421,7 +421,7 @@ try {
     title: 'The Jobs bar',
     area: ['#jobs'],
     callouts: [
-      { sel: '#jobs-summary', label: 'Jobs', pos: 'right', desc: 'What is running and what is done. Click to open or close.' },
+      { sel: '#jobs-summary', label: 'Jobs', pos: 'inside-center', pad: 2, desc: 'What is running and how far it is. Click to open or close.' },
       { sel: '#jobs-list .job:first-child .job-status', label: 'Status', pos: 'top', desc: 'Queued, running, done, failed or canceled.' },
       { sel: '#jobs-list .job:first-child .bar', label: 'Progress', pos: 'inside-center', pad: 2, desc: 'With the time left.' },
       { sel: '#jobs-list [data-cancel]', label: 'Cancel', pos: 'left', desc: 'Stops the job. Nothing half-written is left behind.' },

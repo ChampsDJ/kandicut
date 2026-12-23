@@ -8,7 +8,7 @@
 | 2 | **Streams** | The link of each live stream, like a Twitch channel. With more than one, each has a stage name. |
 | 3 | **Add a Stream** | Record another one at the same time. |
 | 4 | **Retry Every** | How often to check whether the channel is live yet. |
-| 5 | **Saves To** | The Recordings Folder. Change it in Settings. |
+| 5 | **Saves To** | The Recordings Folder, and every file that goes in it. The names change as you type. |
 | 6 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
 | 7 | **Start** | Starts waiting for the streams, then records. |
 | 8 | **Stop All** | Stops early. What was recorded is kept and converted. |
@@ -33,7 +33,8 @@ beads are lit while it records.
 Some festivals have a channel for every stage. Press **+ Add a Stream** for each one,
 give it a **Stage** name and paste its link. **Start 3 Captures** then starts them all.
 
-- Each stage gets its own file: `Neon Picnic Day 2 - Main Stage.ts`.
+- Each stage gets its own file: the event name, then the stage name, like
+  `Neon Picnic Day 2 - Main Stage.ts`. **Saves To** lists them all before you start.
 - Each has its own **Stop** button, and stopping one leaves the others running.
 - You can add another while the first ones record.
 - The streams are saved in the [preset](settings.md#presets), so they're there again

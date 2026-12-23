@@ -88,6 +88,8 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-51.ts')), false, 'nothing is recorded while the channel is offline');
   channel.goLive();
   await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'the page to say Recording', timeout: 30000 });
+  assert.ok(await page.evaluate(`document.body.classList.contains('busy')`), 'the rainbow lines flow');
+  assert.match(await page.evaluate(`document.querySelector('#jobs-summary').textContent`), /^● Recording EDCMNL-51\.ts/);
   say('recording');
   await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Reconnecting')`, { what: 'the page to notice the dropped stream', timeout: 40000 });
   assert.match(await text('.cap-meta'), /is safe in EDCMNL-51\.ts/);

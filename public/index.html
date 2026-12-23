@@ -69,11 +69,14 @@
           </div>
           <div class="field span-4">
             <span class="field-label">Saves To</span>
-            <div class="folder-row">
-              <code id="capture-path" class="folder-path">…</code>
-              <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
+            <div class="saves">
+              <div class="folder-row">
+                <code id="capture-path" class="folder-path">…</code>
+                <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
+              </div>
+              <ul id="capture-files" class="save-files"></ul>
             </div>
-            <span class="field-hint" id="capture-named">Named after the event.</span>
+            <span class="field-hint" id="capture-named"></span>
           </div>
           <label class="check span-4"><input type="checkbox" name="autoRemux"> Convert to .mp4 automatically when the capture ends</label>
           <div class="actions span-4">
@@ -465,7 +468,7 @@
 
   <!-- JOBS DRAWER -->
   <aside class="jobs" id="jobs">
-    <button class="jobs-toggle" id="jobs-toggle"><span>Jobs</span> <span id="jobs-summary" class="hint">None</span></button>
+    <button class="jobs-toggle" id="jobs-toggle" aria-expanded="false" title="Show or hide the jobs"><span>Jobs</span> <span id="jobs-summary" class="hint"></span><span class="chevron" aria-hidden="true"></span></button>
     <div class="jobs-body">
       <div class="jobs-actions"><button class="small" id="jobs-clear">Clear Finished</button></div>
       <ul id="jobs-list"></ul>

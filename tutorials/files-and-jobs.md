@@ -36,7 +36,7 @@ jobs run one at a time, in order. The bar sits at the bottom of every tab.
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **Jobs** | What is running and what is done. Click to open or close. |
+| 1 | **Jobs** | What is running and how far it is. Click to open or close. |
 | 2 | **Status** | Queued, running, done, failed or canceled. |
 | 3 | **Progress** | With the time left. |
 | 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |

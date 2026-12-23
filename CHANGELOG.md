@@ -21,6 +21,11 @@ tagged afterwards from the commit history, so `package.json` still says
 
 ### Changed
 
+- **Saves To** on the Capture tab lists every file it's going to make, and the names change
+  as you type. With several streams it only showed the first one.
+- The Jobs bar has a rainbow line and says which job is running and how far it is. The
+  rainbow flows while something records or a job runs.
+- The tabs are all the same size, in the middle of the top bar.
 - **The Ding List** and its settings are only in the *MNL* preset, the one show with a ding.
   Presets that listened for a sound in 3.0 get suggested cuts instead.
 - The text above the list says what it shows and what to do with it.

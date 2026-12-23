@@ -1,6 +1,7 @@
 /* The colors come from public/js/themes.js, as /css/themes.css. */
 :root {
   --rainbow: linear-gradient(90deg, #e0588f, #e38a5b, #e0b94f, #63bf8f, #5aaed0, #9a86d6);
+  --rainbow-loop: linear-gradient(90deg, #e0588f, #e38a5b, #e0b94f, #63bf8f, #5aaed0, #9a86d6, #e0588f); /* ends where it begins, so it can go round */
   --shine: inset 0 1.5px 0 rgba(255, 255, 255, .4), inset 0 -3px 5px rgba(0, 0, 0, .18); /* what makes something a bead */
   --radius: 18px;
   --control-h: 42px;
@@ -98,24 +99,28 @@ button.link:hover { background: none; text-decoration: underline; }
 /* ---- top bar ---- */
 .topbar {
   flex: none; position: relative; z-index: 10;
-  display: flex; align-items: center; gap: 28px;
+  /* The tabs stay in the middle, whatever is on their left and right. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 28px;
   padding: 12px 24px;
   background: var(--panel);
 }
 .app .topbar { padding-top: 8px; }
-.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--rainbow); }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--rainbow-loop) 0 0 / 200% 100%; }
+/* Both rainbow lines flow while something records or a job runs. */
+.busy .topbar::after, .busy .jobs::before, .busy .jobs::after { animation: flow 6s linear infinite; }
+@keyframes flow { from { background-position: 200% 0; } to { background-position: 0 0; } }
 .brand { height: 42px; width: auto; display: block; flex: none; }
 /* The tabs are beads on a string; the open one is lit. */
-.tabs { display: flex; gap: 10px; }
+.tabs { display: flex; justify-content: center; gap: 10px; min-width: 0; }
 .tabs button:not(:first-child)::before { content: ""; position: absolute; left: -11px; width: 10px; top: calc(50% - 1px); height: 2px; background: var(--b); opacity: .8; }
-.tabs button { --b: #e87aa6; position: relative; background: var(--panel-2); border-color: var(--line); color: var(--ink-soft); font-size: 15px; font-weight: 600; padding: 8px 16px; }
+.tabs button { --b: #e87aa6; position: relative; background: var(--panel-2); border-color: var(--line); color: var(--ink-soft); font-size: 15px; font-weight: 600; flex: 0 1 124px; width: 124px; min-width: 0; padding: 8px 4px; white-space: nowrap; }
 .tabs button:nth-child(2) { --b: #e9c15f; }
 .tabs button:nth-child(3) { --b: #78cb9f; }
 .tabs button:nth-child(4) { --b: #b3a3e4; }
 .tabs button:nth-child(5) { --b: #74bfe0; }
 .tabs button:hover:not(:disabled) { background: var(--panel-3); border-color: var(--b); color: var(--ink); }
 .tabs button[aria-selected="true"] { color: #1c1f26; background: var(--b); border-color: transparent; font-weight: 700; box-shadow: var(--shine); }
-.status-line { min-width: 0; margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.status-line { min-width: 0; justify-content: flex-end; display: flex; gap: 10px; align-items: center; }
 /* The preset menu: a bead with the show's name. */
 .preset-pick { min-width: 0; position: relative; display: flex; align-items: center; gap: 10px; }
 .pick-label { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
@@ -132,6 +137,8 @@ button.link:hover { background: none; text-decoration: underline; }
 .preset-pick .menu .plain { min-height: 38px; color: var(--link); font-weight: 600; }
 .badge { font-size: 13px; padding: 3px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink-soft); }
 .badge.off { color: var(--red); border-color: var(--red); }
+#capture-badge:not([hidden]) + .badge.on { display: none; } /* a running count says as much */
+.badge { white-space: nowrap; }
 .badge.on { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
 .badge.rec { color: #fff; font-weight: 700; background: var(--accent); border-color: transparent; box-shadow: var(--shine); animation: pulse 1.6s infinite; }
 .badge.wait { color: var(--amber); border-color: var(--amber); }
@@ -166,6 +173,18 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 #view-capture { grid-template-columns: minmax(420px, 1fr) minmax(420px, 1fr); align-items: start; }
 .folder-row { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 6px 14px; }
 .folder-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); font-size: 15px; }
+/* Where the captures go: the folder, and every file in it. */
+.saves { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); overflow: hidden; }
+.saves .folder-row { border: 0; border-radius: 0; background: none; }
+.saves .folder-path { color: var(--ink-soft); }
+.save-files { list-style: none; margin: 0; padding: 4px 14px 10px; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.save-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.save-files code { font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
+.save-files .note, .save-files .now { font-size: 14px; color: var(--amber); }
+.save-files .now.rec { color: var(--rec); }
+.part-event { color: var(--link); }
+.part-stage { color: var(--green); }
+.save-files .missing { font-style: italic; opacity: .85; text-decoration: underline dotted; }
 .file-name { font-size: 15px; color: var(--ink-soft); }
 .file-name code { color: var(--link); font-size: 16px; }
 .cap-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
@@ -187,6 +206,7 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 .streams { display: grid; gap: 8px; }
 .stream { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: center; }
 .streams.many .stream { grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; }
+.streams.many .stream-heads { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; gap: 8px; }
 .stream .live { justify-self: center; width: 14px; height: 14px; border-radius: 50%; background: var(--rec); animation: pulse 1.6s infinite; }
 .stream button { padding: 0; min-width: 40px; }
 .cap-now { flex: 1; min-width: 0; }
@@ -364,17 +384,24 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 /* ---- jobs drawer ---- */
 .jobs {
   flex: none; position: relative; z-index: 20;
-  background: var(--panel); border-top: 1px solid var(--line);
-  max-height: 52px; transition: max-height .2s ease; overflow: hidden;
+  background: var(--panel-2);
+  max-height: 55px; transition: max-height .2s ease; overflow: hidden;
 }
 .jobs.open { max-height: 50vh; }
-.jobs-toggle { width: 100%; text-align: left; border: none; border-radius: 0; background: none; padding: 14px 24px; display: flex; gap: 14px; font-size: 16px; font-weight: 700; min-height: 52px; }
-.jobs-toggle:hover:not(:disabled) { background: var(--panel-2); }
+/* The rainbow line on top, and its glow on the bar. */
+.jobs::before, .jobs::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--rainbow-loop) 0 0 / 200% 100%; pointer-events: none; }
+.jobs::after { height: 40px; opacity: .13; -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); }
+.busy .jobs::after { opacity: .3; }
+.jobs-toggle { width: 100%; text-align: left; border: none; border-radius: 0; background: none; margin-top: 3px; padding: 14px 24px; display: flex; align-items: center; gap: 14px; font-size: 17px; font-weight: 700; min-height: 52px; }
+.jobs-toggle:hover:not(:disabled) { background: var(--panel-3); }
+.jobs-toggle .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jobs-toggle .chevron { flex: none; width: 9px; height: 9px; margin: 5px 4px 0; border: solid var(--ink-soft); border-width: 2px 0 0 2px; transform: rotate(45deg); }
+.jobs.open .chevron { margin-top: -5px; transform: rotate(225deg); }
 .jobs-toggle .hint { font-size: 14px; }
-.jobs-body { padding: 0 24px 18px; overflow: auto; max-height: calc(50vh - 52px); }
+.jobs-body { padding: 0 24px 18px; overflow: auto; max-height: calc(50vh - 55px); }
 .jobs-actions { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 #jobs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.job { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+.job { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
 .job-head { display: flex; gap: 12px; align-items: center; }
 .job-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-status { font-size: 14px; font-weight: 600; width: 80px; text-transform: capitalize; }
@@ -412,10 +439,11 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
 .tool-warn { background: color-mix(in srgb, var(--red) 14%, transparent); border-bottom: 1px solid var(--red); color: var(--ink); padding: 10px 24px; font-size: 15px; }
 .tool-warn button { margin-left: 10px; }
 
+@media (max-width: 1600px) { .pick-label { display: none; } }
 /* Narrow windows: the tabs get their own row. */
-@media (max-width: 1260px) {
-  .topbar { flex-wrap: wrap; gap: 10px 20px; }
-  .tabs { order: 3; width: 100%; }
+@media (max-width: 1380px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; }
+  .tabs { order: 3; grid-column: 1 / -1; }
   .brand { height: 34px; }
 }
 @media (max-width: 1200px) {
