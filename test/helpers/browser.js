@@ -26,29 +26,9 @@ export function findChrome() {
   return null;
 }
 
-export async function openBrowser({ width = 1600, height = 1200 } = {}) {
-  const bin = findChrome();
-  const profile = tempDir('chrome');
-  const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
-  if (process.env.CI || process.getuid?.() === 0) args.unshift('--no-sandbox');
-  // Own process group on Linux/macOS, so close() can stop Chrome's helper
-  // processes too. Left running, they keep writing to the profile and keep
-  // the test runner from exiting (that hung CI).
-  const chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
-  let stderr = '';
-  const wsUrl = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Chrome didn't start:\n${stderr}`)), 20000);
-    chrome.stderr.on('data', (c) => {
-      stderr += c;
-      const m = /DevTools listening on (ws:\/\/\S+)/.exec(stderr);
-      if (m) { clearTimeout(timer); resolve(m[1]); }
-    });
-    chrome.on('exit', () => reject(new Error(`Chrome exited:\n${stderr}`)));
-  });
-  const port = new URL(wsUrl).port;
-  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
+/** Drive the page at `wsUrl` (a DevTools address). `end` stops the program showing it. */
+async function drive(wsUrl, { width, height, end }) {
+  const ws = new WebSocket(wsUrl);
   await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
 
   let seq = 0;
@@ -92,13 +72,18 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
   /** Centre of the first element matching `selector`, scrolled into view and settled (smooth scrolling finished). */
   async function center(selector) {
     const r = await evaluate(`(async () => {
-      const el = document.querySelector(${JSON.stringify(selector)});
+      let el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return null;
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
       let last = '';
       for (let i = 0; i < 60; i++) {
         await frame();
+        if (!el.isConnected) { // the list was drawn again
+          el = document.querySelector(${JSON.stringify(selector)});
+          if (!el) return null;
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
         const b = el.getBoundingClientRect();
         const now = [b.left, b.top, b.width, b.height].join();
         if (now === last) return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, left: b.left };
@@ -113,8 +98,22 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
 
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra });
 
+  /** Click it like a person: if something covers it (the Jobs bar, a message), scroll on or wait. */
   async function click(selector) {
-    const { x, y } = await center(selector);
+    let { x, y } = await center(selector);
+    for (let i = 0; ; i++) {
+      const over = await evaluate(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        const hit = document.elementFromPoint(${x}, ${y});
+        return !hit || el.contains(hit) || hit.contains(el) || hit.closest('label')?.contains(el) ? '' : hit.id || hit.className || hit.tagName;
+      })()`);
+      if (!over) break;
+      if (i === 60) throw new Error(`${selector} is covered by ${over}`);
+      await evaluate(`window.scrollBy({ top: ${i % 2 ? -150 : 150}, behavior: 'instant' })`);
+      await sleep(200);
+      const b = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      ({ x, y } = b);
+    }
     await mouse('mouseMoved', x, y, { button: 'none' });
     await mouse('mousePressed', x, y);
     await mouse('mouseReleased', x, y);
@@ -168,6 +167,41 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
 
   async function close() {
     try { ws.close(); } catch { /* gone */ }
+    await end();
+  }
+
+  return { evaluate, waitFor, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+}
+
+/** Drive the window of an app that was started with a debugging port (MNL_DEBUG_PORT). */
+export async function attach(port, { width = 1600, height = 1200 } = {}) {
+  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page' && t.url.startsWith('http'));
+  return drive(page.webSocketDebuggerUrl, { width, height, end: async () => {} });
+}
+
+export async function openBrowser({ width = 1600, height = 1200 } = {}) {
+  const bin = findChrome();
+  const profile = tempDir('chrome');
+  const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+    '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
+  if (process.env.CI || process.getuid?.() === 0) args.unshift('--no-sandbox');
+  // Own process group on Linux/macOS, so close() can stop Chrome's helper
+  // processes too. Left running, they keep writing to the profile and keep
+  // the test runner from exiting (that hung CI).
+  const chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
+  let stderr = '';
+  const wsUrl = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Chrome didn't start:\n${stderr}`)), 20000);
+    chrome.stderr.on('data', (c) => {
+      stderr += c;
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(stderr);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    });
+    chrome.on('exit', () => reject(new Error(`Chrome exited:\n${stderr}`)));
+  });
+  const port = new URL(wsUrl).port;
+  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
+  async function end() {
     const exited = new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once('exit', r)));
     if (process.platform === 'win32') {
       try { execFileSync('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ }
@@ -181,5 +215,5 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ }
   }
 
-  return { evaluate, waitFor, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+  return drive(page.webSocketDebuggerUrl, { width, height, end });
 }

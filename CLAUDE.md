@@ -57,7 +57,7 @@ labeled screenshots.
 
 ```bash
 npm run dev          # server with auto-restart, http://localhost:4545
-npm test             # every test/*.test.js, ~15 s, needs Node 22+
+npm test             # every test/*.test.js, ~30 s, needs Node 22+
 npm run test:real    # cut accuracy on the newest real recording (read-only, opt-in)
 npm run shortcut     # desktop shortcut (Windows, macOS, Linux)
 npm run package      # release downloads for all systems, into dist/ (git-ignored)
@@ -73,6 +73,10 @@ npm run screenshots  # remake docs/images/*.png for the README
   `$FAKE_STREAM_TS` is the "stream". A streamlink path ending in `.js/.mjs`
   runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it. The same
   goes for ffmpeg.
+- **Whole show:** `test/helpers/walkthrough.js` clicks through everything from
+  Settings to Publish with the real streamlink on a local live channel. It runs
+  in `full-show.test.js` and, on a release's own app and browser version, in
+  `scripts/try-release.mjs`. A new step in the app's workflow belongs in there.
 - **Demo show:** `test/fixtures/demo-show.js` generates a show with waiting
   room, dings at known times and a silent end screen. Give generated videos
   an explicit length: older ffmpeg builds encode an endless lavfi source

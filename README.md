@@ -598,7 +598,7 @@ your own computer.
 ```bash
 npm start          # start the browser version
 npm run dev        # restart automatically when server files change
-npm test           # all tests, about 15 seconds (needs Node.js 22 or newer)
+npm test           # all tests, about 30 seconds (needs Node.js 22 or newer)
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots in docs/images/
 npm run shortcut   # make the desktop shortcut
@@ -611,6 +611,7 @@ folders, so your real settings, recordings and sets are never touched:
 
 | File | What it checks |
 | --- | --- |
+| `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, then it's converted, cut by the dings, exported and published to a throwaway website |
 | `server.test.js` | security rules, settings checks, exporting into per-Vol folders, deleting, cancelling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, Stop, auto-convert, overwrite, errors |
 | `show.test.js` | a generated 7-minute show: the ding list, show start/end and Suggest Sets From Dings, through the real analysis |
@@ -627,7 +628,8 @@ folders, so your real settings, recordings and sets are never touched:
 
 The media tests make short test videos, so they need an ffmpeg build with
 libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
-test needs Chrome, Edge or Chromium (or set `CHROME`). Without them those
+tests need Chrome, Edge or Chromium (or set `CHROME`), and the whole show needs
+streamlink (or set `STREAMLINK`). Without them those
 tests are skipped. Nothing runs on its own when you push, so run them
 first. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
 Windows picker and `start.cmd`) only on Windows.
@@ -690,8 +692,9 @@ To make a new release:
    the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
 6. On GitHub, open **Actions → Check a release → Run workflow** and type the
-   version. It runs the tests and starts the release's downloads on real Mac,
-   Linux and Windows machines.
+   version. It runs the tests, then does a whole show in the release's app and
+   browser version on real Mac, Linux and Windows machines. For just your
+   computer: `node scripts/try-release.mjs X.Y.Z`.
 
 ## Questions and ideas
 

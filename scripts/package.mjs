@@ -304,10 +304,10 @@ Python and streamlink's own packages (PSF and others, see their folders)
   return outs;
 }
 
-const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+export const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
 /** An environment with nothing but the system's own programs on PATH, and settings in a throwaway folder. */
-function bareEnv(home, extra) {
+export function bareEnv(home, extra) {
   const PATH = process.platform === 'win32' ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
   return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|mnl_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
 }

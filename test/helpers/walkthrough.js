@@ -1,0 +1,153 @@
+// One whole show, done the way you'd do it: Settings → Capture → Files → Cut
+// Sets → Episode Page → Publish, all with the mouse and keyboard. Used on the
+// page in Chrome (test/full-show.test.js) and on a release's own app and
+// browser version (scripts/try-release.mjs).
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { SHOW } from './live-channel.js';
+import { sleep } from './harness.js';
+
+/** { page: a browser driver, url: the app, channel, site, dir: a throwaway folder, ffmpeg, ffprobe } */
+export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffprobe, say = () => {} }) {
+  const REC = path.join(dir, 'recordings');
+  const SETS = path.join(dir, 'sets');
+  for (const d of [REC, SETS]) fs.mkdirSync(d, { recursive: true });
+  const cover = path.join(dir, 'flyer.jpg');
+  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=purple:s=64x80', '-frames:v', '1', cover]);
+
+  const q = JSON.stringify;
+  const state = () => fetch(`${url}/api/state`).then((r) => r.json());
+  const text = (sel) => page.evaluate(`document.querySelector(${q(sel)}).textContent`);
+  const tab = async (name) => {
+    await page.click(`nav [data-view="${name}"]`);
+    await page.waitFor(`!document.querySelector('#view-${name}').hidden`, { what: `the ${name} tab` });
+  };
+  /** Wait for the Episode Page's result box to say `words`; if it says something else, that's the error. */
+  const result = async (words) => {
+    const said = await page.waitFor(`(() => { const el = document.querySelector('#ep-result'); return !el.hidden && (el.classList.contains('error') || el.textContent.includes(${q(words)})) && el.textContent; })()`, { what: `"${words}"`, timeout: 30000 });
+    assert.ok(said.includes(words), `expected "${words}", but the page says: ${said}`);
+  };
+  const fill = async (sel, value) => { await page.type(sel, value); await page.evaluate('document.activeElement.blur()'); };
+  const pickDate = (sel, value) => page.evaluate(`(() => { const el = document.querySelector(${q(sel)}); el.value = ${q(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const answer = async (title) => {
+    await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent.includes(${q(title)})`, { what: `the question "${title}"` });
+    await page.click('#dlg-ok');
+  };
+  async function until(check, what, timeout = 90000) {
+    for (const t0 = Date.now(); ;) {
+      const v = await check();
+      if (v) return v;
+      if (Date.now() - t0 > timeout) {
+        const s = await state().catch(() => null);
+        throw new Error(`timed out waiting for ${what}\n${JSON.stringify({ capture: s?.capture, jobs: s?.jobs }, null, 1)}`);
+      }
+      await sleep(150);
+    }
+  }
+  const jobsDone = (type, n) => until(async () => {
+    const jobs = (await state()).jobs.filter((j) => j.type === type);
+    const bad = jobs.find((j) => ['error', 'failed', 'cancelled', 'canceled'].includes(j.status));
+    if (bad) throw new Error(`${bad.label}: ${bad.status} ${bad.error || ''}\n${(bad.log || []).join('\n')}`);
+    return jobs.filter((j) => j.status === 'done').length >= n;
+  }, `${n} ${type} job(s)`);
+  const seconds = (file) => Number(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }));
+  const colorAt = (file, t) => [...execFileSync(ffmpeg, ['-v', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'])];
+
+  // Settings
+  await page.waitFor(`document.querySelector('#conn').textContent === 'Connected'`, { what: 'the page to connect' });
+  await tab('settings');
+  await fill('[name="outputDir"]', REC);
+  await fill('[name="setsDir"]', SETS);
+  await fill('[name="sitePath"]', site.dir);
+  await page.click('#settings-form button[type="submit"]');
+  await until(async () => (await state()).config.sitePath === site.dir, 'the settings to be saved');
+  say('folders saved');
+
+  // Capture: wait while the channel is offline, then record all of it.
+  await tab('capture');
+  await fill('#capture-form [name="episode"]', '51');
+  await fill('#capture-form [name="channelUrl"]', channel.url);
+  await fill('#capture-form [name="retrySeconds"]', '1');
+  await page.click('#capture-start');
+  await until(() => channel.requests.length >= 2, 'streamlink to check the channel twice');
+  assert.match(await text('#cap-state'), /Waiting for the stream/);
+  assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-51.ts')), false, 'nothing is recorded while the channel is offline');
+  channel.goLive();
+  await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'the page to say Recording', timeout: 30000 });
+  say('recording');
+  await until(async () => (await state()).capture.status === 'idle', 'the capture to end with the stream');
+  await until(() => fs.existsSync(path.join(REC, 'EDCMNL-51.mp4')), 'the .mp4');
+  assert.ok(!channel.requests.includes('low.m3u8'), 'only the best quality is recorded');
+  const length = seconds(path.join(REC, 'EDCMNL-51.mp4'));
+  assert.ok(Math.abs(length - SHOW.length) < 2, `the recording has the whole show: ${length} of ${SHOW.length} s`);
+  say(`recorded and converted ${Math.round(length)} s`);
+
+  // Files → Cut Sets: let the dings suggest the sets, then name them.
+  await tab('files');
+  await page.waitFor(`document.querySelector('[data-open="EDCMNL-51.mp4"]')`, { what: 'the recording in Files' });
+  await page.click('[data-open="EDCMNL-51.mp4"]');
+  await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
+  await page.waitFor(`document.querySelector('#dings-suggest').getClientRects().length`, { what: 'the ding list', timeout: 60000 });
+  await page.click('#dings-suggest');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${SHOW.sets.length}`, { what: 'the suggested sets' });
+  for (const [i, set] of SHOW.sets.entries()) await fill(`#sets .set:nth-child(${i + 1}) input.name`, set.name);
+  await page.click('#export');
+  await answer('Export 4 Sets?');
+  const names = ['spectral_redshift', 'georgios', 'floorpocket', 'raain_b2b_hxadcbl'].map((s) => `${s}_mix_edc_discord_music_night_live_vol51.mp4`);
+  const folder = path.join(SETS, 'Discord_Music_Night_LIVE_Vol_051');
+  await until(() => names.every((n) => fs.existsSync(path.join(folder, n))), `the exported sets (${fs.existsSync(folder) ? fs.readdirSync(folder) : 'no folder yet'})`);
+  assert.deepEqual(fs.readdirSync(folder).sort(), [...names].sort(), 'only finished sets are in the folder');
+  // The show starts 2 s before its first sound, each set 2.5 s after the end of
+  // a ding (0.3-0.8 s long), and a cut may start up to 2 s early (a keyframe).
+  const cuts = [SHOW.start - 2, ...SHOW.dings.map((d) => d + 3), SHOW.end];
+  for (const [i, set] of SHOW.sets.entries()) {
+    const file = path.join(folder, names[i]);
+    const s = seconds(file);
+    const planned = cuts[i + 1] - cuts[i];
+    assert.ok(s > planned - 1.5 && s < planned + 3.5, `${set.name}: ${s} s, planned ${planned} s`);
+    // Near its start, in the middle and near its end, the set shows this DJ and nobody else.
+    for (const t of [6, s / 2, s - 8]) {
+      const rgb = colorAt(file, t);
+      assert.ok(rgb.length === 3 && rgb.every((v, k) => Math.abs(v - set.rgb[k]) < 60), `${set.name} at ${t} s shows ${rgb}, not ${set.rgb}`);
+    }
+  }
+  say('cut and exported 4 sets');
+
+  // Episode Page: the DJs from the sets, links, write, build, publish.
+  await sleep(1000); // the sets save themselves
+  await tab('episode');
+  await page.waitFor(`document.querySelector('#ep-site-status').textContent.includes('Website found')`, { what: 'the website folder' });
+  await page.waitFor(`document.querySelector('#ep-vol').value === '51'`, { what: 'the Vol being cut to be picked' });
+  await page.waitFor(`document.querySelectorAll('#ep-djs .ep-dj').length === 4`, { what: 'the DJs to fill themselves in from the sets' });
+  await page.click('#ep-from-sets');
+  await answer('Replace the DJ List?');
+  await page.waitFor(`!document.querySelector('#dlg').open && document.querySelectorAll('#ep-djs .ep-dj').length === 4`, { what: 'the DJs from the sets' });
+  assert.equal(await page.evaluate(`document.querySelector('.ep-dj[data-i="0"] [data-f="link"]').value`), 'https://soundcloud.com/spectral_redshift', 'the profile link comes from the past episode');
+  for (const i of SHOW.sets.keys()) await fill(`.ep-dj[data-i="${i}"] [data-f="vod"]`, `https://mega.nz/file/test${i}`);
+  await pickDate('#ep-date', '2027-01-23');
+  await fill('#ep-cover', cover);
+  await page.click('#ep-write');
+  await result('Files written');
+  await page.click('#ep-build');
+  await jobsDone('site', 2);
+  assert.equal(site.published('log', '--format=%s', 'main').trim(), 'init', 'nothing is published before you say so');
+  await page.click('#ep-publish');
+  await answer('Publish Vol 51 to the Website?');
+  await result('Published');
+  assert.equal(site.published('log', '-1', '--format=%s', 'main').trim(), 'add vol 51; link vol 50 next show to vol 51');
+  const md = site.published('show', 'main:src/episodes/vol-51.md');
+  let last = -1;
+  for (const [i, set] of SHOW.sets.entries()) {
+    const at = md.indexOf(set.name.split(/[' ]/)[0]); // a b2b lists each artist, and quotes are doubled
+    assert.ok(at > last, `${set.name} is on the page, in set order\n${md}`);
+    assert.ok(md.includes(`https://mega.nz/file/test${i}`), `${set.name}'s MEGA link is on the page`);
+    last = at;
+  }
+  assert.match(site.published('show', 'main:src/episodes/vol-50.md'), /\/episodes\/vol-51\//, 'the previous episode links to it');
+  assert.ok(site.published('ls-tree', '--name-only', 'main', 'src/img/episodes/').includes('vol-51.jpg'), 'the flyer is published');
+  assert.deepEqual(page.errors, [], 'no errors in the page');
+  say('published the episode page');
+}
