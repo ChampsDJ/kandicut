@@ -6,6 +6,9 @@ import { quoteArg, stopProcess } from './platform.js';
 import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime } from '../public/js/time.js';
 
+/** The link and which of its streams: the best, or the best up to a size (any, if all are larger). */
+export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['--stream-sorting-excludes', `>${quality}p60`, url, 'best,best-unfiltered'] : [url, 'best']);
+
 const TS_PACKET = 188; // a .ts file is a row of these
 
 /**
@@ -33,11 +36,11 @@ export class Capture extends EventEmitter {
     return { ...this.state, log: this.state.log.slice(-80) };
   }
 
-  /** opts: { id, stage, tool, bin, ffmpegPath, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
+  /** opts: { id, stage, tool, quality, bin, ffmpegPath, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const yt = opts.tool === 'yt-dlp';
-    const args = yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), opts.url, 'best'];
+    const args = yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
     if (yt) fs.closeSync(fs.openSync(opts.outPath, opts.force ? 'w' : 'wx')); // it writes to a file we open
 
     this.opts = opts;
@@ -185,7 +188,7 @@ export class Capture extends EventEmitter {
     }
     this.state.bytes = this.size();
     try {
-      this.run(this.state.tool === 'yt-dlp' ? liveArgs(this.opts, this.opts.url) : ['--retry-streams', String(this.retryEvery()), '--stdout', this.opts.url, 'best'], fd);
+      this.run(this.state.tool === 'yt-dlp' ? liveArgs(this.opts, this.opts.url) : ['--retry-streams', String(this.retryEvery()), '--stdout', ...pickStream(this.opts.quality, this.opts.url)], fd);
     } finally {
       fs.closeSync(fd); // the recorder has its own
     }

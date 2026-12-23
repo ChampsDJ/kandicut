@@ -48,6 +48,13 @@ test('only MNL keeps an Episode Page and dings, and an unknown theme is the usua
   assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test', tool: 'streamlink' }], 'the link of before is its first stream');
 });
 
+test('MNL saved with several streams, YouTube or no link goes back to its own channel', () => {
+  const channel = 'https://www.twitch.tv/edcdiscordmusicnight';
+  const read = (streams) => { const c = fromSaved({ preset: 'MNL', presets: [{ name: 'MNL', settings: {} }], channelUrl: '', streams }); return [c.oneStream, c.channelUrl, c.streams.map((s) => s.url)]; };
+  for (const streams of [[], [{ url: 'https://youtu.be/x', tool: 'yt-dlp' }], [{ stage: 'A', url: 'https://a.test' }, { stage: 'B', url: 'https://b.test' }]]) assert.deepEqual(read(streams), [true, channel, [channel]]);
+  assert.deepEqual(read([{ url: 'https://a.test' }]), [true, 'https://a.test', ['https://a.test']]);
+});
+
 test('the default preset is always there, on top, and keeps its own settings', () => {
   const names = (presets, preset = 'MNL') => { const c = fromSaved({ preset, presets }); return [c.preset, ...c.presets.map((p) => p.name)]; };
   const p = (name) => ({ name, settings: { channelUrl: `https://${name.length}.test` } });

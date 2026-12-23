@@ -12,6 +12,9 @@ export const ytdlpEnv = () => ({ ...process.env, ELECTRON_RUN_AS_NODE: '1' });
 const common = ({ ffmpegPath }) => ['--ignore-config', '--no-playlist', '--encoding', 'utf-8', '--color', 'never', '--no-js-runtimes', '--js-runtimes', `node:${process.execPath}`,
   ...(path.isAbsolute(ffmpegPath || '') && !/\.[cm]?js$/i.test(ffmpegPath) ? ['--ffmpeg-location', ffmpegPath] : [])];
 
+/** The highest resolution, or the highest up to a size, and of those what plays everywhere. */
+const sort = (quality) => ['-S', `res${quality && quality !== 'best' ? `:${quality}` : ''},fps,vcodec:h264,acodec:aac`];
+
 /** A YouTube channel's own page lists its videos. What it streams now is one page further. */
 export const liveLink = (url) => (/^https?:\/\/(www\.|m\.)?youtube\.com\/(@[^/?#]+|(channel|c|user)\/[^/?#]+)\/?$/i.test(url) ? `${url.replace(/\/$/, '')}/live` : url);
 
@@ -22,11 +25,11 @@ export const withoutAddresses = (text) => String(text).replace(/https?:\/\/[^\s'
 export const notLiveYet = (text) => /not currently live|will begin|premieres in|premiere will|is offline/i.test(text);
 
 /** The live, in a form that goes straight into a .ts file: one that ended is not downloaded instead. */
-export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_status=is_live', '-f', 'bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b',
+export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_status=is_live', '-f', 'bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b', ...sort(cfg.quality),
   '--no-progress', '--downloader-args', 'ffmpeg:-nostats -loglevel warning', '-o', '-', '--', liveLink(url)];
 
-/** A finished video, as video.mp4 in the folder it runs in. The highest resolution, and of those what plays everywhere. */
-export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', '-S', 'res,fps,vcodec:h264,acodec:aac', '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
+/** A finished video, as video.mp4 in the folder it runs in. */
+export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', ...sort(cfg.quality), '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
   '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
 
 /** What a link is: { kind: 'live' | 'soon' | 'video', title }. Throws with the reason if it's nothing we can use. */

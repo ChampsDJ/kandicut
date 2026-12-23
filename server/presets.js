@@ -1,6 +1,9 @@
 // Presets: the settings that belong to one show, kept together under a name.
 
-export const PRESET_KEYS = ['channelUrl', 'streams', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'dingOn', 'dingHz', 'dingOffset', 'episodePage', 'sitePath'];
+export const PRESET_KEYS = ['channelUrl', 'streams', 'streamQuality', 'videoQuality', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'dingOn', 'dingHz', 'dingOffset', 'episodePage', 'sitePath', 'oneStream'];
+
+/** What every preset records in until something else is chosen. */
+export const BEST = { streamQuality: 'best', videoQuality: 'best' };
 
 /** EDC Discord Music Night LIVE, the show this app was first made for. */
 export const MNL = {
@@ -13,14 +16,19 @@ export const MNL = {
     dingHz: 3150,
     dingOffset: 2.5,
     episodePage: true,
+    oneStream: true, // it's only ever live on that channel
   },
 };
+export const MNL_STREAMS = [{ stage: '', url: MNL.settings.channelUrl, tool: 'streamlink' }];
 
 /** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
-export const FRESH = { channelUrl: '', streams: [], captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '' };
+export const FRESH = { channelUrl: '', streams: [], ...BEST, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '', oneStream: false };
 
-/** The Episode Page writes one website's pages, and only that show's host plays a sound at set changes. */
-export const ownParts = (name) => (name === MNL.name ? {} : { episodePage: false, sitePath: '', dingOn: false });
+/** What only MNL has: the Episode Page for its website, a sound at set changes, and just one channel. */
+export const ownParts = (name) => (name === MNL.name ? { oneStream: true } : { episodePage: false, sitePath: '', dingOn: false, oneStream: false });
+
+/** MNL's streams: its own channel, unless there's exactly one other link that streamlink records. */
+export const oneStream = (streams) => (streams.length === 1 && streams[0].url && streams[0].tool === 'streamlink' ? [{ ...streams[0], stage: '' }] : structuredClone(MNL_STREAMS));
 
 /** New installs start with this one. It's always on top and can't be deleted. */
 export const DEFAULT_PRESET = 'Any Show';

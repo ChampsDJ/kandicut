@@ -118,6 +118,23 @@ test('presets: each show keeps its own settings', async () => {
   await preset('use', 'MNL');
   const again = (await preset('use', 'Desert')).json;
   assert.deepEqual([again.streams, again.channelUrl], [streams, 'https://example.com/1'], 'its streams come back');
+  // So does its quality; anything unknown is the best.
+  const q = (c) => [c.streamQuality, c.videoQuality];
+  assert.deepEqual(q((await api('PUT', '/api/config', { streamQuality: '720', videoQuality: '1440' })).json), ['720', '1440']);
+  assert.deepEqual(q((await preset('use', 'MNL')).json), ['best', 'best']);
+  assert.deepEqual(q((await preset('use', 'Desert')).json), ['720', '1440']);
+  assert.deepEqual(q((await api('PUT', '/api/config', { streamQuality: '--force', videoQuality: 'worst' })).json), ['best', 'best']);
+  // MNL is only ever live on its own channel.
+  const channel = [{ stage: '', url: 'https://www.twitch.tv/edcdiscordmusicnight', tool: 'streamlink' }];
+  await preset('use', 'MNL');
+  assert.deepEqual((await api('PUT', '/api/config', { streams })).json.streams, channel, 'no second stream');
+  assert.deepEqual((await api('PUT', '/api/config', { streams: [streams[1]] })).json.streams, channel, 'no YouTube');
+  assert.equal((await api('PUT', '/api/config', { streams: [streams[0]] })).json.channelUrl, 'https://example.com/1', 'another link can be typed');
+  assert.equal((await api('PUT', '/api/config', { oneStream: false })).json.oneStream, true);
+  await preset('use', 'Desert');
+  const mnl = (await preset('use', 'MNL')).json;
+  assert.deepEqual([mnl.streams, mnl.channelUrl, mnl.presets.find((p) => p.name === 'MNL').settings.channelUrl], [channel, channel[0].url, channel[0].url], 'and switching to it brings the channel back');
+  assert.equal((await preset('use', 'Desert')).json.oneStream, false);
   assert.equal((await preset('delete', 'Desert')).json.preset, 'Any Show');
   await preset('use', 'Festival');
   assert.equal((await preset('delete', 'Festival')).json.preset, 'Any Show', 'deleting the one in use goes to the default');

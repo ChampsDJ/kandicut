@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
-import { builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, ownParts, PRESET_KEYS } from './presets.js';
+import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, MNL_STREAMS, oneStream, ownParts, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
+import { QUALITY_KEYS, qualityOr } from '../public/js/quality.js';
 import { THEMES } from '../public/js/themes.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +21,7 @@ export const DEFAULTS = {
   setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: '', // the first of the streams
   streams: [], // [{ stage, url, tool }]: a festival has several at once
+  ...BEST, // the most to record in, for streamlink and for yt-dlp
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
@@ -29,6 +31,7 @@ export const DEFAULTS = {
   dingOffset: 2.5, // seconds after the sound ends
   episodePage: false, // the Episode Page tab
   sitePath: '',
+  oneStream: false, // this show only has one channel: no second stream, no YouTube
   theme: THEMES[0].id,
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
@@ -75,13 +78,19 @@ export function fromSaved(saved) {
   Object.assign(cfg, ownParts(cfg.preset));
   for (const p of cfg.presets) Object.assign(p.settings, ownParts(p.name));
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
-  for (const key of ['theme', 'size']) cfg[key] = clean(key, cfg[key]);
+  if (cfg.oneStream) setOneStream(cfg);
+  for (const key of ['theme', 'size', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
     cfg.foldersConfirmed = false;
   }
   return cfg;
+}
+
+function setOneStream(cfg, streams = oneStream(cfg.streams)) {
+  cfg.streams = streams;
+  cfg.channelUrl = streams[0].url;
 }
 
 function pick(cfg) { return Object.fromEntries(PRESET_KEYS.map((k) => [k, cfg[k]])); } // a function: load() needs it before this line runs
@@ -99,6 +108,7 @@ function cleanStreams(list, channelUrl = '') {
 
 function clean(key, value) {
   if (key === 'streams') return cleanStreams(value);
+  for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.max(1, Number(value) || DEFAULTS.retrySeconds);
@@ -122,6 +132,8 @@ export function updateConfig(patch) {
   if ('streams' in patch) next.channelUrl = next.streams[0].url;
   else if ('channelUrl' in patch) next.streams = [{ stage: '', tool: 'streamlink', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
   Object.assign(next, ownParts(next.preset));
+  // Typing in its one box is fine; anything more goes back to its own channel.
+  if (next.oneStream && 'streams' in patch) setOneStream(next);
   next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: pick(next) } : p));
   return save(next);
 }
@@ -131,15 +143,20 @@ export function updateConfig(patch) {
 const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const find = (name) => current.presets.find((p) => p.name === name) || fail(`There's no preset called ${name}.`);
 
-/** Use a preset. Folders it doesn't name stay as they are. */
+/** Use a preset. Folders it doesn't name stay as they are. One with a single channel starts on that channel every time. */
 export function usePreset(name) {
-  const { settings } = find(name);
+  const settings = { ...BEST, ...find(name).settings };
   const next = { ...current, preset: name };
   for (const key of PRESET_KEYS) {
     if (!(key in settings) || (FOLDERS.includes(key) && settings[key] === null)) continue;
     next[key] = clean(key, settings[key]);
   }
+  Object.assign(next, ownParts(name));
   next.streams = cleanStreams(settings.streams, next.channelUrl);
+  if (next.oneStream) {
+    setOneStream(next, structuredClone(MNL_STREAMS));
+    next.presets = current.presets.map((p) => (p.name === name ? { ...p, settings: { ...settings, streams: next.streams, channelUrl: next.channelUrl } } : p));
+  }
   return save(next);
 }
 

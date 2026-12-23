@@ -15,7 +15,7 @@ goes through `yt-dlp -o -` straight into the `.ts` file; a finished video is a j
 runs next to the queue, in a hidden folder of its own until it's done. yt-dlp needs
 Node.js to read YouTube's pages, and gets the one the app runs on.
 
-**Convert and export** are ffmpeg jobs in a queue that runs one at a time.
+**Convert and export** are ffmpeg jobs in a queue that runs one at a time (only downloads run beside it).
 The server reads ffmpeg's `-progress` output for the progress bar and time
 left. Both write to a `.tmp` file that's renamed only when ffmpeg finishes
 cleanly.

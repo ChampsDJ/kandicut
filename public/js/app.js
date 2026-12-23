@@ -1,4 +1,5 @@
 import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
+import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd, guessSetChanges, suggestBounds } from './show.js';
@@ -244,8 +245,16 @@ function guessNextEvent() {
   return max ? String(max + 1) : '';
 }
 
+for (const [tool, key] of Object.entries(QUALITY_KEYS)) {
+  capForm[key].innerHTML = QUALITIES[tool].map((q) => `<option value="${q}">${qualityLabel(q)}</option>`).join('');
+  capForm[key].addEventListener('change', async () => {
+    try { S.config = await api('PUT', '/api/config', { [key]: capForm[key].value }); } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
 function fillCaptureForm() {
   const c = S.config;
+  for (const key of Object.values(QUALITY_KEYS)) capForm[key].value = c[key];
   if (!capForm.event.value) capForm.event.value = guessNextEvent();
   S.streams = structuredClone(c.streams);
   renderStreams();
@@ -262,6 +271,7 @@ const isRecording = (s) => s.url.trim() && running().some((c) => sameLink(c.url,
 function renderStreams() {
   if (!S.streams.length) S.streams = [{ stage: '', url: '', tool: 'streamlink' }];
   const many = S.streams.length > 1;
+  for (const el of $$('[data-many-streams]')) el.hidden = S.config.oneStream;
   $('#capture-named').innerHTML = many
     ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
     : 'Named after the <b class="part-event">event name</b>.';
@@ -371,7 +381,7 @@ capForm.addEventListener('submit', async (e) => {
   const names = start.map((s) => s.stage.toLowerCase());
   if (many && names.some((n, i) => !n || names.indexOf(n) !== i)) return toast('Give every stream a stage name of its own. The files are named after them.', 'error', 7000);
   try {
-    S.config = await api('PUT', '/api/config', { streams: S.streams, retrySeconds, autoRemux: capForm.autoRemux.checked });
+    S.config = await api('PUT', '/api/config', { streams: S.streams, streamQuality: capForm.streamQuality.value, videoQuality: capForm.videoQuality.value, retrySeconds, autoRemux: capForm.autoRemux.checked });
   } catch (err) { return toast(err.message, 'error'); }
   const begin = async (body) => {
     const { download } = await api('POST', '/api/capture/start', body);

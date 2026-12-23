@@ -362,9 +362,12 @@ test('a preset keeps several streams', ready, async () => {
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
   await page.waitFor(`document.querySelectorAll('.stream').length === 1`, { what: "MNL's one stream" });
+  assert.equal(await value('.stream [name="channelUrl"]'), 'https://www.twitch.tv/edcdiscordmusicnight');
+  assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [false, false], 'MNL has one channel, on Twitch');
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Desert Fest"]');
   await page.waitFor(`document.querySelectorAll('.stream').length === 2`, { what: 'both streams again' });
+  assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [true, true]);
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL'`);
@@ -378,6 +381,13 @@ test('YouTube links have a space of their own', ready, async () => {
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show'`);
   const rows = (tool) => count(`.space[data-tool="${tool}"] .stream`);
   assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [1, 0]);
+  const choices = (key) => page.evaluate(`[...document.querySelector('[name="${key}"]').options].map((o) => o.text).join(', ')`);
+  assert.equal(await choices('streamQuality'), 'Best (Recommended), Up to 1080p, Up to 720p, Up to 480p, Up to 360p');
+  assert.equal(await choices('videoQuality'), 'Best (Recommended), Up to 4K, Up to 1440p, Up to 1080p, Up to 720p, Up to 480p');
+  assert.deepEqual([await value('[name="streamQuality"]'), await value('[name="videoQuality"]')], ['best', 'best']);
+  await page.evaluate(`(() => { const s = document.querySelector('[name="videoQuality"]'); s.value = '1080'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await srv.waitFor(async () => (await srv.state()).config.videoQuality === '1080', { what: 'the quality to be saved' });
+  await srv.api('PUT', '/api/config', { videoQuality: 'best' });
   await page.click('#video-add');
   assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [0, 1], 'the empty row makes way, so one link needs no stage name');
   assert.equal(await count('.stream [name="stage"]'), 0);

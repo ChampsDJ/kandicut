@@ -29,8 +29,10 @@
 
 ## The Jobs bar
 
-Every ffmpeg task (convert, export, audio analysis, site build) is a job, and
-jobs run one at a time, in order. The bar sits at the bottom of every tab.
+Converting, exporting, the audio analysis, downloading a video and building the site are
+jobs. They run one at a time, in order; only downloads run next to the others. The bar
+sits at the bottom of every tab and says what's going on, also while you record. Its
+rainbow line moves as long as something is running.
 
 ![The Jobs bar](../docs/images/jobs.png)
 
@@ -40,5 +42,5 @@ jobs run one at a time, in order. The bar sits at the bottom of every tab.
 | 2 | **Status** | Queued, running, done, failed or canceled. |
 | 3 | **Progress** | With the time left. |
 | 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |
-| 5 | **Command & Log** | The exact ffmpeg command and its output. |
+| 5 | **Command & Log** | The exact command and its output. |
 | 6 | **Clear Finished** | Tidies the list. |

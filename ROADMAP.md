@@ -13,12 +13,10 @@ Each version waits for feedback on the one before it.
 
 ## 3.2: YouTube and downloads
 
-Built, and being tried: yt-dlp inside the app, recording a YouTube live, and
-downloading a finished video to cut. Still to come:
+Built, and being tried: yt-dlp inside the app, recording a YouTube live,
+downloading a finished video to cut, and choosing the quality. Still to come:
 
 - **Record a live from its start.** yt-dlp calls that experimental.
-- **Quality:** choose from what the stream or video offers. *Best* stays the
-  default.
 - **Update the tools from the app.** Sites change often and break these tools, so
   a fix shouldn't have to wait for a new version of the app.
 

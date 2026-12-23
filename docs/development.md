@@ -100,10 +100,12 @@ Rules that keep it honest:
 1. Add a section to the top of `CHANGELOG.md` (New, Changed, Fixed, and
    Upgrade notes if there's something to do by hand) and its link at the
    bottom.
-2. Set the same version in `package.json`, in the README.
+2. Set the same version in `package.json` and the README. While a version is only being
+   tried, its changelog section starts with *Not released yet*, the README keeps the last
+   released one, and new things in the guide say which version they're in. Take those notes out now.
 3. Run `npm test`. When everything passes, commit and push.
-4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg and
-   streamlink. Then `node scripts/try-release.mjs X.Y.Z dist` does a whole show in
+4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg,
+   streamlink and yt-dlp. Then `node scripts/try-release.mjs X.Y.Z dist` does a whole show in
    the two for your computer. Use them yourself for a while before you publish.
 5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
    the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and

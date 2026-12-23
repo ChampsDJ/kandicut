@@ -6,19 +6,20 @@
 | --- | --- | --- |
 | 1 | **Event Name** | What you record. The files are named after it. |
 | 2 | **Channels** | The link of each live stream on Twitch, Kick and other sites. With more than one link, each has a stage name. |
-| 3 | **Add a Stream** | Record another one at the same time. |
-| 4 | **YouTube** | YouTube lives to record, and finished videos to download. |
-| 5 | **Add a YouTube Link** | A live, a channel or a finished video. |
-| 6 | **Retry Every** | How often to check whether the channel is live yet. |
-| 7 | **Saves To** | The Recordings Folder, and every file that goes in it. The names change as you type. |
-| 8 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
-| 9 | **Start** | Starts waiting for the streams, then records. |
-| 10 | **Stop All** | Stops early. What was recorded is kept and converted. |
-| 11 | **Recording** | Shows on every tab while a capture is running. |
-| 12 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
-| 13 | **Time Recorded** | How long it has been recording. |
-| 14 | **Stop One** | Stops only this stream. |
-| 15 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
+| 3 | **Quality** | The best there is, or the best up to a size. Each space has its own. |
+| 4 | **Add a Stream** | Record another one at the same time. |
+| 5 | **YouTube** | YouTube lives to record, and finished videos to download. |
+| 6 | **Add a YouTube Link** | A live, a channel or a finished video. |
+| 7 | **Retry Every** | How often to check whether the channel is live yet. |
+| 8 | **Saves To** | The Recordings Folder, and every file that goes in it. The names change as you type. |
+| 9 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
+| 10 | **Start** | Starts waiting for the streams, then records. |
+| 11 | **Stop All** | Stops early. What was recorded is kept and converted. |
+| 12 | **Recording** | Shows on every tab while a capture is running. |
+| 13 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
+| 14 | **Time Recorded** | How long it has been recording. |
+| 15 | **Stop One** | Stops only this stream. |
+| 16 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
 
 ## Start
 
@@ -44,14 +45,19 @@ give it a **Stage** name and paste its link. **Start 3 Captures** then starts th
   the next day.
 - Every stream needs its own share of your internet speed and disk space.
 
+The *MNL* preset has one stream, its Twitch channel, so it doesn't show the button or the
+YouTube space.
+
 ## YouTube and finished videos
+
+*New in 3.2, which isn't released yet.*
 
 Press **+ Add a YouTube Link** and paste it. **Start Capture** looks at what it is:
 
-- **A live** is recorded, up to 1080p. A channel's own link, like
+- **A live** is recorded, in 1080p at most. A channel's own link, like
   `https://www.youtube.com/@neonpicnic`, means whatever it streams now.
 - **A live that hasn't begun** is waited for.
-- **A finished video** is downloaded in the highest quality there is, as an `.mp4` that's ready to
+- **A finished video** is downloaded in the **Quality** you chose, as an `.mp4` that's ready to
   [cut](cut-sets.md). The **Jobs** bar shows how far it is.
 
 It takes finished videos from
@@ -73,9 +79,11 @@ and converted.
 
 ## Good to know
 
-- From Twitch and other channels, it records the best quality there is.
+- **Quality** is *Best* unless you choose something else. Every channel offers other sizes, so
+  *Up to 720p* takes the best one that isn't larger. A smaller one saves disk space and
+  internet speed. *(In 3.2, which isn't released yet.)*
 - It never replaces an existing recording without asking.
-- It works with Twitch and the other sites
+- The first space works with Twitch and the other sites
   [streamlink knows](https://streamlink.github.io/plugins.html). Twitch and YouTube are
   the ones that are tested.
 - The command it runs is at the top of the **Log**.

@@ -265,6 +265,7 @@ try {
     callouts: [
       { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The files are named after it.' },
       { sel: '.space[data-tool="streamlink"] .streams', label: 'Channels', pos: 'inside-center', pad: 2, desc: 'The link of each live stream on Twitch, Kick and other sites. With more than one link, each has a stage name.' },
+      { sel: '[name="streamQuality"]', label: 'Quality', pos: 'left', desc: 'The best there is, or the best up to a size. Each space has its own.' },
       { sel: '#stream-add', label: 'Add a Stream', pos: 'right', desc: 'Record another one at the same time.' },
       { sel: '.space[data-tool="yt-dlp"] .streams', label: 'YouTube', pos: 'inside-center', pad: 2, desc: 'YouTube lives to record, and finished videos to download.' },
       { sel: '#video-add', label: 'Add a YouTube Link', pos: 'right', desc: 'A live, a channel or a finished video.' },
@@ -428,7 +429,7 @@ try {
       { sel: '#jobs-list .job:first-child .job-status', label: 'Status', pos: 'top', desc: 'Queued, running, done, failed or canceled.' },
       { sel: '#jobs-list .job:first-child .bar', label: 'Progress', pos: 'inside-center', pad: 2, desc: 'With the time left.' },
       { sel: '#jobs-list [data-cancel]', label: 'Cancel', pos: 'left', desc: 'Stops the job. Nothing half-written is left behind.' },
-      { sel: '#jobs-list .job:first-child summary', label: 'Command & Log', pos: 'inside-br', pad: 2, desc: "The exact ffmpeg command and its output." },
+      { sel: '#jobs-list .job:first-child summary', label: 'Command & Log', pos: 'inside-br', pad: 2, desc: "The exact command and its output." },
       { sel: '#jobs-clear', label: 'Clear Finished', pos: 'left', desc: 'Tidies the list.' },
     ],
   });

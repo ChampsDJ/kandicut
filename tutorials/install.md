@@ -116,8 +116,8 @@ or `kdialog` there; most desktops have one.
 ## Running it from Git instead
 
 A copy from Git is the browser version. It uses the programs on your computer and
-keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 20 or newer,
-[streamlink](https://streamlink.github.io) and a **full** ffmpeg build with
+keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 22 or newer,
+[streamlink](https://streamlink.github.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a **full** ffmpeg build with
 libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
 `brew install node streamlink yt-dlp ffmpeg`; Linux: your package manager, and
 `pipx install streamlink` and `pipx install "yt-dlp[default]"`). Then:

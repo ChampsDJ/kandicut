@@ -243,7 +243,7 @@ function queueDownload(cfg, { link, title, event, stage, overwrite }) {
     label: `Download ${title || link} → ${name}`,
     file: name,
     bin: cfg.ytdlpPath,
-    args: downloadArgs(cfg, link),
+    args: downloadArgs({ ...cfg, quality: cfg.videoQuality }, link),
     cwd: work,
     env: ytdlpEnv(),
     beside: true,
@@ -470,6 +470,7 @@ const routes = {
     return captures.start({
       stage,
       tool,
+      quality: tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality,
       bin: tool === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath,
       ffmpegPath: cfg.ffmpegPath,
       url: link,

@@ -14,17 +14,18 @@
 ![Cut Sets in KandiCUT](docs/images/overview.png)
 
 KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stream to
-go live, records it in its original quality, and helps you cut the recording into one
+go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.2.0**
+**Current version: 3.1.0**
 
 ## What it does
 
 - **Records on its own.** Start it before the show. It waits, records, and stops when
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
-- **Takes YouTube too:** it records lives, and downloads finished videos to cut.
+- **Takes YouTube too** *(in 3.2, which isn't released yet)*: it records lives, and
+  downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
 - **Suggests the cuts.** It listens for where the music stops between sets, and makes
@@ -65,7 +66,7 @@ also covers updating, and the version that runs in your browser.
 | Tutorial | For |
 | --- | --- |
 | [Install and update](tutorials/install.md) | every system, step by step |
-| [Record a stream](tutorials/capture.md) | one stream or several, and what happens when it drops |
+| [Record a stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
 | [Cut and export sets](tutorials/cut-sets.md) | the player, the timelines, suggested cuts |
 | [Files and jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, presets and colors](tutorials/settings.md) | folders, file names, a preset per show |

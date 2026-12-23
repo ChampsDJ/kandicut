@@ -70,7 +70,9 @@ test('links inside the docs go somewhere', () => {
 test('the version is the same everywhere', () => {
   const { version } = JSON.parse(read('package.json'));
   const v = version.replaceAll('.', '\\.');
-  assert.match(readme, new RegExp(`\\*\\*Current version: ${v}\\*\\*`));
+  // The README names what you can download, so a version that's still being tried isn't it.
+  const released = changelog.split(/^## \[/m).slice(1).find((s) => !s.includes('*Not released yet')).split(']')[0];
+  assert.ok(readme.includes(`**Current version: ${released}**`), `the README says ${released}`);
   assert.equal(/^## \[([\d.]+)\] - \d{4}-\d\d-\d\d$/m.exec(changelog)?.[1], version, 'the newest changelog section');
   assert.match(changelog, new RegExp(`^\\[${v}\\]: https://github.com/ChampsDJ/kandicut/compare/`, 'm'));
 });

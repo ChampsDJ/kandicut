@@ -208,7 +208,12 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 .space { display: grid; gap: 8px; padding: 14px 16px 16px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 14px; background: var(--panel-2); }
 .space[data-tool="streamlink"] { --c: #9a86d6; }
 .space[data-tool="yt-dlp"] { --c: #e0588f; }
-.space h3 { margin: 0; font-size: 16px; }
+.space { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.space > * { grid-column: 1 / -1; }
+.space > h3 { grid-column: 1; margin: 0; font-size: 16px; }
+.space > .quality { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); }
+.quality select { width: auto; min-height: 36px; padding-block: 4px; font-size: 14px; }
+@media (max-width: 640px) { .space > h3, .space > .quality { grid-column: 1 / -1; } }
 .space .hint { margin: 0; font-size: 14px; }
 .space .note { margin: 0; font-size: 14px; color: var(--amber); }
 .streams:empty { display: none; }

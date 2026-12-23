@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, makeClip, needsMedia, FFMPEG, ROOT, tempDir } from './helpers/harness.js';
+import { pickStream } from '../server/capture.js';
 import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from '../server/ytdlp.js';
 
 const tmp = tempDir('ytdlp-test');
@@ -32,6 +33,17 @@ test('a link can never be taken for an option, and other settings on the compute
     assert.ok(args.includes('--ignore-config'));
   }
   assert.ok(liveArgs({}, 'x').join(' ').includes('live_status=is_live'), 'a live that ended is not downloaded into the recording');
+});
+
+test('a quality is the most to take, and Best takes everything', () => {
+  const sort = (args) => args[args.indexOf('-S') + 1];
+  for (const make of [liveArgs, downloadArgs]) {
+    assert.match(sort(make({}, 'x')), /^res,/);
+    assert.match(sort(make({ quality: 'best' }, 'x')), /^res,/);
+    assert.match(sort(make({ quality: '720' }, 'x')), /^res:720,/);
+  }
+  assert.deepEqual(pickStream('best', 'x'), ['x', 'best']);
+  assert.deepEqual(pickStream('720', 'x'), ['--stream-sorting-excludes', '>720p60', 'x', 'best,best-unfiltered'], 'a channel with only larger ones is still recorded');
 });
 
 test('it finds the tools inside the app, whose folders join PATH after the start', () => {
@@ -102,10 +114,14 @@ test('a finished video is downloaded, as an .mp4 of this event', needsMedia, asy
   const [job] = await srv.waitJobs([json.download.id]);
   assert.equal(job.status, 'done', job.error);
   assert.deepEqual(fs.readFileSync(path.join(REC, 'EDCMNL-53 - Main.mp4')), fs.readFileSync(STREAM));
+  assert.match(job.command, /-S res,fps/);
+  await srv.api('PUT', '/api/config', { videoQuality: '480' });
   assert.deepEqual(leftovers(), []);
   assert.equal((await start('53', 'video', { stage: 'Main' })).status, 409, 'never replaced without asking');
   const [over] = await srv.waitJobs([(await start('53', 'video', { stage: 'Main', overwrite: true })).json.download.id]);
   assert.equal(over.status, 'done', over.error);
+  assert.match(over.command, /-S res:480,fps/);
+  await srv.api('PUT', '/api/config', { videoQuality: 'best' });
 });
 
 test("a download doesn't hold up the other jobs, and canceling it leaves nothing behind", needsMedia, async () => {

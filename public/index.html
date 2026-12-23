@@ -50,7 +50,7 @@
         <div class="panel-head">
           <div>
             <h2>Record a Live Stream</h2>
-            <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends. Several streams can record at once.</p>
+            <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.<span data-many-streams> Several streams can record at once.</span></p>
           </div>
         </div>
         <form id="capture-form" class="fields">
@@ -66,12 +66,14 @@
             <div class="spaces" id="streams">
               <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
                 <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
+                <label class="quality">Quality <select name="streamQuality" title="The best there is, up to this size"></select></label>
                 <p class="hint">For live streams on most sites. You can start before the channel is live.</p>
                 <div class="streams"></div>
-                <div><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
+                <div data-many-streams><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
               </section>
-              <section class="space" data-tool="yt-dlp" aria-labelledby="space-ytdlp">
+              <section class="space" data-many-streams data-tool="yt-dlp" aria-labelledby="space-ytdlp">
                 <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
+                <label class="quality">Quality <select name="videoQuality" title="The best there is, up to this size"></select></label>
                 <p class="hint">A YouTube live is recorded. A finished video, from YouTube and many other sites, is downloaded.</p>
                 <p class="note" id="ytdlp-missing" hidden></p>
                 <div class="streams"></div>

@@ -10,6 +10,8 @@ tagged afterwards from the commit history, so `package.json` still says
 
 ## [3.2.0] - 2026-12-23
 
+*Not released yet: it's still being tried.*
+
 **YouTube: record lives, and download finished videos.**
 
 ### New
@@ -18,8 +20,16 @@ tagged afterwards from the commit history, so `package.json` still says
   Paste a link: a live is recorded, a live that hasn't begun is waited for, and a finished
   video is downloaded, ready to cut. A channel's own link works too.
 - Links from both spaces can run at the same time, each in its own file.
+- **Quality:** each space has its own choice. *Best (Recommended)* is the default; the others
+  are the best there is up to a size, from 360p to 1080p for channels and from 480p to 4K for
+  YouTube and finished videos. A preset keeps its own.
 - **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** does this. It's inside the downloads, like
   streamlink and ffmpeg.
+
+### Changed
+
+- **The *MNL* preset** only has what it needs: one stream. Switching to it always brings back
+  its Twitch channel.
 
 ### Fixed
 
