@@ -52,7 +52,7 @@ const WITH_VALUE = ('c codec vcodec acodec b vb ab q qscale crf cq qp qmin qmax 
   + 'threads metadata disposition strict max_muxing_queue_size reservoir joint_stereo realtime allow_sw prio_speed').split(' ');
 const FILTERS = ('scale fps crop pad setsar setdar format yadif bwdif eq hue unsharp hqdn3d nlmeans deband gradfun cas transpose hflip vflip rotate fade tonemap zscale colorspace colorbalance colorlevels vibrance minterpolate tpad '
   + 'null trim setpts volume loudnorm dynaudnorm acompressor alimiter agate afade aresample highpass lowpass equalizer bass treble pan aformat atempo asetpts atrim adelay stereowiden stereotools crossfeed extrastereo anull').split(' ');
-const TOUCHES_FILES = /file|stats|csv|dump|recon|analysis|input|output|save|load|path|\bpass\b/i;
+const TOUCHES_FILES = /file|stats|csv|dump|recon|analysis|input|output|save|load|path|rpu|dhdr10|scaling-list|fgs-table|\bpass\b/i;
 
 /** Split a line like a terminal does: spaces, and quotes around a value with spaces. */
 function words(text) {
@@ -75,10 +75,11 @@ export function customArgs(text) {
     const value = list[++i];
     if (value === undefined) throw new Error(`${word} needs a value.`);
     if (['vf', 'af', 'filter'].includes(name)) {
-      const plain = value.replace(/\\./g, '').replace(/'[^']*'/g, '');
+      // Read it as ffmpeg does, from left to right: what's in quotes or behind a \ is plain text. A filter's name has to be written out.
+      const plain = value.replace(/'[^']*'|\\./g, (m) => (m[0] === "'" ? '"' : '\\'));
       for (const part of plain.split(/[,;]/)) {
         const filter = part.replace(/\[[^\]]*\]/g, '').trim().split(/[=@]/)[0];
-        if (filter && !FILTERS.includes(filter) && /^[a-z]/i.test(filter)) throw new Error(`The filter ${filter} can't be used here.`);
+        if (!FILTERS.includes(filter)) throw new Error(`The filter ${filter || '(none)'} can't be used here.`);
       }
       if (TOUCHES_FILES.test(value)) throw new Error("Filters that read or write other files can't be used here.");
     }

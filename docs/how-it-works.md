@@ -27,13 +27,13 @@ the set (`-ss`/`-to` before `-i`) instead of decoding the show up to it: a
 hand-written command. A copy starts on the video keyframe at or just before
 the cut, at most a couple of seconds early.
 
-**Other formats** are encoded anew (`encode.js`), with the same fast seek but cut exactly. ffmpeg
+**Other formats** are re-encoded (`encode.js`), with the same fast seek but cut exactly. ffmpeg
 lists every graphics card encoder it was built with, so the app tries each one on a moment of black
 video and only offers those that work.
 
 **Extras** (`extras.js`): the details, the cover and the chapters go in next to what's copied. For the same loudness, ffmpeg first listens to
 each set (`ebur128`), and then turns it up or down to −14 LUFS as a whole, so quiet and loud parts keep their difference. A limiter holds back
-what would go over. That makes the sound anew, but not the picture. A copied picture begins at a keyframe, so the app looks up that
+what would go over. That re-encodes the sound, but not the picture. A copied picture begins at a keyframe, so the app looks up that
 keyframe first and starts the sound and the chapters there too.
 
 **The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
@@ -148,14 +148,14 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
   command line, so nothing in them can become a command or an option. The tools are only looked
   for on PATH, not in whatever folder the app happens to be started from.
 - yt-dlp's log loses the video addresses, because your internet address is in them.
-- Your own ffmpeg options are checked against a list. None of them can open another file, or write
+- Your own ffmpeg options, and the filters in them, are checked against a list, read the way ffmpeg reads them. None of them can open another file, or write
   anywhere but the set.
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page. The exceptions are a cover
   image and a video you choose yourself: those are only read.
 - It goes online for what you ask: recording and downloading, looking at the channels on your watch list, and publishing. It asks
   github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
-  used if it matches its published checksum, and nothing about you is sent along.
+  used if it matches its published checksum and starts, and nothing about you is sent along.
 - It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can

@@ -13,6 +13,9 @@ export function toolCommand(bin, args) {
   return /\.[cm]?js$/i.test(String(bin)) ? [process.execPath, [bin, ...args]] : [bin, args];
 }
 
+/** ffmpeg puts "[in#0 @ 00000242084a9fc0]" in front of what it says. That's for the log, not for a message. */
+const lastWords = (log, n) => log.slice(-n).map((l) => l.replace(/^(\[[^\]]*@[^\]]*\]\s*)+/, '')).join(' | ');
+
 export function pushLog(log, text) {
   for (const line of String(text).split(/\r?\n|\r/)) {
     if (!line.trim()) continue;
@@ -162,7 +165,7 @@ export class JobManager extends EventEmitter {
       proc.on('close', (code) => {
         if (code === 0) return resolve(out);
         pushLog(job.log, out);
-        reject(new Error(`${job.log.slice(-2).join(' | ') || `exit code ${code}`}`));
+        reject(new Error(lastWords(job.log, 2) || `exit code ${code}`));
       });
     });
   }
@@ -212,7 +215,7 @@ export class JobManager extends EventEmitter {
     const spec = job._spec;
     job._proc = null;
     let status = job._canceled ? 'canceled' : code === 0 ? 'done' : 'failed';
-    let error = status === 'failed' ? errMessage || job.log.slice(-3).join(' | ') || `exit code ${code}` : null;
+    let error = status === 'failed' ? errMessage || lastWords(job.log, 3) || `exit code ${code}` : null;
     if (status === 'done') {
       try { await spec.finalize?.(); } catch (err) { status = 'failed'; error = err.message; }
     }

@@ -131,5 +131,8 @@ export function djArtists(name, typed) {
   return list.length ? list : b2bArtists(name);
 }
 
+/** Links that are the same channel have the same key: with or without www, a slash at the end, or capitals. */
+export const linkKey = (url) => String(url ?? '').trim().replace(/^https?:\/\/(www\.|m\.)?/i, '').replace(/\/+$/, '').toLowerCase();
+
 /** "https://www.twitch.tv/crux_live" → "crux_live" */
 export const channelName = (url) => { try { const u = new URL(url); return decodeURIComponent(u.pathname.split('/').filter((p) => p && !/^(live|channel|c|user)$/i.test(p))[0] || u.hostname).replace(/^@/, ''); } catch { return ''; } };

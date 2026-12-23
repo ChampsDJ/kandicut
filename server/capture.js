@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import { pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
 import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
-import { formatTime } from '../public/js/time.js';
+import { formatTime, linkKey } from '../public/js/time.js';
 
 /** The link and which of its streams: the best, or the best up to a size (any, if all are larger). */
 export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['--stream-sorting-excludes', `>${quality}p60`, url, 'best,best-unfiltered'] : [url, 'best']);
 
-const MISSES = 10; // failed checks in a row before waiting for a live ends
+const MISSES = 10; // failed checks in a row before waiting for a live stream ends
 const TS_PACKET = 188; // a .ts file is a row of these
 
 /**
@@ -56,7 +56,7 @@ export class Capture extends EventEmitter {
 
     this.opts = opts;
     this.active = true;
-    this.misses = null; // failed checks in a row, counted once the live is known to be still to come
+    this.misses = null; // failed checks in a row, counted once the stream is known to be still to come
     this.state = {
       id: opts.id,
       stage: opts.stage || '',
@@ -184,7 +184,7 @@ export class Capture extends EventEmitter {
     if (bytes > this.state.bytes) this.markRecording(); // it came and went between two looks at the file
     const wasRecording = this.state.status === 'recording';
     this.state.bytes = bytes;
-    // yt-dlp doesn't wait for a live by itself.
+    // yt-dlp doesn't wait for a live stream by itself.
     const notYet = this.offline || (code === 0 && this.state.tool === 'yt-dlp');
     if (this.state.status === 'waiting' && !bytes && (notYet || (this.misses !== null && ++this.misses <= MISSES))) {
       if (notYet) this.misses = 0; // from here on a failed check or two, like a moment without internet, doesn't end the wait
@@ -274,7 +274,10 @@ export class Captures extends EventEmitter {
     const capture = new Capture();
     capture.on('state', (state) => this.emit('state', state));
     this.all.push(capture);
-    capture.start({ ...opts, id: ++this.lastId });
+    try { capture.start({ ...opts, id: ++this.lastId }); } catch (err) {
+      this.all = this.all.filter((c) => c !== capture); // it never was one
+      throw err;
+    }
     this.emit('list', this.list());
     return capture.snapshot();
   }
@@ -285,6 +288,6 @@ export class Captures extends EventEmitter {
   }
 }
 
-const sameLink = (a, b) => [a, b].map((u) => liveLink(String(u).trim()).replace(/\/+$/, '').toLowerCase()).every((u, _, l) => u === l[0]);
+const sameLink = (a, b) => linkKey(liveLink(String(a).trim())) === linkKey(liveLink(String(b).trim()));
 
 const formatWait = (s) => (s >= 60 ? `${Math.round(s / 60)} minute${s >= 90 ? 's' : ''}` : `${s} seconds`);

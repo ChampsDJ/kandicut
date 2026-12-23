@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHistory } from '../public/js/undo.js';
 import { channelName } from '../public/js/time.js';
+import { pathKey } from '../server/platform.js';
 import { builtInPresets } from '../server/presets.js';
 import { startServer, makeClip, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
@@ -22,7 +23,12 @@ before(async () => {
   if (ready.skip) return;
   for (const d of [REC, SETS]) fs.mkdirSync(d);
   makeClip(path.join(REC, 'Vol 7.mp4'), { seconds: 60, size: '640x360', pix: 'yuv420p' });
-  srv = await startServer({ config: { outputDir: REC, setsDir: SETS, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), preset: 'Any Show', presets: builtInPresets() }, env: { KANDI_WATCH_SECONDS: '1' } });
+  // It started 10 seconds before 8 PM, and its stream was away for 20 seconds at 8:00:20.
+  const started = new Date(2026, 6, 4, 19, 59, 50, 123).getTime();
+  const files = { 'recordings.json': JSON.stringify({ [pathKey(path.join(REC, 'Vol 7'))]: { startedAt: started, drops: [{ at: started + 30000, seconds: 20 }] } }), 'covers/0123456789abcdef.jpg': 'used by a preset', 'covers/ffffffffffffffff.jpg': 'not used anymore' };
+  const presets = builtInPresets();
+  presets[1].settings.extras = { cover: '0123456789abcdef.jpg' };
+  srv = await startServer({ files, config: { outputDir: REC, setsDir: SETS, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), preset: 'Any Show', presets }, env: { KANDI_WATCH_SECONDS: '1' } });
   await srv.api('PUT', '/api/project', { source: 'Vol 7.mp4', event: 'Vol 7', segments: [{ name: 'Crux', start: 5, end: 25 }, { name: 'Ada Vale', start: 30, end: 55 }] });
   page = await openBrowser({ width: 1500, height: 950 });
   await page.goto(`${srv.url}/#cut`);
@@ -68,6 +74,60 @@ test('undo and redo: every change, a typed word at once, and a text box keeps it
   await srv.waitFor(async () => (await srv.api('GET', '/api/project?source=Vol%207.mp4')).json.project.segments.length === 2, { what: 'the sets to be saved again' });
 });
 
+test('another format is no step to undo, and never gets in the way of one', ready, async () => {
+  const format = async (id) => { await page.click('#format-change'); await open(); await page.evaluate(`document.querySelector('.format input[value="${id}"]').click()`); await shut('#dlg-ok'); await page.waitFor(`document.querySelector('#sets input.fn').value.endsWith('.${id === 'mp3' ? 'mp3' : 'mp4'}')`, { what: id }); };
+  await page.type('#sets .set input.fn', 'mine.mp4');
+  await blur();
+  await page.click('#sets .set:nth-child(2) [data-act="merge"]');
+  await format('mp3');
+  await page.click('#undo');
+  assert.deepEqual([await count(), await value('#sets .set input.fn')], [2, 'mine.mp3']);
+  await page.click('#undo');
+  assert.equal(await value('#sets .set input.fn'), 'Crux - Vol 7.mp3');
+  assert.equal(await page.evaluate(`document.querySelector('#undo').disabled && !document.querySelector('#redo').disabled`), true);
+  await format('original');
+});
+
+test('the event is saved while you type it, as one step to undo', ready, async () => {
+  const saved = async (event) => srv.waitFor(async () => (await srv.api('GET', '/api/project?source=Vol%207.mp4')).json.project.event === event, { what: event });
+  await page.type('#cut-event', 'Vol 7 Extra');
+  await saved('Vol 7 Extra');
+  await blur();
+  await page.click('#undo');
+  assert.equal(await value('#cut-event'), 'Vol 7');
+  await saved('Vol 7');
+});
+
+test('pasted set times know when the stream was away', ready, async () => {
+  await page.click('#lineup');
+  await open();
+  await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = '8:00 PM Crux\\n8:01 PM Ada Vale'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  assert.match(await text('#st-found'), /Crux\s*00:00:10 → 00:00:50.*Ada Vale\s*00:00:50 → 00:01:00/);
+  await shut();
+});
+
+test('a double-click asks once, and in a small window the buttons stay in view', ready, async () => {
+  await page.evaluate(`document.querySelector('#export').click(); document.querySelector('#export').click()`);
+  await open();
+  await shut();
+  await sleep(300);
+  assert.equal(await page.evaluate(`document.querySelector('#dlg').open`), false);
+  await page.viewport(720, 500);
+  for (const button of ['#extras-change', '#format-change', '#clip', '#lineup']) {
+    await page.evaluate(`document.querySelector('${button}').click()`);
+    await open();
+    const [bottom, top] = await page.evaluate(`[document.querySelector('#dlg-ok').getBoundingClientRect().bottom, document.querySelector('#dlg-title').getBoundingClientRect().top]`);
+    assert.ok(bottom <= 500 && top >= 0, `${button}: ${top} to ${bottom}`);
+    await shut();
+  }
+  await page.viewport(1500, 950);
+});
+
+test('covers that no preset uses are gone after a start', ready, async () => {
+  assert.equal((await srv.api('GET', '/api/cover?name=ffffffffffffffff.jpg')).status, 404);
+  assert.equal((await srv.api('GET', '/api/cover?name=0123456789abcdef.jpg')).status, 200);
+});
+
 test('extras are saved in the preset, and one file gets the chapters', ready, async () => {
   await page.click('#extras-change');
   await open();
@@ -99,11 +159,17 @@ test('the tracklist, for the recording or for the one file', ready, async () => 
 
 test('a clip from the playhead, upright, with a name of its own', ready, async () => {
   await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 31; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
+  await page.evaluate(`{ const s = document.querySelector('#rate'); s.value = '4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
   await blur();
+  await page.evaluate(`window.job = document.querySelector('#jobs-list li'); job.querySelector('details').open = true`);
   await page.key('c');
   await open();
   assert.equal(await value('#clip-name'), 'Ada Vale - Vol 7 - Clip 1');
+  await page.click('.clip-start [data-move="-5"]');
+  assert.equal(await value('#clip-name'), 'Vol 7 - Clip 1', 'the name goes with the moment');
+  await page.click('.clip-start [data-move="5"]');
   await page.click('.clip-start [data-move="1"]');
+  assert.equal(await page.evaluate(`document.querySelector('#video').playbackRate`), 1, 'at its own speed');
   await page.click('label:has([name="length"][value="own"])');
   await page.type('#clip-seconds', '3');
   await page.click('label:has([name="shape"][value="upright"])');
@@ -116,10 +182,15 @@ test('a clip from the playhead, upright, with a name of its own', ready, async (
   const said = execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'stream=width,height:format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
   assert.match(said, /1080,1920/);
   assert.ok(Math.abs(Number(said.trim().split('\n').at(-1)) - 3) < 0.1, said);
+  assert.equal(await page.evaluate(`document.querySelector('#video').playbackRate`), 4, 'and back to yours');
+  await page.waitFor(`document.querySelector('#jobs-list li .job-label').textContent.startsWith('Clip') && !document.querySelector('#jobs-list .bar')`, { what: 'the clip on top of the jobs' });
+  assert.equal(await page.evaluate('job.isConnected && job.querySelector("details").open && job.querySelector("pre").textContent.length > 50'), true, 'the other jobs were left alone');
   await page.click('#clip');
   await open();
   assert.equal(await value('#clip-name'), 'Ada Vale - Vol 7 - Clip 2', 'the next one never lands on the first');
   await shut();
+  await page.evaluate(`document.querySelector('#jobs-clear').click()`);
+  await page.waitFor(`!document.querySelector('#jobs-list li')`, { what: 'an empty list of jobs' });
 });
 
 test('the watch list: add a channel, see how it is, turn it off, take it off', ready, async () => {
@@ -129,6 +200,12 @@ test('the watch list: add a channel, see how it is, turn it off, take it off', r
   await page.waitFor(`/^Not live\\. Checked/.test(document.querySelector('#watch-list .hint')?.textContent)`, { what: 'the first look' });
   assert.equal(await page.evaluate(`document.querySelector('#watch-on').checked`), true);
   assert.deepEqual((await srv.state()).config.watch, { on: true, list: [{ name: 'offline', url: 'https://www.twitch.tv/offline', tool: 'streamlink' }] });
+  for (const [link, why] of [['http://twitch.tv/Offline/', 'on the list already'], ['https://www.youtube.com/watch?v=abc', 'link of one video'], ['twitch', 'link of a channel']]) {
+    await page.type('#watch-url', link);
+    await page.click('#watch-form button');
+    await page.waitFor(`document.querySelector('#toasts').textContent.includes('${why}')`, { what: why });
+  }
+  assert.equal((await srv.state()).config.watch.list.length, 1);
   await page.click('#watch-on');
   await page.waitFor(`document.querySelector('#watch-list .hint').textContent === 'Off'`, { what: 'it to be off' });
   await page.click('[data-unwatch]');

@@ -21,6 +21,16 @@ export async function api(method, url, body) {
   return data;
 }
 
+/** A second click while the first is still busy does nothing, or its window would open again afterward. */
+export function once(fn) {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return;
+    busy = true;
+    try { await fn(...args); } finally { busy = false; }
+  };
+}
+
 export function toast(text, level = 'info', ms = 5000) {
   const el = document.createElement('div');
   el.className = `toast ${level}`;

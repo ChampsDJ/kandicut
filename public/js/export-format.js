@@ -47,7 +47,7 @@ export async function askFormat({ now, info, sets, card, preset, problem = '' })
   const ok = await dialog({
     title: 'Export Format',
     html: `${problem ? `<p class="bad-text">${esc(problem)}</p>` : ''}
-      <p class="section-sub">Sizes are estimates for ${sets.length > 1 ? `your ${sets.length} sets` : sets.length ? 'your set' : 'one hour'}. Formats other than Original and AAC are made anew, and cut exactly where you set them.</p>
+      <p class="section-sub">Sizes are estimates for ${sets.length > 1 ? `your ${sets.length} sets` : sets.length ? 'your set' : 'one hour'}. Formats other than Original and AAC are re-encoded, and cut exactly where you set them.</p>
       <div class="formats">${GROUPS.map(([title, kinds]) => `<fieldset><legend>${title}</legend>${FORMATS.filter((f) => kinds.includes(f.kind)).map(row).join('')}</fieldset>`).join('')}</div>
       <div class="fields" id="fmt-choices">
         ${field('height', 'Size', `<select name="height">${options(HEIGHTS, x.height, (h) => (h === 'same' ? 'Same as the Recording' : h === '2160' ? 'Up to 4K' : `Up to ${h}p`))}</select>`)}

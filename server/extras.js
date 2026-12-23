@@ -31,6 +31,13 @@ export function keepCover(ffmpeg, file) {
   }));
 }
 
+/** Remove the covers that no preset uses anymore. */
+export function tidyCovers(used) {
+  let names = [];
+  try { names = fs.readdirSync(COVERS); } catch { /* none yet */ }
+  for (const name of names) if (!used.includes(name)) fs.rmSync(coverPath(name), { force: true });
+}
+
 // ---- before a set is cut ----------------------------------------------------------------
 
 const seconds = (n) => Number(n).toFixed(3);

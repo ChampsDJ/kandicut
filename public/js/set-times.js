@@ -22,8 +22,10 @@ export async function askLineup({ start, duration, zone, showEnd, stageHint = ''
 
   const work = () => {
     startedAt = momentIn($('#st-start').value, $('#st-zone').value);
+    const known = guess !== null && Math.abs(startedAt - guess) < 1000; // the box has no milliseconds
+    if (known) startedAt = guess;
     const set = groups[stage]?.sets;
-    found = set && Number.isFinite(startedAt) ? findSets(set, { startedAt, duration, zone: $('#st-zone').value, drops: startedAt === guess ? start.drops : [], showEnd }) : [];
+    found = set && Number.isFinite(startedAt) ? findSets(set, { startedAt, duration, zone: $('#st-zone').value, drops: known ? start.drops : [], showEnd }) : [];
     const inside = found.filter((s) => s.inside).length;
     $('#st-found').innerHTML = found.length
       ? `<table class="files"><tbody>${found.map((s) => `<tr class="${s.inside ? '' : 'faint'}"><td>${esc(s.name) || '<span class="hint">(no name)</span>'}</td><td class="mono nowrap">${s.inside ? `${formatTime(s.start)} → ${formatTime(s.end)}` : 'Not in this recording'}</td></tr>`).join('')}</tbody></table>`

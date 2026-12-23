@@ -150,7 +150,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 - **ProRes** and **DNxHR** are for a video editor. An hour can be more than 100 GB.
 - **AAC** copies the sound as it was streamed. **MP3** and **Opus** are made from it, so they're never
   better than AAC. **FLAC** and **WAV** keep it exactly, in larger files.
-- Everything that's made anew is cut exactly where you set it.
+- Everything that's re-encoded is cut exactly where you set it.
 - The sizes are estimates: dark and still shows get smaller, busy ones larger.
 - **Custom** takes your own ffmpeg options, like `-c:v libx264 -crf 20 -c:a copy`. Only options for
   the picture, the sound and their quality work. The input, the times and the file name are added

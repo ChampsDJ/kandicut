@@ -93,6 +93,15 @@ test('a recording that comes to nothing is tried again later, not every minute',
   w.close();
 });
 
+test('without an interval it looks every minute, never nonstop', async () => {
+  let checks = 0;
+  const w = new Watch({ get: () => ({ on: true, list: [{ url, tool: 'streamlink' }] }), check: async () => { checks += 1; return { live: false }; }, recording: () => null, start: () => {}, every: undefined });
+  w.refresh();
+  await sleep(200);
+  w.close();
+  assert.equal(checks, 1);
+});
+
 test('messages: when a recording starts, drops, comes back, ends or fails', () => {
   const news = captureNews();
   const c = { id: 1, file: 'a.ts', bytes: 0 };
@@ -146,8 +155,22 @@ test('an update is checked, tried and only then used', { skip: process.platform 
     // Now one that works: tar.exe knows --version.
     put('tar.exe');
     assert.equal(await get(), '9.0.0-1');
+    const first = downloaded('streamlink', root, home).dir;
+    assert.equal(path.basename(first), '9.0.0-1');
+    // Once more, while the first may be recording: that one is left alone.
+    await get();
+    assert.ok(fs.existsSync(path.join(first, 'bin', 'streamlink.exe')));
+    // A version is the name of a folder, so it can't be just anything.
+    for (const version of ['..', '.', '../../x', '', 'latest', undefined]) await assert.rejects(install('streamlink', { version, files: [] }, { root, home }), /isn't a version/, String(version));
+    fs.writeFileSync(path.join(home, 'yt-dlp.txt'), 'still here');
+    for (const saved of [{ version: '99', folder: '..' }, { version: '..' }]) {
+      fs.mkdirSync(path.join(home, 'yt-dlp'), { recursive: true });
+      fs.writeFileSync(path.join(home, 'yt-dlp', 'current.json'), JSON.stringify(saved));
+      assert.equal(downloaded('yt-dlp', root, home), null);
+    }
+    assert.ok(fs.existsSync(path.join(home, 'yt-dlp.txt')));
   } finally { web.close(); }
-  const dir = path.join(home, 'streamlink', '9.0.0-1');
+  const dir = path.join(home, 'streamlink', '9.0.0-1-2');
   assert.deepEqual(updatedDirs(root, { home }), [path.join(dir, 'bin')]);
   assert.equal(fs.existsSync(path.join(dir, 'ffmpeg')), false);
   own('9.0.0-1');
@@ -155,7 +178,7 @@ test('an update is checked, tried and only then used', { skip: process.platform 
   own('8.0.0-1');
   useBuiltIn('streamlink', home);
   assert.deepEqual(updatedDirs(root, { home, tidy: true }), []);
-  assert.equal(fs.existsSync(dir), false, 'and the old folder is tidied up');
+  assert.deepEqual(fs.readdirSync(path.join(home, 'streamlink')), [], 'and the old folders are tidied up');
 });
 
 test('on a Mac and Linux it is the package from PyPI, with the parts it asks for', async () => {
@@ -182,5 +205,6 @@ test('tools that did not come with the app are left alone', media, async () => {
   assert.deepEqual([updates.streamlink.mine, updates['yt-dlp'].mine], [false, false]);
   assert.equal((await srv.api('POST', '/api/tools/update', { name: 'streamlink' })).status, 400);
   assert.equal((await srv.api('POST', '/api/tools/update', { name: '__proto__' })).status, 400);
+  assert.equal((await srv.api('POST', '/api/tools/builtin', { name: 'yt-dlp' })).status, 400);
   assert.deepEqual((await srv.api('POST', '/api/tools/newest', {})).json, {});
 });

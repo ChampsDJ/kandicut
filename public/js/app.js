@@ -1,6 +1,6 @@
-import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
+import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf, linkKey } from './time.js';
 import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
-import { describe, extOf, sizeOf, withExt } from './formats.js';
+import { describe, extOf, sizeOf, withExt, withoutExt } from './formats.js';
 import { asOneFile, describeExtras, fullShowName } from './extras.js';
 import { askFormat, sourceRate } from './export-format.js';
 import { askExtras, showTracklist } from './export-extras.js';
@@ -13,7 +13,7 @@ import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd } from './show.js';
-import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
+import { $, $$, esc, api, toast, dlg, dialog, copyText, once } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
@@ -259,7 +259,7 @@ function onJob(job) {
   if (!prev && job.type !== 'loudness') $('#jobs').classList.add('open');
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
     if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok'); } // the cutter shows that one itself
-    else toast(`Failed: ${job.label}\n${job.error || ''}`, 'error', 9000);
+    else { const [why, ...more] = (job.error || '').split(' | '); toast(`Failed: ${job.label}\n${why}${more.length ? '. Jobs has the rest.' : ''}`, 'error', 9000); }
     if (job.type !== 'loudness') refreshFiles();
     if (job.type === 'site') siteJob(job);
     if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
@@ -301,7 +301,7 @@ function fillCaptureForm() {
 }
 
 const running = () => S.captures.filter((c) => c.status !== 'idle');
-const sameLink = (a, b) => [a, b].map((u) => u.trim().replace(/\/+$/, '').toLowerCase()).every((u, _, l) => u === l[0]);
+const sameLink = (a, b) => linkKey(a) === linkKey(b);
 const isRecording = (s) => s.url.trim() && running().some((c) => sameLink(c.url, s.url));
 
 /** The rows that count. */
@@ -394,7 +394,8 @@ function renderSpace() {
   const begins = running().length ? Date.now() : S.schedule.startAt || Date.now();
   const short = ends > 0 && (ends - begins) / 3600000 > hours;
   el.textContent = `${formatBytes(free)} free: ${hoursText(hours)}${short ? ', not enough for this schedule' : ''}`;
-  el.title = `An estimate for ${Math.max(1, running().length || plan.length)} stream(s)${S.config.autoRemux ? ', with room to convert to .mp4' : ''}`;
+  const streams = Math.max(1, running().length || plan.length);
+  el.title = `An estimate for ${streams} stream${streams > 1 ? 's' : ''}${S.config.autoRemux ? ', with room to convert to .mp4' : ''}`;
   el.className = `space-left ${short || hours < TIGHT ? 'low' : ''}`;
   if (hours >= FULL || !recording.length) toldFull = toldFull && hours < FULL;
   else if (!toldFull) { toldFull = true; toast(`The disk is nearly full. Room for ${hoursText(hours)}. Delete something, or the recording stops.`, 'error', 20000); }
@@ -1098,6 +1099,7 @@ $('#cut-event').addEventListener('input', (e) => {
   S.event = e.target.value.trim();
   renderSetsTarget();
   refreshAutoFilenames();
+  scheduleSave();
 });
 
 // ---------------------------------------------------------------------------
@@ -1142,7 +1144,7 @@ function addSetAtPlayhead() {
 $('#set-add').addEventListener('click', addSetAtPlayhead);
 
 /** Sets from a lineup that somebody posted: the app knows when the recording started. */
-$('#lineup').addEventListener('click', async () => {
+$('#lineup').addEventListener('click', once(async () => {
   const name = S.source;
   if (!S.duration || S.loading) return toast('The video is still being read. Try again in a moment.', 'info');
   const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
@@ -1158,7 +1160,7 @@ $('#lineup').addEventListener('click', async () => {
   changed();
   toast(`Made ${answer.sets.length} set${answer.sets.length > 1 ? 's' : ''}.${answer.missed ? ` ${answer.missed} ${answer.missed > 1 ? "aren't" : "isn't"} in this recording.` : ''} Artists rarely start on the minute, so check each cut.`, 'ok', 8000);
   saveZone(answer.zone);
-});
+}));
 
 function setEdge(seg, edge, t) {
   if (!seg) return toast('Select a set first (or press N to add one)', 'info', 2500);
@@ -1323,8 +1325,8 @@ function renderWarnings() {
 }
 
 // ---- undo and redo ----
-/** The sets as text. Automatic file names aren't in it: they follow from the rest. */
-const snapshot = () => JSON.stringify({ event: S.event, segments: S.segments.map(({ color, filename, ...s }) => (s.customFile ? { ...s, filename } : s)) });
+/** The sets as text. Automatic file names aren't in it, nor the ending of typed ones: they follow from the rest. */
+const snapshot = () => JSON.stringify({ event: S.event, segments: S.segments.map(({ color, filename, ...s }) => (s.customFile ? { ...s, filename: withoutExt(filename) } : s)) });
 function renderHistory() {
   $('#undo').disabled = !history.canUndo;
   $('#redo').disabled = !history.canRedo;
@@ -1349,7 +1351,8 @@ const isText = (el) => el?.matches?.('textarea, input:not([type="checkbox"], [ty
 let saveTimer = null;
 function scheduleSave() {
   if (S.loading) return;
-  const field = document.activeElement?.closest?.('.set') && isText(document.activeElement) ? `${document.activeElement.closest('.set').dataset.id}:${document.activeElement.dataset.f}` : null;
+  const box = isText(document.activeElement) ? document.activeElement : null;
+  const field = box?.id === 'cut-event' ? 'event' : box?.closest('.set') ? `${box.closest('.set').dataset.id}:${box.dataset.f}` : null;
   history.record(snapshot(), field);
   renderHistory();
   clearTimeout(saveTimer);
@@ -1366,7 +1369,6 @@ function flushSave() {
     .catch((err) => toast(`Couldn't save: ${err.message}`, 'error'));
 }
 window.addEventListener('beforeunload', flushSave);
-$('#cut-event').addEventListener('change', scheduleSave);
 
 // ---- export ----
 $('#extras-change').addEventListener('click', async () => {
@@ -1384,7 +1386,7 @@ $('#copy-tracklist').addEventListener('click', () => {
 });
 
 // ---- clips ----
-async function makeClip() {
+const makeClip = once(async () => {
   if (!S.source || !S.duration) return toast('Open a video first', 'info');
   const [source, event] = [S.source, S.event];
   video.pause();
@@ -1404,7 +1406,7 @@ async function makeClip() {
     await api('POST', '/api/clip', { ...clip, source, event, artist: artistAt(clip.start), overwrite });
     toast(`Making ${file}. Jobs shows when it's done.`, 'ok');
   } catch (err) { toast(err.message, 'error', 9000); }
-}
+});
 $('#clip').addEventListener('click', makeClip);
 
 $('#format-change').addEventListener('click', async () => {
@@ -1427,7 +1429,7 @@ function exportable() {
   return S.segments.filter((s) => s.enabled !== false).map(({ name, start, end, filename }) => ({ name, start, end, filename }));
 }
 
-$('#export').addEventListener('click', async () => {
+$('#export').addEventListener('click', once(async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   const { extras, exportAs } = S.config;
@@ -1445,7 +1447,7 @@ $('#export').addEventListener('click', async () => {
   const full = size !== null && S.space.sets !== null && size > S.space.sets ? `<p style="color:var(--amber)">This needs about ${formatBytes(size)}, and only ${formatBytes(S.space.sets)} is free there.</p>` : '';
   const ok = await dialog({
     title: extras.oneFile ? 'Export One File With All Sets?' : `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table>${chapters}<p class="hint">Format: ${esc(describe(exportAs))}${more ? `, with ${esc(more)}` : ''}. Saving to ${esc(S.setsDir)}. ${extras.oneFile ? '' : 'Runs one ffmpeg job per set, one at a time. '}Progress shows in the Jobs bar at the bottom.</p>`,
+    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table>${chapters}<p class="hint">Format: ${esc(describe(exportAs))}${more ? `. Extras: ${esc(more)}` : ''}. Saving to ${esc(S.setsDir)}. ${extras.oneFile ? '' : 'Runs one ffmpeg job per set, one at a time. '}Progress shows in the Jobs bar at the bottom.</p>`,
     ok: `${anyExisting ? 'Export and Replace' : 'Export'}${note ? ' Here Anyway' : ''}`,
   });
   if (!ok) return;
@@ -1455,7 +1457,7 @@ $('#export').addEventListener('click', async () => {
   } catch (err) {
     toast(err.message, 'error', 9000);
   }
-});
+}));
 
 /** Another Exports Folder, right where you export. */
 $('#export-browse').addEventListener('click', async () => {
@@ -1725,24 +1727,42 @@ function renderBusy() {
   document.body.classList.toggle('busy', Boolean(recording || now));
 }
 
+/** Only what changed is drawn again: a list that's rebuilt twice a second loses clicks and selected text. */
 function renderJobs() {
-  const jobs = [...S.jobs.values()].sort((a, b) => b.id - a.id);
   renderBusy();
-
-  // Keep open <details> open across re-renders.
-  const open = new Set($$('#jobs-list details[open]').map((d) => d.dataset.id));
-  $('#jobs-list').innerHTML = jobs.map((j) => `
-    <li class="job">
+  const list = $('#jobs-list');
+  for (const li of [...list.children]) if (!S.jobs.has(Number(li.dataset.job))) li.remove();
+  for (const j of [...S.jobs.values()].sort((a, b) => a.id - b.id)) {
+    let li = $(`[data-job="${j.id}"]`, list);
+    if (!li) {
+      li = document.createElement('li');
+      li.className = 'job';
+      li.dataset.job = j.id;
+      list.prepend(li);
+    }
+    const now = JSON.stringify([j.status, j.label, j.error, j.command]);
+    if (li.dataset.now !== now) {
+      const open = Boolean($('details[open]', li));
+      li.dataset.now = now;
+      li.innerHTML = `
       <div class="job-head">
         <span class="job-status ${j.status}">${j.status}</span>
         <span class="job-label" title="${esc(j.label)}">${esc(j.label)}</span>
-        <span class="hint">${j.status === 'running' ? `${Math.round(j.progress * 100)}%${eta(j)}` : ''}${j.status === 'done' && j.startedAt ? `took ${formatTime((j.endedAt - j.startedAt) / 1000)}` : ''}</span>
+        <span class="hint">${j.status === 'done' && j.startedAt ? `took ${formatTime((j.endedAt - j.startedAt) / 1000)}` : ''}</span>
         ${['queued', 'running'].includes(j.status) ? `<button class="small" data-cancel="${j.id}">Cancel</button>` : ''}
       </div>
-      ${j.status === 'running' ? `<div class="bar" role="progressbar" aria-valuenow="${Math.round(j.progress * 100)}"><i style="width:${(j.progress * 100).toFixed(1)}%"></i></div>` : ''}
+      ${j.status === 'running' ? '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>' : ''}
       ${j.error ? `<div class="err">${esc(j.error)}</div>` : ''}
-      <details data-id="${j.id}" ${open.has(String(j.id)) ? 'open' : ''}><summary>Command &amp; Log</summary><pre>${esc(j.command)}\n\n${esc(j.log.join('\n'))}</pre></details>
-    </li>`).join('');
+      <details ${open ? 'open' : ''}><summary>Command &amp; Log</summary><pre></pre></details>`;
+    }
+    if (j.status === 'running') {
+      $('.hint', li).textContent = `${Math.round(j.progress * 100)}%${eta(j)}`;
+      $('.bar', li).setAttribute('aria-valuenow', Math.round(j.progress * 100));
+      $('.bar i', li).style.width = `${(j.progress * 100).toFixed(1)}%`;
+    }
+    const log = `${j.command}\n\n${j.log.join('\n')}`;
+    if ($('pre', li).textContent !== log) $('pre', li).textContent = log;
+  }
 }
 $('#jobs-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cancel]');

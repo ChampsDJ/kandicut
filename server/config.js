@@ -7,6 +7,7 @@ import { saveJson } from './save.js';
 import { cleanExtras } from '../public/js/extras.js';
 import { cleanExport } from '../public/js/formats.js';
 import { QUALITY_KEYS, qualityOr } from '../public/js/quality.js';
+import { linkKey } from '../public/js/time.js';
 import { THEMES } from '../public/js/themes.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,7 +112,7 @@ function cleanWatch(value) {
   const seen = new Set();
   const list = (Array.isArray(value?.list) ? value.list : []).slice(0, 20)
     .map((w) => ({ name: String(w?.name ?? '').trim().slice(0, 60), url: String(w?.url ?? '').trim().slice(0, 2000), tool: w?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink' }))
-    .filter((w) => /^https?:\/\/\S+$/i.test(w.url) && !seen.has(w.url.toLowerCase()) && seen.add(w.url.toLowerCase()));
+    .filter((w) => /^https?:\/\/\S+$/i.test(w.url) && !seen.has(linkKey(w.url)) && seen.add(linkKey(w.url)));
   return { on: value?.on === true && list.length > 0, list };
 }
 
@@ -129,7 +130,7 @@ function clean(key, value) {
   for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
-  if (key === 'retrySeconds') return Math.max(1, Number(value) || DEFAULTS.retrySeconds);
+  if (key === 'retrySeconds') return Math.min(3600, Math.max(1, Number(value) || DEFAULTS.retrySeconds));
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
   if (FOLDERS.includes(key) || key.endsWith('Path')) return expandHome(value) || (FOLDERS.includes(key) ? '' : DEFAULTS[key]);
   return String(value ?? '').trim();

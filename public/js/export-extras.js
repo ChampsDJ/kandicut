@@ -23,7 +23,7 @@ export async function askExtras({ now, exportAs, preset }) {
     title: 'Extras',
     html: `<div class="extras">
       ${check('oneFile', 'One File With Chapters', can.chapters ? 'Everything from the first set to the end of the last in one file, with a chapter for each set.' : `Everything from the first set to the end of the last in one file. ${esc(format)} has no room for chapters.`)}
-      ${check('level', 'Same Loudness', can.sound ? `Listens to each set first and makes them all equally loud.${copied ? ' The picture stays as it is; the sound is made anew.' : ''}` : no, can.sound)}
+      ${check('level', 'Same Loudness', can.sound ? `Listens to each set first and makes them all equally loud.${copied ? ' The picture stays as it is; only the sound is re-encoded.' : ''}` : no, can.sound)}
       <div class="extra-fades"><b>Fades</b><div class="fields">${fade('fadeIn', 'Fade In')}${fade('fadeOut', 'Fade Out')}</div>
         <span class="hint">${!can.sound ? no : can.picture ? 'Picture and sound.' : copied ? 'Only the sound: Original leaves the picture as it is. Choose another format to fade both.' : 'The sound.'}</span></div>
       ${check('details', 'Artist and Event', 'Saved inside each file, where music and video players show them.')}
@@ -56,7 +56,7 @@ export async function showTracklist({ sets, oneFile }) {
   let whole = !oneFile;
   const ok = await dialog({
     title: 'Tracklist',
-    html: `<p class="section-sub">Paste it in the description of your video. YouTube makes chapters of it.</p>
+    html: `<p class="section-sub">Paste it in the description of your video. YouTube turns it into chapters.</p>
       <div class="segments tracklist-for" role="radiogroup" aria-label="The video you upload">
         <label><input type="radio" name="whole" value="yes" ${whole ? 'checked' : ''}><span>For the Whole Recording</span></label>
         <label><input type="radio" name="whole" value="" ${whole ? '' : 'checked'}><span>For One File With All Sets</span></label>

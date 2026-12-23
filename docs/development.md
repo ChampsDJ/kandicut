@@ -5,7 +5,7 @@
 ```bash
 npm start          # start the browser version
 npm run dev        # restart automatically when server files change
-npm test           # all tests, about 30 seconds (needs Node.js 22 or newer)
+npm test           # all tests, about a minute and a half (needs Node.js 22 or newer)
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots, and the tables under them
 npm run shortcut   # make the desktop shortcut
@@ -24,9 +24,9 @@ folders, so your real settings, recordings and sets are never touched:
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
 | `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades, chapters. Also clips and the tracklist |
-| `tools.test.js` | the page in headless Chrome: undo, extras, the tracklist, clips, the watch list and notifications |
+| `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
 | `watch.test.js` | the watch list with a fake streamlink, what notifications say, and updates of the tools from a pretend website |
-| `open-video.test.js` | a video from your computer: opened at once, copied or made anew, and your own file never touched |
+| `open-video.test.js` | a video from your computer: opened at once, copied or re-encoded, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
 | `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |
 | `show.test.js` | a generated 7-minute show: show start and end, through the real analysis |
@@ -34,7 +34,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
 | `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
-| `jobs.test.js` | the job queue: finishing, canceling, closing |
+| `jobs.test.js` | the job queue: finishing, failing, canceling, closing |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | the README and tutorials against the app: screenshot tables, button names, links and versions |
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |

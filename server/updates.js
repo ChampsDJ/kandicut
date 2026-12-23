@@ -24,6 +24,12 @@ export function newer(a, b) {
   return false;
 }
 
+/** The folder of a version. It comes from the internet, so it has to look like one: ".." would be the settings folder. */
+function folderOf(version) {
+  if (!/^\d[\w.+-]{0,60}$/.test(String(version))) throw new Error("That isn't a version number, so it isn't used.");
+  return String(version).replaceAll('+', '_');
+}
+
 /** The version that came with the app, or null if none did. */
 export function builtIn(name, root) {
   try { return new RegExp(`^${name} (\\S+)`, 'm').exec(fs.readFileSync(path.join(root, 'tools', 'THIRD-PARTY.txt'), 'utf8'))?.[1] || null; } catch { return null; }
@@ -32,9 +38,9 @@ export function builtIn(name, root) {
 /** The downloaded one that's in use: { version, dir }. One that isn't newer than the app's own doesn't count. */
 export function downloaded(name, root, home = HOME) {
   try {
-    const { version } = JSON.parse(fs.readFileSync(path.join(home, name, 'current.json'), 'utf8'));
+    const { version, folder = folderOf(version) } = JSON.parse(fs.readFileSync(path.join(home, name, 'current.json'), 'utf8'));
     const own = builtIn(name, root);
-    const dir = path.join(home, name, String(version).replace(/[^\w.-]/g, '_'));
+    const dir = path.join(home, name, folderOf(folder));
     return own && newer(version, own) && fs.existsSync(dir) ? { version, dir } : null;
   } catch { return null; }
 }
@@ -117,7 +123,7 @@ const run = (bin, args) => new Promise((resolve, reject) => execFile(bin, args, 
 
 /** Get a version, try it, and only then use it. `onProgress` gets 0 to 1. */
 export async function install(name, { version, files }, { root, home = HOME, platform = process.platform, onProgress = () => {} }) {
-  const dir = path.join(home, name, version.replace(/[^\w.-]/g, '_'));
+  let folder = folderOf(version);
   fs.mkdirSync(path.join(home, name), { recursive: true });
   const work = fs.mkdtempSync(path.join(home, name, 'new-'));
   try {
@@ -140,10 +146,12 @@ export async function install(name, { version, files }, { root, home = HOME, pla
     onProgress(0.95);
     const program = path.join(binOf(name, from), platform === 'win32' ? `${name}.exe` : name);
     await run(program, name === 'yt-dlp' ? ['--ignore-config', '--version'] : ['--version']).catch((err) => { throw new Error(`The new ${name} doesn't start here, so the old one stays in use (${err.message}).`); });
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // The same version may be there already, and recording right now: leave that one alone and use another folder.
+    for (let i = 2; fs.existsSync(path.join(home, name, folder)); i++) folder = `${folderOf(version)}-${i}`;
+    const dir = path.join(home, name, folder);
     fs.renameSync(from, dir);
     if (platform !== 'win32') writeLauncher(name, dir, root); // it has its folder in it
-    saveJson(path.join(home, name, 'current.json'), { version });
+    saveJson(path.join(home, name, 'current.json'), { version, folder });
     return version;
   } finally {
     fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

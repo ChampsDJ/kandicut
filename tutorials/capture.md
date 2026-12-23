@@ -62,7 +62,7 @@ at each one every minute, and records it whenever it goes live, without you doin
   same day gets a 2, so nothing is ever replaced.
 - If you stop one of these recordings, it stays stopped until the channel's next stream.
 - **On** turns the whole list off and on again. ✕ takes a channel off. Neither stops a recording that's running.
-- It takes Twitch, Kick, YouTube and most other channels, up to 20. The quality is the one you chose for that space.
+- It takes Twitch, Kick, YouTube and most other channels, up to 20. Paste the link of the channel, not of one video. The quality is the one you chose for that space.
 - It doesn't start when less than 2 GB is free on the disk.
 - The list belongs to the [preset](settings.md#presets), and only the one in use is watched. The *MNL* preset has none.
 

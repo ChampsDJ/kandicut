@@ -11,6 +11,10 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
   const own = !CLIP_LENGTHS.includes(x.length);
   let playing = false;
   let open = true;
+  let named = false; // somebody typed a name
+  let drawn = ''; // what's on the canvas
+  const speed = video.playbackRate;
+  video.playbackRate = 1;
   const draw = () => {
     if (!open) return;
     requestAnimationFrame(draw);
@@ -22,6 +26,10 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
     const ratio = s.width ? s.width / s.height : size.width / size.height;
     const [w, h] = ratio > 1 ? [480, Math.round(480 / ratio)] : [Math.round(300 * ratio), 300];
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    // A picture that's standing still is drawn once.
+    const now = [video.currentTime, video.seeking, x.shape, x.at, x.whole, size.width].join();
+    if (!playing && now === drawn) return;
+    drawn = now;
     const g = canvas.getContext('2d');
     if (!s.width) return g.drawImage(video, 0, 0, w, h);
     const part = cropOf(s, size, x.whole ? 0.5 : x.at);
@@ -37,6 +45,7 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
     $('#clip-start').value = formatTime(x.start, true);
     $('#clip-part').hidden = !shapeOf(x.shape).width;
     $('#clip-at').disabled = x.whole;
+    if (!named) $('#clip-name').value = nameFor(x.start);
     $('#clip-own').hidden = $('[name="length"]:checked', $('#dlg-body'))?.value !== 'own';
   };
   const move = (t) => { x.start = Math.max(0, Math.min(duration - 1, t)); if (playing) stop(); else seek(x.start); show(); };
@@ -53,7 +62,7 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
         <div class="field"><span class="field-label" id="clip-shape">Shape</span><span class="segments" role="radiogroup" aria-labelledby="clip-shape">${SHAPES.map((s) => radio('shape', s.id, s.name, s.id === x.shape, s.about)).join('')}</span></div>
         <div class="field" id="clip-part"><label class="field-label" for="clip-at">Part of the Picture</label><input id="clip-at" type="range" min="0" max="1" step="0.01" value="${x.at}">
           <label class="check"><input type="checkbox" id="clip-whole" ${x.whole ? 'checked' : ''}> All of it, on a blurred background</label></div>
-        <label class="field"><span class="field-label">File Name</span><input id="clip-name" value="${esc(nameFor(x.start))}" maxlength="150"><span class="field-hint">Goes in the Exports Folder, as H.264 .mp4.</span></label>
+        <label class="field"><span class="field-label">File Name</span><input id="clip-name" value="${esc(nameFor(x.start))}" maxlength="150"><span class="field-hint">Goes in the Exports Folder, as an H.264 .mp4.</span></label>
       </div></div>`,
     ok: 'Make the Clip',
     onShow: () => {
@@ -61,7 +70,6 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
       seek(x.start);
       show();
       draw();
-      let named = false;
       $('#clip-name').oninput = () => { named = true; };
       body.oninput = (e) => {
         const t = e.target;
@@ -72,7 +80,7 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
         if (t.id === 'clip-whole') x.whole = t.checked;
         if (t.id !== 'clip-start') show();
       };
-      $('#clip-start').onchange = (e) => { const t = parseTime(e.target.value); if (Number.isFinite(t)) move(t); else { toast('Use a time like 01:06:00', 'error'); show(); } if (!named) $('#clip-name').value = nameFor(x.start); };
+      $('#clip-start').onchange = (e) => { const t = parseTime(e.target.value); if (Number.isFinite(t)) move(t); else { toast('Use a time like 01:06:00', 'error'); show(); } };
       // Enter in the time box takes the time; it doesn't make the clip yet.
       $('#clip-start').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
       body.onclick = (e) => {
@@ -89,6 +97,7 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
   });
   open = false;
   if (playing) stop();
+  video.playbackRate = speed;
   const body = $('#dlg-body');
   body.oninput = null;
   body.onclick = null;

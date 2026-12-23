@@ -480,7 +480,12 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .toast { background: var(--panel-2); border: 1px solid var(--line); border-color: var(--link); padding: 12px 16px; border-radius: 14px; max-width: 460px; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.4); white-space: pre-line; }
 .toast.error { border-color: var(--red); }
 .toast.ok { border-color: var(--green); }
-dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); max-width: 1000px; width: 92vw; padding: 24px; font-size: 15px; }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); max-width: 1000px; width: 92vw; padding: 0; overflow: hidden; font-size: 15px; }
+/* Only what's between the title and the buttons scrolls, so the buttons are always in view. */
+dialog[open] { display: flex; }
+dialog form { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 0; }
+dialog form > * { flex: none; margin-left: 24px; margin-right: 24px; }
+#dlg-body { flex: 0 1 auto; min-height: 0; margin: 0; padding: 2px 24px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) transparent; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h3 { font-size: 20px; }
 dialog .fields { margin-top: 14px; }

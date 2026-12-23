@@ -10,7 +10,7 @@ import { ROOT, startServer, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('config-test');
 process.env.KANDI_DATA_DIR = path.join(tmp, 'data');
-const { DEFAULTS, fromSaved } = await import('../server/config.js');
+const { DEFAULTS, fromSaved, updateConfig } = await import('../server/config.js');
 const { saveJson } = await import('../server/save.js');
 const { moveOldData } = await import('../server/platform.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
@@ -97,6 +97,13 @@ test('the settings folder from before the new name is copied, once', () => {
 
 test('no Exports Folder is a valid choice', () => {
   assert.equal(fromSaved({ outputDir: tmp, setsDir: '', foldersConfirmed: true }).foldersConfirmed, true);
+});
+
+test('a channel is on the watch list once, however it was written, and waiting between checks has a limit', () => {
+  const urls = ['https://www.twitch.tv/Crux', 'https://twitch.tv/crux/', 'http://m.twitch.tv/crux', 'https://www.twitch.tv/yahir', 'javascript:alert(1)'];
+  const cfg = fromSaved({ outputDir: tmp, preset: 'Any Show', presets: [], watch: { on: true, list: urls.map((url) => ({ url })) } });
+  assert.deepEqual(cfg.watch.list.map((c) => c.url), [urls[0], urls[3]]);
+  assert.equal(updateConfig({ retrySeconds: 9999999 }).retrySeconds, 3600, 'a timer that long would run right away');
 });
 
 test('settings whose preset is missing from the list are still read at the start', async () => {

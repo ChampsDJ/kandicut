@@ -33,6 +33,16 @@ test('a last step that fails fails the job and removes its file', async () => {
   assert.deepEqual([job.status, job.error, fs.existsSync(output)], ['failed', 'no room', false]);
 });
 
+test('why a job failed is said without ffmpeg\'s own codes, and the log keeps them', async () => {
+  const jobs = new JobManager();
+  const says = node("console.error('[in#0 @ 00000242084a9fc0] [mov @ 0x1] Invalid data'); process.exit(1)");
+  jobs.add(says);
+  jobs.add(node('', { prepare: (run) => run(says.bin, says.args) }));
+  await idle(jobs);
+  assert.deepEqual(jobs.list().map((j) => [j.status, j.error]), [['failed', 'Invalid data'], ['failed', 'Invalid data']]);
+  assert.match(jobs.list()[0].log[0], /^\[in#0/);
+});
+
 test('closing cancels everything, cleans up before it reports idle, and takes no new jobs', async () => {
   const jobs = new JobManager();
   const output = path.join(tmp, 'partial.tmp');

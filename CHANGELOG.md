@@ -5,7 +5,7 @@ the [Releases page](https://github.com/ChampsDJ/kandicut/releases).
 
 Versions are like `3.2`: the first number is a big step, the second adds features. One that
 only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a third.) Versions 0.1.0 to 0.5.0 were
-tagged afterwards from the commit history, so `package.json` still says
+tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
 ## [3.3] - 2026-12-23
@@ -44,7 +44,7 @@ tagged afterwards from the commit history, so `package.json` still says
   - MP3, AAC, Opus, FLAC and WAV for only the sound
   - *Custom*, with your own ffmpeg options
 - **Your graphics card** (NVIDIA, AMD, Intel or Apple) does the work when it can, which is much faster.
-- **Exact cuts** in every format that's made anew.
+- **Exact cuts** in every format that's re-encoded.
 - **Extras**, next to the format:
   - the artist and event saved inside each file (on from the start), and a **cover picture**
   - **Same Loudness:** every set equally loud
@@ -56,11 +56,16 @@ tagged afterwards from the commit history, so `package.json` still says
 ### Changed
 
 - Exported sound is listed with the sets on the Files tab.
+- In a small window, the buttons of every question stay in view, and only what's above them scrolls.
+- When a job fails, the message says why in fewer words. The log still has everything.
 
 ### Fixed
 
 - Sets cut straight from a `.ts` recording could begin with a second or two of sound without a picture. They
   now start right. Converted `.mp4` recordings never had this.
+- A double-click on **Export All Sets** asked twice.
+- An event name you just typed is saved right away, also when you close the app with the cursor still in the box.
+- A command's log in the Jobs bar kept losing the text you selected while something was running.
 
 ## [3.2.1] - 2026-12-23
 

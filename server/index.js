@@ -10,7 +10,7 @@ import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { muxerOf } from './encode.js';
-import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters } from './extras.js';
+import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
 import { channelName, parseTime, fillTemplate, fileSafe, formatBytes, shortVersion } from '../public/js/time.js';
 import { asOneFile, CLIP_MAX, cleanExtras, fullShowName, shapeOf } from '../public/js/extras.js';
@@ -421,6 +421,7 @@ async function startWatched(channel, title) {
   if (free !== null && free < LITTLE) throw new Error(`It's live, but the disk is nearly full (${formatBytes(free)} free)`);
   if (closing) throw new Error('The app is closing');
   if (captures.recording(channel.url)) return; // you were faster
+  if (!watch.active || !watch.list().some((c) => c.url === channel.url)) return; // it was taken off the list, or another preset is in use now
   const cfg = getConfig();
   const name = fileSafe(channel.name || channelName(channel.url) || title || 'Live').slice(0, 80);
   const day = new Date().toLocaleDateString('sv'); // 2026-07-04, here
@@ -728,7 +729,7 @@ const routes = {
     const startAt = moment(body.startAt, 'start time');
     const stopAt = moment(body.stopAt, 'stop time');
     if (stopAt !== null && stopAt <= Math.max(Date.now(), startAt ?? 0)) throw new HttpError(400, startAt ? 'The stop time has to be after the start time, and still to come' : 'The stop time is already over');
-    // yt-dlp does both: a live is recorded, a finished video downloaded.
+    // yt-dlp does both: a live stream is recorded, a finished video downloaded.
     if (tool === 'yt-dlp' && !captures.recording(link)) {
       const { kind, title, wentLive } = await lookUp(cfg, link).catch((err) => { throw new HttpError(400, err.message); });
       cfg = getConfig(); // that can take a while, and Settings may have been saved meanwhile
@@ -984,6 +985,7 @@ server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`KandiCUT running at ${link}  (Ctrl+C to quit)`);
   setPath({ tidy: true });
+  try { tidyCovers([getConfig().extras, ...getConfig().presets.map((p) => p.settings.extras)].map((x) => x?.cover)); } catch (err) { console.error(`Couldn't tidy up covers: ${err.message}`); }
   watch.refresh();
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);

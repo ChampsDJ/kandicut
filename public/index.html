@@ -64,7 +64,7 @@
             </label>
             <label class="field">
               <span class="field-label">Retry Every (Sec)</span>
-              <input name="retrySeconds" type="number" min="1">
+              <input name="retrySeconds" type="number" min="1" max="3600">
             </label>
             <div class="field span-4">
               <div class="spaces" id="streams">
@@ -134,7 +134,7 @@
         <div id="captures" class="captures"></div>
         <div id="watch" class="watch" hidden>
           <div class="watch-head"><h3>Watch List</h3><label class="check"><input type="checkbox" id="watch-on"> On</label></div>
-          <p class="hint">Records these channels by itself whenever they go live, as long as KandiCUT is open.</p>
+          <p class="hint">Records these channels on its own whenever they go live, as long as KandiCUT is open.</p>
           <ul id="watch-list"></ul>
           <form id="watch-form" class="input-with-button"><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a channel" aria-label="Link of a channel to watch"><button type="submit">Add Channel</button></form>
         </div>

@@ -1,5 +1,5 @@
 // The watch list in the Source tab: channels that are recorded whenever they go live.
-import { channelName } from './time.js';
+import { channelName, linkKey } from './time.js';
 import { $, api, esc, toast } from './ui.js';
 
 const toolFor = (url) => (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(url) ? 'yt-dlp' : 'streamlink');
@@ -39,8 +39,9 @@ export function watchPanel({ S }) {
     let url = box.value.trim();
     if (/^[\w-]+(\.[\w-]+)+\//.test(url)) url = `https://${url}`;
     if (!/^https?:\/\/[^\s/]+\/\S+/i.test(url)) return toast('Paste the link of a channel, like https://www.twitch.tv/name', 'error');
+    if (/youtu\.be\/|youtube\.com\/(watch|shorts|live\/)/i.test(url)) return toast('That\'s the link of one video. Paste the link of the channel, like https://www.youtube.com/@name', 'error', 7000);
     const { on, list } = S.config.watch;
-    if (list.some((c) => c.url.toLowerCase() === url.toLowerCase())) return toast("That channel is on the list already.", 'info');
+    if (list.some((c) => linkKey(c.url) === linkKey(url))) return toast('That channel is on the list already.', 'info');
     if (list.length >= 20) return toast('The list is full: 20 channels at most.', 'error');
     box.value = '';
     // The first one turns it on: that's what it was added for.

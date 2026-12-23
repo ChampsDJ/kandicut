@@ -52,10 +52,11 @@ function freePort() {
 }
 
 /**
- * Start the server with `config` as its saved settings. Returns helpers:
+ * Start the server with `config` as its saved settings.
+ * `files`: more files for the settings folder, { 'recordings.json': 'text' }. Helpers:
  * api(method, url, body), raw(path, {host}), state(), waitJobs(ids), waitFor(fn), stop().
  */
-export async function startServer({ config, env = {}, cwd }) {
+export async function startServer({ config, env = {}, cwd, files = {} }) {
   const dataDir = path.join(tempDir('data'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
@@ -67,6 +68,10 @@ export async function startServer({ config, env = {}, cwd }) {
     episodeFolder: '',
     ...config,
   }));
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dataDir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, name), text);
+  }
   const port = await freePort();
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
     cwd,

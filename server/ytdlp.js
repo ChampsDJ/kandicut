@@ -1,4 +1,4 @@
-// yt-dlp: records YouTube lives, and downloads finished videos.
+// yt-dlp: records YouTube live streams, and downloads finished videos.
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { toolCommand } from './jobs.js';
@@ -21,10 +21,10 @@ export const liveLink = (url) => (/^https?:\/\/(www\.|m\.)?youtube\.com\/(@[^/?#
 /** YouTube's own addresses for the video have the viewer's internet address in them. A log gets pasted into bug reports, so they go. */
 export const withoutAddresses = (text) => String(text).replace(/https?:\/\/[^\s'"]*(googlevideo\.com|[?&/]ip[=/])[^\s'"]*/gi, '(video address)');
 
-/** What yt-dlp says about a live that hasn't begun. */
+/** What yt-dlp says about a live stream that hasn't begun. */
 export const notLiveYet = (text) => /not currently live|will begin|premieres in|premiere will|is offline/i.test(text);
 
-/** The live, in a form that goes straight into a .ts file: one that ended is not downloaded instead. */
+/** The live stream, in a form that goes straight into a .ts file: one that ended is not downloaded instead. */
 export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_status=is_live', '-f', 'bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b', ...sort(cfg.quality),
   '--no-progress', '--downloader-args', 'ffmpeg:-nostats -loglevel warning', '-o', '-', '--', liveLink(url)];
 
@@ -32,7 +32,7 @@ export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_
 export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', ...sort(cfg.quality), '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
   '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
 
-/** What a link is: { kind: 'live' | 'soon' | 'video', title, wentLive: when, for a live that's over }. Throws with the reason if it's nothing we can use. */
+/** What a link is: { kind: 'live' | 'soon' | 'video', title, wentLive: when, for a live stream that's over }. Throws with the reason if it's nothing we can use. */
 export function lookUp(cfg, url) {
   const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type,release_timestamp})j', '--', liveLink(url)];
   return new Promise((resolve, reject) => {

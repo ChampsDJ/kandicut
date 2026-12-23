@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Captures } from '../server/capture.js';
 import { startServer, makeClip, mediaDuration, needsMedia, FFMPEG, ROOT, tempDir, sleep } from './helpers/harness.js';
 
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
@@ -51,6 +52,15 @@ async function convertJobFor(name) {
   const [done] = await srv.waitJobs([job.id]);
   return done;
 }
+
+test('a capture that can\'t start leaves nothing in the list', () => {
+  const file = path.join(REC, 'there.ts');
+  fs.writeFileSync(file, 'x');
+  const captures = new Captures();
+  assert.throws(() => captures.start({ tool: 'yt-dlp', url: 'https://www.youtube.com/@x', outPath: file, fileName: 'there.ts', bin: 'none', retrySeconds: 1 }), /EEXIST/);
+  assert.deepEqual([captures.list(), captures.busy, fs.readFileSync(file, 'utf8')], [[], false, 'x']);
+  fs.rmSync(file);
+});
 
 test('the tool check sees the (fake) streamlink', needsMedia, async () => {
   const tools = await srv.waitFor(async () => (await srv.state()).tools, { what: 'the tool check' });

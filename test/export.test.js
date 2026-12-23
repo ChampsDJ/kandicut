@@ -112,8 +112,9 @@ test('your own options are used, and explained when they can\'t be', media, asyn
 
 test('your own options can\'t open other files or write anywhere else', () => {
   assert.deepEqual(customArgs(`-c:v libx264 -metadata 'title=My Set' -an`), ['-c:v', 'libx264', '-metadata', 'title=My Set', '-an']);
+  for (const fine of ['-vf scale=-2:720,format=yuv420p', `-vf "[in]crop=100:100:0:0,eq='brightness=0.1'"`, '-af volume=2dB,alimiter=limit=0.9']) assert.equal(customArgs(fine).length, 2, fine);
   for (const bad of ['', '-c copy out.mp4', 'x.mp4', '-y', '-i a.mp4', '-an out.mp4', '-/filter:v x', '-f tee', '-vf movie=a.mp4', '-vf "[in]null[a];amovie=b"', '-vf scale=1:2,subtitles=a.srt', "-vf scale='1':2,ass=a",
-    '-vf lut3d=file=x', '-x264-params stats=C:/x', '-x265-params csv=a', '-c:v', '"-c copy', '-attach x', '-vstats_file x', '-passlogfile x', '-progress x', '-map 0', '-dump_attachment x']) assert.throws(() => customArgs(bad), Error, bad);
+    '-vf lut3d=file=x', `-vf "'movie'=a.mp4"`, '-vf \\m\\o\\v\\i\\e=a.mp4', `-vf "null='\\',movie=a.mp4,null='"`, `-vf "null,'movie=a"`, '-vf null,', '-x265-params scaling-list=a', '-x264-params stats=C:/x', '-x265-params csv=a', '-c:v', '"-c copy', '-attach x', '-vstats_file x', '-passlogfile x', '-progress x', '-map 0', '-dump_attachment x']) assert.throws(() => customArgs(bad), Error, bad);
 });
 
 test('graphics cards: every system tries its own, with the same options as an export', () => {

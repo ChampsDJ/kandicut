@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { toolCommand } from './jobs.js';
 import { lookUp } from './ytdlp.js';
+import { linkKey } from '../public/js/time.js';
 
 const EVERY = 60; // seconds
 const MINUTE = 60000;
@@ -26,8 +27,6 @@ export async function isLive(cfg, { url, tool }) {
   });
 }
 
-export const linkKey = (url) => String(url).trim().replace(/\/+$/, '').toLowerCase();
-
 /**
  * opts: { get(): { on, list }, check(channel): { live, title }, recording(url), start(channel, title): starts a capture, every: seconds }
  * Emits `change` with the list for the page: [{ url, status, note, checkedAt }].
@@ -35,7 +34,7 @@ export const linkKey = (url) => String(url).trim().replace(/\/+$/, '').toLowerCa
 export class Watch extends EventEmitter {
   constructor(opts) {
     super();
-    this.opts = { every: EVERY, ...opts };
+    this.opts = { ...opts, every: opts.every > 0 ? opts.every : EVERY }; // never 0 or nothing: that would be nonstop
     this.seen = new Map(); // link → { status, note, checkedAt, done, misses, notBefore }
     this.closed = false;
   }
