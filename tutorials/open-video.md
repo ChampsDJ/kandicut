@@ -1,7 +1,7 @@
 # Open a Video You Already Have
 
 For a show that's already on your computer: from a camera, a screen recording, or a download.
-This is **Open Video**, on the **Video** tab, next to Capture.
+This is **Open Video**, on the **Source** tab, next to Capture.
 
 ![Open Video](../docs/images/open-video.png)
 

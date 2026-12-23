@@ -20,7 +20,7 @@
 - **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
   +faststart`). It takes a few minutes and doesn't re-encode. This happens
   automatically after each capture, unless you untick **Convert to .mp4
-  when it ends** on the Video tab.
+  when it ends** on the Source tab.
 - **Delete** removes a file for good, not to the Recycle Bin or Trash. It
   always asks first, and it refuses while the file is being recorded or used by a job.
 - **Sound** that you exported, like an `.mp3`, is listed under **Exported Sets**, when that's a folder

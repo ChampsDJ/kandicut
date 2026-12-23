@@ -1,4 +1,4 @@
-// Open Video, in the Video tab: cut a video that's already on this computer.
+// Open Video, in the Source tab: cut a video that's already on this computer.
 import { $, api, esc, toast } from './ui.js';
 import { fileSafe, fillTemplate, formatBytes, formatTime } from './time.js';
 

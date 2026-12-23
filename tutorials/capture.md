@@ -1,9 +1,9 @@
 # Record a Stream
 
-This is **Capture**, on the **Video** tab. For a file you already have, use
+This is **Capture**, on the **Source** tab. For a file you already have, use
 [Open Video](open-video.md) next to it.
 
-![Video: Capture](../docs/images/capture.png)
+![Source: Capture](../docs/images/capture.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ don't work.
 ## When the Stream Drops
 
 The app looks for it every 5 seconds, for 3 minutes. When it's back, it records on into
-the same file. Only what aired while it was away is missing, and the Video tab says
+the same file. Only what aired while it was away is missing, and the Source tab says
 when and for how long.
 
 ## When the Show Is Over

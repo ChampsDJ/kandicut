@@ -59,7 +59,7 @@ const history = createHistory();
 // tabs
 // ---------------------------------------------------------------------------
 
-/** The Video tab (`capture`) has two tabs of its own: Capture and Open Video (`open`). It stays on the one you used last. */
+/** The Source tab (`capture`) has two tabs of its own: Capture and Open Video (`open`). It stays on the one you used last. */
 function showWay(way) {
   if (S.config?.oneStream) way = 'capture';
   for (const b of $$('#ways button')) b.setAttribute('aria-selected', String(b.dataset.way === way));
@@ -241,7 +241,7 @@ async function firstStart() {
   }
   firstStarting = false;
   await loadState();
-  toast('Your folders are set. Paste a stream\'s link on the Video tab to start.', 'ok', 8000);
+  toast('Your folders are set. Paste a stream\'s link on the Source tab to start.', 'ok', 8000);
 }
 
 function gotoSettings() {

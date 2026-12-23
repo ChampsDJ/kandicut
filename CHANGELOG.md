@@ -33,7 +33,7 @@ tagged afterwards from the commit history, so `package.json` still says
   zone, and with several stages at once.
 - **Make a Clip:** a short moment of 15 seconds to 10 minutes, as it is, square or upright for phones.
 - **Open Video:** cut a video that's already on your computer. Your own file is only read. It's next to
-  Capture, on the first tab, which is now called **Video**.
+  Capture, on the first tab, which is now called **Source**.
 
 ### New: Exporting
 

@@ -539,7 +539,7 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
   await page.goto(`${srv.url}/?own=1#open`);
   await page.waitFor(`document.querySelector('#way-open').getClientRects().length && document.querySelector('#preset-name')`, { what: 'the tab' });
-  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent`), 'Video', 'one tab at the top for both');
+  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent`), 'Source', 'one tab at the top for both');
   assert.ok(await visible('.capture-status'), 'and what is being recorded stays in view');
   await page.click('[data-way="capture"]');
   assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [true, false]);
