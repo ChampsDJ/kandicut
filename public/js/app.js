@@ -367,7 +367,7 @@ function renderSpace() {
   el.title = `An estimate for ${Math.max(1, running().length || plan.length)} stream(s)${S.config.autoRemux ? ', with room to convert to .mp4' : ''}`;
   el.className = `space-left ${short || hours < TIGHT ? 'low' : ''}`;
   if (hours >= FULL || !recording.length) toldFull = toldFull && hours < FULL;
-  else if (!toldFull) { toldFull = true; toast(`The disk is nearly full: ${hoursText(hours)} still fits. Make room, or the recording stops.`, 'error', 20000); }
+  else if (!toldFull) { toldFull = true; toast(`The disk is nearly full. Room for ${hoursText(hours)}. Delete something, or the recording stops.`, 'error', 20000); }
 }
 
 $('#streams').addEventListener('input', (e) => {
