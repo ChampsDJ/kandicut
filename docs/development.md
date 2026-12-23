@@ -109,7 +109,7 @@ Rules that keep it honest:
    streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
    the two for your computer. Use them yourself for a while before you publish.
 5. Tag that commit `v3.2`, push the tag, and create the GitHub release with
-   the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and
+   the logo (`assets/logo.svg`) on top, the changelog section plus `dist/CHECKSUMS.md` as its notes (no screenshots), and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
 6. On GitHub, open **Actions → Check a release → Run workflow** and type the
    version. It runs the tests, then does a whole show in the release's app and
