@@ -1,5 +1,5 @@
 // Builds assets/kandicut.ico from assets/icon.svg (large sizes) and
-// assets/icon-small.svg (16-48 px), using headless Chrome or Edge to render.
+// assets/icon-small.svg (16-32 px, too small for the letters), using headless Chrome or Edge to render.
 // Usage: node scripts/build-icon.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'assets');
 const SIZES = [
-  [16, 'icon-small.svg'], [24, 'icon-small.svg'], [32, 'icon-small.svg'], [48, 'icon-small.svg'],
-  [64, 'icon.svg'], [128, 'icon.svg'], [256, 'icon.svg'],
+  [16, 'icon-small.svg'], [24, 'icon-small.svg'], [32, 'icon-small.svg'],
+  [48, 'icon.svg'], [64, 'icon.svg'], [128, 'icon.svg'], [256, 'icon.svg'],
 ];
 
 const browsers = [

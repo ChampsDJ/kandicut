@@ -29,7 +29,7 @@ if (!FFMPEG || !FFPROBE || !findChrome()) {
 const OUT = path.join(ROOT, 'docs', 'images');
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
 const SITE = (() => {
-  if (process.env.KANDI_SITE) return process.env.KANDI_SITE;
+  if (process.env.KANDI_SITE) return path.resolve(process.env.KANDI_SITE);
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).sitePath || ''; } catch { return ''; }
 })();
 const tmp = tempDir('screenshots');
@@ -75,7 +75,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
+  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -185,7 +185,7 @@ async function shot(name, { area, callouts, title, compact = false, margin = 24,
     clip = await areaOf(area, margin, widthOf);
     await page.screenshot(path.join(OUT, `${name}.png`), clip);
     const shown = await page.evaluate(`document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' ')`);
-    if (![tmp, ROOT, os.homedir()].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
+    if (![tmp, ROOT, os.homedir(), ...(SITE ? [SITE] : [])].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
     if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing`); }
     await unprettify();
     await sleep(120);
@@ -214,27 +214,41 @@ async function closeJobs() {
 console.log('Taking screenshots…');
 try {
   await page.goto(`${srv.url}/?demo=1#settings`);
-  await sleep(1200);
+  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the first question' });
+  await sleep(800);
+  await shot('first-start', {
+    title: 'The first start',
+    area: ['#dlg'],
+    callouts: [
+      { sel: '#fs-out', label: 'Recordings Folder', pos: 'top-right', desc: 'Where whole streams are saved. Pick a drive with room: a few GB per hour.' },
+      { sel: '#fs-sets', label: 'Exports Folder', pos: 'top-right', desc: 'Where the sets you cut go.' },
+      { sel: '#dlg-ok', label: 'Save Folders', pos: 'left', desc: 'And you\'re in.' },
+    ],
+  });
+  await unprettify();
+  await page.click('#dlg-ok');
+  await srv.waitFor(async () => (await srv.state()).config.foldersConfirmed, { what: 'the folders to be saved' });
+  await page.waitFor(`!document.querySelector('#dlg').open`);
+  await checkDemoSettings();
+  await sleep(600);
 
   // The colors, on their own.
   await shot('colors', { title: 'Colors', area: ['.panel:has(#themes)'], callouts: [], margin: 12 });
 
-  // Settings → Folders, with the reminder banner still up.
+  // Settings → Presets and Folders.
   await shot('settings-folders', {
     title: 'Settings → Presets and Folders',
-    area: ['header', '#folder-warn', '#presets-panel', '#folders-panel'],
+    area: ['header', '#presets-panel', '#folders-panel'],
     callouts: [
-      { sel: '#folder-warn', label: 'Reminder', pos: 'bottom-right', desc: 'Shows on every tab until you save your folders.' },
       { sel: '[name="outputDir"]', label: 'Recordings Folder', desc: 'Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here.' },
       { sel: '[name="setsDir"]', label: 'Exports Folder', desc: 'Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own.' },
-      { sel: '#preset', label: 'Preset', pos: 'left', desc: 'Which show you work on. Switches all its settings at once.' },
-      { sel: '#preset-list', label: 'Presets', pos: 'inside-center', pad: 3, desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it.' },
+      { sel: '.preset-pick', label: 'Preset in Use', pos: 'left', desc: 'Which show you work on. Switches all its settings at once.' },
+      { sel: '#preset-list', label: 'Presets', pos: 'inside-center', pad: 3, desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* is the default and always stays.' },
       { sel: '#preset-add', label: 'New Preset', pos: 'right', desc: 'Asks for a name, a stream and folders, and starts a new one.' },
       { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'top-right', desc: 'Pick a folder instead of typing it.' },
     ],
   });
   await page.click('#settings-form button[type="submit"]');
-  await page.waitFor(`document.querySelector('#folder-warn').hidden`);
   await checkDemoSettings();
 
   // Capture, recording.

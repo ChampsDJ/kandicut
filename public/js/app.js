@@ -4,7 +4,7 @@ import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd, suggestBounds } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
-import { about, colorFrame, initDesktop } from './desktop.js';
+import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { initEpisode, showEpisode, siteJob } from './episode.js';
 
 // ---------------------------------------------------------------------------
@@ -105,6 +105,7 @@ async function loadState() {
   renderTools();
   renderFolders();
   if (!$('#view-episode').hidden) showEpisode();
+  if (!S.config.foldersConfirmed) firstStart();
 }
 
 /** Example paths and key names that depend on the computer. */
@@ -149,12 +150,61 @@ async function refreshFiles() {
   renderSourceSelect();
 }
 
-/** Folder paths shown around the app, and the "set your folders" banner. */
+/** Folder paths shown around the app. */
 function renderFolders() {
   if (!S.config) return;
-  $('#folder-warn').hidden = Boolean(S.config.foldersConfirmed);
   renderSetsTarget();
   updateCapturePath();
+}
+
+const folderField = (id, label, value, { placeholder = '', hint = '', required = false } = {}) => `<div class="field span-4"><label class="field-label" for="${id}">${label}</label>
+    <span class="input-with-button"><input id="${id}" value="${esc(value)}" placeholder="${placeholder}" ${required ? 'required' : ''}><button type="button" data-pick="${id}">Browse…</button></span>
+    ${hint ? `<span class="field-hint">${hint}</span>` : ''}</div>`;
+
+/** The Browse… buttons of folderField() in the open dialog. */
+function pickInDialog(changed = () => {}) {
+  for (const b of $$('#dlg-body [data-pick]')) {
+    b.addEventListener('click', async () => {
+      const dir = await browseFolder($(`#${b.dataset.pick}`).value.trim() || S.config.outputDir);
+      const input = $(`#${b.dataset.pick}`);
+      if (dir && input) { input.value = dir; changed(); }
+    });
+  }
+}
+
+let firstStarting = false;
+/** The first start: Settings, and a question for the two folders. Nothing else works until they're set. */
+async function firstStart() {
+  if (firstStarting) return;
+  firstStarting = true;
+  showView('settings');
+  const { outputDir } = S.config;
+  let [out, sets, problem] = [outputDir, S.config.setsDir || `${outputDir.replace(/[\\/]+$/, '')}${S.platform.sep}Sets`, ''];
+  while (!S.config.foldersConfirmed) {
+    while (dlg.open) await new Promise((r) => dlg.addEventListener('close', r, { once: true })); // another question goes first
+    const done = dialog({
+      title: 'First, Choose Your Folders',
+      html: `<p class="section-sub">KandiCUT needs both before you can go on. Keep these or choose your own. You can change them in Settings any time.</p>
+        <div class="fields">${folderField('fs-out', 'Recordings Folder', out, { required: true, hint: 'Whole streams are saved here. They\'re big: a few GB per hour.' })}
+        ${folderField('fs-sets', 'Exports Folder', sets, { required: true, hint: 'The sets you cut go here.' })}</div>
+        ${problem ? `<p class="bad-text">${esc(problem)}</p>` : ''}`,
+      ok: 'Save Folders',
+      cancel: '',
+      slim: true,
+      must: true,
+    });
+    pickInDialog();
+    const ok = await done;
+    if ($('#fs-out')) [out, sets] = [$('#fs-out').value.trim(), $('#fs-sets').value.trim()];
+    if (!ok) { await new Promise((r) => setTimeout(r, 50)); continue; }
+    if (!out || !sets) { problem = 'Choose both folders.'; continue; }
+    try {
+      S.config = await api('PUT', '/api/config', { outputDir: out, setsDir: sets, foldersConfirmed: true });
+    } catch (err) { problem = err.message; }
+  }
+  firstStarting = false;
+  await loadState();
+  toast('Your folders are set. Paste a stream\'s link on the Capture tab to start.', 'ok', 8000);
 }
 
 function gotoSettings() {
@@ -514,14 +564,15 @@ function renderPreset() {
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
   $('#preset').innerHTML = `<span class="bead" style="${bead(now)}"></span><span class="name">${esc(preset)}</span>`;
+  const tag = (p) => (p === presets[0] ? ' <span class="tag">Default</span>' : '');
   $('#preset-menu').innerHTML = presets.map((p) => `<button type="button" role="menuitemradio" aria-checked="${p === now}" data-preset="${esc(p.name)}" style="${bead(p)}">
-      <span class="bead"></span><span class="text"><b>${esc(p.name)}</b><span class="hint">${esc(link(p)) || 'No stream link yet'}</span></span>${p === now ? '<span class="ok-text">✓</span>' : ''}</button>`).join('')
+      <span class="bead"></span><span class="text"><b>${esc(p.name)}${tag(p)}</b><span class="hint">${esc(link(p)) || 'No stream link yet'}</span></span>${p === now ? '<span class="ok-text">✓</span>' : ''}</button>`).join('')
     + '<hr><button type="button" role="menuitem" class="plain" data-preset-new>+ New Preset…</button><button type="button" role="menuitem" class="plain" data-preset-edit>Edit This Preset</button>';
   $('#preset-name').textContent = preset;
-  $('#preset-list').innerHTML = presets.map((p) => `<li class="${p === now ? 'on' : ''}" style="${bead(p)}"><span class="bead"></span><b>${esc(p.name)}</b>
+  $('#preset-list').innerHTML = presets.map((p) => `<li class="${p === now ? 'on' : ''}" style="${bead(p)}"><span class="bead"></span><b>${esc(p.name)}${tag(p)}</b>
     <span class="hint">${esc(link(p))}</span>
     ${p === now ? '<span class="ok-text">In use</span>' : `<button type="button" class="small" data-preset-use="${esc(p.name)}">Use</button>`}
-    ${presets.length > 1 ? `<button type="button" class="small" data-preset-delete="${esc(p.name)}" title="Delete this preset">✕</button>` : ''}</li>`).join('');
+    <button type="button" class="small" data-preset-delete="${esc(p.name)}" ${p === presets[0] ? 'disabled title="The default preset always stays"' : 'title="Delete this preset"'}>✕</button></li>`).join('');
   for (const el of $$('[data-episode-page], .tabs [data-view="episode"]')) el.hidden = !episodePage;
   if (!episodePage && !$('#view-episode').hidden) showView('capture');
 }
@@ -546,15 +597,13 @@ async function changePreset(action, name, own = {}) {
 async function newPreset(was = {}) {
   const old = S.config.preset;
   const v = { name: '', channelUrl: '', outputDir: S.config.outputDir, setsDir: S.config.setsDir, ...was };
-  const folder = (id, label, value, placeholder = '') => `<div class="field span-4"><label class="field-label" for="${id}">${label}</label>
-    <span class="input-with-button"><input id="${id}" value="${esc(value)}" placeholder="${placeholder}"><button type="button" data-pick="${id}">Browse…</button></span></div>`;
   const done = dialog({
     title: 'New Preset',
     html: `<p class="section-sub">A preset keeps one show's settings together.</p><div class="fields">
       <label class="field span-4"><span class="field-label">Name</span><input id="np-name" maxlength="60" placeholder="Neon Picnic" value="${esc(v.name)}"></label>
       <label class="field span-4"><span class="field-label">Stream Link (You Can Add It Later)</span><input id="np-url" placeholder="https://www.twitch.tv/…" value="${esc(v.channelUrl)}"></label>
-      ${folder('np-out', 'Recordings Folder', v.outputDir)}
-      ${folder('np-sets', 'Exports Folder', v.setsDir, 'Same as the recordings folder')}
+      ${folderField('np-out', 'Recordings Folder', v.outputDir)}
+      ${folderField('np-sets', 'Exports Folder', v.setsDir, { placeholder: 'Same as the recordings folder' })}
       <div id="np-note" class="folder-note span-4"></div></div>`,
     ok: 'Create Preset',
     slim: true,
@@ -567,12 +616,7 @@ async function newPreset(was = {}) {
   };
   note();
   $('#dlg-body').oninput = note;
-  for (const b of $$('#dlg-body [data-pick]')) {
-    b.addEventListener('click', async () => {
-      const dir = await browseFolder(val(b.dataset.pick) || v.outputDir);
-      if (dir && $(`#${b.dataset.pick}`)) { $(`#${b.dataset.pick}`).value = dir; note(); }
-    });
-  }
+  pickInDialog(note);
   $('#np-name').focus();
   const ok = await done;
   $('#dlg-body').oninput = null;
@@ -600,9 +644,16 @@ function renderTheme() {
   $('#themes').innerHTML = THEMES.map((t) => `<label class="theme"><input type="radio" name="theme" value="${t.id}" ${t.id === theme ? 'checked' : ''}>
     <span class="look" style="--t-bg:${t.colors.bg};--t-panel:${t.colors.panel};--t-line:${t.colors.line};--t-ink:${t.colors.ink}"><i>${COLORS.slice(0, 3).map((c) => `<b style="--c:${c}"></b>`).join('')}<u></u></i></span>
     <span>${t.name}</span></label>`).join('');
+  for (const el of $$('[name="size"]')) el.checked = el.value === S.config.size;
   tl.recolor();
   colorFrame();
+  sizePage(S.config.size);
 }
+$('#size').hidden = !window.kandi;
+$('#size').addEventListener('change', async (e) => {
+  sizePage(e.target.value);
+  try { S.config = await api('PUT', '/api/config', { size: e.target.value }); } catch (err) { toast(err.message, 'error'); }
+});
 $('#themes').addEventListener('change', async (e) => {
   const theme = e.target.value;
   document.documentElement.dataset.theme = theme;
@@ -743,7 +794,8 @@ async function selectSource(name) {
   S.event = p?.event || eventFromFile(S.config.captureName, name) || name.replace(/\.[^.]+$/, '');
   $('#cut-event').value = S.event;
   renderSetsTarget();
-  S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq }));
+  // Names nobody typed follow the pattern in use now, not the one of when they were saved.
+  S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq, filename: s.customFile ? s.filename : autoName(s) }));
   S.selected = S.segments[0]?.id ?? null;
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
   renderSets();

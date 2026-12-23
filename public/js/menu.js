@@ -9,6 +9,7 @@ export function closeMenu({ focus = false } = {}) {
   open = null;
   menu.hidden = true;
   button.setAttribute('aria-expanded', 'false');
+  document.documentElement.classList.remove('menu-open');
   if (focus) button.focus();
 }
 
@@ -16,6 +17,7 @@ export function openMenu(button, menu, { focus = false } = {}) {
   closeMenu();
   open = { button, menu };
   menu.hidden = false;
+  document.documentElement.classList.add('menu-open');
   button.setAttribute('aria-expanded', 'true');
   if (focus) (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button:not(:disabled)'))?.focus();
 }

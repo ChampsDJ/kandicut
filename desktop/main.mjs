@@ -10,7 +10,7 @@ import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
 import { themeOf } from '../public/js/themes.js';
-import { frameColors, isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from './logic.mjs';
+import { frameColors, isOwnPage, isWebLink, quitQuestion, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -118,36 +118,35 @@ async function pick({ kind, start }) {
 
 // ---- the window ------------------------------------------------------------------
 
+let frame = {}; // the colors of the system's buttons
+let factor = 1; // the size of everything, from Settings
+const overlay = () => ({ ...frame, height: Math.round(BAR * factor) });
+
 function openWindow() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(BOUNDS, 'utf8')); } catch { /* first start */ }
-  let theme;
-  try { theme = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).theme; } catch { /* first start */ }
-  const { colors } = themeOf(theme);
+  let config = {};
+  try { config = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { /* first start */ }
+  const { colors } = themeOf(config.theme);
+  frame = { color: colors.panel, symbolColor: colors.ink };
+  factor = sizeFactor(config.size);
   win = new BrowserWindow({
     ...savedBounds(saved),
     // The page draws the bar at the top, with the menu in it. The system puts its own buttons on it.
     titleBarStyle: 'hidden',
-    ...(MAC ? {} : { titleBarOverlay: { color: colors.panel, symbolColor: colors.ink, height: BAR } }),
+    ...(MAC ? {} : { titleBarOverlay: overlay() }),
     minWidth: 720,
     minHeight: 500,
+    fullscreenable: false,
     show: false,
     backgroundColor: colors.bg,
     ...(process.platform === 'linux' ? { icon: path.join(ROOT, 'assets', 'icon-256.png') } : {}),
-    webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+    webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: false, zoomFactor: factor },
   });
   const page = win.webContents;
   if (saved?.maximized) win.maximize();
   if (!process.env.KANDI_HIDDEN) win.once('ready-to-show', () => win.show());
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
-
-  // Esc always leaves full screen, whatever the page is doing.
-  win.webContents.on('before-input-event', (e, input) => {
-    if (input.type !== 'keyDown' || input.key !== 'Escape' || !win.isFullScreen()) return;
-    e.preventDefault();
-    win.setFullScreen(false);
-  });
-  for (const [event, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(event, () => page.send('full-screen', on));
 
   // Only our own page opens in here. Links to the web go to the browser.
   page.setWindowOpenHandler(({ url }) => {
@@ -162,7 +161,9 @@ function openWindow() {
   // For the packaging check: close the window like its X button does (the page's own window.close() skips that).
   if (process.env.KANDI_DEBUG_PORT) page.on('page-title-updated', (_, title) => { if (title === 'close the window') win.close(); });
   page.on('will-attach-webview', (e) => e.preventDefault());
+  // The page only ever needs to copy text.
   page.session.setPermissionRequestHandler((_, permission, allow) => allow(permission === 'clipboard-sanitized-write'));
+  page.session.setPermissionCheckHandler((_, permission) => permission === 'clipboard-sanitized-write');
   return win.loadURL(PAGE);
 }
 
@@ -231,7 +232,6 @@ function makeShortcut(replace) {
 
 const ask = (what) => () => win?.webContents.send('ask', { what });
 const page = (fn) => () => fn(win.webContents);
-const zoom = (by) => page((p) => p.setZoomLevel(by ? Math.max(-3, Math.min(4, p.getZoomLevel() + by)) : 0));
 const edit = (label, accelerator, fn) => ({ label, accelerator, registerAccelerator: false, click: page(fn) }); // the page handles these keys itself
 const LINE = { type: 'separator' };
 
@@ -247,12 +247,6 @@ const MENU = [
   MAC ? { role: 'editMenu' } : { label: 'Edit', submenu: [
     edit('Undo', 'Ctrl+Z', (p) => p.undo()), edit('Redo', 'Ctrl+Y', (p) => p.redo()), LINE,
     edit('Cut', 'Ctrl+X', (p) => p.cut()), edit('Copy', 'Ctrl+C', (p) => p.copy()), edit('Paste', 'Ctrl+V', (p) => p.paste()), edit('Select All', 'Ctrl+A', (p) => p.selectAll()),
-  ] },
-  { label: 'View', submenu: [
-    { label: 'Full Screen', accelerator: MAC ? 'Ctrl+Cmd+F' : 'F11', click: () => win.setFullScreen(!win.isFullScreen()) }, LINE,
-    { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: zoom(0.5) }, { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, LINE,
-    { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: page((p) => p.reload()) },
-    { label: 'Developer Tools', accelerator: MAC ? 'Alt+Cmd+I' : 'Ctrl+Shift+I', click: page((p) => p.toggleDevTools()) },
   ] },
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
     { label: 'Tutorials', click: () => shell.openExternal(`${REPO}/tree/main/tutorials`) },
@@ -270,14 +264,14 @@ function listenToPage() {
   const on = (name, fn) => ipcMain.on(name, (e, ...args) => { if (own(e)) fn(...args); });
   handle('start', () => ({
     mac: MAC,
-    fullScreen: win.isFullScreen(),
-    menus: MAC ? [] : MENU.map((m) => ({ label: m.label, items: m.submenu.map((i) => (i.type === 'separator' ? { separator: true } : { label: i.label, keys: (i.accelerator || '').replace('CmdOrCtrl', 'Ctrl').replace('Plus', '+') })) })),
+    menus: MAC ? [] : MENU.map((m) => ({ label: m.label, items: m.submenu.map((i) => (i.type === 'separator' ? { separator: true } : { label: i.label, keys: (i.accelerator || '').replace('CmdOrCtrl', 'Ctrl') })) })),
   }));
   handle('shortcut', makeShortcut);
   on('menu', (id) => { const [m, i] = id.split('.').map(Number); if (!MAC) MENU[m]?.submenu[i]?.click?.(); });
-  on('frame', (colors) => { const c = frameColors(colors); if (!c) return; win.setBackgroundColor(c.color); if (!MAC) win.setTitleBarOverlay?.({ ...c, height: BAR }); });
+  const drawFrame = () => { if (!MAC) win.setTitleBarOverlay?.(overlay()); };
+  on('frame', (colors) => { const c = frameColors(colors); if (!c) return; frame = c; win.setBackgroundColor(c.color); drawFrame(); });
+  on('size', (size) => { factor = sizeFactor(size); win.webContents.setZoomFactor(factor); drawFrame(); });
   on('window', (what) => {
-    if (what === 'full') win.setFullScreen(false);
     if (what === 'minimize') win.minimize();
     if (what === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
     if (what === 'close') win.close();

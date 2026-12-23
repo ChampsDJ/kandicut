@@ -29,7 +29,8 @@ export function toast(text, level = 'info', ms = 5000) {
 }
 
 export const dlg = $('#dlg');
-export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false }) {
+export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false, must = false }) {
+  dlg.dataset.must = must ? 'yes' : '';
   $('#dlg-title').textContent = title;
   $('#dlg-title').hidden = !title;
   dlg.classList.toggle('slim', slim);
@@ -52,6 +53,9 @@ export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Can
 }
 
 $('#dlg-cancel').addEventListener('click', () => dlg.close(''));
+// `must`: there's no way around this one.
+dlg.addEventListener('cancel', (e) => { if (dlg.dataset.must) e.preventDefault(); });
+dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dlg.dataset.must) e.preventDefault(); });
 
 export async function copyText(title, text) {
   try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { /* shown below anyway */ }

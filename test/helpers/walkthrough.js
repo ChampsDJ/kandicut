@@ -58,14 +58,20 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
 
   // Settings
   await page.waitFor(`document.querySelector('#conn').textContent === 'Connected'`, { what: 'the page to connect' });
+  // The first start asks for the folders before anything else.
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#fs-out')`, { what: 'the first question' });
+  await page.type('#fs-out', REC);
+  await page.type('#fs-sets', SETS);
+  await page.click('#dlg-ok');
+  await until(async () => (await state()).config.foldersConfirmed, 'the folders to be saved');
+  await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the question to go' });
   await tab('settings');
   // A new install starts on Any Show. The Episode Page and the dings are in MNL's preset.
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
   await until(async () => (await state()).config.preset === 'MNL', 'the MNL preset');
   await page.waitFor(`document.querySelector('[name="sitePath"]').getClientRects().length`, { what: 'the Website Folder setting' });
-  await fill('[name="outputDir"]', REC);
-  await fill('[name="setsDir"]', SETS);
+  assert.deepEqual([await page.evaluate(`document.querySelector('[name="outputDir"]').value`), await page.evaluate(`document.querySelector('[name="setsDir"]').value`)], [REC, SETS], 'the folders of the first question');
   await fill('[name="sitePath"]', site.dir);
   await page.click('#settings-form button[type="submit"]');
   await until(async () => (await state()).config.sitePath === site.dir, 'the settings to be saved');

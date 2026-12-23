@@ -14,8 +14,8 @@
     <img src="/favicon.svg" alt="">
     <nav class="menus" id="menus" aria-label="Menu"></nav>
     <span class="drag"></span>
+    <!-- Only where the system has no buttons of its own to put here. -->
     <div class="win-buttons" id="win-buttons" hidden>
-      <button type="button" class="exit-full" data-win="full" title="Leave full screen (Esc or F11)">Exit Full Screen</button>
       <button type="button" data-win="minimize" title="Minimize" aria-label="Minimize">—</button>
       <button type="button" data-win="maximize" title="Maximize" aria-label="Maximize">▢</button>
       <button type="button" data-win="close" title="Close" aria-label="Close">✕</button>
@@ -34,17 +34,13 @@
       <span id="capture-badge" class="badge" hidden></span>
       <span id="conn" class="badge off" title="Connection to the local app">Offline</span>
       <div class="preset-pick">
-        <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
+        <span class="pick-label" id="preset-label">Presets</span>
+        <button type="button" id="preset" aria-labelledby="preset-label preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
         <div class="menu" id="preset-menu" role="menu" hidden></div>
       </div>
     </div>
   </header>
 
-  <div id="folder-warn" class="folder-warn" hidden>
-    <b>Make sure you set your folders!</b>
-    <span>Choose where recordings are saved and where finished sets go.</span>
-    <button class="small" data-goto-settings>Set Folders</button>
-  </div>
   <div id="tool-warn" class="tool-warn" hidden></div>
   <div id="page">
   <main>
@@ -348,7 +344,7 @@
           <div class="panel-head">
             <div>
               <h2>Folders</h2>
-              <p class="section-sub">Set these before your first capture, then press Save Settings.</p>
+              <p class="section-sub">Where this preset's recordings and finished sets go.</p>
             </div>
           </div>
           <div class="fields">
@@ -381,6 +377,15 @@
             </div>
           </div>
           <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
+          <!-- Only in the app: a browser has its own zoom. -->
+          <div id="size" class="size" hidden>
+            <span class="field-label" id="size-label">Size of Everything</span>
+            <div class="segments" role="radiogroup" aria-labelledby="size-label">
+              <label><input type="radio" name="size" value="small"><span>Smaller</span></label>
+              <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
+              <label><input type="radio" name="size" value="large"><span>Larger</span></label>
+            </div>
+          </div>
         </div>
 
         <div class="panel">

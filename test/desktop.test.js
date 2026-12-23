@@ -9,7 +9,7 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from '../desktop/logic.mjs';
+import { isOwnPage, isWebLink, quitQuestion, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
 import { APP_FILES, isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
@@ -60,6 +60,12 @@ test('nothing the app loads depends on how it was started', () => {
   };
   visit(path.join(ROOT, 'desktop', 'main.mjs'));
   assert.ok(seen.size >= 4);
+});
+
+test('three sizes, and nothing in between', () => {
+  const [small, normal, large] = ['small', 'normal', 'large'].map(sizeFactor);
+  assert.ok(small < 1 && small > 0.8 && normal === 1 && large > 1 && large < 1.25);
+  for (const odd of ['huge', '__proto__', undefined, 5]) assert.equal(sizeFactor(odd), 1, String(odd));
 });
 
 test('the window remembers its size, and ignores nonsense', () => {

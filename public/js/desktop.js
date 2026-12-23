@@ -1,4 +1,4 @@
-// The app window's own bar: the menu, full screen, and questions the window
+// The app window's own bar: the menu, and questions the window
 // asks through the page. `window.kandi` comes from desktop/preload.cjs and is
 // only there in the app; the browser version does without all this.
 import { $, $$, api, dialog, dlg, esc, toast } from './ui.js';
@@ -9,8 +9,13 @@ const kandi = window.kandi;
 /** The window's buttons take over the bar's colors. */
 export function colorFrame() {
   const css = getComputedStyle(document.documentElement);
-  kandi?.frame({ color: css.getPropertyValue('--panel').trim(), symbolColor: css.getPropertyValue('--ink').trim() });
+  // Behind a question the page is dimmed (dialog::backdrop), so the buttons are too.
+  const shade = (hex) => (dlg.open ? `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.4).toString(16).padStart(2, '0')).join('')}` : hex);
+  kandi?.frame({ color: shade(css.getPropertyValue('--panel').trim()), symbolColor: css.getPropertyValue('--ink').trim() });
 }
+
+/** How big everything is. The browser version leaves that to the browser. */
+export const sizePage = (size) => kandi?.size(size);
 
 export function about({ version }) {
   dialog({
@@ -42,11 +47,12 @@ async function makeShortcut() {
 export async function initDesktop({ getState }) {
   if (!kandi) return;
   document.documentElement.classList.add('app');
-  const { mac, menus, fullScreen } = await kandi.start();
+  const { mac, menus } = await kandi.start();
   const bar = $('#titlebar');
   bar.hidden = false;
   bar.classList.toggle('mac', mac);
   colorFrame();
+  new MutationObserver(colorFrame).observe(dlg, { attributes: true, attributeFilter: ['open'] });
 
   // The same menu as the system's: on a Mac that one is at the top of the screen.
   if (!mac) {
@@ -80,20 +86,10 @@ export async function initDesktop({ getState }) {
     });
   }
 
-  // Full screen hides the system's buttons, so ours take over. Also where a system has none to show.
-  const buttons = (full) => {
-    document.documentElement.classList.toggle('full', full);
-    const system = mac || navigator.windowControlsOverlay?.visible;
-    $('#win-buttons').hidden = !full && system;
-    $('[data-win="full"]').hidden = !full;
-    $('[data-win="maximize"]').hidden = full || mac;
-    $('[data-win="minimize"]').hidden = mac;
-    $('[data-win="close"]').hidden = mac;
-  };
-  let full = fullScreen;
-  buttons(full);
-  kandi.onFullScreen((on) => { full = on; buttons(full); });
-  navigator.windowControlsOverlay?.addEventListener('geometrychange', () => buttons(full));
+  // The system's own buttons are on the bar. Where it has none to show, ours are.
+  const buttons = () => { $('#win-buttons').hidden = mac || Boolean(navigator.windowControlsOverlay?.visible); };
+  buttons();
+  navigator.windowControlsOverlay?.addEventListener('geometrychange', buttons);
   $('#win-buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (b) kandi.window(b.dataset.win); });
 
   kandi.onAsk(async ({ what, id, ...m }) => {

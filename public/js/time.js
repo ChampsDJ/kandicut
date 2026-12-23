@@ -55,7 +55,8 @@ export function slugify(name) {
 
 /** A name without the characters file systems don't allow. Keeps spaces, accents and emoji. */
 export function fileSafe(name) {
-  return String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(safe) ? `_${safe}` : safe; // names Windows keeps for itself
 }
 
 /**

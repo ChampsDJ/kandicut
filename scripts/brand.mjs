@@ -27,6 +27,13 @@ function pony(cx, cy, w, h, fill, turn = 0) {
     + `<rect x="${n(-w * 0.26)}" y="${n(h * 0.31)}" width="${n(w * 0.52)}" height="${n(h * 0.07)}" rx="${n(h * 0.035)}" fill="#fff" opacity=".22"/></g>`;
 }
 
+/** A letter as strokes, in the middle of a bead. A dark edge keeps it readable on every color. */
+const letterOn = (letter, scale) => ['stroke="#25104d" stroke-width="17"', 'stroke="#fff" stroke-width="8.5"']
+  .map((s) => `<path transform="scale(${scale}) translate(-20 -24)" d="${LETTERS[letter]}" fill="none" ${s} stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+
+// Bead by bead, starting at the top: KANDI on the top five, CUT on the bottom three.
+const ON_BEADS = ['N', 'D', 'I', null, 'T', 'U', 'C', null, 'K', 'A'];
+
 /** The bracelet as a ring, its light side always up. */
 function icon({ beads, radius, w, h, play, small }) {
   const colors = beads === COLORS.length ? COLORS : COLORS.filter((c, i) => i !== 1 && i !== 5);
@@ -36,7 +43,9 @@ function icon({ beads, radius, w, h, play, small }) {
     // Tangent to the ring; the lower half is turned over so its shine stays on top.
     let turn = a + 90;
     if (Math.sin(rad) > 0.01) turn += 180;
-    return pony(128 + radius * Math.cos(rad), 128 + radius * Math.sin(rad), w, h, `b${i}`, turn);
+    const [x, y] = [128 + radius * Math.cos(rad), 128 + radius * Math.sin(rad)];
+    const letter = beads === ON_BEADS.length && ON_BEADS[i];
+    return pony(x, y, w, h, `b${i}`, turn) + (letter ? `<g transform="translate(${n(x)} ${n(y + 2)}) rotate(${n(turn > 180 ? turn - 360 : turn)})">${letterOn(letter, 0.6)}</g>` : '');
   }).join('\n  ');
   const glow = small ? '' : `<circle cx="128" cy="128" r="${radius}" fill="none" stroke="url(#halo)" stroke-width="${h * 1.15}" opacity=".75" filter="url(#blur)"/>\n  `;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">

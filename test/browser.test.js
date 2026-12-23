@@ -54,24 +54,38 @@ async function seekTo(t) {
 }
 const near = (a, b, tol = 0.3) => Math.abs(a - b) <= tol;
 
+test('the first start: Settings, and no way around choosing the folders', ready, async () => {
+  await page.goto(`${srv.url}/#capture`);
+  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
+  assert.equal(await text('#dlg-title'), 'First, Choose Your Folders');
+  assert.ok(await visible('#view-settings'));
+  assert.deepEqual([await value('#fs-out'), await value('#fs-sets')], [REC, MEGA]);
+  assert.equal(await visible('#dlg-cancel'), false);
+  for (let i = 0; i < 3; i++) await page.key('Escape');
+  assert.ok(await page.evaluate(`document.querySelector('#dlg').open`), 'Esc doesn\'t close it');
+  await page.type('#fs-sets', ' ');
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-body').textContent.includes('Choose both folders')`, { what: 'to be asked again' });
+  await page.type('#fs-sets', 'not/a/full/path');
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-body').textContent.includes('full path')`, { what: 'the reason' });
+  assert.equal((await srv.state()).config.foldersConfirmed, false);
+  await page.type('#fs-sets', MEGA);
+  await page.click('#dlg-ok');
+  await srv.waitFor(async () => (await srv.state()).config.foldersConfirmed, { what: 'the folders to be saved' });
+  await page.waitFor(`!document.querySelector('#dlg').open`);
+  await page.goto(`${srv.url}/?again`);
+  await page.waitFor(`document.querySelector('#conn').textContent === 'Connected' && document.querySelector('#preset').textContent`);
+  assert.equal(await page.evaluate(`document.querySelector('#dlg').open`), false, 'only asked once');
+});
+
 test('every tab opens without errors', ready, async () => {
-  await page.goto(`${srv.url}/`);
   for (const view of ['capture', 'files', 'cut', 'episode', 'settings', 'capture']) {
     await page.click(`nav [data-view="${view}"]`);
     await page.waitFor(`!document.querySelector('#view-${view}').hidden`, { what: `the ${view} tab` });
     await sleep(300);
   }
   assert.deepEqual(page.errors, []);
-});
-
-test('the folder warning shows until the folders are saved in Settings', ready, async () => {
-  assert.ok(await visible('#folder-warn'));
-  await page.click('#folder-warn [data-goto-settings]');
-  await page.waitFor(`!document.querySelector('#view-settings').hidden`);
-  assert.equal(await value('[name="setsDir"]'), MEGA);
-  await page.click('#settings-form button[type="submit"]');
-  await page.waitFor(`document.querySelector('#folder-warn').hidden`, { what: 'the warning to go away' });
-  assert.equal((await srv.state()).config.foldersConfirmed, true);
 });
 
 test('Open in Cutter loads the recording and its event', ready, async () => {
@@ -157,6 +171,17 @@ test('sets are still there after reloading the page', ready, async () => {
   assert.equal(await value(`${row(2)} input.name`), "Georgio's Mix");
 });
 
+test('names nobody typed follow the pattern in use, also in sets saved with another', ready, async () => {
+  const { json } = await srv.api('GET', '/api/project?source=EDCMNL-99.mp4');
+  const old = json.project.segments.map((s, i) => ({ ...s, filename: i ? 'my own name.mp4' : 'Spectral Redshift - 99.mp4', customFile: Boolean(i) }));
+  await srv.api('PUT', '/api/project', { ...json.project, segments: old });
+  await page.goto(`${srv.url}/?names=1#cut`);
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 2`, { what: 'the sets' });
+  assert.deepEqual([await value(`${row(1)} input.fn`), await value(`${row(2)} input.fn`)], ['spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4', 'my own name.mp4']);
+  await srv.api('PUT', '/api/project', json.project);
+  await page.goto(`${srv.url}/?names=2#files`);
+});
+
 test('Files: deleting an exported set asks first, and Cancel keeps it', ready, async () => {
   const name = 'georgios_mix_edc_discord_music_night_live_vol99.mp4';
   const del = `[data-delete="${name}"][data-folder="sets"]`;
@@ -205,6 +230,13 @@ test('a new preset asks for its own folders, and has nothing of MNL', ready, asy
   assert.equal(await visible('.tabs [data-view="episode"]'), false, 'no Episode Page');
 });
 
+test('the default preset is on top, says so, and can\'t be deleted', ready, async () => {
+  assert.match(await text('#preset-list li:first-child'), /^\s*Any Show\s+Default/);
+  assert.ok(await page.evaluate(`document.querySelector('#preset-list li:first-child [data-preset-delete]').disabled`));
+  assert.ok(!(await page.evaluate(`document.querySelector('[data-preset-delete="MNL"]').disabled`)));
+  assert.match(await text('#preset-menu button:first-child'), /Any Show\s+Default/);
+});
+
 test('a preset keeps several streams', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('.stream [name="channelUrl"]', 'https://example.com/main');
@@ -239,6 +271,35 @@ test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('#capture-form [name="event"]', '100');
   assert.equal(await text('#capture-path'), path.join(REC, 'EDCMNL-100.ts'));
+});
+
+test('the page inside the app: its menu, sizes, and what moves the window', ready, async () => {
+  const app = await openBrowser();
+  try {
+    const items = (...labels) => labels.map((label) => ({ label, keys: '' }));
+    await app.initScript(`window.sent = []; window.kandi = {
+      start: async () => ({ mac: false, menus: ${JSON.stringify([{ label: 'File', items: items('Open in Browser', 'Quit') }, { label: 'Help', items: items('Tutorials', 'About') }])} }),
+      run: (id) => window.sent.push('run ' + id), size: (s) => window.sent.push('size ' + s), frame() {}, window() {}, onAsk() {}, answer() {},
+    };`);
+    await app.goto(`${srv.url}/#settings`);
+    await app.waitFor(`document.querySelectorAll('#menus > div').length === 2 && document.querySelector('[name="size"]:checked')`, { what: 'the menu' });
+    // Windows takes every click on something that moves the window, whatever is drawn over it.
+    const drags = () => app.evaluate(`JSON.stringify([...document.querySelectorAll('*')].filter((e) => getComputedStyle(e).getPropertyValue('app-region') === 'drag').map((e) => (e.closest('#titlebar') ? 'titlebar' : e.id || e.className)))`).then(JSON.parse);
+    assert.deepEqual([...new Set(await drags())], ['titlebar']);
+    for (const [menu, item, id] of [[1, 1, '0.0'], [2, 1, '1.0'], [2, 2, '1.1']]) {
+      await app.click(`#menus > div:nth-child(${menu}) > button`);
+      assert.deepEqual(await drags(), [], 'nothing does while a menu is open');
+      await app.click(`#menus > div:nth-child(${menu}) [role="menuitem"]:nth-of-type(${item})`);
+      assert.equal(await app.evaluate('window.sent.at(-1)'), `run ${id}`);
+    }
+    assert.equal(await app.evaluate(`document.querySelectorAll('[name="size"]').length`), 3);
+    await app.click('#size label:nth-child(3)');
+    assert.equal(await app.evaluate('window.sent.at(-1)'), 'size large');
+    await srv.waitFor(async () => (await srv.state()).config.size === 'large', { what: 'the size to be saved' });
+    await app.click('#size label:nth-child(2)');
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+  assert.equal(await visible('#size'), false, 'a browser has its own zoom');
 });
 
 for (const os of ['darwin', 'linux']) {

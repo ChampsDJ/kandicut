@@ -45,7 +45,7 @@ function lookup(name) {
   const key = String(name || '').trim().toLowerCase();
   if (!key || !info) return null;
   const idx = info.artists;
-  if (idx[key]) return { ...idx[key], exact: true };
+  if (Object.hasOwn(idx, key)) return { ...idx[key], exact: true };
   const keys = Object.keys(idx);
   const hit = keys.find((k) => k.startsWith(key)) || keys.find((k) => k.includes(key));
   return hit ? { ...idx[hit], exact: false } : null;
