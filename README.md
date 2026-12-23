@@ -91,6 +91,28 @@ one of its presets.
 - [How it works](docs/how-it-works.md) explains the inside, and
   [Development](docs/development.md) how to run, test and release it.
 
+## Built with
+
+KandiCUT is plain JavaScript, HTML and CSS with no packages or frameworks. The hard work is
+done by these free, open source projects. Thank you!
+
+| Project | What it does here |
+| --- | --- |
+| [streamlink](https://streamlink.github.io) | records the streams |
+| [FFmpeg](https://ffmpeg.org) | converts, cuts, and reads the sound |
+| [Electron](https://www.electronjs.org) | the app's window, on every system |
+| [Node.js](https://nodejs.org) | runs the app's own code |
+| [Python](https://www.python.org) | runs streamlink |
+
+The ready-made programs in the downloads come from
+[BtbN](https://github.com/BtbN/FFmpeg-Builds) (FFmpeg for Windows and Linux),
+[Martin Riedl](https://ffmpeg.martin-riedl.de) (FFmpeg for Mac),
+[streamlink's Windows builds](https://github.com/streamlink/windows-builds) and
+[python-build-standalone](https://github.com/astral-sh/python-build-standalone).
+[rcedit](https://github.com/electron/rcedit) puts the name and icon in the Windows app.
+
+Made by [ChampsDJ](https://github.com/ChampsDJ).
+
 ## License
 
 [MIT](LICENSE). The downloads also contain Electron or Node.js, ffmpeg (GPL),

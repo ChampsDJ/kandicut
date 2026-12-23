@@ -222,5 +222,5 @@ test('the downloads only take the app\'s own files', inGit ? {} : { skip: 'not a
     assert.doesNotMatch(f, APP_FILES);
     assert.doesNotMatch(f, DESKTOP_FILES);
   }
-  for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\./, `${f} doesn't belong in git`);
+  for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\.|CLAUDE/, `${f} doesn't belong in git`);
 });

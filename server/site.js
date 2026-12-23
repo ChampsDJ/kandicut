@@ -1,4 +1,4 @@
-// Builds episode pages for the edcmnl-site repo, following its CLAUDE.md
+// Builds episode pages for the edcmnl-site repo, following its rules
 // runbook: src/episodes/vol-NN.md, cover art in src/img/episodes/, the previous
 // episode's nextShow linked to the new page, and the README episode count.
 import { execFile } from 'node:child_process';
