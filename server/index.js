@@ -1,24 +1,26 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig } from './config.js';
-import { JobManager, quoteArg } from './jobs.js';
+import { JobManager } from './jobs.js';
 import { Capture } from './capture.js';
-import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, sendFile } from './media.js';
+import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { parseTime, fillTemplate, episodeFolderName, matchesEpisodeFolder } from '../public/js/time.js';
 import { checkTools } from './tools.js';
 import { pickFolder, pickImage } from './pick-folder.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
-import { listStreams } from './streams.js';
+import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const PLATFORM = platformInfo();
+process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(path.delimiter);
 
 const jobs = new JobManager();
 const capture = new Capture();
 const clients = new Set();
+let closing = false;
 
 function broadcast(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -44,15 +46,14 @@ const draftPath = (vol) => path.join(DATA_DIR, 'episodes', `vol-${vol}.json`);
 // Cover images the user chose (picker or a saved draft). The preview route
 // serves only these, never an arbitrary file a web page asks for.
 const pickedImages = new Set();
-const imageKey = (p) => path.resolve(String(p)).toLowerCase();
 function isChosenImage(p) {
   if (!isImagePath(p)) return false;
-  if (pickedImages.has(imageKey(p))) return true;
+  if (pickedImages.has(pathKey(p))) return true;
   try {
     for (const f of fs.readdirSync(path.join(DATA_DIR, 'episodes'))) {
       if (!f.endsWith('.json')) continue;
       const cover = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'episodes', f), 'utf8')).coverPath;
-      if (cover && imageKey(cover) === imageKey(p)) return true;
+      if (cover && samePath(cover, p)) return true;
     }
   } catch { /* no drafts yet */ }
   return false;
@@ -94,8 +95,6 @@ function setsDirFor(episode, { required = false } = {}) {
   return { dir: path.join(cfg.setsDir, name), exists: Boolean(found), perEpisode: true };
 }
 
-const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
-
 /** Resolve a bare file name inside a folder. Rejects anything that tries to escape it. */
 function resolveIn(dir, name) {
   const base = path.basename(String(name || ''));
@@ -117,9 +116,9 @@ function existingMedia(name) {
 
 /** Check a folder setting: a full path we can create. Empty is allowed when `optional`. */
 function checkFolder(value, label, { optional = false } = {}) {
-  const dir = String(value ?? '').trim();
+  const dir = expandHome(value);
   if (!dir && optional) return;
-  if (!path.isAbsolute(dir)) throw new HttpError(400, `The ${label} must be a full path, like C:\\streamlink-output`);
+  if (!path.isAbsolute(dir)) throw new HttpError(400, `The ${label} must be a full path, like ${getConfig().outputDir}`);
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch (err) {
@@ -171,7 +170,7 @@ function listFiles(setsEp) {
   const dir = outDir();
   const rec = listDir(dir);
   const target = setsDirFor(setsEp);
-  const separate = !target.dir || !sameDir(target.dir, dir);
+  const separate = !target.dir || !samePath(target.dir, dir);
   const sets = separate && target.dir ? listDir(target.dir) : null;
   return {
     dir, exists: rec.exists, files: rec.files,
@@ -185,23 +184,48 @@ function queueRemux(name, overwrite = false) {
   const input = resolveMedia(name);
   if (!fs.existsSync(input)) throw new HttpError(404, `${name} not found`);
   const outName = name.replace(/\.[^.]+$/, '') + '.mp4';
-  if (outName === name) throw new HttpError(400, 'That file is already an .mp4');
+  if (outName.toLowerCase() === name.toLowerCase()) throw new HttpError(400, 'That file is already an .mp4');
   const output = resolveMedia(outName);
-  const outputExisted = fs.existsSync(output);
-  if (outputExisted && !overwrite) throw new HttpError(409, `${outName} already exists`);
+  const checkFree = () => {
+    if (jobs.writing(output)) throw new HttpError(409, `${name} is already being converted`);
+  };
+  checkFree();
+  if (fs.existsSync(output) && !overwrite) throw new HttpError(409, `${outName} already exists`);
   // Duration lets the job show progress; ffprobe on a .ts can be slow to answer, so don't block on failure.
   return probe(cfg.ffprobePath, input)
     .catch(() => ({ duration: 0 }))
-    .then((info) => jobs.add({
-      type: 'remux',
-      label: `Convert ${name} → ${outName}`,
-      file: name,
-      bin: cfg.ffmpegPath,
-      args: remuxArgs(input, output, overwrite),
-      duration: info.duration,
-      output,
-      outputExisted,
-    }));
+    .then((info) => {
+      checkFree(); // again: Convert may have been clicked twice meanwhile
+      return jobs.add({
+        type: 'remux',
+        label: `Convert ${name} → ${outName}`,
+        file: name,
+        bin: cfg.ffmpegPath,
+        args: remuxArgs(input, `${output}.tmp`, true),
+        duration: info.duration,
+        ...viaTemp(output, overwrite),
+      });
+    });
+}
+
+/**
+ * Job settings to write "<name>.tmp" and rename it when ffmpeg is done. A
+ * cancelled or failed job then never leaves a half-written video, or ruins the
+ * one it was replacing, and a sync app watching the folder (MEGA ignores
+ * *.tmp) never uploads a partial set.
+ */
+function viaTemp(final, overwrite) {
+  const temp = `${final}.tmp`;
+  return {
+    output: temp,
+    target: final,
+    outputExisted: false,
+    finalize: async () => {
+      const name = path.basename(final);
+      if (!overwrite && fs.existsSync(final)) throw new Error(`${name} appeared in the meantime; not replacing it`);
+      try { await replaceFile(temp, final); } catch (err) { throw new Error(`Couldn't finish ${name}: ${err.message}`); }
+    },
+  };
 }
 
 function projectPath(source) {
@@ -228,7 +252,7 @@ function validateSegments(segments, duration) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': (req, url) => ({ config: getConfig(), tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles(url.searchParams.get('setsEp')) }),
+  'GET /api/state': (req, url) => ({ config: getConfig(), platform: PLATFORM, tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles(url.searchParams.get('setsEp')) }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -236,7 +260,7 @@ const routes = {
     const patch = await readJson(req);
     if ('outputDir' in patch) {
       checkFolder(patch.outputDir, 'recordings folder');
-      if (!sameDir(String(patch.outputDir).trim(), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
+      if (!samePath(expandHome(patch.outputDir), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
     }
     if ('setsDir' in patch) checkFolder(patch.setsDir, 'sets folder', { optional: true });
     if ('episodeFolder' in patch) {
@@ -244,16 +268,10 @@ const routes = {
       if (/[\\/:*?"<>|]/.test(t) || t.startsWith('.')) throw new HttpError(400, 'The Episode Folder must be a plain folder name (no \\ / : * ? " < > |)');
       if (t && !/\{ep3?\}/.test(t)) throw new HttpError(400, 'The Episode Folder needs {ep} or {ep3} in it, so each Vol gets its own folder');
     }
-    if ('sitePath' in patch && String(patch.sitePath ?? '').trim() && !path.isAbsolute(String(patch.sitePath).trim())) {
-      throw new HttpError(400, 'The website folder must be a full path, like F:\\websites\\edcmnl-site');
+    if ('sitePath' in patch && expandHome(patch.sitePath) && !path.isAbsolute(expandHome(patch.sitePath))) {
+      throw new HttpError(400, `The website folder must be a full path, like ${PLATFORM.examples.site}`);
     }
     return updateConfig(patch);
-  },
-
-  'GET /api/streams': (req, url) => {
-    const channel = String(url.searchParams.get('url') || '').trim();
-    if (!/^https?:\/\//i.test(channel)) throw new HttpError(400, 'Enter the channel URL first');
-    return listStreams(getConfig().streamlinkPath, channel);
   },
 
   'POST /api/pick-folder': async (req) => {
@@ -264,7 +282,7 @@ const routes = {
   'POST /api/pick-image': async (req) => {
     const body = await readJson(req);
     const picked = await pickImage(body.start || '');
-    if (picked) pickedImages.add(imageKey(picked));
+    if (picked) pickedImages.add(pathKey(picked));
     return { path: picked };
   },
 
@@ -337,14 +355,14 @@ const routes = {
     const file = resolveIn(dir, name);
     if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
-    if (capture.busy && sameDir(dir, outDir()) && capture.snapshot().file === name) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
+    if (capture.busy && samePath(dir, outDir()) && capture.snapshot().file === name) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
-      && ((j.file === name && sameDir(dir, outDir())) || [j.output, j.target].some((o) => o && path.resolve(o).toLowerCase() === path.resolve(file).toLowerCase())));
+      && ((j.file === name && samePath(dir, outDir())) || [j.output, j.target].some((o) => o && samePath(o, file))));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
     try {
       fs.unlinkSync(file);
     } catch (err) {
-      throw new HttpError(500, `Couldn't delete ${name}: ${err.code === 'EBUSY' || err.code === 'EPERM' ? 'another program has it open' : err.message}`);
+      throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`);
     }
     return { deleted: name };
   },
@@ -353,7 +371,7 @@ const routes = {
     const { folder, episode } = await readJson(req);
     const dir = folder === 'sets' ? setsDirFor(episode, { required: true }).dir : outDir();
     fs.mkdirSync(dir, { recursive: true });
-    spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
+    openPath(dir, (err) => broadcast('notice', { level: 'error', text: err.message }));
     return { ok: true };
   },
 
@@ -366,18 +384,19 @@ const routes = {
     const fileName = safeFileName(fillTemplate(cfg.captureName, { episode: ep, name: '' }), '.ts');
     const outPath = resolveMedia(fileName);
     fs.mkdirSync(outDir(), { recursive: true });
-    if (fs.existsSync(outPath) && !body.overwrite) throw new HttpError(409, `${fileName} already exists`);
+    // Converting afterwards writes the .mp4 too, so an old one counts as well.
+    const wouldReplace = [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
+    if (wouldReplace.length && !body.overwrite) throw new HttpError(409, `${wouldReplace.join(' and ')} already exist${wouldReplace.length > 1 ? '' : 's'}`);
     capture.start({
       bin: cfg.streamlinkPath,
       url: body.channelUrl || cfg.channelUrl,
-      quality: body.quality || cfg.quality,
       retrySeconds: body.retrySeconds || cfg.retrySeconds,
       outPath,
       fileName,
       force: Boolean(body.overwrite),
       onEnd: (state) => {
-        if (!state.bytes || !getConfig().autoRemux) return;
-        queueRemux(state.file, true).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
+        if (closing || !state.bytes || !getConfig().autoRemux) return;
+        queueRemux(state.file, Boolean(body.overwrite)).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
       },
     });
     return capture.snapshot();
@@ -430,11 +449,12 @@ const routes = {
     const cfg = getConfig();
     const input = resolveMedia(body.source);
     const segs = validateSegments(body.segments, 0);
-    const encode = { ...cfg.encode, ...(body.encode || {}) };
+    const target = setsDirFor(body.episode, { required: true });
     const lines = segs.map((s) =>
-      [cfg.ffmpegPath, ...cutArgs({ input, output: path.join(setsDirFor(body.episode, { required: true }).dir, s.filename), start: s.start, end: s.end, encode, overwrite: false, forDisplay: true })]
-        .map(quoteArg).join(' '));
-    return { script: lines.join(' && ^\n') };
+      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(target.dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true })]
+        .map((a) => quoteArg(a)).join(' '));
+    if (!target.exists) lines.unshift(makeFolderCommand(target.dir)); // ffmpeg won't make it
+    return { script: joinCommands(lines) };
   },
 
   'POST /api/export': async (req) => {
@@ -451,7 +471,7 @@ const routes = {
     }
     const target = setsDirFor(body.episode, { required: true }).dir;
     for (const s of segs) {
-      if (sameDir(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
+      if (samePath(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
     }
     try {
       fs.mkdirSync(target, { recursive: true });
@@ -459,40 +479,21 @@ const routes = {
       throw new HttpError(400, `Can't create ${target}: ${err.message}`);
     }
     // Export clicked twice: don't queue the same file again.
-    const pending = jobs.list().filter((j) => ['queued', 'running'].includes(j.status) && j.target);
-    const dup = segs.find((s) => pending.some((j) => path.resolve(j.target).toLowerCase() === path.join(target, s.filename).toLowerCase()));
+    const dup = segs.find((s) => jobs.writing(path.join(target, s.filename)));
     if (dup) throw new HttpError(409, `${dup.filename} is already being exported. Wait for it or cancel it in Jobs first.`);
     const existing = segs.filter((s) => fs.existsSync(path.join(target, s.filename))).map((s) => s.filename);
     if (existing.length && !body.overwrite) throw new HttpError(409, `Already exists: ${existing.join(', ')}`);
-    const encode = { ...cfg.encode, ...(body.encode || {}) };
-    if (body.encode) updateConfig({ encode });
     return segs.map((s) => {
-      // Write to "<name>.tmp" and rename when ffmpeg is done, so a sync app
-      // watching the folder (MEGA ignores *.tmp) never uploads a half-written set.
-      const final = path.join(target, s.filename);
-      const temp = `${final}.tmp`;
+      const temp = viaTemp(path.join(target, s.filename), Boolean(body.overwrite));
       const end = Math.min(s.end, info.duration || s.end);
       return jobs.add({
         type: 'cut',
         label: `${s.name} → ${s.filename}`,
         file: body.source,
         bin: cfg.ffmpegPath,
-        args: cutArgs({ input, output: temp, start: s.start, end, encode, overwrite: true, format: 'mp4' }),
+        args: cutArgs({ input, output: temp.output, start: s.start, end, overwrite: true, format: 'mp4' }),
         duration: end - s.start,
-        output: temp,
-        target: final,
-        outputExisted: false,
-        onClose: (job) => {
-          if (job.status !== 'done') return;
-          try {
-            if (!body.overwrite && fs.existsSync(final)) throw new Error(`${s.filename} appeared while exporting; not replacing it`);
-            fs.renameSync(temp, final);
-          } catch (err) {
-            fs.rm(temp, { force: true }, () => {});
-            job.status = 'failed';
-            job.error = `Couldn't finish ${s.filename}: ${err.message}`;
-          }
-        },
+        ...temp,
       });
     });
   },
@@ -569,7 +570,7 @@ const server = http.createServer((req, res) => {
 });
 
 function openBrowser(link) {
-  spawn(process.platform === 'win32' ? 'explorer.exe' : 'xdg-open', [link], { detached: true, stdio: 'ignore' }).unref();
+  openPath(link, (err) => console.log(`${err.message}. Open ${link} in your browser.`));
 }
 
 server.on('error', (err) => {
@@ -591,10 +592,22 @@ server.listen(PORT, HOST, () => {
   if (process.argv.includes('--open')) openBrowser(link);
 });
 
-function shutdown() {
+// Ctrl+C, or the terminal window closing: stop streamlink and ffmpeg, give them
+// a moment to close their files, then quit. A second Ctrl+C quits at once, but
+// not one within a second: npm passes on the Ctrl+C the terminal already sent.
+let closingSince = 0;
+function shutdown(signal) {
+  if (closing) {
+    if (signal === 'SIGINT' && Date.now() - closingSince > 1000) process.exit(1);
+    return;
+  }
+  closing = true;
+  closingSince = Date.now();
   capture.stop();
-  for (const j of jobs.list()) if (j.status === 'running') jobs.cancel(j.id);
-  setTimeout(() => process.exit(0), 500);
+  jobs.close();
+  const giveUp = Date.now() + (process.platform === 'win32' ? 4000 : 10000);
+  setInterval(() => { if ((!capture.busy && !jobs.running) || Date.now() > giveUp) process.exit(0); }, 100);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);
+// With the terminal gone, printing fails; that mustn't cut the shutdown short.
+for (const out of [process.stdout, process.stderr]) out.on('error', () => {});

@@ -2,19 +2,14 @@ import { execFile } from 'node:child_process';
 import { toolCommand } from './jobs.js';
 import path from 'node:path';
 import { getConfig, updateConfig } from './config.js';
+import { findOnPath } from './platform.js';
 
 function run(bin, args) {
   return new Promise((resolve) => {
-    execFile(...toolCommand(bin, args), { windowsHide: true, timeout: 15000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+    execFile(...toolCommand(bin, args), { windowsHide: true, timeout: 60000, // the first run of a new program can be slow: virus scanners check it first
+      maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
       resolve({ ok: !err, out: `${stdout || ''}${stderr || ''}`, error: err?.message });
     });
-  });
-}
-
-function whereAll(name) {
-  return new Promise((resolve) => {
-    execFile(process.platform === 'win32' ? 'where.exe' : 'which', process.platform === 'win32' ? [name] : ['-a', name],
-      { windowsHide: true }, (err, stdout) => resolve(err ? [] : stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)));
   });
 }
 
@@ -41,13 +36,13 @@ export async function checkTools({ autoFix = true } = {}) {
   const notes = [];
 
   if (autoFix && (!ffmpeg.ok || !ffmpeg.libx264)) {
-    for (const cand of await whereAll('ffmpeg')) {
+    for (const cand of findOnPath('ffmpeg')) {
       if (path.resolve(cand) === path.resolve(ffmpeg.bin)) continue;
       const info = await inspectFfmpeg(cand);
       if (info.ok && info.libx264) {
         const probe = path.join(path.dirname(cand), process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe');
         const probeOk = (await run(probe, ['-version'])).ok;
-        notes.push(`Switched ffmpeg to ${cand}: the one configured (${ffmpeg.bin}) ${ffmpeg.ok ? "can't encode H.264 (no libx264)" : "didn't run"}.`);
+        notes.push(`Switched ffmpeg to ${cand}: the one configured (${ffmpeg.bin}) ${ffmpeg.ok ? 'is a cut-down build' : "didn't run"}.`);
         cfg = updateConfig({ ffmpegPath: cand, ...(probeOk ? { ffprobePath: probe } : {}) });
         ffmpeg = info;
         break;

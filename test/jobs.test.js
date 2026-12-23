@@ -1,0 +1,49 @@
+// The job queue on its own: finishing, cancelling and closing.
+
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { JobManager } from '../server/jobs.js';
+import { tempDir, sleep } from './helpers/harness.js';
+
+const tmp = tempDir('jobs-test');
+after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+
+const node = (code, extra = {}) => ({ type: 'x', label: 'x', bin: process.execPath, args: ['-e', code], ...extra });
+const idle = async (jobs) => { for (let i = 0; jobs.running && i < 200; i++) await sleep(25); assert.equal(jobs.running, null); };
+
+test('a job is done only after its last step, and the next one waits for that', async () => {
+  const jobs = new JobManager();
+  const seen = [];
+  jobs.on('job', (j) => seen.push(`${j.label} ${j.status}`));
+  jobs.add(node('', { label: 'a', finalize: async () => { await sleep(150); seen.push('a finalized'); } }));
+  jobs.add(node('', { label: 'b' }));
+  await idle(jobs);
+  assert.deepEqual(seen.filter((s) => !/queued/.test(s)), ['a running', 'a finalized', 'a done', 'b running', 'b done']);
+});
+
+test('a last step that fails fails the job and removes its file', async () => {
+  const jobs = new JobManager();
+  const output = path.join(tmp, 'x.tmp');
+  fs.writeFileSync(output, 'x');
+  const { id } = jobs.add(node('', { output, finalize: async () => { throw new Error('no room'); } }));
+  await idle(jobs);
+  const job = jobs.list().find((j) => j.id === id);
+  assert.deepEqual([job.status, job.error, fs.existsSync(output)], ['failed', 'no room', false]);
+});
+
+test('closing cancels everything, cleans up before it reports idle, and takes no new jobs', async () => {
+  const jobs = new JobManager();
+  const output = path.join(tmp, 'partial.tmp');
+  jobs.add(node(`require('fs').writeFileSync(${JSON.stringify(output)}, 'x'); setInterval(() => {}, 1000)`, { output }));
+  const second = path.join(tmp, 'second-ran');
+  jobs.add(node(`require('fs').writeFileSync(${JSON.stringify(second)}, 'x')`));
+  for (let i = 0; !fs.existsSync(output) && i < 200; i++) await sleep(25);
+  jobs.close();
+  assert.throws(() => jobs.add(node('')), /closing/);
+  await idle(jobs);
+  assert.ok(!fs.existsSync(output), 'the partial file is gone by the time nothing is running');
+  assert.deepEqual(jobs.list().map((j) => j.status), ['canceled', 'canceled']);
+  assert.ok(!fs.existsSync(second), 'the waiting job never started');
+});

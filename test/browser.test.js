@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseTime } from '../public/js/time.js';
+import { platformInfo } from '../server/platform.js';
 import { startServer, makeClip, mediaDuration, FFMPEG, FFPROBE, tempDir, sleep, realConfigStamp } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 
@@ -176,6 +177,56 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   assert.ok(fs.existsSync(path.join(VOL99, 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4')), 'only that one');
   assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')), 'the recording is untouched');
 });
+
+test('there is nothing to choose about quality', ready, async () => {
+  for (const sel of ['#quality', '#quality-refresh', '#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
+  assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
+});
+
+test('paths and words match this system', ready, async () => {
+  await page.click('nav [data-view="capture"]');
+  await page.type('#capture-form [name="episode"]', '100');
+  assert.equal(await text('#capture-path'), path.join(REC, 'EDCMNL-100.ts'));
+});
+
+for (const os of ['darwin', 'linux']) {
+  test(`the page as it looks on ${os}`, ready, async () => {
+    // Same server, but its answers say it runs on another system.
+    const info = platformInfo(os, '/home/dj');
+    const other = await openBrowser();
+    try {
+      await other.initScript(`{
+        const real = window.fetch;
+        window.fetch = async (url, opts) => {
+          const res = await real(url, opts);
+          if (!String(url).startsWith('/api/state')) return res;
+          const st = await res.json();
+          st.platform = ${q(info)};
+          st.config.outputDir = '/home/dj/MNL VODs';
+          st.tools = { ...st.tools, streamlink: { ok: false, error: 'missing' }, ffmpeg: { ok: true, version: '7' }, ffprobe: { ok: true, version: '7' }, notes: [] };
+          return Response.json(st);
+        };
+      }`);
+      await other.goto(`${srv.url}/`);
+      const get = (sel, prop) => other.evaluate(`document.querySelector(${q(sel)}).${prop}`);
+      await other.waitFor(`document.querySelector('#capture-path').textContent.includes('EDCMNL')`, { what: 'the page to load' });
+      assert.match(await get('#capture-path', 'textContent'), /^\/home\/dj\/MNL VODs\/EDCMNL-/);
+      assert.equal(await get('[name="sitePath"]', 'placeholder'), '/home/dj/websites/edcmnl-site');
+      assert.equal(await get('#ep-cover', 'placeholder'), '/home/dj/Pictures/Main_IG_1080.jpg');
+      assert.equal(await get('#alt-key', 'textContent'), os === 'darwin' ? 'Option' : 'Alt');
+      assert.match(await get('#tool-warn', 'textContent'), os === 'darwin' ? /brew install/ : /package manager/);
+      await other.click('nav [data-view="files"]');
+      await other.waitFor(`document.querySelector('[data-delete="EDCMNL-99.mp4"]')`);
+      await other.click('[data-delete="EDCMNL-99.mp4"]');
+      await other.waitFor(`document.querySelector('#dlg').open`);
+      assert.match(await get('#dlg-body', 'textContent'), /doesn't go to the Trash/);
+      await other.click('#dlg-cancel');
+      assert.deepEqual(other.errors, []);
+    } finally {
+      await other.close();
+    }
+  });
+}
 
 test('no errors in the page, and the real settings were never touched', ready, () => {
   assert.deepEqual(page.errors, []);

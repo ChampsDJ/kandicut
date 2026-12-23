@@ -1,0 +1,308 @@
+// Builds the ready-to-run downloads for a release: the app plus the newest
+// Node.js, ffmpeg and streamlink for each system, checked against their
+// published SHA-256 sums.
+// Usage: npm run package [-- windows-x64 linux-x64 …]   (default: all)
+// Needs Python with pip (to fetch streamlink's parts for the other systems).
+import fs from 'node:fs';
+import os from 'node:os';
+import net from 'node:net';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { stopProcess } from '../server/platform.js';
+import { writeTarGz } from './tar.mjs';
+
+const run = promisify(execFile);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(ROOT, 'dist');
+const CACHE = path.join(DIST, 'cache');
+const PY = '3.13';
+
+export const TARGETS = {
+  'windows-x64': { os: 'win32', cpu: 'x64', node: 'win-x64.zip', ffmpeg: 'win64-gpl-shared' },
+  'macos-arm64': { os: 'darwin', cpu: 'arm64', node: 'darwin-arm64.tar.gz', ffmpeg: 'arm64', python: 'aarch64-apple-darwin', wheels: ['macosx_11_0_arm64', 'macosx_11_0_universal2'] },
+  'macos-x64': { os: 'darwin', cpu: 'x64', node: 'darwin-x64.tar.gz', ffmpeg: 'amd64', python: 'x86_64-apple-darwin', wheels: ['macosx_11_0_x86_64', 'macosx_11_0_universal2'] },
+  'linux-x64': { os: 'linux', cpu: 'x64', node: 'linux-x64.tar.gz', ffmpeg: 'linux64-gpl', python: 'x86_64-unknown-linux-gnu', wheels: ['manylinux_2_28_x86_64', 'manylinux_2_17_x86_64', 'manylinux2014_x86_64'] },
+  'linux-arm64': { os: 'linux', cpu: 'arm64', node: 'linux-arm64.tar.gz', ffmpeg: 'linuxarm64-gpl', python: 'aarch64-unknown-linux-gnu', wheels: ['manylinux_2_28_aarch64', 'manylinux_2_17_aarch64', 'manylinux2014_aarch64'] },
+};
+
+// ---- finding the newest versions -------------------------------------------------
+
+/** The newest numbered ffmpeg release (not the daily "master" build) for a system. */
+export function newestFfmpeg(assets, kind) {
+  const found = assets
+    .map((a) => ({ a, m: new RegExp(`^ffmpeg-n(\\d+)\\.(\\d+)-latest-${kind}-\\1\\.\\2\\.(zip|tar\\.xz)$`).exec(a.name) }))
+    .filter((x) => x.m)
+    .sort((x, y) => y.m[1] - x.m[1] || y.m[2] - x.m[2]);
+  if (!found.length) throw new Error(`No ffmpeg build for ${kind}`);
+  return { ...found[0].a, version: `${found[0].m[1]}.${found[0].m[2]}` };
+}
+
+/** The checksum of one file in a SHA256SUMS list. */
+export function sumFor(list, name) {
+  const sum = list.split(/\r?\n/).map((l) => l.trim().split(/\s+\*?/)).find(([, n]) => n === name)?.[0];
+  if (!/^[0-9a-f]{64}$/.test(sum || '')) throw new Error(`No checksum for ${name}`);
+  return sum;
+}
+
+const ghHeaders = process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+async function get(url, headers) {
+  const res = await fetch(url, { headers });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res;
+}
+const latest = async (repo) => (await get(`https://api.github.com/repos/${repo}/releases/latest`, ghHeaders)).json();
+const asset = (a) => {
+  if (!a?.digest?.startsWith('sha256:')) throw new Error(`No checksum for ${a?.name}`);
+  return { url: a.browser_download_url, name: a.name, sha256: a.digest.slice(7) };
+};
+
+/** Download once, and only accept a file whose checksum matches. */
+async function download({ url, name, sha256 }) {
+  const file = path.join(CACHE, `${sha256.slice(0, 12)}-${name}`);
+  if (!fs.existsSync(file)) {
+    console.log(`  downloading ${name}`);
+    await pipeline(Readable.fromWeb((await get(url)).body), fs.createWriteStream(`${file}.part`));
+    fs.renameSync(`${file}.part`, file);
+  }
+  const hash = crypto.createHash('sha256');
+  await pipeline(fs.createReadStream(file), hash);
+  if (hash.digest('hex') !== sha256) {
+    fs.rmSync(file);
+    throw new Error(`${name}: the checksum doesn't match. Run this again.`);
+  }
+  return file;
+}
+
+// ---- unpacking and collecting ----------------------------------------------------
+
+// bsdtar reads .zip, .tar.gz and .tar.xz. Windows and macOS have it as "tar".
+const BSDTAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : process.platform === 'darwin' ? 'tar' : 'bsdtar';
+
+async function unpack(archive, dir, { only = [], exclude = [] } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  await run(BSDTAR, ['-xf', archive, '-C', dir, ...exclude.flatMap((e) => ['--exclude', e]), ...only], { maxBuffer: 64 << 20 });
+  return dir;
+}
+
+function walk(dir, base = dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return walk(full, base);
+    return e.isFile() ? [path.relative(base, full).replaceAll('\\', '/')] : [];
+  });
+}
+const findFile = (dir, name) => {
+  const hit = walk(dir).find((f) => f === name || f.endsWith(`/${name}`));
+  if (!hit) throw new Error(`${name} is missing from ${dir}`);
+  return path.join(dir, hit);
+};
+const put = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
+
+/** What a program file is made for, from its first bytes: "win32-x64", "linux-arm64", … */
+export function programTarget(buf) {
+  if (buf.toString('latin1', 0, 2) === 'MZ') {
+    return { 0x8664: 'win32-x64', 0xaa64: 'win32-arm64' }[buf.readUInt16LE(buf.readUInt32LE(0x3c) + 4)];
+  }
+  if (buf.readUInt32BE(0) === 0x7f454c46) return { 62: 'linux-x64', 183: 'linux-arm64' }[buf.readUInt16LE(18)];
+  if (buf.readUInt32LE(0) === 0xfeedfacf) return { 0x01000007: 'darwin-x64', 0x0100000c: 'darwin-arm64' }[buf.readUInt32LE(4)];
+  return undefined;
+}
+function checkProgram(file, target) {
+  const buf = Buffer.alloc(4096);
+  const fd = fs.openSync(file, 'r');
+  fs.readSync(fd, buf);
+  fs.closeSync(fd);
+  const got = programTarget(buf);
+  if (got !== `${target.os}-${target.cpu}`) throw new Error(`${path.basename(file)} is for ${got}, not ${target.os}-${target.cpu}`);
+}
+
+/** Runs the bundled streamlink with the bundled Python, wherever the folder is. */
+export const STREAMLINK_SH = `#!/bin/sh
+here=$(cd "$(dirname "$0")" && pwd) || exit 1
+exec "$here/../../python/bin/python${PY}" -I -m streamlink "$@"
+`;
+
+export const APP_FILES = /^(server\/|public\/|assets\/|docs\/images\/|scripts\/install-shortcut|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
+
+/** Files that must be runnable in the macOS and Linux downloads. */
+export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
+
+const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
+
+async function build(id, sources, version) {
+  const t = TARGETS[id];
+  const win = t.os === 'win32';
+  const work = path.join(DIST, 'work', id);
+  const app = path.join(work, 'mnl-vods');
+  const tools = path.join(app, 'tools');
+  const exe = win ? '.exe' : '';
+  fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+
+  // The app itself: only files that are in git.
+  const { stdout } = await run('git', ['ls-files', '-z'], { cwd: ROOT });
+  for (const f of stdout.split('\0').filter((n) => APP_FILES.test(n))) put(path.join(ROOT, f), path.join(app, f));
+  if (win) fs.writeFileSync(path.join(app, 'Make Desktop Shortcut.cmd'), '@echo off\r\ncd /d "%~dp0"\r\ntools\\node\\node.exe scripts\\install-shortcut.mjs\r\npause\r\n');
+  else {
+    fs.writeFileSync(path.join(app, 'make-shortcut.sh'), '#!/bin/sh\ncd "$(dirname "$0")" && exec tools/node/node scripts/install-shortcut.mjs\n');
+    if (t.os === 'darwin') fs.writeFileSync(path.join(app, 'MNL VODs.command'), '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/start.sh"\n');
+  }
+
+  // Node.js
+  const nodeName = `node-${sources.node.version}-${t.node}`;
+  const nodeZip = await download({ url: `${sources.node.base}/${nodeName}`, name: nodeName, sha256: sumFor(sources.node.sums, nodeName) });
+  const top = nodeName.replace(/\.(zip|tar\.gz)$/, '');
+  const nodeDir = await unpack(nodeZip, path.join(work, 'node'), { only: [`${top}/${win ? 'node.exe' : 'bin/node'}`, `${top}/LICENSE`] });
+  put(findFile(nodeDir, `node${exe}`), path.join(tools, 'node', `node${exe}`));
+  put(findFile(nodeDir, 'LICENSE'), path.join(tools, 'node', 'LICENSE'));
+
+  // ffmpeg and ffprobe
+  let ffVersion;
+  if (t.os === 'darwin') {
+    for (const name of ['ffmpeg', 'ffprobe']) {
+      const res = await fetch(`${sources.macFfmpeg}/redirect/latest/macos/${t.ffmpeg}/release/${name}.zip`, { redirect: 'manual' });
+      const url = new URL(res.headers.get('location') || '', sources.macFfmpeg).href;
+      ffVersion = /_([\d.]+)\/ff\w+\.zip$/.exec(url)?.[1];
+      if (!ffVersion) throw new Error(`No macOS ${name} release found (${url})`);
+      const zip = await download({ url, name: `${id}-${name}.zip`, sha256: sumFor(await (await get(`${url}.sha256`)).text(), `${name}.zip`) });
+      put(findFile(await unpack(zip, path.join(work, name)), name), path.join(tools, 'ffmpeg', name));
+    }
+  } else {
+    const a = newestFfmpeg(sources.ffmpeg.assets, t.ffmpeg);
+    ffVersion = a.version;
+    const dir = await unpack(await download(asset(a)), path.join(work, 'ffmpeg'), { exclude: ['*/doc', '*/include', '*/lib', '*/man', '*/ffplay*'] });
+    const bin = path.dirname(findFile(dir, `ffmpeg${exe}`));
+    for (const f of fs.readdirSync(bin)) put(path.join(bin, f), path.join(tools, 'ffmpeg', f));
+    put(findFile(dir, 'LICENSE.txt'), path.join(tools, 'ffmpeg', 'LICENSE.txt'));
+  }
+
+  // streamlink: a ready-made folder on Windows; elsewhere Python plus its packages
+  let slVersion;
+  if (win) {
+    const a = sources.streamlink.assets.find((x) => /-x86_64\.zip$/.test(x.name));
+    slVersion = sources.streamlink.tag_name;
+    const dir = await unpack(await download(asset(a)), path.join(work, 'streamlink'));
+    const root = path.dirname(path.dirname(findFile(dir, 'bin/streamlink.exe')));
+    // Its own ffmpeg is left out: ours is on PATH.
+    fs.cpSync(root, path.join(tools, 'streamlink'), { recursive: true, filter: (f) => path.relative(root, f) !== 'ffmpeg' });
+  } else {
+    const a = sources.python.assets.find((x) => x.name.startsWith(`cpython-${PY}.`) && x.name.endsWith(`-${t.python}-install_only_stripped.tar.gz`));
+    const lib = `python/lib/python${PY}`;
+    // The links and the parts streamlink never uses are left out.
+    await unpack(await download(asset(a)), tools, {
+      exclude: ['python/share', 'python/include', 'python/lib/pkgconfig', 'python/lib/tcl*', 'python/lib/tk*', 'python/lib/itcl*', 'python/lib/thread*', 'python/lib/libtcl*', 'python/lib/libtk*', `python/lib/libpython${PY}.so`,
+        ...['python', 'python3', 'python3-config', `python${PY}-config`, 'pip*', 'idle*', 'pydoc*', '2to3*'].map((n) => `python/bin/${n}`),
+        ...['test', 'idlelib', 'tkinter', 'turtledemo', 'ensurepip', 'config-*', 'site-packages/pip*'].map((n) => `${lib}/${n}`)],
+    });
+    const site = path.join(tools, ...lib.split('/'), 'site-packages');
+    await run(process.platform === 'win32' ? 'python' : 'python3', ['-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--no-compile', '--target', site, '--upgrade',
+      '--only-binary=:all:', '--implementation', 'cp', '--python-version', PY, ...['cp313', 'abi3', 'none'].flatMap((x) => ['--abi', x]),
+      ...t.wheels.flatMap((w) => ['--platform', w]), `streamlink==${sources.streamlinkPy}`], { maxBuffer: 16 << 20 });
+    fs.rmSync(path.join(site, 'bin'), { recursive: true, force: true }); // launchers for this computer, not the target
+    slVersion = sources.streamlinkPy;
+    if (!fs.existsSync(path.join(site, 'streamlink', '__main__.py'))) throw new Error('streamlink is missing');
+    for (const f of walk(site).filter((n) => /\.(so|dylib)$/.test(n))) {
+      const head = fs.readFileSync(path.join(site, f));
+      if (head.readUInt32BE(0) !== 0xcafebabe) checkProgram(path.join(site, f), t); // cafebabe: Intel and Apple Silicon in one
+    }
+    checkProgram(path.join(tools, 'python', 'bin', `python${PY}`), t);
+    fs.mkdirSync(path.join(tools, 'streamlink', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(tools, 'streamlink', 'bin', 'streamlink'), STREAMLINK_SH);
+  }
+  for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
+
+  fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `MNL VODs ${version} comes with these programs, unmodified:
+
+Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
+  https://nodejs.org   source: https://github.com/nodejs/node
+ffmpeg ${ffVersion} (GPL version 3)
+  builds: ${t.os === 'darwin' ? sources.macFfmpeg : 'https://github.com/BtbN/FFmpeg-Builds'}
+  source: https://ffmpeg.org/download.html   license: https://www.gnu.org/licenses/gpl-3.0.html
+streamlink ${slVersion} (BSD 2-Clause)
+  https://streamlink.github.io   source: https://github.com/streamlink/streamlink
+Python and streamlink's own packages (PSF and others, see their folders)
+  https://www.python.org${win ? '   builds: https://github.com/streamlink/windows-builds' : '   builds: https://github.com/astral-sh/python-build-standalone'}
+`);
+
+  // Try it for real when it's for this computer, then pack it.
+  const native = isNative(t);
+  if (native) await tryOut(app, { ffVersion, slVersion });
+  const out = path.join(DIST, `mnl-vods-${version}-${id}.${win ? 'zip' : 'tar.gz'}`);
+  const part = path.join(work, path.basename(out)); // only a finished file gets its name in dist/
+  if (win) await run(BSDTAR, ['-a', '-cf', part, '-C', work, 'mnl-vods'], { maxBuffer: 16 << 20 });
+  else await writeTarGz(part, walk(app).sort().map((name) => ({ name: `mnl-vods/${name}`, file: path.join(app, name), mode: isProgram(name) ? 0o755 : 0o644 })));
+  fs.renameSync(part, out);
+  fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB  node ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
+  return out;
+}
+
+/** Start the packed app with nothing else on PATH: it must find its own tools and keep its settings outside its folder. */
+export async function tryOut(app, expected) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-try-'));
+  const port = await new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+  const win = process.platform === 'win32';
+  const PATH = win ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|mnl_.*)$/i.test(k))), PATH, PORT: String(port), HOME: home, APPDATA: home, XDG_CONFIG_HOME: home };
+  const proc = spawn(path.join(app, 'tools', 'node', win ? 'node.exe' : 'node'), ['server/index.js'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
+  try {
+    let tools;
+    for (let i = 0; i < 480 && !tools?.streamlink; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      tools = await fetch(`http://127.0.0.1:${port}/api/state`).then(async (r) => (await r.json()).tools, () => null);
+    }
+    for (const name of ['ffmpeg', 'ffprobe', 'streamlink']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
+    if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version)) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
+    if (fs.existsSync(path.join(app, 'data'))) throw new Error('The packed app wrote its settings into its own folder');
+  } finally {
+    const gone = new Promise((r) => (proc.exitCode === null ? proc.once('exit', r) : r()));
+    stopProcess(proc);
+    await gone;
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+async function main() {
+  const ids = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  for (const id of ids) if (!TARGETS[id]) throw new Error(`Unknown system ${id}. Choose from: ${Object.keys(TARGETS).join(', ')}`);
+  const dirty = (await run('git', ['status', '--porcelain'], { cwd: ROOT })).stdout.trim();
+  if (dirty && !process.argv.includes('--allow-dirty')) throw new Error('There are uncommitted changes. Commit them first, or use --allow-dirty for a trial.');
+  fs.mkdirSync(CACHE, { recursive: true });
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+  const [nodes, ffmpeg, streamlink, python, pypi] = await Promise.all([
+    get('https://nodejs.org/dist/index.json').then((r) => r.json()),
+    latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
+    get('https://pypi.org/pypi/streamlink/json').then((r) => r.json()),
+  ]);
+  const node = { version: nodes.find((n) => n.lts).version };
+  node.base = `https://nodejs.org/dist/${node.version}`;
+  node.sums = await (await get(`${node.base}/SHASUMS256.txt`)).text();
+  const sources = { node, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
+
+  // Old downloads go first, so dist/ never mixes two builds. The one that gets
+  // started here is built last, with the computer to itself.
+  for (const f of fs.readdirSync(DIST)) if (/^(mnl-vods-.*\.(zip|tar\.gz)|SHA256SUMS\.txt)$/.test(f)) fs.rmSync(path.join(DIST, f));
+  const wanted = ids.length ? ids : Object.keys(TARGETS);
+  const failed = [];
+  const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));
+  const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))];
+  if (failed.length) throw new Error(failed.join('\n✖ '));
+  const sums = [];
+  for (const f of outs) {
+    const hash = crypto.createHash('sha256');
+    await pipeline(fs.createReadStream(f), hash);
+    sums.push(`${hash.digest('hex')}  ${path.basename(f)}`);
+  }
+  fs.writeFileSync(path.join(DIST, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  main().catch((err) => { console.error(`✖ ${err.message}`); process.exit(1); });
+}

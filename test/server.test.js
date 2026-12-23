@@ -9,7 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, makeClip, mediaDuration as duration, needsMedia as media, FFMPEG, tempDir, realConfigStamp } from './helpers/harness.js';
+import { ROOT, startServer, makeClip, mediaDuration as duration, needsMedia as media, FFMPEG, tempDir, realConfigStamp } from './helpers/harness.js';
 
 const tmp = tempDir('server-test');
 const REC = path.join(tmp, 'rec');
@@ -26,7 +26,7 @@ before(async () => {
   fs.mkdirSync(SETS99, { recursive: true });
   if (FFMPEG) makeClip(path.join(REC, 'EDCMNL-99.mp4'));
   fs.writeFileSync(path.join(REC, 'notes.txt'), 'not a video');
-  srv = await startServer({ config: { outputDir: REC, setsDir: MEGA } });
+  srv = await startServer({ config: { outputDir: REC, setsDir: MEGA }, env: { REAL_FFMPEG: FFMPEG || '' } });
 });
 
 after(async () => {
@@ -150,7 +150,7 @@ test('export refuses bad sets before running anything', media, async () => {
 });
 
 test('export writes each set into the Vol\'s existing folder, via a .tmp file', media, async () => {
-  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: SETS, encode: { mode: 'copy' } });
+  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: SETS });
   assert.equal(res.status, 200, res.text);
   assert.ok(res.json.every((j) => j.output.endsWith('.mp4.tmp') && j.target === path.join(SETS99, path.basename(j.target))));
   const done = await waitJobs(res.json.map((j) => j.id));
@@ -204,10 +204,14 @@ test('with no Sets Folder, a set can\'t overwrite the recording it\'s cut from',
   }
 });
 
-// A slow re-encode, so there's time to poke at it while it runs.
-const SLOW = { source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'Slow', start: 0, end: 60, filename: 'slow_vol99.mp4' }], encode: { mode: 'x264', preset: 'veryslow' } };
+/** Run `fn` with a slow ffmpeg, so there's time to poke at a job while it runs. */
+async function withSlowFfmpeg(fn) {
+  await api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
+  try { return await fn(); } finally { await api('PUT', '/api/config', { ffmpegPath: FFMPEG }); }
+}
+const SLOW = { source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'Slow', start: 0, end: 60, filename: 'slow_vol99.mp4' }] };
 
-test('while a set exports: no double export, no deleting it, and cancel leaves nothing behind', media, async () => {
+test('while a set exports: no double export, no deleting it, and cancel leaves nothing behind', media, () => withSlowFfmpeg(async () => {
   const res = await api('POST', '/api/export', SLOW);
   assert.equal(res.status, 200, res.text);
   const id = res.json[0].id;
@@ -224,26 +228,106 @@ test('while a set exports: no double export, no deleting it, and cancel leaves n
     assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')));
   } finally {
     await api('POST', `/api/jobs/${id}/cancel`, {});
-    await api('PUT', '/api/config', { encode: { mode: 'copy' } });
   }
   const [job] = await waitJobs([id]);
   assert.equal(job.status, 'canceled');
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(!fs.readdirSync(SETS99).some((f) => f.startsWith('slow_vol99')), 'no .tmp or partial file left');
+}));
+
+test('cancelling Convert Again keeps the .mp4 you already had', media, async () => {
+  const ts = path.join(REC, 'EDCMNL-98.ts');
+  const mp4 = path.join(REC, 'EDCMNL-98.mp4');
+  makeClip(ts, { seconds: 5, format: 'mpegts' });
+  fs.writeFileSync(mp4, 'the good one');
+  assert.equal((await api('POST', '/api/remux', { file: 'EDCMNL-98.ts' })).status, 409, 'replacing it has to be asked for');
+  await withSlowFfmpeg(async () => {
+    const job = (await api('POST', '/api/remux', { file: 'EDCMNL-98.ts', overwrite: true })).json;
+    await srv.waitFor(() => fs.existsSync(`${mp4}.tmp`), { what: 'the convert to start' });
+    assert.equal(fs.readFileSync(mp4, 'utf8'), 'the good one', 'untouched while converting');
+    assert.ok(!(await api('GET', '/api/files')).json.files.some((f) => f.name.endsWith('.tmp')), 'the .tmp isn\'t listed');
+    await api('POST', `/api/jobs/${job.id}/cancel`, {});
+    const [done] = await waitJobs([job.id]);
+    assert.equal(done.status, 'canceled');
+  });
+  assert.equal(fs.readFileSync(mp4, 'utf8'), 'the good one');
+  await srv.waitFor(() => !fs.existsSync(`${mp4}.tmp`), { timeout: 3000, what: 'the .tmp to go' });
+
+  const again = (await api('POST', '/api/remux', { file: 'EDCMNL-98.ts', overwrite: true })).json;
+  const [done] = await waitJobs([again.id]);
+  assert.equal(done.status, 'done', done.error);
+  assert.ok(Math.abs(duration(mp4) - 5) < 1.5, 'and a finished one replaces it');
 });
 
-test('a set that appears while exporting isn\'t silently replaced', media, async () => {
+test('Convert clicked twice converts once', media, () => withSlowFfmpeg(async () => {
+  makeClip(path.join(REC, 'EDCMNL-97.ts'), { seconds: 5, format: 'mpegts' });
+  const both = await Promise.all([1, 2].map(() => api('POST', '/api/remux', { file: 'EDCMNL-97.ts' })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], JSON.stringify(both.map((r) => r.text)));
+  assert.match((await api('POST', '/api/remux', { file: 'EDCMNL-97.ts', overwrite: true })).json.error, /already being converted/);
+  const [done] = await waitJobs([both.find((r) => r.status === 200).json.id]);
+  assert.equal(done.status, 'done', done.error);
+}));
+
+test('Convert Again works while the old .mp4 is playing in the browser', media, async () => {
+  const mp4 = path.join(REC, 'EDCMNL-97.mp4');
+  // Big enough that the browser can't take it all at once, so it stays open.
+  fs.writeFileSync(mp4, Buffer.alloc(60 << 20));
+  const res = await fetch(`${srv.url}/media/EDCMNL-97.mp4`);
+  const reader = res.body.getReader();
+  await reader.read();
+  const job = (await api('POST', '/api/remux', { file: 'EDCMNL-97.ts', overwrite: true })).json;
+  const [done] = await waitJobs([job.id]);
+  assert.equal(done.status, 'done', done.error);
+  assert.ok(Math.abs(duration(mp4) - 5) < 1.5);
+  await reader.cancel().catch(() => {});
+});
+
+test('sets keep the original video and audio, even if re-encoding is asked for', media, async () => {
+  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '8', segments: [{ name: 'X', start: 0, end: 5, filename: 'x_vol8.mp4' }], encode: { mode: 'x264' } });
+  const [job] = await waitJobs(res.json.map((j) => j.id));
+  assert.match(job.command, / -c copy /);
+  assert.ok(!job.command.includes('libx264'));
+  assert.ok(!('encode' in (await api('GET', '/api/state')).json.config));
+});
+
+test('Copy ffmpeg Commands uses this system\'s quoting, one command per set', media, async () => {
+  const { json } = await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', episode: '99', segments: [SETS[0], { ...SETS[1], filename: 'two words.mp4' }] });
+  const [first, second] = json.script.split(process.platform === 'win32' ? ' && ^\n' : ' && \\\n');
+  assert.ok(first.endsWith('test_one_vol99.mp4') && first.includes(' -c copy '), first);
+  assert.match(second, process.platform === 'win32' ? /two words\.mp4"$/ : /two words\.mp4'$/);
+  const fresh = (await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', episode: '55', segments: [SETS[0]] })).json.script;
+  assert.match(fresh, /^mkdir .*Discord_Music_Night_LIVE_Vol_055/, 'a new Vol\'s folder is made first');
+});
+
+test('the page is told what system it runs on', async () => {
+  const { platform } = (await api('GET', '/api/state')).json;
+  assert.equal(platform.os, process.platform);
+  assert.equal(platform.sep, path.sep);
+});
+
+test('a browser that hangs up mid-video doesn\'t bother the server', media, async () => {
+  for (let i = 0; i < 5; i++) {
+    const ctl = new AbortController();
+    const res = await fetch(`${srv.url}/media/EDCMNL-99.mp4`, { signal: ctl.signal });
+    await res.body.getReader().read();
+    ctl.abort();
+  }
+  const part = await fetch(`${srv.url}/media/EDCMNL-99.mp4`, { headers: { Range: 'bytes=0-99' } });
+  assert.equal(part.status, 206);
+  assert.equal((await part.arrayBuffer()).byteLength, 100);
+});
+
+test('a set that appears while exporting isn\'t silently replaced', media, () => withSlowFfmpeg(async () => {
   const res = await api('POST', '/api/export', { ...SLOW, segments: [{ ...SLOW.segments[0], end: 10 }] });
   assert.equal(res.status, 200, res.text);
   fs.writeFileSync(path.join(SETS99, 'slow_vol99.mp4'), 'someone else\'s file');
   const [job] = await waitJobs(res.json.map((j) => j.id));
   assert.equal(job.status, 'failed');
-  assert.match(job.error, /appeared while exporting/);
+  assert.match(job.error, /appeared in the meantime/);
   assert.equal(fs.readFileSync(path.join(SETS99, 'slow_vol99.mp4'), 'utf8'), 'someone else\'s file');
   assert.ok(!fs.existsSync(path.join(SETS99, 'slow_vol99.mp4.tmp')));
   fs.rmSync(path.join(SETS99, 'slow_vol99.mp4'));
-  await api('PUT', '/api/config', { encode: { mode: 'copy' } });
-});
+}));
 
 // ---- deleting files ---------------------------------------------------------
 

@@ -1,6 +1,6 @@
 # MNL VODs
 
-**Current version: 0.6.0** · [What's new](CHANGELOG.md) ·
+**Current version: 1.0.0** · Windows, macOS and Linux · [What's new](CHANGELOG.md) ·
 [Releases](https://github.com/ChampsDJ/mnl-vods/releases)
 
 **MNL VODs** turns a live
@@ -15,7 +15,7 @@ for you. Each set is saved straight into that Vol's folder in your MEGA sync
 folder, and the app can then write and publish the episode's page on the
 website.
 
-It runs on your own PC and drives the same tools you used by hand,
+It runs on your own computer and drives the same tools you used by hand,
 **streamlink** and **ffmpeg**. The app itself never uploads anything: MEGA's
 own sync uploads the sets, and the website is only pushed when you press
 Publish.
@@ -37,27 +37,38 @@ Publish.
 
 ### Install (once)
 
-1. Install [Node.js](https://nodejs.org) 20 or newer,
-   [streamlink](https://streamlink.github.io) and a **full** ffmpeg build with
-   libx264 (for example from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)).
-   There's nothing else to install: the app has no dependencies. It's built
-   for Windows 10/11; macOS and Linux should work but are untested.
-2. Get the app, with [Git](https://git-scm.com):
+1. Download the file for your computer from the
+   [latest release](https://github.com/ChampsDJ/mnl-vods/releases/latest).
+   Node.js, streamlink and ffmpeg are inside, so there's nothing else to
+   install. The repo is private, so sign in with a GitHub account that has
+   access.
 
-   ```powershell
-   git clone https://github.com/ChampsDJ/mnl-vods.git
-   cd mnl-vods
-   ```
+   | Computer | File ends in |
+   | --- | --- |
+   | Windows 10/11 | `windows-x64.zip` |
+   | Mac with Apple Silicon (M1 or newer) | `macos-arm64.tar.gz` |
+   | Mac with an Intel processor | `macos-x64.tar.gz` |
+   | Linux | `linux-x64.tar.gz` |
+   | Linux on ARM | `linux-arm64.tar.gz` |
 
-   The repo is private, so sign in with a GitHub account that has access.
-3. Make the desktop shortcut (with the MNL icon):
+2. Unpack it somewhere it can stay. You get a folder called `mnl-vods`. On
+   Windows, right-click the .zip and choose **Extract All**; don't run it from
+   inside the .zip.
+3. **Mac only:** the app isn't signed with Apple, so macOS blocks it at first.
+   Open Terminal, type `xattr -dr com.apple.quarantine ` (with a space at the
+   end), drag the `mnl-vods` folder into the window and press Enter. That
+   tells macOS you trust this folder.
+4. Start it. The page opens at http://localhost:4545.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
-   ```
+   | System | Start | Desktop shortcut |
+   | --- | --- | --- |
+   | Windows | double-click `start.cmd` | double-click `Make Desktop Shortcut.cmd` |
+   | macOS | double-click `MNL VODs.command` | run `./make-shortcut.sh` in the folder |
+   | Linux | run `./start.sh` in the folder | run `./make-shortcut.sh` in the folder |
 
-4. Double-click **MNL VODs** on your desktop. The page opens at
-   http://localhost:4545.
+   On Linux the shortcut is also in your app menu. If the desktop icon doesn't
+   start, right-click it and choose **Allow Launching**. **Browse…** needs
+   `zenity` or `kdialog`; most desktops have one.
 5. Go to **Settings → Folders**, choose your folders (see below), and press
    **Save Settings**. Until you do, a yellow *Make sure you set your folders!*
    banner shows on every tab.
@@ -67,16 +78,39 @@ The **Episode Page** tab also needs your own copy of edcmnl-site, with
 
 ### Update
 
-Close the app's console window (not during a capture or export), then run this
-in the app's folder and start the app again:
+Close the app's console or terminal window (not during a capture or export).
+Then replace the `mnl-vods` folder with the one from the new release, in the
+same place, so your shortcut keeps working (on a Mac, do step 3 again).
 
-```powershell
-git pull
-```
+Your settings, saved sets and drafts aren't in that folder, so they stay:
 
-Your settings, saved sets and drafts are in `data/`, which updates don't touch.
+| System | Where they are |
+| --- | --- |
+| Windows | `%APPDATA%\mnl-vods` |
+| macOS | `~/Library/Application Support/mnl-vods` |
+| Linux | `~/.config/mnl-vods` |
+
 Check the *Upgrade notes* in the [changelog](CHANGELOG.md) for anything to do
 by hand.
+
+### Running it from Git instead
+
+A copy from Git uses the programs on your computer and keeps its settings in
+its own `data/` folder. Install [Node.js](https://nodejs.org) 20 or newer,
+[streamlink](https://streamlink.github.io) and a **full** ffmpeg build with
+libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
+`brew install node streamlink ffmpeg`; Linux: your package manager, and
+`pipx install streamlink`). Then:
+
+```bash
+git clone https://github.com/ChampsDJ/mnl-vods.git
+cd mnl-vods
+npm run shortcut   # desktop shortcut
+npm start          # or start it from here
+```
+
+To update, close the app, run `git pull` and start it again. To move from Git
+to a download, copy what's in `data/` to the folder in the table above.
 
 ### A show night
 
@@ -111,8 +145,8 @@ them with `npm run screenshots`.)
 | 5 | **Website Folder** | Your copy of edcmnl-site, for the Episode Page tab. |
 | 6 | **Browse…** | Pick a folder instead of typing it. |
 
-- Each folder must be a full path (like `C:\streamlink-output`). Press
-  **Browse…** to pick one.
+- Each folder must be a full path (like `C:\streamlink-output` or
+  `/Users/you/Movies/MNL VODs`; `~` works too). Press **Browse…** to pick one.
 - The **Episode Folder** names each Vol's folder inside the Sets Folder:
   `{ep3}` is the Vol number with 3 digits (Vol 51 → `…_Vol_051`), `{ep}` is
   without. If the Vol already has a folder, with any zero padding, it's used;
@@ -130,17 +164,15 @@ them with `npm run screenshots`.)
 | --- | --- | --- |
 | 1 | **Vol #** | The episode number. The file is named after it: `EDCMNL-52.ts`. |
 | 2 | **Twitch Channel** | The MNL channel. Change it to record someone else. |
-| 3 | **Quality** | What the channel offers right now (only while live). Best is the default. |
-| 4 | **Refresh** | Asks the channel for its qualities again. |
-| 5 | **Retry Every** | How often to check whether the channel is live yet. |
-| 6 | **Saves To** | The Recordings Folder. Change it in Settings. |
-| 7 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
-| 8 | **Start** | Starts waiting for the stream, then records. |
-| 9 | **Stop** | Stops early. What was recorded is kept and converted. |
-| 10 | **Recording** | Shows on every tab while a capture is running. |
-| 11 | **Status** | Waiting for the stream, recording (with the file size), or idle. |
-| 12 | **Time Recorded** | How long it has been recording. |
-| 13 | **streamlink's Log** | Exactly what streamlink is doing, starting with the command it was given. |
+| 3 | **Retry Every** | How often to check whether the channel is live yet. |
+| 4 | **Saves To** | The Recordings Folder. Change it in Settings. |
+| 5 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
+| 6 | **Start** | Starts waiting for the stream, then records. |
+| 7 | **Stop** | Stops early. What was recorded is kept and converted. |
+| 8 | **Recording** | Shows on every tab while a capture is running. |
+| 9 | **Status** | Waiting for the stream, recording (with the file size), or idle. |
+| 10 | **Time Recorded** | How long it has been recording. |
+| 11 | **streamlink's Log** | Exactly what streamlink is doing, starting with the command it was given. |
 
 Type the **Vol #** and press **Start Capture**. The app runs:
 
@@ -152,9 +184,8 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
   is. You can start it well before the show.
 - **Stop Capture** asks first, then ends it. So does the stream ending.
   Whatever was recorded is kept and converted.
-- Twitch only lists qualities while the channel is live. **Best** is the
-  default.
-- It won't overwrite an existing recording without asking. Only one capture
+- It always records the best quality the channel offers.
+- It won't overwrite an existing recording (`.ts` or `.mp4`) without asking. Only one capture
   runs at a time.
 
 ### 2 · Files
@@ -165,7 +196,7 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
 | --- | --- | --- |
 | 1 | **Recordings Folder** | Everything in it, newest first. |
 | 2 | **Refresh** | Read the folder again. |
-| 3 | **Open Folder** | Opens it in Explorer. |
+| 3 | **Open Folder** | Opens it in your computer's file manager. |
 | 4 | **Convert** | `.ts` → `.mp4`, without re-encoding. (Convert Again if there's already an `.mp4`.) |
 | 5 | **Open in Cutter** | Opens the recording in Cut Sets. |
 | 6 | **Delete** | Deletes the file for good, after you confirm. |
@@ -177,8 +208,9 @@ streamlink --retry-streams 30 --output EDCMNL-52.ts <channel> best
   +faststart`). It takes a few minutes and doesn't re-encode. This happens
   automatically after each capture, unless you untick **Convert to .mp4
   automatically when the capture ends** on the Capture tab.
-- **Delete** removes a file for good, not to the Recycle Bin. It always asks
+- **Delete** removes a file for good, not to the Recycle Bin or Trash. It always asks
   first, and it refuses while the file is being recorded or used by a job.
+- **Convert Again** replaces the `.mp4` only once the new one is finished.
 - Type a **Vol #** in Exported Sets to look at another Vol's sets.
 
 ### 3 · Cut Sets
@@ -212,7 +244,7 @@ out on the timelines.
 | Key | Does |
 | --- | --- |
 | Space | Play / pause |
-| ← / → | Back / forward 5 s (Shift: 10 s, Alt: 1 s) |
+| ← / → | Back / forward 5 s (Shift: 10 s, Alt or Option: 1 s) |
 | ↑ / ↓ | Forward / back 1 minute |
 | N | New set at the playhead |
 | I / O | Move the selected set's start / end to the playhead |
@@ -260,11 +292,10 @@ out on the timelines.
 | 5 | **Show End** | Where the audio stops for the end screen. Listen, or use it as the last set's end. |
 | 6 | **Listen** | Plays from 8 s before the ding. |
 | 7 | **+ Cut Here** | Starts a set just after the ding (greyed out once a set starts there). |
-| 8 | **Encoding** | Original Quality (seconds per set) or Re-Encode (frame-exact, slow). |
-| 9 | **Saved To** | The Vol's folder in your Sets Folder, and whether it's new. |
-| 10 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
-| 11 | **Copy Commands** | The ffmpeg commands, to run by hand. |
-| 12 | **Copy Site YAML** | The `djs:` block for the website. |
+| 8 | **Saved To** | The Vol's folder in your Sets Folder, and whether it's new. |
+| 9 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
+| 10 | **Copy Commands** | The ffmpeg commands, to run by hand (in Command Prompt on Windows). |
+| 11 | **Copy Site YAML** | The `djs:` block for the website. |
 
 - The host plays a short ding at each set change. **Suggest Sets From Dings**
   makes one set per gap between loud dings, cut 2.5 s after each one. The
@@ -273,8 +304,7 @@ out on the timelines.
 - Not every loud ding is a set change: the host's other alerts can sound the
   same. **Listen** before you trust a cut, and use **⤒ Merge Up** to undo a
   wrong one.
-- **Original Quality** may start a set up to 2 s early; **Re-Encode** is
-  frame-exact but slow. See [Encoding](#encoding).
+- Sets keep the stream's original quality and take seconds each to export.
 
 **Export All Sets** shows what it's about to do first:
 
@@ -368,60 +398,44 @@ jobs run one at a time, in order. The bar sits at the bottom of every tab.
 
 | Setting | Default |
 | --- | --- |
-| Recordings Folder | `C:\streamlink-output` |
+| Recordings Folder | Windows: `C:\streamlink-output`, macOS: `~/Movies/MNL VODs`, Linux: `~/Videos/MNL VODs` |
 | Sets Folder | empty (sets go with the recordings) |
 | Episode Folder | `Discord_Music_Night_LIVE_Vol_{ep3}` |
-| Website Folder | `F:\websites\edcmnl-site` |
+| Website Folder | Windows: `F:\websites\edcmnl-site`, elsewhere: empty |
 | Channel | `https://www.twitch.tv/edcdiscordmusicnight` |
-| Quality / retry | `best`, every 30 s |
+| Retry Every | 30 s |
 | Convert to .mp4 automatically | on |
 | Capture file name | `EDCMNL-{ep}` (`.ts` is added) |
 | Set file name | `{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4` |
 | Ding pitch / cut after the ding | 3150 Hz / 2.5 s |
-| Tools | `streamlink`, `ffmpeg`, `ffprobe` (found on PATH) |
+| Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
 In the file names, `{ep}` is the Vol number and `{slug}` is the DJ name in
 lowercase with underscores. So `Georgio's Mix` gives `georgios`, and `J.A.R.`
-gives `jar`. Settings are saved in `data/config.json`.
-
-### Encoding
-
-- **Original Quality** copies the stream with no re-encoding (`-c copy`). It
-  takes seconds per set and keeps exactly what Twitch sent. A copy can only
-  start on a keyframe, so each set starts on the keyframe at or before the
-  time you set. Twitch sends one every 2 s, so a set may start up to 2 s
-  early, which falls in the host talk anyway. Measured on Vol 50, the cuts
-  started 0.25–1.45 s early, never late.
-- **Re-Encode** uses libx264 for frame-exact cuts. It takes minutes per set,
-  and at fast presets it gives *lower* quality than the original. Set CRF to
-  trade size for quality.
-
-The app puts `-ss`/`-to` *before* `-i`, unlike the old hand-written commands,
-so ffmpeg seeks straight to each set instead of decoding the whole show up to
-that point. On a 60-second clip from 1:06:00 into the 1080p Vol 50 recording:
-
-| Method | Time | Size |
-| --- | --- | --- |
-| Old command (`-ss` after `-i`, x264 ultrafast) | 117 s | 90 MB |
-| Seek first, x264 ultrafast | 5.5 s | 90 MB |
-| Seek first, NVENC (RTX 3070) | 12.5 s | 125 MB |
-| Seek first, stream copy | 0.4 s | 46 MB |
+gives `jar`. Settings are saved in `config.json` ([where](#update)).
 
 ## How it works
 
-The app is a small Node.js web server on your PC with a plain HTML/CSS/JS
+The app is a small Node.js web server on your computer with a plain HTML/CSS/JS
 page as its front end: no dependencies and no build step. The page talks to
 the server, and the server runs streamlink and ffmpeg for you and streams
 progress back to the page (Server-Sent Events). It only listens on
-`127.0.0.1`, so nothing outside your PC can reach it.
+`127.0.0.1`, so nothing outside your computer can reach it.
 
 **Capture** runs `streamlink --retry-streams` as a child process and watches
 its log and the file's size to know when recording really starts.
 
 **Convert and export** are ffmpeg jobs in a queue that runs one at a time.
 The server reads ffmpeg's `-progress` output for the progress bar and time
-left. Exports write to a `.tmp` file that's renamed only when ffmpeg finishes
+left. Both write to a `.tmp` file that's renamed only when ffmpeg finishes
 cleanly.
+
+**Cutting** copies the video and audio untouched (`-c copy`), so a set is
+exactly what Twitch sent and nothing is re-encoded. ffmpeg seeks straight to
+the set (`-ss`/`-to` before `-i`) instead of decoding the show up to it: a
+60-second clip from 1:06:00 into Vol 50 took 0.4 s, against 117 s with the old
+hand-written command. A copy starts on the video keyframe at or just before
+the cut, which lands in the host talk.
 
 **The audio analysis** decodes the recording's audio once to 8 kHz mono
 through ffmpeg, and the result is cached in `data/cache/`. From it, the app
@@ -456,8 +470,8 @@ server/
   ding.js        finds the host's set-change ding
   site.js        episode pages for edcmnl-site (write, build, publish)
   tools.js       finds working streamlink/ffmpeg/ffprobe
-  streams.js     asks streamlink which qualities are live
-  pick-folder.js Windows folder and image pickers
+  platform.js    everything that differs between Windows, macOS and Linux
+  pick-folder.js the system's own folder and image pickers
   config.js      settings in data/config.json
 public/
   index.html, css/app.css
@@ -466,6 +480,8 @@ public/
   js/show.js     show start/end and set suggestions from the audio
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
+start.cmd        starts the app on Windows
+start.sh         starts the app on macOS and Linux
 test/            see Development and tests
 data/            (git-ignored) settings, saved sets, episode drafts, audio cache
 ```
@@ -484,24 +500,33 @@ data/            (git-ignored) settings, saved sets, episode drafts, audio cache
 - On the website it touches only the episode's own files, and pushes only
   after you confirm.
 
-### Why it runs on your PC, not on the website
+### Why it runs on your computer, not on the website
 
 The MNL site is a static site on GitHub Pages. It can't run programs on your
-PC, and a public page that could would be a risk. So this app runs on your
-desktop and you open it at `localhost`.
+computer, and a public page that could would be a risk. So this app runs on
+your desktop and you open it at `localhost`.
 
 ## Troubleshooting
 
-- **The page doesn't open:** make sure the MNL VODs console window is open.
-  It starts minimized, and closing it stops the app. If the app is already
+- **The page doesn't open:** make sure the MNL VODs console or terminal window
+  is open (on Windows it starts minimized). Closing it stops the app. If the app is already
   running, the shortcut just opens the page again. To start it without the
-  shortcut, run `start.cmd`.
+  shortcut, run `start.cmd` or `./start.sh`.
+- **macOS says it can't be opened or is damaged:** do step 3 of
+  [Install](#install-once).
+- **Captures stop working after Twitch changes something:** you may need a newer
+  streamlink than the one in your download. Get the latest release of this app,
+  or install the newest streamlink and put its full path in **Settings → Tools**.
 - **"streamlink not found" or "ffmpeg not found":** check **Settings → Tools**
-  and press **Check Again**. Some apps install a cut-down ffmpeg that can't
-  encode H.264 and put it first on PATH. The app spots that and switches to
-  a full build it finds elsewhere, and tells you when it does.
-- **No qualities listed:** Twitch only lists them while the channel is live.
-  Leave **Best** and start the capture; it waits.
+  and press **Check Again**. On macOS and Linux the app also looks in the usual
+  Homebrew, pipx and snap folders. Some apps install a cut-down ffmpeg and put
+  it first on PATH. The app spots that and switches to a full build it finds
+  elsewhere, and tells you when it does.
+- **Browse… doesn't open (Linux):** install `zenity` or `kdialog`, or type the
+  path.
+- **The video doesn't play in the cutter:** the browser has no H.264 support,
+  as in some Linux Chromium builds. Use Chrome, or install your system's media
+  codecs. Exporting works either way.
 - **Export says "Enter the Vol # first":** with an Episode Folder set, sets
   go in that Vol's folder, so the cutter needs the Vol number.
 - **"Already exists" when exporting:** the set is already in the Vol's
@@ -518,9 +543,11 @@ desktop and you open it at `localhost`.
 ```bash
 npm start          # start the app and open the browser
 npm run dev        # restart automatically when server files change
-npm test           # all tests, about 10 seconds
+npm test           # all tests, about 15 seconds (needs Node.js 22 or newer)
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots in docs/images/
+npm run shortcut   # make the desktop shortcut
+npm run package    # build the downloads for a release, in dist/
 ```
 
 `npm test` runs every `test/*.test.js`. The end-to-end ones start the real
@@ -535,24 +562,37 @@ folders, so your real settings, recordings and sets are never touched:
 | `browser.test.js` | the page in headless Chrome: saving folders, making sets with the mouse, keys and timeline drag, export, reload, delete |
 | `names.test.js` | file names still match the sets already uploaded |
 | `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
-| `time.test.js`, `ding.test.js`, `streams.test.js`, `folders.test.js` | the smaller pieces |
+| `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
+| `jobs.test.js` | the job queue: finishing, cancelling, closing |
+| `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
+| `config.test.js` | loading settings from an older version or another system |
+| `time.test.js`, `ding.test.js`, `folders.test.js` | the smaller pieces |
 
 The media tests make short test videos, so they need an ffmpeg build with
 libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
 test needs Chrome, Edge or Chromium (or set `CHROME`). Without them those
-tests are skipped. Tests only run on your PC, so run them before you push.
+tests are skipped. Tests only run on your computer, so run them before you
+push. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
+Windows picker and `start.cmd`) only on Windows.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
 `$MNL_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
-recording to measure where the cut really starts: original-quality cuts
-must land within 2 s, re-encoded ones within 0.1 s. The recording is only
-read.
+recording to measure where the cut really starts, which must be within 2 s. The recording
+is only read.
 
 `npm run screenshots` remakes the pictures in this README. It builds a
 made-up show in temp folders (with the fake streamlink), drives the app in
 headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It
 prints each picture's legend table to paste here. It reads your Website
 Folder for the Episode Page picture, but never writes to it.
+
+`npm run package` builds one download per system in `dist/`. It gets the
+newest Node.js LTS, ffmpeg release and streamlink at that moment, checks each
+download against its published SHA-256 checksum, and writes the versions to
+`tools/THIRD-PARTY.txt`. It starts the one for your own computer and checks that
+it runs with only its own programs; for the others it checks that every program
+is built for the right system. It needs Python with pip, and `bsdtar` on Linux.
+Add a name like `-- windows-x64` to build just one.
 
 The desktop icon is `assets/mnl-vods.ico`, built from `assets/icon.svg` and
 `assets/icon-small.svg` by `node scripts/build-icon.mjs`.
@@ -565,6 +605,7 @@ version. Each one is also a tagged
 
 | Version | In short |
 | --- | --- |
+| [1.0.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v1.0.0) | Windows, macOS and Linux downloads with everything included, and always the original quality |
 | [0.6.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.6.0) | End-to-end tests, the fixes they led to, and the full guide |
 | [0.5.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.5.0) | A folder per Vol, and exports that are safe to sync |
 | [0.4.0](https://github.com/ChampsDJ/mnl-vods/releases/tag/v0.4.0) | Episode Page, Sets Folder, deleting files |
@@ -580,8 +621,11 @@ To make a new release:
 2. Set the same version in `package.json`, at the top of this README and in
    the table above.
 3. Run `npm test`. When everything passes, commit and push.
-4. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
-   the changelog section as its notes.
+4. Run `npm run package`. It includes the newest Node.js, ffmpeg and
+   streamlink.
+5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
+   the changelog section as its notes and the `.zip`, `.tar.gz` and
+   `SHA256SUMS.txt` files from `dist/` attached.
 
 ## License
 

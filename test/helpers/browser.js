@@ -14,10 +14,12 @@ export function findChrome() {
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
   ].filter(Boolean);
   for (const c of candidates) if (fs.existsSync(c)) return c;
   if (process.platform !== 'win32') {
-    for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge']) {
       try { return execFileSync('which', [name], { encoding: 'utf8' }).trim(); } catch { /* next */ }
     }
   }
@@ -29,7 +31,7 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
   const profile = tempDir('chrome');
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
-  if (process.env.CI) args.unshift('--no-sandbox');
+  if (process.env.CI || process.getuid?.() === 0) args.unshift('--no-sandbox');
   // Own process group on Linux/macOS, so close() can stop Chrome's helper
   // processes too. Left running, they keep writing to the profile and keep
   // the test runner from exiting (that hung CI).
@@ -155,6 +157,9 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     await waitFor('document.readyState === "complete"', { what: `${url} to load` });
   }
 
+  /** Run a script in every page opened from now on, before the page's own. */
+  const initScript = (source) => send('Page.addScriptToEvaluateOnNewDocument', { source });
+
   /** PNG of the page, or of `clip` ({ x, y, width, height } in page pixels). */
   async function screenshot(file, clip = null) {
     const shot = await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
@@ -176,5 +181,5 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ }
   }
 
-  return { evaluate, waitFor, center, click, type, key, drag, goto, viewport, screenshot, close, errors };
+  return { evaluate, waitFor, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }

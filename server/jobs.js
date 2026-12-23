@@ -1,18 +1,9 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { quoteArg, samePath, stopProcess } from './platform.js';
 
 const LOG_LINES = 200;
-
-/** Kill a process and everything it started (streamlink/ffmpeg launchers spawn children on Windows). */
-export function killTree(pid) {
-  if (!pid) return;
-  if (process.platform === 'win32') {
-    spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }).on('error', () => {});
-  } else {
-    try { process.kill(pid, 'SIGINT'); } catch { /* already gone */ }
-  }
-}
 
 /**
  * [command, args] to run a tool. A tool path ending in .js/.mjs is a Node
@@ -20,11 +11,6 @@ export function killTree(pid) {
  */
 export function toolCommand(bin, args) {
   return /\.[cm]?js$/i.test(String(bin)) ? [process.execPath, [bin, ...args]] : [bin, args];
-}
-
-/** Quote an argument for display as a Windows command line. */
-export function quoteArg(a) {
-  return /[\s"&^|<>]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a;
 }
 
 export function pushLog(log, text) {
@@ -37,7 +23,8 @@ export function pushLog(log, text) {
 
 /**
  * Runs ffmpeg-style jobs one at a time.
- * spec: { type, label, bin, args, duration, output, overwrite, onStdout(chunk, job), onClose(job, code) }
+ * spec: { type, label, bin, args, duration, output, overwrite, onStdout(chunk, job), onClose(job, code),
+ *         finalize(): runs after success, before the job counts as done; throwing fails the job }
  */
 export class JobManager extends EventEmitter {
   constructor() {
@@ -45,6 +32,12 @@ export class JobManager extends EventEmitter {
     this.jobs = [];
     this.seq = 0;
     this.running = null;
+    this.closed = false;
+  }
+
+  /** The waiting or running job that will write `file`, if any. */
+  writing(file) {
+    return this.jobs.find((j) => ['queued', 'running'].includes(j.status) && j.target && samePath(j.target, file));
   }
 
   list() {
@@ -52,6 +45,7 @@ export class JobManager extends EventEmitter {
   }
 
   add(spec) {
+    if (this.closed) throw new Error('The app is closing.');
     const job = {
       id: ++this.seq,
       type: spec.type,
@@ -61,7 +55,7 @@ export class JobManager extends EventEmitter {
       target: spec.target || null, // final file name when output is a temporary one
       status: 'queued',
       progress: 0,
-      command: [spec.bin, ...spec.args].map(quoteArg).join(' '),
+      command: [spec.bin, ...spec.args].map((a) => quoteArg(a)).join(' '),
       log: [],
       error: null,
       createdAt: Date.now(),
@@ -88,9 +82,17 @@ export class JobManager extends EventEmitter {
       this.changed(job);
     } else if (job.status === 'running') {
       job._canceled = true;
-      killTree(job._proc?.pid);
+      stopProcess(job._proc);
     }
     return true;
+  }
+
+  /** The app is closing: cancel everything, waiting jobs first, and take no new ones. */
+  close() {
+    this.closed = true;
+    for (const status of ['queued', 'running']) {
+      for (const j of this.jobs.filter((x) => x.status === status)) this.cancel(j.id);
+    }
   }
 
   clearFinished() {
@@ -117,7 +119,7 @@ export class JobManager extends EventEmitter {
 
     let proc;
     try {
-      proc = spawn(spec.bin, spec.args, { windowsHide: true, cwd: spec.cwd });
+      proc = spawn(...toolCommand(spec.bin, spec.args), { windowsHide: true, cwd: spec.cwd });
     } catch (err) {
       return this.finish(job, -1, err.message);
     }
@@ -147,21 +149,22 @@ export class JobManager extends EventEmitter {
     proc.on('close', (code) => this.finish(job, code));
   }
 
-  finish(job, code, errMessage) {
-    if (job.endedAt) return; // error + close can both fire
+  async finish(job, code, errMessage) {
+    if (job._finishing) return; // error + close can both fire
+    job._finishing = true;
     const spec = job._spec;
     job._proc = null;
-    job.endedAt = Date.now();
-    if (job._canceled) job.status = 'canceled';
-    else if (code === 0) { job.status = 'done'; job.progress = 1; }
-    else {
-      job.status = 'failed';
-      job.error = errMessage || job.log.slice(-3).join(' | ') || `exit code ${code}`;
+    let status = job._canceled ? 'canceled' : code === 0 ? 'done' : 'failed';
+    let error = status === 'failed' ? errMessage || job.log.slice(-3).join(' | ') || `exit code ${code}` : null;
+    if (status === 'done') {
+      try { await spec.finalize?.(); } catch (err) { status = 'failed'; error = err.message; }
     }
     // Don't leave half-written files behind (but never touch a file that existed before we started).
-    if (job.status !== 'done' && spec.output && !spec.outputExisted) {
-      fs.rm(spec.output, { force: true }, () => {});
+    if (status !== 'done' && spec.output && !spec.outputExisted) {
+      await fs.promises.rm(spec.output, { force: true, maxRetries: 5, retryDelay: 100 }).catch((err) => pushLog(job.log, `Couldn't remove ${spec.output}: ${err.message}`));
     }
+    Object.assign(job, { status, error, endedAt: Date.now() });
+    if (status === 'done') job.progress = 1;
     try { spec.onClose?.(job, code); } catch (err) { pushLog(job.log, `post-step failed: ${err.message}`); }
     this.changed(job);
     if (this.running === job) this.running = null;
@@ -170,6 +173,6 @@ export class JobManager extends EventEmitter {
 }
 
 function publicJob(job) {
-  const { _spec, _proc, _canceled, ...rest } = job;
+  const { _spec, _proc, _canceled, _finishing, ...rest } = job;
   return { ...rest, log: job.log.slice(-60) };
 }

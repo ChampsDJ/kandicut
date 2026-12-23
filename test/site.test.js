@@ -148,6 +148,19 @@ test('rewriting an episode keeps its link to the next one', () => {
   assert.match(plan.changes[0].content, /for \[Volume 51\]\(\/episodes\/vol-51\/\)/);
 });
 
+test('a website folder reached through a link still publishes', async () => {
+  const { dir } = fakeSite();
+  const link = `${dir}-link`;
+  fs.symlinkSync(dir, link, 'junction');
+  try {
+    // Gets past the "is this the top of the repo" check to the next one.
+    await assert.rejects(publish(link, 51, '2027-01-23'), /Nothing to publish/);
+    await assert.rejects(publish(path.join(dir, 'src'), 51, '2027-01-23'), /doesn't look like/);
+  } finally {
+    fs.unlinkSync(link);
+  }
+});
+
 test('publish commits only the changes Write Files made', async () => {
   const saved = Object.fromEntries(['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'].map((k) => [k, process.env[k]]));
   const { dir, git, env } = fakeSite();

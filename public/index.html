@@ -48,19 +48,11 @@
             <span class="field-label">Twitch Channel</span>
             <input name="channelUrl" required>
           </label>
-          <label class="field span-3">
-            <span class="field-label">Quality</span>
-            <span class="input-with-button">
-              <select name="quality" id="quality"></select>
-              <button type="button" id="quality-refresh" class="refresh" title="Check the channel again for the qualities it offers"><span class="spin">↻</span> Refresh</button>
-            </span>
-            <span class="field-hint" id="quality-status"></span>
-          </label>
           <label class="field">
             <span class="field-label">Retry Every (Seconds)</span>
             <input name="retrySeconds" type="number" min="1">
           </label>
-          <div class="field span-4">
+          <div class="field span-3">
             <span class="field-label">Saves To</span>
             <div class="folder-row">
               <code id="capture-path" class="folder-path">…</code>
@@ -183,7 +175,7 @@
             <summary>Keyboard Shortcuts</summary>
             <ul>
               <li><kbd>Space</kbd> play/pause</li>
-              <li><kbd>←</kbd>/<kbd>→</kbd> 5 seconds · <kbd>Shift</kbd> 10 seconds · <kbd>Alt</kbd> 1 second · <kbd>↑</kbd>/<kbd>↓</kbd> 1 minute</li>
+              <li><kbd>←</kbd>/<kbd>→</kbd> 5 seconds · <kbd>Shift</kbd> 10 seconds · <kbd id="alt-key">Alt</kbd> 1 second · <kbd>↑</kbd>/<kbd>↓</kbd> 1 minute</li>
               <li><kbd>I</kbd> set the selected set's start · <kbd>O</kbd> set its end</li>
               <li><kbd>N</kbd> new set at the playhead (if you&rsquo;re inside a set, that set ends here)</li>
             </ul>
@@ -210,25 +202,6 @@
           </details>
 
           <div class="export">
-            <div class="export-row">
-              <label class="field">
-                <span class="field-label">Encoding</span>
-                <select id="enc-mode">
-                  <option value="copy">Original Quality (Fast, Cuts Within 2s)</option>
-                  <option value="x264">Re-Encode (Frame-Exact, Slow)</option>
-                </select>
-              </label>
-              <label class="field enc-x264">
-                <span class="field-label">Preset</span>
-                <select id="enc-preset">
-                  <option value="ultrafast">Ultrafast</option><option value="superfast">Superfast</option><option value="veryfast">Very Fast</option><option value="faster">Faster</option><option value="fast">Fast</option><option value="medium">Medium</option>
-                </select>
-              </label>
-              <label class="field enc-x264">
-                <span class="field-label">CRF</span>
-                <input id="enc-crf" placeholder="Default" inputmode="numeric">
-              </label>
-            </div>
             <p class="export-to">Sets are saved to <code id="export-dir">…</code> <button class="link" data-goto-settings>Change</button></p>
             <div class="actions">
               <button id="export" class="primary big">Export All Sets</button>
@@ -277,7 +250,7 @@
               <div class="cover-row">
                 <img id="ep-cover-img" alt="" hidden>
                 <div class="cover-pick">
-                  <span class="input-with-button"><input id="ep-cover" placeholder="E:\...\Main_IG_1080.jpg"><button type="button" id="ep-cover-browse">Browse…</button></span>
+                  <span class="input-with-button"><input id="ep-cover" data-example="cover"><button type="button" id="ep-cover-browse">Browse…</button></span>
                   <span class="field-hint">Copied to the site as vol-NN.jpg. Don't crop it; the site makes its own sizes.</span>
                 </div>
               </div>
@@ -355,7 +328,7 @@
             <div class="field span-4">
               <span class="field-label">Sets Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
-              <span class="field-hint">Exported DJ sets go here. Point it at the folder MEGA syncs (like F:\MNLVODs), and finished sets upload on their own. Leave it empty to use the recordings folder.</span>
+              <span class="field-hint">Exported DJ sets go here. Point it at the folder MEGA syncs (like <span data-example="sets"></span>), and finished sets upload on their own. Leave it empty to use the recordings folder.</span>
             </div>
             <label class="field span-4">
               <span class="field-label">Episode Folder</span>
@@ -364,7 +337,7 @@
             </label>
             <div class="field span-4">
               <span class="field-label">Website Folder</span>
-              <span class="input-with-button"><input name="sitePath" placeholder="F:\websites\edcmnl-site"><button type="button" data-browse="sitePath">Browse…</button></span>
+              <span class="input-with-button"><input name="sitePath" data-example="site"><button type="button" data-browse="sitePath">Browse…</button></span>
               <span class="field-hint">Your copy of the edcmnl-site repo. The Episode Page tab writes here.</span>
             </div>
           </div>

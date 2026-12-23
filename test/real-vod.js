@@ -73,36 +73,26 @@ function measureStart(cutFile, askedStart, rate = 1000) {
   return { offset: best.lag / rate - Math.min(before, askedStart), match: best.score };
 }
 
-async function exportOne(name, start, end, encode) {
+async function exportOne(name, start, end) {
   const filename = `${name}.mp4`;
-  const res = await srv.api('POST', '/api/export', { source: path.basename(VOD), segments: [{ name, start, end, filename }], encode });
+  const res = await srv.api('POST', '/api/export', { source: path.basename(VOD), segments: [{ name, start, end, filename }] });
   assert.equal(res.status, 200, res.text);
   const [job] = await srv.waitJobs(res.json.map((j) => j.id), 10 * 60 * 1000);
   assert.equal(job.status, 'done', job.error);
   return path.join(tmp, filename);
 }
 
-test('original-quality cuts start within 2 s of the asked-for time, through the show', ready, async (t) => {
+test('cuts start within 2 s of the asked-for time, through the show', ready, async (t) => {
   t.diagnostic(`recording: ${VOD} (${(length / 3600).toFixed(2)} h)`);
   for (const frac of [0.15, 0.5, 0.85]) {
     const start = Math.round(length * frac * 10) / 10;
-    const file = await exportOne(`copy_${Math.round(frac * 100)}`, start, start + 60, { mode: 'copy' });
+    const file = await exportOne(`copy_${Math.round(frac * 100)}`, start, start + 60);
     const { offset, match } = measureStart(file, start);
     t.diagnostic(`cut at ${start.toFixed(1)} s: starts ${offset >= 0 ? '+' : ''}${offset.toFixed(3)} s off (match ${match.toFixed(3)}), ${mediaDuration(file).toFixed(2)} s long`);
     assert.ok(match > 0.6, `the cut's audio matches the recording (${match.toFixed(3)})`);
     assert.ok(Math.abs(offset) <= 2, `starts ${offset.toFixed(3)} s off`);
     assert.ok(Math.abs(mediaDuration(file) - 60) <= 2.5, 'about the asked-for length');
   }
-});
-
-test('re-encoded cuts are frame-exact', ready, async (t) => {
-  const start = Math.round(length * 0.33 * 10) / 10;
-  const file = await exportOne('x264_33', start, start + 10, { mode: 'x264', preset: 'ultrafast' });
-  const { offset, match } = measureStart(file, start);
-  t.diagnostic(`re-encoded cut at ${start.toFixed(1)} s: starts ${offset >= 0 ? '+' : ''}${offset.toFixed(3)} s off (match ${match.toFixed(3)})`);
-  assert.ok(match > 0.8);
-  assert.ok(Math.abs(offset) <= 0.1, `starts ${offset.toFixed(3)} s off`);
-  assert.ok(Math.abs(mediaDuration(file) - 10) <= 0.2);
 });
 
 test('the recording was only read', ready, () => {

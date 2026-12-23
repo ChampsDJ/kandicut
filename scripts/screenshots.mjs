@@ -48,7 +48,7 @@ makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '6
 
 const srv = await startServer({
   config: { outputDir: REC, setsDir: MEGA, sitePath: SITE, streamlinkPath: FAKE, foldersConfirmed: false },
-  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_MODE: 'slow' },
+  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
 const page = await openBrowser({ width: 1600, height: 2400 });
 
@@ -220,8 +220,6 @@ try {
   // Capture, recording.
   await tab('capture');
   await page.type('[name="episode"]', '52');
-  await page.click('#quality-refresh');
-  await page.waitFor(`document.querySelector('#quality').options.length > 2`, { what: 'the quality list' });
   await checkDemoSettings();
   await page.click('#capture-start');
   await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'recording' });
@@ -232,8 +230,6 @@ try {
     callouts: [
       { sel: '[name="episode"]', label: 'Vol #', desc: 'The episode number. The file is named after it: `EDCMNL-52.ts`.' },
       { sel: '[name="channelUrl"]', label: 'Twitch Channel', desc: 'The MNL channel. Change it to record someone else.' },
-      { sel: '#quality', label: 'Quality', desc: 'What the channel offers right now (only while live). Best is the default.' },
-      { sel: '#quality-refresh', label: 'Refresh', pos: 'top-right', desc: 'Asks the channel for its qualities again.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
       { sel: '#capture-path', label: 'Saves To', desc: 'The Recordings Folder. Change it in Settings.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
@@ -319,10 +315,9 @@ try {
       { sel: '#show-end', label: 'Show End', pos: 'inside-center', desc: "Where the audio stops for the end screen. Listen, or use it as the last set's end." },
       { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before the ding.' },
       { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set just after the ding (greyed out once a set starts there).' },
-      { sel: '#enc-mode', label: 'Encoding', desc: 'Original Quality (seconds per set) or Re-Encode (frame-exact, slow).' },
       { sel: '.export-to', label: 'Saved To', pos: 'bottom-right', desc: "The Vol's folder in your Sets Folder, and whether it's new." },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
-      { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand.' },
+      { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
       { sel: '#copy-yaml', label: 'Copy Site YAML', pos: 'bottom', desc: 'The `djs:` block for the website.' },
     ],
   });
@@ -358,7 +353,7 @@ try {
     callouts: [
       { sel: '#files-dir', label: 'Recordings Folder', desc: 'Everything in it, newest first.' },
       { sel: '#files-refresh', label: 'Refresh', pos: 'left', desc: 'Read the folder again.' },
-      { sel: '[data-open-folder="recordings"]', label: 'Open Folder', pos: 'top-right', desc: 'Opens it in Explorer.' },
+      { sel: '[data-open-folder="recordings"]', label: 'Open Folder', pos: 'top-right', desc: "Opens it in your computer's file manager." },
       { sel: '#files-body [data-remux]', label: 'Convert', pos: 'left', desc: '`.ts` → `.mp4`, without re-encoding. (Convert Again if there\'s already an `.mp4`.)' },
       { sel: '#files-body [data-open]', label: 'Open in Cutter', pos: 'left', desc: 'Opens the recording in Cut Sets.' },
       { sel: '#files-body [data-delete]', label: 'Delete', pos: 'top-right', desc: 'Deletes the file for good, after you confirm.' },
@@ -370,10 +365,10 @@ try {
 
   // The Jobs drawer, with a slow export running.
   await srv.api('POST', '/api/jobs/clear', {});
+  await srv.api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
   const slow = await srv.api('POST', '/api/export', {
     source: 'EDCMNL-51.mp4', episode: '51', overwrite: true,
     segments: [{ name: 'Whole Show', start: 0, end: SHOW.length, filename: 'whole_show_vol51.mp4' }],
-    encode: { mode: 'x264', preset: 'veryslow' },
   });
   await page.evaluate(`document.querySelector('#jobs').classList.add('open')`);
   await page.waitFor(`document.querySelector('#jobs-list .bar i') && parseFloat(document.querySelector('#jobs-list .bar i').style.width) > 3`, { timeout: 60000, what: 'progress' });

@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { djArtists } from '../public/js/time.js';
+import { samePath } from './platform.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
@@ -303,11 +304,16 @@ async function headText(sitePath, rel) {
   return r.ok ? r.stdout.replace(/\r\n/g, '\n') : null;
 }
 
+/** The folder with symlinks followed, as git reports it (macOS: /tmp is really /private/tmp). */
+function realPath(p) {
+  try { return fs.realpathSync.native(p); } catch { return path.resolve(p); }
+}
+
 export async function publish(sitePath, vol, airDate) {
   checkSite(sitePath);
   sitePath = path.resolve(sitePath);
   const top = (await run('git', ['rev-parse', '--show-toplevel'], { cwd: sitePath })).stdout.trim();
-  if (!top || path.resolve(top).toLowerCase() !== sitePath.toLowerCase()) {
+  if (!top || !samePath(realPath(top), realPath(sitePath))) {
     throw Object.assign(new Error(`${sitePath} isn't the top of a git repo, so it can't be published from here.`), { status: 409 });
   }
   const branch = (await run('git', ['branch', '--show-current'], { cwd: sitePath })).stdout.trim();

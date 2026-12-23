@@ -1,6 +1,6 @@
 {
   "name": "mnl-vods",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Local web app to capture the EDC Discord Music Night LIVE Twitch stream and cut it into individual DJ sets with streamlink and ffmpeg.",
   "type": "module",
   "private": true,
@@ -13,6 +13,8 @@
     "dev": "node --watch server/index.js",
     "test": "node --test \"test/*.test.js\"",
     "test:real": "node --test test/real-vod.js",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "package": "node scripts/package.mjs",
+    "shortcut": "node scripts/install-shortcut.mjs"
   }
 }

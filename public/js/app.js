@@ -9,6 +9,7 @@ import { initEpisode, showEpisode } from './episode.js';
 
 const S = {
   config: null,
+  platform: { os: 'win32', sep: '\\', trash: 'Recycle Bin', examples: {}, install: '' }, // the computer the app runs on (server/platform.js)
   capture: null,
   jobs: new Map(),
   files: [],
@@ -44,7 +45,6 @@ function showView(name) {
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
-  if (name === 'capture' && S.config) checkQualities();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if (name === 'episode' && S.config) showEpisode();
 }
@@ -79,6 +79,8 @@ function connect() {
 async function loadState() {
   const st = await api('GET', `/api/state?setsEp=${encodeURIComponent(S.setsEp)}`);
   S.config = st.config;
+  if (st.platform) S.platform = st.platform;
+  renderPlatform();
   S.tools = st.tools;
   S.capture = st.capture;
   S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
@@ -89,10 +91,21 @@ async function loadState() {
   renderFiles();
   renderJobs();
   renderSourceSelect();
-  fillEncode();
   renderTools();
   renderFolders();
   if (!$('#view-episode').hidden) showEpisode();
+}
+
+/** Example paths and key names that depend on the computer. */
+function renderPlatform() {
+  for (const el of $$('[data-example]')) {
+    const example = S.platform.examples[el.dataset.example] || '';
+    if (el.matches('input')) el.placeholder = example; else el.textContent = example;
+  }
+  if (S.platform.os === 'darwin') {
+    $('#alt-key').textContent = 'Option';
+    for (const el of $$('[title*="Alt+"]')) el.title = el.title.replace('Alt+', 'Option+');
+  }
 }
 
 function takeFiles(st) {
@@ -187,11 +200,9 @@ function fillCaptureForm() {
   const c = S.config;
   if (!capForm.episode.value) capForm.episode.value = guessNextEpisode();
   capForm.channelUrl.value = c.channelUrl;
-  renderQualityOptions();
   capForm.retrySeconds.value = c.retrySeconds;
   capForm.autoRemux.checked = c.autoRemux;
   updateCapturePath();
-  checkQualities();
 }
 
 function captureFileName() {
@@ -200,7 +211,7 @@ function captureFileName() {
 function updateCapturePath() {
   if (!S.config) return;
   const dir = S.config.outputDir.replace(/[\\/]+$/, '');
-  const full = `${dir}\\${captureFileName()}`;
+  const full = `${dir}${S.platform.sep}${captureFileName()}`;
   $('#capture-path').textContent = full;
   $('#capture-path').title = full;
 }
@@ -226,91 +237,20 @@ for (const b of $$('[data-browse]')) {
   });
 }
 
-// ---- quality choices ----
-// Live channel: the exact qualities it offers. Offline: standard choices with
-// streamlink fallbacks ("720p60,720p,best"), so a capture can't fail at go-live
-// because a resolution name doesn't exist.
-const OFFLINE_QUALITIES = [
-  ['best', 'Best Available'],
-  ['1080p60,1080p,best', '1080p (or Best Available)'],
-  ['720p60,720p,best', '720p (or Best Available)'],
-  ['480p,best', '480p (or Best Available)'],
-  ['worst', 'Lowest Available'],
-  ['audio_only', 'Audio Only'],
-];
-let quality = { url: '', live: false, streams: [], error: null, checking: false, checkedAt: 0 };
-
-function renderQualityOptions() {
-  const sel = capForm.quality;
-  const current = sel.value || S.config?.quality || 'best';
-  let opts;
-  if (quality.live) {
-    const best = quality.streams.find((s) => s.best)?.name;
-    const worst = quality.streams.find((s) => s.worst)?.name;
-    opts = [
-      ['best', `Best (${best || 'Highest'})`],
-      ...quality.streams.filter((s) => s.name !== 'audio_only').map((s) => [s.name, s.name]),
-      ['worst', `Lowest (${worst || 'Lowest'})`],
-      ...quality.streams.filter((s) => s.name === 'audio_only').map((s) => [s.name, 'Audio Only']),
-    ];
-  } else {
-    opts = OFFLINE_QUALITIES;
-  }
-  if (!opts.some(([v]) => v === current)) opts = [...opts, [current, `${current} (Your Last Choice)`]];
-  sel.innerHTML = opts.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
-  sel.value = current;
-
-  const status = $('#quality-status');
-  $('#quality-refresh').classList.toggle('busy', quality.checking);
-  if (quality.checking) status.textContent = 'Checking the channel…';
-  else if (quality.error) status.textContent = `Couldn't check: ${quality.error}`;
-  else if (quality.live) status.innerHTML = '<span style="color:var(--green)">● Live</span>: showing what the channel offers right now.';
-  else if (quality.checkedAt) status.textContent = 'Offline: standard choices. Exact ones show up once the channel is live.';
-  else status.textContent = '';
-}
-
-async function checkQualities(force = false) {
-  const url = capForm.channelUrl.value.trim();
-  if (!url || quality.checking) return;
-  if (!force && quality.url === url && Date.now() - quality.checkedAt < 30_000) return;
-  quality.checking = true;
-  renderQualityOptions();
-  try {
-    const r = await api('GET', `/api/streams?url=${encodeURIComponent(url)}`);
-    quality = { ...quality, live: r.live, streams: r.streams, error: r.error };
-  } catch (err) {
-    quality = { ...quality, live: false, streams: [], error: err.message };
-  }
-  quality.url = url;
-  quality.checkedAt = Date.now();
-  quality.checking = false;
-  renderQualityOptions();
-}
-
-capForm.quality.addEventListener('focus', () => checkQualities());
-capForm.quality.addEventListener('mousedown', () => checkQualities());
-$('#quality-refresh').addEventListener('click', () => checkQualities(true));
-let channelTimer = null;
-capForm.channelUrl.addEventListener('input', () => {
-  clearTimeout(channelTimer);
-  channelTimer = setTimeout(() => checkQualities(true), 800);
-});
-
 capForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = {
     episode: capForm.episode.value.trim(),
     channelUrl: capForm.channelUrl.value.trim(),
-    quality: capForm.quality.value.trim() || 'best',
     retrySeconds: Number(capForm.retrySeconds.value) || 30,
   };
   try {
-    S.config = await api('PUT', '/api/config', { channelUrl: body.channelUrl, quality: body.quality, retrySeconds: body.retrySeconds, autoRemux: capForm.autoRemux.checked });
+    S.config = await api('PUT', '/api/config', { channelUrl: body.channelUrl, retrySeconds: body.retrySeconds, autoRemux: capForm.autoRemux.checked });
     try {
       S.capture = await api('POST', '/api/capture/start', body);
     } catch (err) {
-      if (err.status !== 409) throw err;
-      const ok = await dialog({ title: 'File Already Exists', html: `<p><code>${esc(captureFileName())}</code> is already in the recordings folder. Overwrite it?</p>`, ok: 'Overwrite' });
+      if (err.status !== 409 || !/already exist/.test(err.message)) throw err;
+      const ok = await dialog({ title: 'Record This Vol Again?', html: `<p>${esc(err.message)} in the recordings folder. This capture will replace ${/ and /.test(err.message) ? 'them' : 'it'}.</p>`, ok: 'Overwrite', danger: true });
       if (!ok) return;
       S.capture = await api('POST', '/api/capture/start', { ...body, overwrite: true });
     }
@@ -337,7 +277,6 @@ function renderCapture() {
   $('#capture-start').disabled = active;
   $('#capture-stop').disabled = !active || c.status === 'stopping';
   for (const el of capForm.elements) if (el.name) el.disabled = active;
-  $('#quality-refresh').disabled = active;
 
   const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', stopping: 'Stopping…' }[c.status];
   const st = $('#cap-state');
@@ -420,6 +359,7 @@ async function onFileClick(e) {
     if (remux.dataset.has === 'true') {
       overwrite = await dialog({ title: 'Convert Again?', html: `<p>The .mp4 for <code>${esc(file)}</code> already exists. Replace it?</p>`, ok: 'Replace' });
       if (!overwrite) return;
+      if (file.replace(/\.ts$/i, '.mp4').toLowerCase() === S.source.toLowerCase()) closeSource(); // it's being replaced
     }
     api('POST', '/api/remux', { file, overwrite }).catch((err) => toast(err.message, 'error'));
   }
@@ -434,7 +374,7 @@ async function onFileClick(e) {
     const size = list.find((f) => f.name === name)?.size;
     const ok = await dialog({
       title: 'Delete This File?',
-      html: `<p><code>${esc(name)}</code>${size ? ` (${formatBytes(size)})` : ''} will be deleted for good. It doesn't go to the Recycle Bin.</p>`,
+      html: `<p><code>${esc(name)}</code>${size ? ` (${formatBytes(size)})` : ''} will be deleted for good. It doesn't go to the ${esc(S.platform.trash)}.</p>`,
       ok: 'Delete',
       danger: true,
     });
@@ -491,13 +431,13 @@ function renderTools() {
     ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
     : `<span class="bad-text">✗ Not working: ${esc(info.error || '')}</span>`);
   $('#tool-streamlink').innerHTML = status(t.streamlink);
-  $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok ? (t.ffmpeg.libx264 ? ' · libx264 ✓' : ' · <span class="bad-text">no libx264, so re-encoding won\'t work</span>') : '');
+  $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok && !t.ffmpeg.libx264 ? ' · <span class="hint">cut-down build; a full one is safer</span>' : '');
   $('#tool-ffprobe').innerHTML = status(t.ffprobe);
   const problems = [];
   if (!t.streamlink.ok) problems.push('streamlink isn\'t working, so capture won\'t start.');
   if (!t.ffmpeg.ok) problems.push('ffmpeg isn\'t working, so converting and cutting won\'t work.');
-  else if (!t.ffmpeg.libx264) problems.push('This ffmpeg can\'t encode H.264 (no libx264). Use “Original Quality” encoding, or point Settings at a full ffmpeg build.');
   if (!t.ffprobe.ok) problems.push('ffprobe isn\'t working, so the cutter can\'t read video lengths.');
+  if (problems.length && S.platform.install) problems.push(S.platform.install);
   const warn = $('#tool-warn');
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open Settings</button>' : '');
@@ -951,26 +891,6 @@ window.addEventListener('beforeunload', flushSave);
 $('#cut-episode').addEventListener('change', scheduleSave);
 
 // ---- export ----
-const encMode = $('#enc-mode');
-const encPreset = $('#enc-preset');
-const encCrf = $('#enc-crf');
-function encodeSettings() {
-  return { mode: encMode.value, preset: encPreset.value, crf: encCrf.value.trim() };
-}
-function syncEncodeUi() {
-  for (const el of $$('.enc-x264')) el.hidden = encMode.value === 'copy';
-}
-encMode.addEventListener('change', syncEncodeUi);
-let encodeFilled = false;
-function fillEncode() {
-  if (encodeFilled || !S.config) return;
-  encodeFilled = true;
-  encMode.value = S.config.encode.mode;
-  encPreset.value = S.config.encode.preset;
-  encCrf.value = S.config.encode.crf;
-  syncEncodeUi();
-}
-
 function exportable() {
   return S.segments.filter((s) => s.enabled !== false).map(({ name, start, end, filename }) => ({ name, start, end, filename }));
 }
@@ -995,7 +915,7 @@ $('#export').addEventListener('click', async () => {
   });
   if (!ok) return;
   try {
-    await api('POST', '/api/export', { source: S.source, episode: S.episode, segments, encode: encodeSettings(), overwrite: anyExisting });
+    await api('POST', '/api/export', { source: S.source, episode: S.episode, segments, overwrite: anyExisting });
     $('#jobs').classList.add('open');
   } catch (err) {
     toast(err.message, 'error', 9000);
@@ -1006,8 +926,8 @@ $('#copy-cmds').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
-    const { script } = await api('POST', '/api/export/preview', { source: S.source, episode: S.episode, segments, encode: encodeSettings() });
-    copyText('ffmpeg Commands', script);
+    const { script } = await api('POST', '/api/export/preview', { source: S.source, episode: S.episode, segments });
+    copyText(`ffmpeg Commands${S.platform.terminal ? ` (for ${S.platform.terminal})` : ''}`, script);
   } catch (err) {
     toast(err.message, 'error');
   }

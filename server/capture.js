@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import { killTree, pushLog, quoteArg, toolCommand } from './jobs.js';
+import { pushLog, toolCommand } from './jobs.js';
+import { quoteArg, stopProcess } from './platform.js';
 
 /** Runs a single streamlink capture and reports its state. */
 export class Capture extends EventEmitter {
@@ -23,12 +24,12 @@ export class Capture extends EventEmitter {
     return { ...this.state, log: this.state.log.slice(-80) };
   }
 
-  /** opts: { bin, url, quality, retrySeconds, outPath, fileName, force, onEnd(state) } */
+  /** opts: { bin, url, retrySeconds, outPath, fileName, force, onEnd(state) } */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const args = ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath];
     if (opts.force) args.push('--force');
-    args.push(opts.url, opts.quality);
+    args.push(opts.url, 'best');
 
     this.state = {
       status: 'waiting',
@@ -37,7 +38,7 @@ export class Capture extends EventEmitter {
       startedAt: Date.now(),
       recordingSince: null,
       bytes: 0,
-      command: [opts.bin, ...args].map(quoteArg).join(' '),
+      command: [opts.bin, ...args].map((a) => quoteArg(a)).join(' '),
       log: [],
       exitCode: null,
     };
@@ -85,7 +86,7 @@ export class Capture extends EventEmitter {
     this.state.status = 'stopping';
     pushLog(this.state.log, 'Stopping capture...');
     this.emitState();
-    killTree(this.proc.pid);
+    stopProcess(this.proc);
     return true;
   }
 

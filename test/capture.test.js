@@ -57,15 +57,6 @@ test('the tool check sees the (fake) streamlink', needsMedia, async () => {
   assert.equal(tools?.streamlink?.ok, true, JSON.stringify(tools?.streamlink));
 });
 
-test('the Quality list asks streamlink, and an offline channel is not an error', needsMedia, async () => {
-  const live = await srv.api('GET', `/api/streams?url=${encodeURIComponent('https://fake.test/live')}`);
-  assert.equal(live.status, 200);
-  assert.equal(live.json.live, true);
-  assert.deepEqual(live.json.streams.map((s) => s.name), ['1080p60', '720p60', '360p', '160p', 'audio_only']);
-  const off = await srv.api('GET', `/api/streams?url=${encodeURIComponent('https://fake.test/offline')}`);
-  assert.deepEqual([off.json.live, off.json.error], [false, null]);
-});
-
 test('waits while the channel is offline, records when it goes live, then converts to .mp4', needsMedia, async () => {
   const res = await start('50', { channelUrl: 'https://fake.test/offline-then-live' });
   assert.equal(res.status, 200, res.text);
@@ -123,7 +114,7 @@ test('an existing recording is never overwritten without saying so', needsMedia,
   const before = fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs;
   const res = await start('50', { channelUrl: 'https://fake.test/live' });
   assert.equal(res.status, 409);
-  assert.match(res.json.error, /already exists/);
+  assert.match(res.json.error, /already exist/);
   assert.equal(fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs, before);
 
   const ok = await start('50', { channelUrl: 'https://fake.test/live', overwrite: true });
@@ -132,6 +123,18 @@ test('an existing recording is never overwritten without saying so', needsMedia,
   const { final } = await watchCapture();
   assert.equal(final.bytes, fs.statSync(STREAM).size);
   assert.equal((await convertJobFor('EDCMNL-50.ts')).status, 'done');
+});
+
+test('recording a Vol again asks before its .mp4 is replaced, even when the .ts is gone', needsMedia, async () => {
+  const mp4 = path.join(REC, 'EDCMNL-58.mp4');
+  fs.writeFileSync(mp4, 'the full show');
+  const res = await start('58', { channelUrl: 'https://fake.test/live' });
+  assert.equal(res.status, 409);
+  assert.match(res.json.error, /^EDCMNL-58\.mp4 already exists$/);
+  fs.writeFileSync(path.join(REC, 'EDCMNL-58.ts'), 'x');
+  assert.match((await start('58', { channelUrl: 'https://fake.test/live' })).json.error, /^EDCMNL-58\.ts and EDCMNL-58\.mp4 already exist$/);
+  assert.equal(fs.readFileSync(mp4, 'utf8'), 'the full show');
+  assert.equal((await captureOf()).status, 'idle');
 });
 
 test('with Auto-Convert off, a capture is left as .ts', needsMedia, async () => {
@@ -148,8 +151,37 @@ test('with Auto-Convert off, a capture is left as .ts', needsMedia, async () => 
   }
 });
 
+test('always records the best quality, whatever it is asked for', needsMedia, async () => {
+  const res = await start('57', { channelUrl: 'https://fake.test/live', quality: 'worst' });
+  assert.match(res.json.command, / best$/);
+  await watchCapture();
+  await convertJobFor('EDCMNL-57.ts');
+  assert.equal((await srv.api('GET', '/api/streams?url=https://fake.test/live')).status, 404, 'the quality list is gone');
+});
+
+// Windows can't send a program Ctrl+C from outside, so this runs on macOS and Linux only.
+const posix = process.platform === 'win32' ? { skip: 'macOS and Linux only' } : needsMedia;
+test('Ctrl+C or closing the terminal stops streamlink, keeps the recording and quits', posix, async () => {
+  for (const signal of ['SIGINT', 'SIGHUP']) {
+    const rec = path.join(tmp, signal);
+    const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM } });
+    try {
+      await s.api('POST', '/api/capture/start', { episode: '60', channelUrl: 'https://fake.test/slow' });
+      const file = path.join(rec, 'EDCMNL-60.ts');
+      await s.waitFor(() => fs.existsSync(file) && fs.statSync(file).size > 0, { what: 'the recording' });
+      assert.equal(await s.quit(signal), 0, 'a clean exit');
+      const size = fs.statSync(file).size;
+      await sleep(600);
+      assert.equal(fs.statSync(file).size, size, 'streamlink is no longer writing');
+      assert.deepEqual(fs.readdirSync(rec), ['EDCMNL-60.ts'], 'no convert was started on the way out');
+    } finally {
+      await s.stop();
+    }
+  }
+});
+
 test('streamlink errors end the capture with the reason in the log', needsMedia, async () => {
-  assert.equal((await start('55', { channelUrl: 'https://fake.test/live', quality: '4k' })).status, 200);
+  assert.equal((await start('55', { channelUrl: 'https://fake.test/no-streams' })).status, 200);
   let { final } = await watchCapture();
   assert.match(final.log.join('\n'), /could not be found/);
   assert.equal(final.bytes, 0);

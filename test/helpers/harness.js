@@ -122,15 +122,22 @@ export async function startServer({ config, env = {} }) {
     }, { timeout, every: 150, what: `jobs ${ids}` });
   }
 
+  /** Ask the server to quit with a signal (macOS and Linux). Resolves with its exit code. */
+  function quit(signal) {
+    const exited = new Promise((r) => proc.once('exit', r));
+    proc.kill(signal);
+    return exited;
+  }
+
   async function stop() {
-    if (proc.exitCode === null) {
+    if (proc.exitCode === null && proc.signalCode === null) {
       proc.kill();
       await new Promise((r) => proc.once('exit', r));
     }
     fs.rmSync(path.dirname(dataDir), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
-  return { port, url: `http://localhost:${port}`, dataDir, api, raw, state, waitFor, waitJobs, stop, log: () => log };
+  return { port, url: `http://localhost:${port}`, dataDir, api, raw, state, waitFor, waitJobs, quit, stop, log: () => log };
 }
 
 /** Is the repo's real settings file unchanged? Take a stamp before, compare after. */

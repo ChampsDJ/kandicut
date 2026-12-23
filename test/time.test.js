@@ -43,24 +43,7 @@ test('slugify and templates', () => {
   );
 });
 
-test('cutArgs stream copy', () => {
-  const args = cutArgs({ input: 'in.mp4', output: 'out.mp4', start: 590, end: 3960, encode: { mode: 'copy' }, overwrite: false, forDisplay: true });
+test('cutArgs copies the original, with fast seeking', () => {
+  const args = cutArgs({ input: 'in.mp4', output: 'out.mp4', start: 590, end: 3960, overwrite: false, forDisplay: true });
   assert.deepEqual(args, ['-hide_banner', '-n', '-ss', '00:09:50', '-to', '01:06:00', '-i', 'in.mp4', '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', 'out.mp4']);
-});
-
-test('cutArgs matches the hand-written command, with fast seeking', () => {
-  const args = cutArgs({
-    input: 'C:\\streamlink-output\\EDCMNL-50.mp4',
-    output: 'C:\\streamlink-output\\crux_mix_edc_discord_music_night_live_vol50.mp4',
-    start: 3960,
-    end: 7232,
-    encode: { mode: 'x264', preset: 'ultrafast', crf: '' },
-    overwrite: false,
-    forDisplay: true,
-  });
-  assert.deepEqual(args, [
-    '-hide_banner', '-n', '-ss', '01:06:00', '-to', '02:00:32', '-i', 'C:\\streamlink-output\\EDCMNL-50.mp4',
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', '-movflags', '+faststart',
-    'C:\\streamlink-output\\crux_mix_edc_discord_music_night_live_vol50.mp4',
-  ]);
 });

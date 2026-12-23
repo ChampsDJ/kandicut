@@ -1,6 +1,6 @@
 # CLAUDE.md — mnl-vods
 
-Local web app (Node, no dependencies) that captures the MNL Twitch stream with
+Local web app (Node, no dependencies; Windows, macOS and Linux) that captures the MNL Twitch stream with
 streamlink, converts it to .mp4, cuts it into per-DJ sets with ffmpeg (into
 the Vol's folder in the MEGA sync folder), and writes/publishes the episode
 page for edcmnl-site. Read `README.md` first: it documents every tab, with
@@ -26,6 +26,13 @@ labeled screenshots.
   (F:\websites\edcmnl-site) yourself unless the user says to publish; it has
   its own CLAUDE.md.
 - LF line endings.
+- It has to work on Windows, macOS and Linux. Anything system-specific goes in
+  `server/platform.js` as a function that takes the platform as an argument,
+  with a test in `test/platform.test.js` for all three. No Windows paths,
+  `explorer`, or "Recycle Bin" anywhere else.
+- No quality or encoding choices: captures record `best`, sets are cut with
+  `-c copy`. The user removed those options on purpose, and doesn't want the
+  keyframe caveat repeated around the app and docs.
 
 ## The user's real setup (don't touch it while developing)
 
@@ -49,8 +56,10 @@ labeled screenshots.
 
 ```bash
 npm run dev          # server with auto-restart, http://localhost:4545
-npm test             # every test/*.test.js, ~10 s, 73 tests
+npm test             # every test/*.test.js, ~15 s, needs Node 22+
 npm run test:real    # cut accuracy on the newest real recording (read-only, opt-in)
+npm run shortcut     # desktop shortcut (Windows, macOS, Linux)
+npm run package      # release downloads for all systems, into dist/ (git-ignored)
 npm run screenshots  # remake docs/images/*.png for the README
 ```
 
@@ -61,7 +70,8 @@ npm run screenshots  # remake docs/images/*.png for the README
 - **Fake streamlink:** `test/fixtures/fake-streamlink.mjs`. The channel URL's
   path (or `$FAKE_MODE`) picks live / offline-then-live / slow / offline;
   `$FAKE_STREAM_TS` is the "stream". A streamlink path ending in `.js/.mjs`
-  runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it.
+  runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it. The same
+  goes for ffmpeg.
 - **Demo show:** `test/fixtures/demo-show.js` generates a show with waiting
   room, dings at known times and a silent end screen. Give generated videos
   an explicit length: older ffmpeg builds encode an endless lavfi source
@@ -75,7 +85,17 @@ npm run screenshots  # remake docs/images/*.png for the README
   `F:\MNLVODs`. If the slug rule changes, those must still match.
 - No CI: the user turned off GitHub Actions to save minutes. Run `npm test`
   locally before every push. The media and browser tests skip themselves if
-  ffmpeg or Chrome is missing, so check that nothing was skipped.
+  ffmpeg or Chrome is missing. On Windows only the Ctrl+C test may be skipped.
+- macOS and Linux have not been tried on real machines (as of 1.0.0).
+- **Release downloads:** `scripts/package.mjs` bundles the newest Node LTS,
+  ffmpeg and streamlink into `tools/` (checksums verified) for five targets.
+  Every release attaches them plus `SHA256SUMS.txt`. An app with `tools/` puts
+  those first on PATH and keeps settings in `userDataDir()`, not `data/`. The
+  tar writer (`scripts/tar.mjs`) exists because Windows' tar loses the
+  executable permission. Only the package for this computer can be started and
+  checked; say so for the others.
+- **Slow jobs:** `test/fixtures/slow-ffmpeg.mjs` (with `$REAL_FFMPEG`) gives
+  time to cancel or look at a running job.
 
 ## Code notes
 
@@ -88,7 +108,8 @@ npm run screenshots  # remake docs/images/*.png for the README
   `server/tools.js` detects this and switches to a full build. Don't
   remove that check.
 - Exports are one ffmpeg job per set in a serial queue (`server/jobs.js`).
-  Copy mode puts `-ss/-to` before `-i` (fast; starts on the keyframe at or
-  before the cut, measured 0.25–1.45 s early on Vol 50).
+  `-ss/-to` go before `-i` (fast; starts on the keyframe at or before the
+  cut, measured 0.25–1.45 s early on Vol 50). Converts and exports both write
+  a `.tmp` and rename it (`viaTemp()` in `server/index.js`).
 - The Jobs drawer is fixed at the bottom; the page keeps padding equal to its
   height so it never covers buttons. Background audio analysis doesn't open it.

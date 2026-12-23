@@ -4,6 +4,8 @@ import path from 'node:path';
 import { CACHE_DIR } from './config.js';
 import { formatTime } from '../public/js/time.js';
 import { DingDetector } from './ding.js';
+import { pipeline } from 'node:stream';
+import { samePath } from './platform.js';
 
 export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
@@ -101,26 +103,19 @@ function toDb(meanSq) {
 // ---- ffmpeg commands --------------------------------------------------------
 
 export function remuxArgs(input, output, overwrite) {
-  return ['-hide_banner', overwrite ? '-y' : '-n', '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', output];
+  // -f mp4: the output is a .tmp name until it's finished.
+  return ['-hide_banner', overwrite ? '-y' : '-n', '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
 }
 
 /**
  * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
- * instead of decoding everything before it (much faster for late sets).
- * 'copy' keeps the original video untouched and takes seconds; the cut snaps
- * to the keyframe at or before the start (Twitch: one every 2s). 'x264'
- * re-encodes and is frame-accurate.
+ * instead of decoding everything before it. The video and audio are copied,
+ * never re-encoded, so nothing is lost; the cut snaps to the keyframe at or
+ * before the start (Twitch: one every 2 s).
  */
-export function cutArgs({ input, output, start, end, encode, overwrite, forDisplay = false, format = null }) {
-  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input];
-  if (encode.mode === 'copy') {
-    args.push('-c', 'copy', '-avoid_negative_ts', 'make_zero');
-  } else {
-    args.push('-c:v', 'libx264', '-preset', encode.preset || 'ultrafast');
-    if (String(encode.crf ?? '').trim()) args.push('-crf', String(encode.crf).trim());
-    args.push('-c:a', 'copy');
-  }
-  args.push('-movflags', '+faststart');
+export function cutArgs({ input, output, start, end, overwrite, forDisplay = false, format = null }) {
+  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input,
+    '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'];
   if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
   if (format) args.push('-f', format); // needed when writing to a .tmp name
   args.push(output);
@@ -140,6 +135,31 @@ const TYPES = {
   '.ts': 'video/mp2t',
   '.json': 'application/json',
 };
+
+const open = new Set(); // { file, stream } being sent to the browser
+
+/** Stream a file to the browser. A read error, or the browser hanging up, ends it and closes the file. */
+function pipeFile(res, file, range) {
+  const entry = { file, stream: fs.createReadStream(file, range) };
+  open.add(entry);
+  pipeline(entry.stream, res, (err) => { open.delete(entry); if (err) res.destroy(); });
+}
+
+/**
+ * Put a finished file in place of `to`. Windows refuses while anything has
+ * the old one open, like the cutter playing it, so close our own copies of it
+ * and keep trying for a while.
+ */
+export async function replaceFile(from, to, { tries = 40, waitMs = 250 } = {}) {
+  for (let i = 1; ; i++) {
+    for (const o of open) if (samePath(o.file, to)) o.stream.destroy();
+    try { return fs.renameSync(from, to); } catch (err) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err;
+      if (i >= tries) throw new Error(process.platform === 'win32' ? 'another program has the old file open. Close it and try again' : err.message);
+    }
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+}
 
 export function sendFile(req, res, file) {
   let st;
@@ -166,10 +186,10 @@ export function sendFile(req, res, file) {
       'Content-Range': `bytes ${start}-${end}/${st.size}`,
       'Accept-Ranges': 'bytes',
     });
-    fs.createReadStream(file, { start, end }).pipe(res);
-    return;
+    if (req.method === 'HEAD') return res.end();
+    return pipeFile(res, file, { start, end });
   }
   res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
   if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(file).pipe(res);
+  pipeFile(res, file);
 }

@@ -3,18 +3,85 @@
 What changed in each version of MNL VODs, newest first. The same notes are on
 the [Releases page](https://github.com/ChampsDJ/mnl-vods/releases).
 
-Versions are `0.MINOR.PATCH`: a new minor version adds features or changes how
-something works, a patch only fixes things. Versions 0.1.0 to 0.5.0 were
+Versions are `MAJOR.MINOR.PATCH`: a minor version adds features, a patch only
+fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## Unreleased
+## [1.0.0] - 2026-12-22
 
-The next release will be **1.0.0**. Add its changes here as they're made.
+**MNL VODs now runs on Windows, macOS and Linux, and always keeps the stream's
+original quality.**
+
+### New
+
+- **Downloads with everything included**, for Windows, macOS (Apple Silicon and
+  Intel) and Linux (x64 and ARM). Node.js, streamlink and ffmpeg are inside, so
+  there's nothing else to install. Every release gets the newest versions.
+- **macOS and Linux support:**
+  - **Browse…** opens the system's own window (on Linux, through zenity or
+    kdialog).
+  - Paths, example folders and wording match your system.
+  - Folders open in your file manager, and copied ffmpeg commands suit your
+    system's terminal (Command Prompt on Windows).
+  - Finds streamlink and ffmpeg from Homebrew, pipx and snap.
+  - Start it with `./start.sh`.
+- `npm run shortcut` makes the desktop shortcut on any of the three.
+- `~` works in folder settings.
+- If streamlink or ffmpeg is missing, the warning says how to install it.
+
+### Changed
+
+- Nothing to choose about quality any more. Captures always record the best
+  the channel offers, and sets are always cut without re-encoding.
+
+### Removed
+
+- The Quality list and its Refresh button on the Capture tab. **Retry Every**
+  already covers waiting for the channel.
+- The Encoding, Preset and CRF options on the Cut Sets tab.
+
+### Fixed
+
+- Cancelling **Convert Again**, or a failed one, ruined the `.mp4` you already
+  had. The old file now stays until the new one is finished.
+- Recording a Vol again could replace its `.mp4` without asking when the
+  `.ts` was gone. It now asks.
+- Copied ffmpeg commands failed for a Vol that had no sets folder yet.
+- Clicking Convert twice converted the same recording twice.
+- Closing the app stops captures and exports cleanly, and no longer starts
+  waiting jobs on the way out.
+- A video that couldn't be read, or a missing program for opening folders,
+  could crash the app.
+- Publishing refused a website folder reached through a link.
+
+### Upgrade notes
+
+- Using Git? Close the app, run `git pull`, and start it again. Your folders, saved sets
+  and drafts are kept. Old quality and encoding settings are ignored.
+- Your existing Windows shortcut keeps working.
+- The downloads keep settings in your user folder, not in the app's folder. The
+  README says how to bring them over from a Git copy.
+- On a Mac, macOS blocks the download until you run one command (README,
+  Install, step 3), because the app isn't signed with Apple.
+
+### Known limits
+
+- The macOS and Linux parts are covered by automated tests, but this version
+  was developed on Windows and hasn't been used on a real Mac or Linux
+  computer yet. The same goes for those downloads: their contents were checked,
+  but they have not been started. If something is off there, please open an issue.
+- Not every loud ding is a set change, so listen to suggested cuts before
+  exporting.
 
 ### Under the hood
 
-- Tests run only on your PC now. The GitHub Actions run on every push is gone.
+- Everything system-specific is in `server/platform.js`, with tests that check
+  all three systems from any one of them.
+- `npm run package` builds the downloads and checks everything it fetches
+  against published checksums.
+- Tests run only on your own computer now. The GitHub Actions run on every push
+  is gone.
 
 ## [0.6.0] - 2026-12-22
 
@@ -235,6 +302,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[1.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.3.0...v0.4.0

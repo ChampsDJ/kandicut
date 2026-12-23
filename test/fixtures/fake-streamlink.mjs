@@ -5,7 +5,8 @@
 //   /offline-then-live offline for 2 checks, then as /live
 //   /slow              live, but streams the clip slowly (to stop it mid-way)
 //   /offline           never goes live (keeps retrying until stopped)
-// $FAKE_MODE overrides the URL. The "stream" is the file in $FAKE_STREAM_TS. `--json <url>` lists qualities.
+//   /no-streams        fails: the channel doesn't offer the quality asked for
+// $FAKE_MODE overrides the URL. The "stream" is the file in $FAKE_STREAM_TS.
 
 import fs from 'node:fs';
 
@@ -17,23 +18,14 @@ const QUALITIES = ['audio_only', '160p', '360p', '720p60', '1080p60'];
 
 if (args[0] === '--version') { say('streamlink 7.0.0-fake'); process.exit(0); }
 
-const url = args.includes('--json') ? opt('--json') : args.at(-2);
+const url = args.at(-2);
 const mode = process.env.FAKE_MODE || new URL(url).pathname.replace(/^\/+/, ''); // FAKE_MODE: use with a real-looking URL
-
-if (args.includes('--json')) {
-  if (mode === 'offline') say(JSON.stringify({ error: `No playable streams found on this URL: ${url}` }));
-  else {
-    const s = (q) => ({ type: 'hls', url: `https://fake/${q}.m3u8` });
-    say(JSON.stringify({ plugin: 'twitch', streams: { ...Object.fromEntries(QUALITIES.map((q) => [q, s(q)])), worst: s('160p'), best: s('1080p60') } }));
-  }
-  process.exit(0);
-}
 
 const out = opt('--output');
 const retry = Number(opt('--retry-streams') || 1);
 const quality = args.at(-1);
 say(`[cli][info] Found matching plugin twitch for URL ${url}`);
-if (!['best', 'worst', ...QUALITIES].includes(quality)) {
+if (mode === 'no-streams') {
   say(`error: The specified stream(s) '${quality}' could not be found`);
   process.exit(1);
 }
