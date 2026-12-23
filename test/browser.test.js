@@ -11,6 +11,7 @@ import { parseTime } from '../public/js/time.js';
 import { platformInfo } from '../server/platform.js';
 import { startServer, makeClip, mediaDuration, FFMPEG, FFPROBE, tempDir, sleep, realConfigStamp } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
+import { sizeFactor } from '../desktop/logic.mjs';
 
 const ready = FFMPEG && FFPROBE && findChrome() ? {} : { skip: 'needs Chrome (or Edge/Chromium) and ffmpeg' };
 const tmp = tempDir('browser-test');
@@ -271,6 +272,21 @@ test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('#capture-form [name="event"]', '100');
   assert.equal(await text('#capture-path'), path.join(REC, 'EDCMNL-100.ts'));
+});
+
+test('the smallest window, also with everything larger, never scrolls sideways', ready, async () => {
+  const views = JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('nav [data-view]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.view))`));
+  assert.ok(views.length >= 4);
+  try {
+    for (const width of [720, Math.floor(720 / sizeFactor('large')), 900, 1190]) {
+      await page.viewport(width, 800);
+      for (const view of views) {
+        await page.click(`nav [data-view="${view}"]`);
+        await sleep(80);
+        assert.ok(await page.evaluate(`[document.documentElement, document.querySelector('#page')].every((e) => e.scrollWidth <= e.clientWidth)`), `${view} at ${width}`);
+      }
+    }
+  } finally { await page.viewport(1500, 1000); }
 });
 
 test('the page inside the app: its menu, sizes, and what moves the window', ready, async () => {

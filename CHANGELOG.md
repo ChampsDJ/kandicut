@@ -19,6 +19,7 @@ tagged afterwards from the commit history, so `package.json` still says
   waiting or recording.
 - **Colors.** Dark, light, and six more in Settings: Ocean, Forest, Cocoa, Berry, Sky
   and Peach.
+- Every tab fits the smallest window without scrolling sideways.
 - **The first start** opens Settings and asks where recordings and finished sets go, so
   nothing ends up in the wrong place.
 - **Three sizes** for everything in the app's window, next to the colors.
