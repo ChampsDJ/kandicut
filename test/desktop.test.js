@@ -71,12 +71,17 @@ test('the window remembers its size, and ignores nonsense', () => {
 
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 
+const started = new Set(); // a test that fails must not leave its server behind
+after(() => { for (const p of started) p.kill(); });
+
 /** Start the server the way desktop/main.mjs does. */
 async function asDesktop({ config = {}, port, env = {} } = {}) {
   const data = fs.mkdtempSync(path.join(tmp, 'data-'));
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: data, ffmpegPath: FFMPEG || 'none', ffprobePath: FFPROBE || 'none', streamlinkPath: 'none', sitePath: '', ...config }));
   port ||= await freePort();
-  const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, MNL_DESKTOP: '1', PORT: String(port), MNL_DATA_DIR: data, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: data, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  started.add(proc);
+  proc.once('exit', () => started.delete(proc));
   const got = [];
   proc.on('message', (m) => got.push(m));
   const exited = new Promise((r) => proc.once('exit', r));
@@ -121,7 +126,7 @@ test('quitting during a capture keeps the recording, on every system', needsMedi
   makeClip(stream, { seconds: 60, format: 'mpegts' });
   const d = await asDesktop({ config: { streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: true }, env: { FAKE_STREAM_TS: stream } });
   await d.message((m) => m.type === 'ready', 'ready');
-  await d.api('/api/capture/start', { episode: '70', channelUrl: 'https://fake.test/slow' });
+  await d.api('/api/capture/start', { event: '70', channelUrl: 'https://fake.test/slow' });
   await d.message((m) => m.type === 'status' && m.capturing, 'that a capture is running');
   const file = path.join(d.data, 'EDCMNL-70.ts');
   for (let i = 0; i < 200 && !(fs.existsSync(file) && fs.statSync(file).size); i++) await sleep(50);
@@ -140,7 +145,7 @@ test('exports waiting behind the audio analysis count as work', needsMedia, asyn
     await d.message((m) => m.type === 'ready', 'ready');
     makeClip(path.join(d.data, 'EDCMNL-71.mp4'), { seconds: 5 });
     await d.api('/api/loudness', { file: 'EDCMNL-71.mp4' });
-    const { json } = await d.api('/api/export', { source: 'EDCMNL-71.mp4', episode: '71', segments: [{ name: 'A', start: 0, end: 4, filename: 'a_vol71.mp4' }] });
+    const { json } = await d.api('/api/export', { source: 'EDCMNL-71.mp4', segments: [{ name: 'A', start: 0, end: 4, filename: 'a_vol71.mp4' }] });
     await d.message((m) => m.type === 'status' && m.working, 'that work is waiting');
     const jobs = (await d.api('/api/state')).json.jobs;
     assert.equal(jobs.find((j) => j.id === json[0].id).status, 'queued', 'still behind the analysis');
@@ -157,7 +162,7 @@ test('if the window crashes, the server doesn\'t stay behind', async () => {
   assert.equal(await d.exited, 0);
 });
 
-test('when MNL VODs already runs, the window is told instead of failing', async () => {
+test('when KandiCUT already runs, the window is told instead of failing', async () => {
   const first = await asDesktop();
   await first.message((m) => m.type === 'ready', 'ready');
   const second = await asDesktop({ port: first.port });
@@ -221,7 +226,7 @@ const PLIST = `<plist><dict>${['CFBundleDisplayName', 'CFBundleName', 'CFBundleI
 
 test('the Mac app gets our name, and none of Electron\'s permissions', () => {
   const xml = infoPlist(PLIST, '2.0.0');
-  assert.match(xml, /<key>CFBundleName<\/key>\s*<string>MNL VODs</);
+  assert.match(xml, /<key>CFBundleName<\/key>\s*<string>KandiCUT</);
   assert.match(xml, /<key>CFBundleVersion<\/key>\s*<string>2\.0\.0</);
   assert.match(xml, /<key>CFBundleExecutable<\/key>\s*<string>Electron</, 'the program keeps its name');
   assert.match(xml, /<key>LSMinimumSystemVersion<\/key>\s*<string>13\.0</);
@@ -250,9 +255,9 @@ test('the Mac app keeps its links and permissions all the way into the download'
   assert.match(find('MacOS/Electron'), /^-rwxr-xr-x/);
   assert.match(find('Versions/Current'), /^lrwxrwxrwx.*Versions\/Current -> A$/);
   assert.match(find('Resources/app/tools/ffmpeg/ffmpeg'), /^-rwxr-xr-x/);
-  assert.ok(find('Resources/mnl-vods.icns') && find('electron-LICENSE'));
+  assert.ok(find('Resources/kandicut.icns') && find('electron-LICENSE'));
   assert.ok(!find('default_app'));
-  assert.ok(list.every((l) => l.includes(' MNL VODs.app/')), 'everything is inside the app');
+  assert.ok(list.every((l) => l.includes(' KandiCUT.app/')), 'everything is inside the app');
 });
 
 test('a damaged zip is refused', () => {
@@ -277,7 +282,7 @@ test('each download gets the right files', () => {
   for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
   for (const f of ['test/desktop.test.js', 'start.cmd', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
   assert.doesNotMatch('desktop/main.mjs', APP_FILES, 'the browser version has no window');
-  for (const f of ['mnl-vods', 'mnl-vods-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
+  for (const f of ['kandicut', 'kandicut-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
   assert.ok(!isProgram('resources/app/server/index.js'));
   const pkg = JSON.parse(appPackageJson('2.0.0'));
   assert.ok(fs.existsSync(path.join(ROOT, pkg.main)));
@@ -286,11 +291,11 @@ test('each download gets the right files', () => {
 test('the Linux app starts from any folder, and its shortcut needs no terminal', { skip: WIN && !fs.existsSync('C:/Program Files/Git/bin/sh.exe') && 'needs sh' }, () => {
   const dir = path.join(tmp, "DJ's app");
   fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'mnl-vods'), LINUX_START, { mode: 0o755 });
-  fs.writeFileSync(path.join(dir, 'mnl-vods-app'), '#!/bin/sh\necho "started $*"\n', { mode: 0o755 });
-  const out = execFileSync(WIN ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh', [path.join(dir, 'mnl-vods').replaceAll('\\', '/'), 'x'], { encoding: 'utf8' });
+  fs.writeFileSync(path.join(dir, 'kandicut'), LINUX_START, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'kandicut-app'), '#!/bin/sh\necho "started $*"\n', { mode: 0o755 });
+  const out = execFileSync(WIN ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh', [path.join(dir, 'kandicut').replaceAll('\\', '/'), 'x'], { encoding: 'utf8' });
   assert.match(out, /^started (--no-sandbox )?x\n$/);
-  const entry = desktopEntry('/opt/app/resources/app', { start: '/opt/app/mnl-vods', terminal: false });
-  assert.match(entry, /^Exec=\/bin\/sh "\/opt\/app\/mnl-vods"$/m);
+  const entry = desktopEntry('/opt/app/resources/app', { start: '/opt/app/kandicut', terminal: false });
+  assert.match(entry, /^Exec=\/bin\/sh "\/opt\/app\/kandicut"$/m);
   assert.match(entry, /^Terminal=false$/m);
 });

@@ -2,7 +2,7 @@
 //
 //   npm run screenshots
 //
-// Builds a demo in throwaway folders (a made-up Vol 51 show with dings, a
+// Builds a demo in throwaway folders (a made-up show with dings, a
 // capture in progress from the fake streamlink, exported sets), drives the
 // real app in headless Chrome, draws numbered labels on each tab and saves
 // the pictures. Prints each picture's legend as a Markdown table.
@@ -10,13 +10,15 @@
 // Needs ffmpeg and Chrome/Edge. The Episode Page shot reads your Website
 // Folder (from your settings) but never writes to it. Your settings, folders
 // and recordings are never touched. Temp paths are shown as the usual
-// folders (C:\streamlink-output, F:\MNLVODs) in the pictures.
+// folders (D:\Recordings, D:\Finished Sets) in the pictures.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { startServer, makeClip, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from '../test/helpers/harness.js';
 import { findChrome, openBrowser } from '../test/helpers/browser.js';
+import { builtInPresets } from '../server/presets.js';
 import { writeShowWav, makeShowVideo } from '../test/fixtures/demo-show.js';
 
 if (!FFMPEG || !FFPROBE || !findChrome()) {
@@ -27,13 +29,15 @@ if (!FFMPEG || !FFPROBE || !findChrome()) {
 const OUT = path.join(ROOT, 'docs', 'images');
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
 const SITE = (() => {
+  if (process.env.KANDI_SITE) return process.env.KANDI_SITE;
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).sitePath || ''; } catch { return ''; }
 })();
 const tmp = tempDir('screenshots');
 const REC = path.join(tmp, 'rec');
-const MEGA = path.join(tmp, 'mega');
+const SETS = path.join(tmp, 'sets');
 const SHOW = { length: 900, start: 120, end: 840, dings: [230, 350, 470, 590, 710], quietDings: [300, 640], beeps: [520] };
-const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // Vol 50's lineup, as on the site
+const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
+const SHOWN = { preset: 'Neon Picnic', channelUrl: 'https://www.twitch.tv/neonpicnic', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: true, dingHz: 3150 };
 const legends = [];
 
 // ---- the demo -------------------------------------------------------------------
@@ -42,20 +46,21 @@ fs.mkdirSync(REC, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
 console.log('Making the demo show…');
 writeShowWav(path.join(tmp, 'show.wav'), SHOW);
-makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(REC, 'EDCMNL-51.mp4'), { image: path.join(ROOT, 'assets', 'icon-256.png'), size: '1280x720' });
-execFileSync(FFMPEG, ['-v', 'error', '-i', path.join(REC, 'EDCMNL-51.mp4'), '-c', 'copy', '-f', 'mpegts', path.join(REC, 'EDCMNL-51.ts')]);
+makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(REC, 'Neon Picnic Day 1.mp4'), { image: path.join(ROOT, 'assets', 'icon-256.png'), size: '1280x720' });
+execFileSync(FFMPEG, ['-v', 'error', '-i', path.join(REC, 'Neon Picnic Day 1.mp4'), '-c', 'copy', '-f', 'mpegts', path.join(REC, 'Neon Picnic Day 1.ts')]);
 makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '640x360' }); // ~25 s to "stream"
 
 const srv = await startServer({
-  config: { outputDir: REC, setsDir: MEGA, sitePath: SITE, streamlinkPath: FAKE, foldersConfirmed: false },
-  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), MNL_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
+  config: { ...SHOWN, outputDir: REC, setsDir: SETS, sitePath: SITE, streamlinkPath: FAKE, foldersConfirmed: false,
+    presets: [{ name: 'Neon Picnic', settings: SHOWN }, ...builtInPresets()] },
+  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
 const page = await openBrowser({ width: 1600, height: 2400 });
 
 /** Stop at once if the demo's settings ever point anywhere but the throwaway folders. */
 async function checkDemoSettings() {
   const { config } = await srv.state();
-  const ok = config.outputDir === REC && config.setsDir === MEGA && config.streamlinkPath === FAKE;
+  const ok = config.outputDir === REC && config.setsDir === SETS && config.streamlinkPath === FAKE;
   if (!ok) throw new Error(`demo settings changed: ${JSON.stringify({ outputDir: config.outputDir, setsDir: config.setsDir, streamlinkPath: config.streamlinkPath })}`);
 }
 
@@ -69,7 +74,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [[MEGA, 'F:\\MNLVODs'], [REC, 'C:\\streamlink-output'], [FAKE, 'streamlink']];
+  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -169,11 +174,20 @@ async function shot(name, { area, callouts, title, compact = false, margin = 24,
     scrollTo(0, Math.max(0, Math.min(...tops) - ${margin} - 10));
   })()`);
   await sleep(200);
-  await prettify();
-  await annotate(callouts, { compact });
-  await sleep(150);
-  const clip = await areaOf(area, margin, widthOf);
-  await page.screenshot(path.join(OUT, `${name}.png`), clip);
+  // The page may update in between and bring the real paths back: then once more.
+  // They hold this computer's user name, so a picture with them is never kept.
+  let clip;
+  for (let i = 0; ; i++) {
+    await prettify();
+    await annotate(callouts, { compact });
+    clip = await areaOf(area, margin, widthOf);
+    await page.screenshot(path.join(OUT, `${name}.png`), clip);
+    const shown = await page.evaluate(`document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' ')`);
+    if (![tmp, ROOT, os.homedir()].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
+    if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing`); }
+    await unprettify();
+    await sleep(120);
+  }
   await page.evaluate(`document.querySelector('#doc-ann')?.remove()`);
   await unprettify();
   await page.evaluate(`document.querySelector('#toasts').style.visibility = ''`);
@@ -202,14 +216,15 @@ try {
 
   // Settings → Folders, with the reminder banner still up.
   await shot('settings-folders', {
-    title: 'Settings → Folders',
-    area: ['header', '#folder-warn', '#folders-panel'],
+    title: 'Settings → Presets and Folders',
+    area: ['header', '#folder-warn', '#presets-panel', '#folders-panel'],
     callouts: [
       { sel: '#folder-warn', label: 'Reminder', pos: 'bottom-right', desc: 'Shows on every tab until you save your folders.' },
       { sel: '[name="outputDir"]', label: 'Recordings Folder', desc: 'Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here.' },
-      { sel: '[name="setsDir"]', label: 'Sets Folder', desc: 'Where exported sets go. Use the folder MEGA syncs, and sets upload on their own.' },
-      { sel: '[name="episodeFolder"]', label: 'Episode Folder', desc: "Each Vol's own folder inside the Sets Folder. `{ep3}` = Vol number with 3 digits." },
-      { sel: '[name="sitePath"]', label: 'Website Folder', desc: 'Your copy of edcmnl-site, for the Episode Page tab.' },
+      { sel: '[name="setsDir"]', label: 'Exports Folder', desc: 'Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own.' },
+      { sel: '#preset', label: 'Preset', pos: 'bottom', desc: 'Which show you work on. Switches all its settings at once.' },
+      { sel: '#preset-list', label: 'Presets', pos: 'inside-center', pad: 3, desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it.' },
+      { sel: '.preset-new', label: 'New Preset', pos: 'bottom', desc: 'Starts a new one with the settings you see now.' },
       { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'right', desc: 'Pick a folder instead of typing it.' },
     ],
   });
@@ -219,24 +234,24 @@ try {
 
   // Capture, recording.
   await tab('capture');
-  await page.type('[name="episode"]', '52');
+  await page.type('[name="event"]', 'Neon Picnic Day 2');
   await checkDemoSettings();
   await page.click('#capture-start');
   await page.waitFor(`document.querySelector('#cap-state').textContent.includes('Recording')`, { what: 'recording' });
   await sleep(4500);
   await shot('capture', {
-    title: '1 · Capture',
+    title: 'Capture',
     area: ['header', '#view-capture'],
     callouts: [
-      { sel: '[name="episode"]', label: 'Vol #', desc: 'The episode number. The file is named after it: `EDCMNL-52.ts`.' },
-      { sel: '[name="channelUrl"]', label: 'Twitch Channel', desc: 'The MNL channel. Change it to record someone else.' },
+      { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The file is named after it: `Neon Picnic Day 2.ts`.' },
+      { sel: '[name="channelUrl"]', label: 'Stream Link', desc: 'The page of the live stream, like a Twitch channel.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
       { sel: '#capture-path', label: 'Saves To', desc: 'The Recordings Folder. Change it in Settings.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
       { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the stream, then records.' },
       { sel: '#capture-stop', label: 'Stop', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
-      { sel: '.cap-head > div:first-child', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
+      { sel: '.cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
       { sel: '#cap-elapsed', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
       { sel: '#cap-log', label: "streamlink's Log", pos: 'inside-br', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
     ],
@@ -249,7 +264,7 @@ try {
 
   // Cut Sets: open Vol 51, suggest sets from the dings, name them.
   await tab('files');
-  await page.click('[data-open="EDCMNL-51.mp4"]');
+  await page.click('[data-open="Neon Picnic Day 1.mp4"]');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video' });
   await page.waitFor(`!document.querySelector('#dings-box').hidden && !document.querySelector('#dings-suggest').disabled`, { timeout: 60000, what: 'the audio analysis' });
   await page.click('#dings-suggest');
@@ -264,18 +279,18 @@ try {
   await sleep(800);
 
   await shot('cut-player', {
-    title: '3 · Cut Sets: the player and timelines',
+    title: 'Cut Sets: the player and timelines',
     area: ['.cut-top', '.player-col'],
     widthOf: '.player-col',
     callouts: [
       { sel: '#cut-source', label: 'Source Video', desc: 'Which recording to cut.' },
-      { sel: '#cut-episode', label: 'Vol #', desc: "Filled in from the file name. Decides the sets' file names and folder." },
+      { sel: '#cut-event', label: 'Event Name', desc: "Filled in from the recording. It's in the sets' file names." },
       { sel: '.transport .seek-group', all: true, label: 'Jump', pos: 'top', desc: 'Back or forward 1 minute, 10 seconds or 1 second.' },
       { sel: '#play', label: 'Play', pos: 'top', desc: 'Play / pause (Space).' },
       { sel: '.time-box', label: 'Time', pos: 'bottom', desc: 'Where you are. Type a time like `1:23:45` and press Enter to jump there.' },
       { sel: '#rate', label: 'Speed', pos: 'top', desc: '1× to 8×.' },
       { sel: '.volume', label: 'Volume', pos: 'top-right', desc: 'Preview volume (doesn\'t change the export).' },
-      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: loudness, sets (colors), dings (yellow lines), and the shaded waiting room and end screen. Click to jump.' },
+      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. White lines are dings. Click to jump.' },
       { sel: '#zoom', label: 'Zoom', pos: 'right', desc: 'How much the timeline below shows: 2, 10 or 30 minutes.' },
       { sel: '#tl-detail', label: 'Zoomed Timeline', pos: 'inside-br', pad: 3, desc: "Close up around the playhead. Drag a set's edge to move a cut." },
     ],
@@ -285,13 +300,13 @@ try {
   await page.viewport(1100, 2400);
   await page.evaluate(`document.querySelector('#sets .set:nth-child(2)').scrollIntoView({ block: 'nearest' })`);
   await shot('cut-set', {
-    title: '3 · Cut Sets: one set',
+    title: 'Cut Sets: one set',
     area: ['.sets-col .panel-head', '#sets .set:nth-child(2)'],
     compact: true,
     margin: 30,
     callouts: [
       { sel: '#set-add', label: 'New Set Here', desc: 'New set at the playhead (N). The set before it ends there.' },
-      { sel: '#sets .set:nth-child(2) input.name', label: 'DJ Name', desc: 'Type the DJ. The file name fills itself in.' },
+      { sel: '#sets .set:nth-child(2) input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },
       { sel: '#sets .set:nth-child(2) .include', label: 'Export', desc: 'Untick to leave this set out of the export.' },
       { sel: '#sets .set:nth-child(2) [data-act="merge"]', label: 'Merge Up', desc: 'Removes this cut: the set joins the one above.' },
       { sel: '#sets .set:nth-child(2) [data-act="del"]', label: 'Delete Set', desc: 'Removes the set (not any file).' },
@@ -299,12 +314,12 @@ try {
       { sel: '#sets .set:nth-child(2) [data-act="set-start"]', label: 'Use Playhead', desc: 'Moves the start to where you are (I). The End row has the same, with O.' },
       { sel: '#sets .set:nth-child(2) [data-act="go-start"]', label: 'Go', desc: 'Jumps to the start to listen. (End\'s Go jumps to 10 s before the end.)' },
       { sel: '#sets .set:nth-child(2) [data-f="end"]', label: 'End', desc: 'When the set ends. Back-to-back sets share this time.' },
-      { sel: '#sets .set:nth-child(2) input.fn', label: 'File Name', desc: 'Automatic from the DJ name and Vol. Edit it if you like (↺ Auto puts it back).' },
+      { sel: '#sets .set:nth-child(2) input.fn', label: 'File Name', desc: 'Automatic from the artist and event. Edit it if you like (↺ Auto puts it back).' },
     ],
   });
 
   await shot('cut-dings', {
-    title: '3 · Cut Sets: The Ding List and exporting',
+    title: 'Cut Sets: The Ding List and exporting',
     area: ['#dings-box', '.export'],
     margin: 50,
     callouts: [
@@ -315,10 +330,9 @@ try {
       { sel: '#show-end', label: 'Show End', pos: 'inside-center', desc: "Where the audio stops for the end screen. Listen, or use it as the last set's end." },
       { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before the ding.' },
       { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set just after the ding (greyed out once a set starts there).' },
-      { sel: '.export-to', label: 'Saved To', pos: 'bottom-right', desc: "The Vol's folder in your Sets Folder, and whether it's new." },
+      { sel: '.export-to', label: 'Saved To', pos: 'bottom-right', desc: 'The Exports Folder. **Change** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
-      { sel: '#copy-yaml', label: 'Copy Site YAML', pos: 'bottom', desc: 'The `djs:` block for the website.' },
     ],
   });
   await page.viewport(1600, 2400);
@@ -344,11 +358,10 @@ try {
   }, { timeout: 120000, what: 'the export' });
 
   await tab('files');
-  await page.type('#sets-ep', '51');
   await page.waitFor(`document.querySelectorAll('#sets-body [data-delete]').length === ${DJS.length}`, { what: 'the exported sets' });
   await closeJobs();
   await shot('files', {
-    title: '2 · Files',
+    title: 'Files',
     area: ['#view-files'],
     callouts: [
       { sel: '#files-dir', label: 'Recordings Folder', desc: 'Everything in it, newest first.' },
@@ -357,8 +370,7 @@ try {
       { sel: '#files-body [data-remux]', label: 'Convert', pos: 'left', desc: '`.ts` → `.mp4`, without re-encoding. (Convert Again if there\'s already an `.mp4`.)' },
       { sel: '#files-body [data-open]', label: 'Open in Cutter', pos: 'left', desc: 'Opens the recording in Cut Sets.' },
       { sel: '#files-body [data-delete]', label: 'Delete', pos: 'top-right', desc: 'Deletes the file for good, after you confirm.' },
-      { sel: '#sets-dir', label: "This Vol's Sets", desc: 'The folder the sets for this Vol are in.' },
-      { sel: '#sets-ep-field', label: 'Vol #', pos: 'left', desc: "Which Vol's sets to show." },
+      { sel: '#sets-dir', label: 'Exports Folder', desc: 'The sets in it, newest first.' },
       { sel: '#sets-body tr:first-child', label: 'An Exported Set', pos: 'top-right', desc: 'With its size, date and Delete button.' },
     ],
   });
@@ -367,8 +379,8 @@ try {
   await srv.api('POST', '/api/jobs/clear', {});
   await srv.api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
   const slow = await srv.api('POST', '/api/export', {
-    source: 'EDCMNL-51.mp4', episode: '51', overwrite: true,
-    segments: [{ name: 'Whole Show', start: 0, end: SHOW.length, filename: 'whole_show_vol51.mp4' }],
+    source: 'Neon Picnic Day 1.mp4', overwrite: true,
+    segments: [{ name: 'Whole Show', start: 0, end: SHOW.length, filename: 'Whole Show.mp4' }],
   });
   await page.evaluate(`document.querySelector('#jobs').classList.add('open')`);
   await page.waitFor(`document.querySelector('#jobs-list .bar i') && parseFloat(document.querySelector('#jobs-list .bar i').style.width) > 3`, { timeout: 60000, what: 'progress' });
@@ -390,6 +402,16 @@ try {
 
   // Episode Page (reads the Website Folder; never writes to it).
   if (SITE && fs.existsSync(path.join(SITE, 'src', 'episodes'))) {
+    // The MNL preset, on the same demo: that show's file names have a number.
+    for (const x of ['ts', 'mp4']) fs.renameSync(path.join(REC, `Neon Picnic Day 1.${x}`), path.join(REC, `EDCMNL-51.${x}`));
+    const { json: { project } } = await srv.api('GET', '/api/project?source=Neon%20Picnic%20Day%201.mp4');
+    await srv.api('PUT', '/api/project', { ...project, source: 'EDCMNL-51.mp4', event: '51' });
+    await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
+    await srv.api('PUT', '/api/config', { sitePath: SITE });
+    await page.goto(`${srv.url}/?mnl=1#files`);
+    await page.waitFor(`document.querySelector('[data-open="EDCMNL-51.mp4"]')`, { what: 'the MNL recording' });
+    await page.click('[data-open="EDCMNL-51.mp4"]');
+    await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the sets' });
     await tab('episode');
     await page.waitFor(`document.querySelector('#ep-site-status').textContent.includes('Website found')`, { what: 'the website check' });
     await page.click('#ep-from-sets');
@@ -405,7 +427,7 @@ try {
     await page.evaluate(`document.activeElement.blur()`);
     await sleep(600);
     await shot('episode', {
-      title: '4 · Episode Page',
+      title: 'Episode Page',
       area: ['#view-episode'],
       callouts: [
         { sel: '#ep-site-status', label: 'Website Folder', desc: 'The site was found, its newest Vol, and how many DJs it knows.' },
@@ -419,7 +441,7 @@ try {
         { sel: '#ep-from-sets', label: 'Load From Cut Sets', pos: 'top', desc: 'The DJ names, in set order, from Cut Sets.' },
         { sel: '#ep-add-dj', label: 'Add DJ', pos: 'top-right', desc: 'Add one by hand.' },
         { sel: '#ep-djs .ep-dj:first-child .found', label: 'Profile Link', pos: 'top-right', desc: 'Filled in from the newest past episode the DJ played.' },
-        { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'MEGA Link', pos: 'bottom-right', desc: "Paste the set's MEGA link." },
+        { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'SETS Link', pos: 'bottom-right', desc: "Paste the set's SETS link." },
         { sel: '#ep-djs .ep-dj:first-child .add-link', label: 'More Links', pos: 'bottom', desc: 'SoundCloud, Mixcloud or YouTube.' },
         { sel: '#ep-djs .ep-dj:first-child .ep-dj-head .ic', all: true, label: 'Group · Move · Remove', pos: 'top-right', desc: '👥 lists a group\'s artists; ↑ ↓ reorder; ✕ removes.' },
         { sel: '#ep-preview', label: 'Preview Files', pos: 'left', desc: 'Every file it will write or change, before it does.' },
@@ -437,7 +459,7 @@ try {
   console.error(err.message);
   console.error('cover:', await page.evaluate(`(async () => { const i = document.querySelector('#ep-cover-img'); const r = i?.src ? await fetch(i.src) : null; return [document.querySelector('#ep-cover').value, i?.src, i?.hidden, r?.status, r ? (await r.text()).slice(0, 120) : ''].join(' | '); })()`).catch((e) => e.message));
   console.error('state:', await page.evaluate(`[document.querySelector('#cap-state')?.textContent, document.querySelector('#cap-log')?.textContent.slice(-600), document.querySelector('#toasts')?.innerText].join('\\n---\\n')`).catch(() => ''));
-  await page.screenshot(path.join(tmp, '..', 'mnl-screenshot-failure.png')).catch(() => {});
+  await page.screenshot(path.join(tmp, '..', 'kandi-screenshot-failure.png')).catch(() => {});
   process.exitCode = 1;
 } finally {
   await page.close();

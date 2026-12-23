@@ -16,8 +16,8 @@ export function desktopEntry(root, { start = path.posix.join(root, 'start.sh'), 
   const arg = (s) => string(`"${s.replace(/["`$\\]/g, '\\$&').replaceAll('%', '%%')}"`); // …and Exec's quotes once more
   return `[Desktop Entry]
 Type=Application
-Name=MNL VODs
-Comment=Capture the MNL stream and cut it into DJ sets
+Name=KandiCUT
+Comment=Record live streams and cut them into sets
 Exec=/bin/sh ${arg(start)}
 Icon=${string(path.posix.join(root, 'assets', 'icon-256.png'))}
 Terminal=${terminal}
@@ -35,11 +35,11 @@ export function write(file, text) {
 
 /** Linux: the app menu and the desktop. opts: see desktopEntry(). */
 export function installLinux(root, opts) {
-  write(path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications', 'mnl-vods.desktop'), desktopEntry(root, opts));
+  write(path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications', 'kandicut.desktop'), desktopEntry(root, opts));
   let desktop = path.join(os.homedir(), 'Desktop');
   try { desktop = execFileSync('xdg-user-dir', ['DESKTOP'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || desktop; } catch { /* use ~/Desktop */ }
   if (!fs.existsSync(desktop) || path.resolve(desktop) === os.homedir()) return;
-  const file = path.join(desktop, 'mnl-vods.desktop');
+  const file = path.join(desktop, 'kandicut.desktop');
   write(file, desktopEntry(root, opts));
   // GNOME only runs desktop icons that are marked as trusted.
   try { execFileSync('gio', ['set', file, 'metadata::trusted', 'true'], { stdio: 'ignore' }); } catch { /* right-click → Allow Launching */ }

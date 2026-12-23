@@ -1,4 +1,4 @@
-// Puts an "MNL VODs" shortcut for the browser version on your desktop (and, on
+// Puts an "KandiCUT" shortcut for the browser version on your desktop (and, on
 // Linux, in the app menu).
 // Usage: npm run shortcut
 import os from 'node:os';
@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (process.platform === 'win32') {
   execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'scripts', 'install-shortcut.ps1')], { stdio: 'inherit' });
 } else if (process.platform === 'darwin') {
-  write(path.join(os.homedir(), 'Desktop', 'MNL VODs.command'), macCommand(ROOT));
+  write(path.join(os.homedir(), 'Desktop', 'KandiCUT.command'), macCommand(ROOT));
 } else {
   installLinux(ROOT);
 }

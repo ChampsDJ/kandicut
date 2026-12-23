@@ -30,15 +30,15 @@ test('slugify and templates', () => {
   assert.equal(slugify('DJ Panda x Champs present PRØJECT: CHΔMPΔNDΔ'), 'dj_panda_x_champs_present_project_champanda');
   assert.equal(slugify('Beyoncé'), 'beyonce');
   assert.equal(
-    fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: "Georgio's Mix", episode: '51' }),
+    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: "Georgio's Mix", event: '51' }),
     'georgios_mix_edc_discord_music_night_live_vol51.mp4',
   );
   assert.equal(
-    fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: 'Papabear mini', episode: '50' }),
+    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: 'Papabear mini', event: '50' }),
     'papabear_mini_mix_edc_discord_music_night_live_vol50.mp4',
   );
   assert.equal(
-    fillTemplate('{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4', { name: 'Crux', episode: '50' }),
+    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: 'Crux', event: '50' }),
     'crux_mix_edc_discord_music_night_live_vol50.mp4',
   );
 });

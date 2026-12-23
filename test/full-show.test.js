@@ -26,7 +26,7 @@ test('a whole show: waiting, recording, converting, cutting, exporting and publi
   let srv;
   let page;
   try {
-    srv = await startServer({ config: { outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { ...GIT_ENV, MNL_RECONNECT_SECONDS: '8' } });
+    srv = await startServer({ config: { outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { ...GIT_ENV, KANDI_RECONNECT_SECONDS: '8' } });
     page = await openBrowser();
     await page.goto(`${srv.url}/`);
     await walkthrough({ page, url: srv.url, channel, site, dir, ffmpeg: FFMPEG, ffprobe: FFPROBE, say: (m) => t.diagnostic(m) });

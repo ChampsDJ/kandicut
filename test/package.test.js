@@ -31,9 +31,9 @@ test('a missing or broken checksum stops the build', () => {
 });
 
 test('the release notes list the checksum of every download, and of the .exe itself', () => {
-  const text = checksumNotes([{ name: 'a.zip', sha256: '1'.repeat(64) }, { name: 'MNL VODs.exe', sha256: '2'.repeat(64) }]);
+  const text = checksumNotes([{ name: 'a.zip', sha256: '1'.repeat(64) }, { name: 'KandiCUT.exe', sha256: '2'.repeat(64) }]);
   assert.match(text, /^## Checksums \(SHA-256\)$/m);
-  assert.ok(text.includes(`| \`a.zip\` | \`${'1'.repeat(64)}\` |`) && text.includes(`| \`MNL VODs.exe\` | \`${'2'.repeat(64)}\` |`));
+  assert.ok(text.includes(`| \`a.zip\` | \`${'1'.repeat(64)}\` |`) && text.includes(`| \`KandiCUT.exe\` | \`${'2'.repeat(64)}\` |`));
 });
 
 test('recognises what system a program is for', () => {
@@ -52,12 +52,12 @@ test('the app\'s files go in; tests, settings and developer files don\'t', () =>
 });
 
 test('programs keep their executable permission in the .tar.gz, and long paths survive', async () => {
-  const long = `mnl-vods/${'folder-name/'.repeat(10)}file.py`;
+  const long = `kandicut/${'folder-name/'.repeat(10)}file.py`;
   const src = path.join(tmp, 'content.txt');
   fs.writeFileSync(src, 'hello '.repeat(200));
   const out = path.join(tmp, 'x.tar.gz');
   const names = ['start.sh', 'tools/node/node', 'tools/streamlink/bin/streamlink', 'tools/python/bin/python3.13', 'tools/node/LICENSE'];
-  await writeTarGz(out, [...names.map((n) => ({ name: `mnl-vods/${n}`, file: src, mode: isProgram(n) ? 0o755 : 0o644 })), { name: long, file: src, mode: 0o644 }]);
+  await writeTarGz(out, [...names.map((n) => ({ name: `kandicut/${n}`, file: src, mode: isProgram(n) ? 0o755 : 0o644 })), { name: long, file: src, mode: 0o644 }]);
   const tar = WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
   const list = execFileSync(tar, ['-tvf', out], { encoding: 'utf8' }).trim().split(/\r?\n/);
   assert.deepEqual(list.map((l) => l.slice(0, 10)), ['-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rw-r--r--', '-rw-r--r--']);
@@ -70,11 +70,11 @@ test('programs keep their executable permission in the .tar.gz, and long paths s
 });
 
 test('settings of a downloaded app live in the user\'s own folder', () => {
-  assert.equal(userDataDir('win32', { APPDATA: 'C:\\Users\\dj\\AppData\\Roaming' }, 'C:\\Users\\dj'), 'C:\\Users\\dj\\AppData\\Roaming\\mnl-vods');
-  assert.equal(userDataDir('win32', {}, 'C:\\Users\\dj'), 'C:\\Users\\dj\\AppData\\Roaming\\mnl-vods');
-  assert.equal(userDataDir('darwin', {}, '/Users/dj'), '/Users/dj/Library/Application Support/mnl-vods');
-  assert.equal(userDataDir('linux', {}, '/home/dj'), '/home/dj/.config/mnl-vods');
-  assert.equal(userDataDir('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/dj'), '/cfg/mnl-vods');
+  assert.equal(userDataDir('win32', { APPDATA: 'C:\\Users\\dj\\AppData\\Roaming' }, 'C:\\Users\\dj'), 'C:\\Users\\dj\\AppData\\Roaming\\kandicut');
+  assert.equal(userDataDir('win32', {}, 'C:\\Users\\dj'), 'C:\\Users\\dj\\AppData\\Roaming\\kandicut');
+  assert.equal(userDataDir('darwin', {}, '/Users/dj'), '/Users/dj/Library/Application Support/kandicut');
+  assert.equal(userDataDir('linux', {}, '/home/dj'), '/home/dj/.config/kandicut');
+  assert.equal(userDataDir('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/dj'), '/cfg/kandicut');
 });
 
 test('programs that come with the app are used first; a copy from git has none', () => {

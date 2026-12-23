@@ -1,11 +1,11 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig } from './config.js';
+import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { JobManager } from './jobs.js';
 import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
-import { parseTime, fillTemplate, episodeFolderName, matchesEpisodeFolder } from '../public/js/time.js';
+import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
 import { checkTools } from './tools.js';
 import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
@@ -21,7 +21,7 @@ process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(p
 const jobs = new JobManager();
 const capture = new Capture();
 // How long to look for a stream that dropped, before calling it the end of the show.
-const RECONNECT_SECONDS = Number(process.env.MNL_RECONNECT_SECONDS ?? 180);
+const RECONNECT_SECONDS = Number(process.env.KANDI_RECONNECT_SECONDS ?? 180);
 const clients = new Set();
 let closing = false;
 
@@ -81,32 +81,9 @@ function outDir() {
   return getConfig().outputDir;
 }
 
-/** Where exported sets go: their own folder (e.g. a MEGA sync folder) or the recordings folder. */
+/** Where exported sets go: exactly the Exports Folder, or the recordings folder without one. */
 function setsDir() {
   return getConfig().setsDir || outDir();
-}
-
-/**
- * The folder for one Vol's sets. With a Sets Folder and an Episode Folder
- * template, each Vol gets its own folder inside it (like F:\MNLVODs\
- * Discord_Music_Night_LIVE_Vol_051). An existing folder for the Vol is reused,
- * whatever its zero padding. Returns { dir, exists }.
- */
-function setsDirFor(episode, { required = false } = {}) {
-  const cfg = getConfig();
-  const template = String(cfg.episodeFolder || '').trim();
-  if (!cfg.setsDir || !template) return { dir: setsDir(), exists: fs.existsSync(setsDir()), perEpisode: false };
-  const ep = String(episode ?? '').trim();
-  if (!/^[\w-]+$/.test(ep)) {
-    if (required) throw new HttpError(400, 'Enter the Vol # first: sets go in that Vol\'s folder.');
-    return { dir: null, exists: false, perEpisode: true };
-  }
-  let names = [];
-  try { names = fs.readdirSync(cfg.setsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { /* not there yet */ }
-  const found = names.find((n) => matchesEpisodeFolder(n, template, ep));
-  const name = found || episodeFolderName(template, ep);
-  if (!name || path.basename(name) !== name || name.startsWith('.')) throw new HttpError(400, `Bad Episode Folder name: ${name}`);
-  return { dir: path.join(cfg.setsDir, name), exists: Boolean(found), perEpisode: true };
 }
 
 /** Resolve a bare file name inside a folder. Rejects anything that tries to escape it. */
@@ -141,7 +118,7 @@ function checkFolder(value, label, { optional = false } = {}) {
 }
 
 function safeFileName(name, ext = '.mp4') {
-  let n = String(name || '').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+  let n = fileSafe(name).replace(/^\.+/, '');
   if (!n) throw new HttpError(400, 'Missing file name');
   if (!n.toLowerCase().endsWith(ext)) n += ext;
   return n;
@@ -179,18 +156,12 @@ function listDir(dir) {
   return { exists: true, files };
 }
 
-/** The recordings folder, plus the sets folder for one Vol when it's a different folder. */
-function listFiles(setsEp) {
+/** The recordings folder, plus the Exports Folder when it's a different one. */
+function listFiles() {
   const dir = outDir();
   const rec = listDir(dir);
-  const target = setsDirFor(setsEp);
-  const separate = !target.dir || !samePath(target.dir, dir);
-  const sets = separate && target.dir ? listDir(target.dir) : null;
-  return {
-    dir, exists: rec.exists, files: rec.files,
-    setsDir: target.dir, setsEp: String(setsEp ?? ''), setsFolderExists: target.exists, setsPerEpisode: target.perEpisode,
-    setFiles: separate ? (sets?.files || []) : rec.files, setsSeparate: separate,
-  };
+  const separate = !samePath(setsDir(), dir);
+  return { dir, exists: rec.exists, files: rec.files, setsDir: setsDir(), setsSeparate: separate, setFiles: separate ? listDir(setsDir()).files : rec.files };
 }
 
 function queueRemux(name, overwrite = false) {
@@ -247,7 +218,10 @@ function projectPath(source) {
 }
 
 function readProject(source) {
-  try { return JSON.parse(fs.readFileSync(projectPath(source), 'utf8')); } catch { return null; }
+  try {
+    const { episode, ...project } = JSON.parse(fs.readFileSync(projectPath(source), 'utf8'));
+    return { event: String(episode ?? ''), ...project }; // saved before 3.0: a Vol number
+  } catch { return null; }
 }
 
 function validateSegments(segments, duration) {
@@ -266,7 +240,7 @@ function validateSegments(segments, duration) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': (req, url) => ({ config: getConfig(), platform: PLATFORM, tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles(url.searchParams.get('setsEp')) }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, tools, capture: capture.snapshot(), jobs: jobs.list(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -276,16 +250,20 @@ const routes = {
       checkFolder(patch.outputDir, 'recordings folder');
       if (!samePath(expandHome(patch.outputDir), outDir()) && capture.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
     }
-    if ('setsDir' in patch) checkFolder(patch.setsDir, 'sets folder', { optional: true });
-    if ('episodeFolder' in patch) {
-      const t = String(patch.episodeFolder ?? '').trim();
-      if (/[\\/:*?"<>|]/.test(t) || t.startsWith('.')) throw new HttpError(400, 'The Episode Folder must be a plain folder name (no \\ / : * ? " < > |)');
-      if (t && !/\{ep3?\}/.test(t)) throw new HttpError(400, 'The Episode Folder needs {ep} or {ep3} in it, so each Vol gets its own folder');
-    }
+    if ('setsDir' in patch) checkFolder(patch.setsDir, 'exports folder', { optional: true });
     if ('sitePath' in patch && expandHome(patch.sitePath) && !path.isAbsolute(expandHome(patch.sitePath))) {
       throw new HttpError(400, `The website folder must be a full path, like ${PLATFORM.examples.site}`);
     }
     return updateConfig(patch);
+  },
+
+  /** Presets: use one, keep the settings as a new one, or delete one. */
+  'POST /api/preset': async (req) => {
+    const { action, name } = await readJson(req);
+    if (capture.busy) throw new HttpError(409, 'Stop the capture before changing presets.');
+    const act = { use: usePreset, add: addPreset, delete: deletePreset }[action];
+    if (!act) throw new HttpError(400, 'Unknown action');
+    return act(name);
   },
 
   'POST /api/pick-folder': async (req) => {
@@ -363,13 +341,13 @@ const routes = {
     try { return await publish(sitePath, Number(episode.vol), episode.airDate); } finally { publishing = false; tellStatus(); }
   },
 
-  'GET /api/files': (req, url) => listFiles(url.searchParams.get('setsEp')),
+  'GET /api/files': () => listFiles(),
 
   /** Delete a recording or an exported set. The page asks for confirmation first. */
   'POST /api/files/delete': async (req) => {
-    const { folder, name, confirm, episode } = await readJson(req);
+    const { folder, name, confirm } = await readJson(req);
     if (confirm !== true) throw new HttpError(400, 'Deleting needs confirmation');
-    const dir = folder === 'sets' ? setsDirFor(episode, { required: true }).dir : outDir();
+    const dir = folder === 'sets' ? setsDir() : outDir();
     const file = resolveIn(dir, name);
     if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
@@ -386,8 +364,8 @@ const routes = {
   },
 
   'POST /api/open-folder': async (req) => {
-    const { folder, episode } = await readJson(req);
-    const dir = folder === 'sets' ? setsDirFor(episode, { required: true }).dir : outDir();
+    const { folder } = await readJson(req);
+    const dir = folder === 'sets' ? setsDir() : outDir();
     fs.mkdirSync(dir, { recursive: true });
     openPath(dir, (err) => broadcast('notice', { level: 'error', text: err.message }));
     return { ok: true };
@@ -396,10 +374,13 @@ const routes = {
   'POST /api/capture/start': async (req) => {
     const body = await readJson(req);
     const cfg = getConfig();
-    const ep = String(body.episode ?? '').trim();
-    if (!/^[\w-]+$/.test(ep)) throw new HttpError(400, 'Enter an episode number');
+    const event = fileSafe(body.event);
+    if (!event) throw new HttpError(400, 'Enter an event name');
+    if (event.length > 120) throw new HttpError(400, 'That event name is too long');
+    const link = String(body.channelUrl || cfg.channelUrl || '').trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
     if (capture.busy) throw new HttpError(409, `A capture is already running (${capture.snapshot().file}). Stop it first.`);
-    const fileName = safeFileName(fillTemplate(cfg.captureName, { episode: ep, name: '' }), '.ts');
+    const fileName = safeFileName(fillTemplate(cfg.captureName, { event, artist: '' }), '.ts');
     const outPath = resolveMedia(fileName);
     fs.mkdirSync(outDir(), { recursive: true });
     // Converting afterwards writes the .mp4 too, so an old one counts as well.
@@ -407,7 +388,7 @@ const routes = {
     if (wouldReplace.length && !body.overwrite) throw new HttpError(409, `${wouldReplace.join(' and ')} already exist${wouldReplace.length > 1 ? '' : 's'}`);
     capture.start({
       bin: cfg.streamlinkPath,
-      url: body.channelUrl || cfg.channelUrl,
+      url: link,
       retrySeconds: body.retrySeconds || cfg.retrySeconds,
       outPath,
       fileName,
@@ -457,7 +438,7 @@ const routes = {
   'PUT /api/project': async (req) => {
     const body = await readJson(req);
     resolveMedia(body.source);
-    const project = { source: body.source, episode: body.episode ?? '', segments: body.segments ?? [], savedAt: Date.now() };
+    const project = { source: body.source, event: body.event ?? '', segments: body.segments ?? [], savedAt: Date.now() };
     fs.writeFileSync(projectPath(body.source), JSON.stringify(project, null, 2) + '\n');
     return { ok: true, savedAt: project.savedAt };
   },
@@ -468,11 +449,11 @@ const routes = {
     const cfg = getConfig();
     const input = resolveMedia(body.source);
     const segs = validateSegments(body.segments, 0);
-    const target = setsDirFor(body.episode, { required: true });
+    const dir = setsDir();
     const lines = segs.map((s) =>
-      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(target.dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true })]
+      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true })]
         .map((a) => quoteArg(a)).join(' '));
-    if (!target.exists) lines.unshift(makeFolderCommand(target.dir)); // ffmpeg won't make it
+    if (!fs.existsSync(dir)) lines.unshift(makeFolderCommand(dir)); // ffmpeg won't make it
     return { script: joinCommands(lines) };
   },
 
@@ -488,7 +469,7 @@ const routes = {
       if (names.has(s.filename.toLowerCase())) throw new HttpError(400, `Two sets would both write ${s.filename}`);
       names.add(s.filename.toLowerCase());
     }
-    const target = setsDirFor(body.episode, { required: true }).dir;
+    const target = setsDir();
     for (const s of segs) {
       if (samePath(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
     }
@@ -597,7 +578,7 @@ server.on('error', (err) => {
     if (inDesktop) return process.send({ type: 'port-in-use' }, () => process.exit(0));
     // Started again (e.g. from the desktop shortcut) while already running:
     // just bring the page up.
-    console.log(`MNL VODs is already running at http://localhost:${PORT}`);
+    console.log(`KandiCUT is already running at http://localhost:${PORT}`);
     if (process.argv.includes('--open')) openBrowser(`http://localhost:${PORT}`);
     setTimeout(() => process.exit(0), 300);
     return;
@@ -607,7 +588,7 @@ server.on('error', (err) => {
 
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
-  console.log(`MNL VODs running at ${link}  (Ctrl+C to quit)`);
+  console.log(`KandiCUT running at ${link}  (Ctrl+C to quit)`);
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });

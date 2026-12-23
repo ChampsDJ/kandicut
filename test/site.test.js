@@ -115,7 +115,7 @@ const fakeSites = [];
 after(() => { for (const d of fakeSites) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
 
 function fakeSite() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-site-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi-site-'));
   fakeSites.push(dir);
   fs.mkdirSync(path.join(dir, 'src', 'episodes'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'node_modules', 'gray-matter'), { recursive: true });

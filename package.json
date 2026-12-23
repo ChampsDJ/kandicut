@@ -1,7 +1,7 @@
 {
-  "name": "mnl-vods",
-  "version": "2.1.0",
-  "description": "Desktop app to capture the EDC Discord Music Night LIVE Twitch stream and cut it into individual DJ sets with streamlink and ffmpeg.",
+  "name": "kandicut",
+  "version": "3.0.0",
+  "description": "Desktop app that records live streams and cuts them into sets, with streamlink and ffmpeg.",
   "type": "module",
   "private": true,
   "license": "MIT",

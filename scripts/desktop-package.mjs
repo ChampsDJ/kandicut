@@ -1,4 +1,4 @@
-// Turns Electron's ready-made builds into the MNL VODs app for each system:
+// Turns Electron's ready-made builds into the KandiCUT app for each system:
 // our name and icon, with the app's files and tools inside. Used by package.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { readZip } from './zip.mjs';
 /** Files of ours that go into the app (from git). */
 export const DESKTOP_FILES = /^(server\/|public\/|desktop\/|assets\/|scripts\/shortcut-files\.mjs$|LICENSE$)/;
 
-export const appPackageJson = (version) => JSON.stringify({ name: 'mnl-vods', productName: 'MNL VODs', version, type: 'module', main: 'desktop/main.mjs', license: 'MIT' }, null, 2);
+export const appPackageJson = (version) => JSON.stringify({ name: 'kandicut', productName: 'KandiCUT', version, type: 'module', main: 'desktop/main.mjs', license: 'MIT' }, null, 2);
 
 /**
  * Linux: starts the app, from any folder. Chromium's sandbox needs user
@@ -19,9 +19,9 @@ export const LINUX_START = `#!/bin/sh
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd) || exit 1
 limited=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)
 if [ "$limited" != 1 ] && unshare -Ur true 2>/dev/null; then
-  exec "$here/mnl-vods-app" "$@"
+  exec "$here/kandicut-app" "$@"
 else
-  exec "$here/mnl-vods-app" --no-sandbox "$@"
+  exec "$here/kandicut-app" --no-sandbox "$@"
 fi
 `;
 
@@ -40,7 +40,7 @@ export function infoPlist(text, version) {
   };
   let xml = text;
   for (const [key, value] of Object.entries({
-    CFBundleDisplayName: 'MNL VODs', CFBundleName: 'MNL VODs', CFBundleIdentifier: 'com.champsdj.mnl-vods', CFBundleIconFile: 'mnl-vods.icns',
+    CFBundleDisplayName: 'KandiCUT', CFBundleName: 'KandiCUT', CFBundleIdentifier: 'com.champsdj.kandicut', CFBundleIconFile: 'kandicut.icns',
     CFBundleShortVersionString: version, CFBundleVersion: version, LSApplicationCategoryType: 'public.app-category.video',
   })) xml = set(xml, key, value);
   xml = xml.replace(/\s*<key>NS\w+UsageDescription<\/key>\s*<string>[^<]*<\/string>/g, '');
@@ -49,21 +49,21 @@ export function infoPlist(text, version) {
 
 /** The Mac app as entries for writeTarGz. `ours`: [{ name, file | data, mode }] for the app's own files. */
 export function macApp(electronZip, { version, icon, ours }) {
-  const res = 'MNL VODs.app/Contents/Resources';
+  const res = 'KandiCUT.app/Contents/Resources';
   const entries = readZip(electronZip)
     .filter((e) => e.name.startsWith('Electron.app/') && !/\/Resources\/(default_app\.asar|electron\.icns)$/.test(e.name))
-    .map((e) => ({ ...e, name: e.name.replace(/^Electron\.app/, 'MNL VODs.app') }));
-  const plist = entries.find((e) => e.name === 'MNL VODs.app/Contents/Info.plist');
+    .map((e) => ({ ...e, name: e.name.replace(/^Electron\.app/, 'KandiCUT.app') }));
+  const plist = entries.find((e) => e.name === 'KandiCUT.app/Contents/Info.plist');
   plist.data = Buffer.from(infoPlist(plist.data.toString('utf8'), version));
-  entries.push({ name: `${res}/mnl-vods.icns`, mode: 0o644, data: icns(icon) });
+  entries.push({ name: `${res}/kandicut.icns`, mode: 0o644, data: icns(icon) });
   const licenses = readZip(electronZip).filter((e) => /^LICENSE/.test(e.name)).map((e) => ({ ...e, name: `${res}/electron-${e.name}` }));
   return [...entries, ...licenses, ...ours.map((e) => ({ ...e, name: `${res}/app/${e.name}` }))];
 }
 
 /** Rename Electron's program in an unpacked Windows or Linux folder, and drop its demo app. */
 export function renameElectron(dir, win) {
-  fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'MNL VODs.exe' : 'mnl-vods-app'));
+  fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app'));
   fs.rmSync(path.join(dir, 'resources', 'default_app.asar'));
   fs.renameSync(path.join(dir, 'LICENSE'), path.join(dir, 'LICENSE.electron.txt'));
-  if (!win) fs.writeFileSync(path.join(dir, 'mnl-vods'), LINUX_START);
+  if (!win) fs.writeFileSync(path.join(dir, 'kandicut'), LINUX_START);
 }

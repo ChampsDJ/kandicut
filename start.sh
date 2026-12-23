@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts MNL VODs on macOS or Linux and opens it in your browser.
+# Starts KandiCUT on macOS or Linux and opens it in your browser.
 # Windows: use start.cmd.
 cd "$(dirname "$0")" || exit 1
 
@@ -25,7 +25,7 @@ if [ "$best" -lt 20 ]; then
 fi
 
 if [ "$best" -lt 20 ]; then
-  echo "MNL VODs needs Node.js 20 or newer: https://nodejs.org"
+  echo "KandiCUT needs Node.js 20 or newer: https://nodejs.org"
   status=1
 else
   "$node" server/index.js --open "$@"

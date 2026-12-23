@@ -16,7 +16,6 @@ const ready = FFMPEG && FFPROBE && findChrome() ? {} : { skip: 'needs Chrome (or
 const tmp = tempDir('browser-test');
 const REC = path.join(tmp, 'rec');
 const MEGA = path.join(tmp, 'mega');
-const VOL99 = path.join(MEGA, 'Discord_Music_Night_LIVE_Vol_099');
 const REAL_CONFIG_BEFORE = realConfigStamp();
 let srv;
 let page;
@@ -75,17 +74,17 @@ test('the folder warning shows until the folders are saved in Settings', ready, 
   assert.equal((await srv.state()).config.foldersConfirmed, true);
 });
 
-test('Open in Cutter loads the recording and its Vol #', ready, async () => {
+test('Open in Cutter loads the recording and its event', ready, async () => {
   await page.click('nav [data-view="files"]');
   await page.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
   await page.click('[data-open="EDCMNL-99.mp4"]');
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
   assert.equal(await value('#cut-source'), 'EDCMNL-99.mp4');
-  assert.equal(await value('#cut-episode'), '99');
-  assert.match(await text('#export-dir'), /Discord_Music_Night_LIVE_Vol_099 \(new folder\)/);
+  assert.equal(await value('#cut-event'), '99');
+  assert.equal(await text('#export-dir'), MEGA);
 });
 
-test('making sets: + New Set Here, the N key, typing DJ names, Use Playhead and Merge Up', ready, async () => {
+test('making sets: + New Set Here, the N key, typing names, Use Playhead and Merge Up', ready, async () => {
   await seekTo(5);
   await page.click('#set-add');
   assert.equal(await count('#sets .set'), 1);
@@ -129,18 +128,18 @@ test('dragging the cut between two sets on the timeline moves both', ready, asyn
   assert.equal(a.end, b.start, 'no gap between them');
 });
 
-test('Export All Sets saves into a new Vol_099 folder', ready, async () => {
+test('Export All Sets saves exactly in the Exports Folder', ready, async () => {
   const { end: cut } = await times(1);
   await page.click('#export');
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the export dialog' });
-  assert.match(await text('#dlg-body'), /Discord_Music_Night_LIVE_Vol_099 \(a new folder\)/);
+  assert.ok((await text('#dlg-body')).includes(`Saving to ${MEGA}.`));
   await page.click('#dlg-ok');
   const want = ['georgios_mix_edc_discord_music_night_live_vol99.mp4', 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4'];
-  await srv.waitFor(() => fs.existsSync(VOL99) && want.every((f) => fs.existsSync(path.join(VOL99, f))), { what: 'the exported sets' });
+  await srv.waitFor(() => fs.existsSync(MEGA) && want.every((f) => fs.existsSync(path.join(MEGA, f))), { what: 'the exported sets' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'jobs to finish' });
-  assert.deepEqual(fs.readdirSync(VOL99).sort(), want);
-  assert.ok(near(mediaDuration(path.join(VOL99, want[1])), cut - 5, 2.5));
-  assert.ok(near(mediaDuration(path.join(VOL99, want[0])), 50 - cut, 2.5));
+  assert.deepEqual(fs.readdirSync(MEGA).sort(), want);
+  assert.ok(near(mediaDuration(path.join(MEGA, want[1])), cut - 5, 2.5));
+  assert.ok(near(mediaDuration(path.join(MEGA, want[0])), 50 - cut, 2.5));
 });
 
 test('sets are still there after reloading the page', ready, async () => {
@@ -157,9 +156,8 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   const name = 'georgios_mix_edc_discord_music_night_live_vol99.mp4';
   const del = `[data-delete="${name}"][data-folder="sets"]`;
   await page.click('nav [data-view="files"]');
-  await page.type('#sets-ep', '99');
-  await page.waitFor(`document.querySelector(${q(del)})`, { what: 'the Vol 99 sets' });
-  assert.match(await text('#sets-dir'), /Discord_Music_Night_LIVE_Vol_099$/);
+  await page.waitFor(`document.querySelector(${q(del)})`, { what: 'the exported sets' });
+  assert.equal(await text('#sets-dir'), MEGA);
 
   await page.click(del);
   await page.waitFor(`document.querySelector('#dlg').open`);
@@ -167,14 +165,14 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   assert.equal(await page.evaluate(`document.querySelector('#dlg-ok').className`), 'danger-solid');
   await page.click('#dlg-cancel');
   await sleep(300);
-  assert.ok(fs.existsSync(path.join(VOL99, name)), 'Cancel keeps the file');
+  assert.ok(fs.existsSync(path.join(MEGA, name)), 'Cancel keeps the file');
 
   await page.click(del);
   await page.waitFor(`document.querySelector('#dlg').open`);
   await page.click('#dlg-ok');
   await page.waitFor(`!document.querySelector(${q(del)})`, { what: 'the row to go' });
-  assert.ok(!fs.existsSync(path.join(VOL99, name)));
-  assert.ok(fs.existsSync(path.join(VOL99, 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4')), 'only that one');
+  assert.ok(!fs.existsSync(path.join(MEGA, name)));
+  assert.ok(fs.existsSync(path.join(MEGA, 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4')), 'only that one');
   assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')), 'the recording is untouched');
 });
 
@@ -185,7 +183,7 @@ test('there is nothing to choose about quality', ready, async () => {
 
 test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
-  await page.type('#capture-form [name="episode"]', '100');
+  await page.type('#capture-form [name="event"]', '100');
   assert.equal(await text('#capture-path'), path.join(REC, 'EDCMNL-100.ts'));
 });
 
@@ -202,7 +200,7 @@ for (const os of ['darwin', 'linux']) {
           if (!String(url).startsWith('/api/state')) return res;
           const st = await res.json();
           st.platform = ${q(info)};
-          st.config.outputDir = '/home/dj/MNL VODs';
+          st.config.outputDir = '/home/dj/KandiCUT';
           st.tools = { ...st.tools, streamlink: { ok: false, error: 'missing' }, ffmpeg: { ok: true, version: '7' }, ffprobe: { ok: true, version: '7' }, notes: [] };
           return Response.json(st);
         };
@@ -210,9 +208,9 @@ for (const os of ['darwin', 'linux']) {
       await other.goto(`${srv.url}/`);
       const get = (sel, prop) => other.evaluate(`document.querySelector(${q(sel)}).${prop}`);
       await other.waitFor(`document.querySelector('#capture-path').textContent.includes('EDCMNL')`, { what: 'the page to load' });
-      assert.match(await get('#capture-path', 'textContent'), /^\/home\/dj\/MNL VODs\/EDCMNL-/);
-      assert.equal(await get('[name="sitePath"]', 'placeholder'), '/home/dj/websites/edcmnl-site');
-      assert.equal(await get('#ep-cover', 'placeholder'), '/home/dj/Pictures/Main_IG_1080.jpg');
+      assert.match(await get('#capture-path', 'textContent'), /^\/home\/dj\/KandiCUT\/EDCMNL-/);
+      assert.equal(await get('[name="sitePath"]', 'placeholder'), '/home/dj/websites/my-site');
+      assert.equal(await get('#ep-cover', 'placeholder'), '/home/dj/Pictures/flyer.jpg');
       assert.equal(await get('#alt-key', 'textContent'), os === 'darwin' ? 'Option' : 'Alt');
       assert.match(await get('#tool-warn', 'textContent'), os === 'darwin' ? /brew install/ : /package manager/);
       await other.click('nav [data-view="files"]');

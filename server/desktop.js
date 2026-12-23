@@ -1,7 +1,7 @@
 // The server's side of the app window (desktop/main.mjs), which starts the
 // server as a child process. In the browser version none of this is active.
 
-export const inDesktop = Boolean(process.env.MNL_DESKTOP && process.send);
+export const inDesktop = Boolean(process.env.KANDI_DESKTOP && process.send);
 
 /** Tell the window something. It may just have closed, so failures don't matter. */
 export function tellDesktop(message) {

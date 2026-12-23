@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillTemplate } from '../public/js/time.js';
+import { eventFromFile, eventNumber, fillTemplate } from '../public/js/time.js';
+import { MNL } from '../server/presets.js';
 
 // Real set names from the website and the file names already uploaded to
-// MEGA (F:\MNLVODs, Vols 38-50). The default naming must keep producing
+// MEGA (F:\MNLVODs, Vols 38-50). The MNL preset must keep producing
 // exactly these, so new uploads sit alongside the old ones. (Sets that were
 // renamed by hand, like vonklaus for Admiral Von Klaus, aren't listed.)
-const TEMPLATE = '{slug}_mix_edc_discord_music_night_live_vol{ep}.mp4';
+const TEMPLATE = '{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4';
 const UPLOADED = [
   ["Crux", 38, "crux_mix_edc_discord_music_night_live_vol38.mp4"],
   ["BlueDimension", 38, "bluedimension_mix_edc_discord_music_night_live_vol38.mp4"],
@@ -76,5 +77,25 @@ const UPLOADED = [
 ];
 
 test('set file names match the ones already uploaded', () => {
-  for (const [name, ep, file] of UPLOADED) assert.equal(fillTemplate(TEMPLATE, { name, episode: ep }), file, name);
+  for (const [name, ep, file] of UPLOADED) assert.equal(fillTemplate(TEMPLATE, { artist: name, event: `Vol ${ep}` }), file, name);
+});
+
+test('the MNL preset has that naming', () => assert.equal(MNL.settings.setTemplate, TEMPLATE));
+
+test('names for any show: readable, and allowed on every system', () => {
+  const t = '{artist} - {event}.mp4';
+  assert.equal(fillTemplate(t, { artist: 'Tiësto', event: 'Festival Day 2' }), 'Tiësto - Festival Day 2.mp4');
+  assert.equal(fillTemplate(t, { artist: 'AC/DC: "Live"?', event: '../x' }), 'AC_DC_ _Live_ - .._x.mp4');
+  assert.equal(fillTemplate(t, { artist: '', event: 'X.' }), 'Set - X.mp4');
+  assert.equal(fillTemplate('{event_slug}-{artist_slug}', { artist: 'Ünï Cödé', event: 'Day 2!' }), 'day_2-uni_code');
+  assert.equal(fillTemplate(t, { artist: '{event} $& {number}', event: 'B' }), '{event} $& {number} - B.mp4', 'names are never filled in themselves');
+});
+
+test('the number of an event, and the event of a recording', () => {
+  for (const [event, n] of [['51', '51'], ['MNL 51', '51'], ['Festival Day 2', '2'], ['2026 Finale', '2026'], ['Closing', 'Closing']]) assert.equal(eventNumber(event), n);
+  assert.equal(eventFromFile('EDCMNL-{number}', 'EDCMNL-51.mp4'), '51');
+  assert.equal(eventFromFile('EDCMNL-{number}', 'crux_mix_vol51.mp4'), '');
+  assert.equal(eventFromFile('{event}', 'Festival Day 2.ts'), 'Festival Day 2');
+  assert.equal(eventFromFile('rec (a+b) {event}', 'rec (a+b) Night.mp4'), 'Night');
+  assert.equal(eventFromFile('always the same', 'always the same.mp4'), '');
 });

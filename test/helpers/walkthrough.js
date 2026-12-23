@@ -68,7 +68,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
 
   // Capture: wait while the channel is offline, then record all of it.
   await tab('capture');
-  await fill('#capture-form [name="episode"]', '51');
+  await fill('#capture-form [name="event"]', '51');
   await fill('#capture-form [name="channelUrl"]', channel.url);
   await fill('#capture-form [name="retrySeconds"]', '1');
   await page.click('#capture-start');
@@ -102,7 +102,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.click('#export');
   await answer('Export 4 Sets?');
   const names = ['spectral_redshift', 'georgios', 'floorpocket', 'raain_b2b_hxadcbl'].map((s) => `${s}_mix_edc_discord_music_night_live_vol51.mp4`);
-  const folder = path.join(SETS, 'Discord_Music_Night_LIVE_Vol_051');
+  const folder = SETS;
   await until(() => names.every((n) => fs.existsSync(path.join(folder, n))), `the exported sets (${fs.existsSync(folder) ? fs.readdirSync(folder) : 'no folder yet'})`);
   assert.deepEqual(fs.readdirSync(folder).sort(), [...names].sort(), 'only finished sets are in the folder');
   // The show starts 2 s before its first sound, each set 2.5 s after the end of

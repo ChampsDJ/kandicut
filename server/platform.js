@@ -8,10 +8,10 @@ import path from 'node:path';
 
 const pathsFor = (platform) => (platform === 'win32' ? path.win32 : path.posix);
 
-/** Where recordings go until the user picks a folder, and where the website is guessed to be. */
+/** Where recordings go until the user picks a folder. */
 export function defaultFolders(platform = process.platform, home = os.homedir()) {
-  if (platform === 'win32') return { outputDir: 'C:\\streamlink-output', sitePath: 'F:\\websites\\edcmnl-site' };
-  return { outputDir: path.posix.join(home, platform === 'darwin' ? 'Movies' : 'Videos', 'MNL VODs'), sitePath: '' };
+  if (platform === 'win32') return { outputDir: path.win32.join(home, 'Videos', 'KandiCUT') };
+  return { outputDir: path.posix.join(home, platform === 'darwin' ? 'Movies' : 'Videos', 'KandiCUT') };
 }
 
 /** What the page needs to know to show the right paths and words. */
@@ -19,10 +19,10 @@ export function platformInfo(platform = process.platform, home = os.homedir()) {
   const at = (...p) => path.posix.join(home, ...p);
   const common = { os: platform, sep: pathsFor(platform).sep };
   if (platform === 'win32') {
-    return { ...common, trash: 'Recycle Bin', terminal: 'Command Prompt', examples: { sets: 'F:\\MNLVODs', site: 'F:\\websites\\edcmnl-site', cover: 'E:\\flyers\\Main_IG_1080.jpg' },
+    return { ...common, trash: 'Recycle Bin', terminal: 'Command Prompt', examples: { sets: 'D:\\Finished Sets', site: 'D:\\websites\\my-site', cover: 'D:\\flyers\\flyer.jpg' },
       install: 'Install streamlink from streamlink.github.io and a full ffmpeg build from gyan.dev.' };
   }
-  return { ...common, trash: 'Trash', terminal: 'Terminal', examples: { sets: at('MNLVODs'), site: at('websites', 'edcmnl-site'), cover: at('Pictures', 'Main_IG_1080.jpg') },
+  return { ...common, trash: 'Trash', terminal: 'Terminal', examples: { sets: at('Finished Sets'), site: at('websites', 'my-site'), cover: at('Pictures', 'flyer.jpg') },
     install: platform === 'darwin' ? 'With Homebrew: brew install streamlink ffmpeg' : 'Install streamlink and ffmpeg with your package manager.' };
 }
 
@@ -67,9 +67,23 @@ export function extendedPath(current = '', platform = process.platform, home = o
 /** Where a downloaded app keeps settings, so replacing its folder doesn't lose them. */
 export function userDataDir(platform = process.platform, env = process.env, home = os.homedir()) {
   const p = pathsFor(platform);
-  if (platform === 'win32') return p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'mnl-vods');
-  if (platform === 'darwin') return p.join(home, 'Library', 'Application Support', 'mnl-vods');
-  return p.join(env.XDG_CONFIG_HOME || p.join(home, '.config'), 'mnl-vods');
+  if (platform === 'win32') return p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'kandicut');
+  if (platform === 'darwin') return p.join(home, 'Library', 'Application Support', 'kandicut');
+  return p.join(env.XDG_CONFIG_HOME || p.join(home, '.config'), 'kandicut');
+}
+
+/**
+ * Before 3.0 the app was called MNL VODs and kept its settings in a folder with
+ * that name. Copy them over the first time; the old folder stays as it was.
+ * Not the audio analysis and the window's own files: those are made again.
+ */
+export function moveOldData(dir) {
+  const old = path.join(path.dirname(dir), 'mnl-vods');
+  if (fs.existsSync(path.join(dir, 'config.json')) || !fs.existsSync(path.join(old, 'config.json'))) return false;
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of ['projects', 'episodes']) if (fs.existsSync(path.join(old, name))) fs.cpSync(path.join(old, name), path.join(dir, name), { recursive: true });
+  fs.copyFileSync(path.join(old, 'config.json'), path.join(dir, 'config.json')); // last: it says the rest is there
+  return true;
 }
 
 /** Folders of the ffmpeg and streamlink that come with a downloaded app (scripts/package.mjs). None in a copy from git. */

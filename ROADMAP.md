@@ -6,30 +6,9 @@ Where the app is going. Nothing on this page exists yet: the
 
 **The goal:** one app that records a live stream, or downloads a video, and
 chops it into sets. It should work as well for a festival weekend as for a
-monthly show. MNL becomes a preset you pick, not something built into the code.
+monthly show. Version 3.0 was the first step: any show, presets and the new name.
 
-## 3.0: any show, not just MNL
-
-| Today | 3.0 |
-| --- | --- |
-| Vol # (a number) | **Event name**: any text, like `MNL 51` or `Festival Day 2` |
-| File names with `EDCMNL` and `edc_discord_music_night_live` in them | `{event}` and `{artist} - {event}`, still editable in Settings |
-| Finds or makes the matching Vol folder in the Sets Folder | You pick an **Exports Folder** and sets go exactly there. It can be changed for each export |
-| The MNL channel is filled in | Empty. Any link the app's tools support works |
-| Always listens for the 3150 Hz ding | An optional **set-change sound**, off unless a preset uses it |
-| The Episode Page tab is always there | Only shown by the MNL preset |
-| "DJ", "Vol" and "MEGA" in the app | "Artist", "Event" and "Exports Folder" |
-
-- **Presets** keep a channel, folders, file names and set-change sound together,
-  so switching shows is one choice. The first time 3.0 starts, your current
-  settings become the MNL preset.
-- **A new name, icon and logo.** Settings, saved sets and drafts move over on
-  their own.
-- **Fix:** with another Capture File Name in Settings, parts of the app still
-  look for `EDCMNL-`.
-
-It's 3.0 and not 2.1 because it changes things people rely on: the folder
-matching goes, and the defaults and the name change.
+Each version waits for feedback on the one before it.
 
 ## 3.1: YouTube and downloads
 

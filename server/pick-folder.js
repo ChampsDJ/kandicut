@@ -13,19 +13,19 @@ import { findOnPath } from './platform.js';
 // The starting folder is passed as an argument or environment variable, never
 // pasted into a script, so no path can inject code.
 
-const TITLES = { folder: 'Choose a folder for MNL VODs', image: 'Choose the cover image (the main lineup flyer)' };
+const TITLES = { folder: 'Choose a folder for KandiCUT', image: 'Choose the cover image (the main lineup flyer)' };
 const IMAGES = ['jpg', 'jpeg', 'png', 'webp'];
 
 const WINDOWS_DIALOG = {
   folder: `$d = New-Object Windows.Forms.FolderBrowserDialog
 $d.Description = '${TITLES.folder}'
 $d.ShowNewFolderButton = $true
-if ($env:MNL_START_DIR) { $d.SelectedPath = $env:MNL_START_DIR }
+if ($env:KANDI_START_DIR) { $d.SelectedPath = $env:KANDI_START_DIR }
 if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }`,
   image: `$d = New-Object Windows.Forms.OpenFileDialog
 $d.Title = '${TITLES.image}'
 $d.Filter = 'Images|${IMAGES.map((e) => `*.${e}`).join(';')}'
-if ($env:MNL_START_DIR) { $d.InitialDirectory = $env:MNL_START_DIR }
+if ($env:KANDI_START_DIR) { $d.InitialDirectory = $env:KANDI_START_DIR }
 if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }`,
 };
 
@@ -83,7 +83,7 @@ export function nearestFolder(dir) {
 /** What to run for a picker: { bin, args, env, stdin, cancelCode }. Throws if this system has none. */
 export function pickerCommand(kind, start, { platform = process.platform, env = process.env, has = (n) => findOnPath(n, { env }).length > 0 } = {}) {
   if (platform === 'win32') {
-    return { bin: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', '-'], env: { MNL_START_DIR: start }, stdin: windowsScript(kind) };
+    return { bin: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', '-'], env: { KANDI_START_DIR: start }, stdin: windowsScript(kind) };
   }
   if (platform === 'darwin') return { bin: 'osascript', args: ['-e', macScript(kind), start] };
 

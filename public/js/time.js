@@ -53,15 +53,39 @@ export function slugify(name) {
     .replace(/^_+|_+$/g, '');
 }
 
-/** Fill a filename template like "{slug}_mix_..._vol{ep}.mp4". */
-export function fillTemplate(template, { name, episode }) {
-  let slug = slugify(name) || 'set';
-  // "Georgio's Mix" with a "{slug}_mix_..." template: don't write "_mix_mix".
-  if (String(template).includes('{slug}_mix') && slug.endsWith('_mix')) slug = slug.slice(0, -4);
-  return String(template)
-    .replaceAll('{slug}', slug)
-    .replaceAll('{name}', String(name ?? '').trim())
-    .replaceAll('{ep}', String(episode ?? ''));
+/** A name without the characters file systems don't allow. Keeps spaces, accents and emoji. */
+export function fileSafe(name) {
+  return String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+}
+
+/** The number of an event: "51" and "MNL 51" are 51, "Festival Day 2" is 2. Without one, its name. */
+export function eventNumber(event) {
+  return /(\d+)(?!.*\d)/.exec(String(event ?? ''))?.[1] ?? fileSafe(event);
+}
+
+/**
+ * Fill in a file name like "{artist} - {event}.mp4". {artist_slug} and
+ * {event_slug} are the names in small letters with underscores.
+ */
+export function fillTemplate(template, { artist, event }) {
+  let slug = slugify(artist) || 'set';
+  // "Georgio's Mix" with an "{artist_slug}_mix_..." template: don't write "_mix_mix".
+  if (String(template).includes('{artist_slug}_mix') && slug.endsWith('_mix')) slug = slug.slice(0, -4);
+  const values = { artist: fileSafe(artist) || 'Set', artist_slug: slug, event: fileSafe(event), event_slug: slugify(event), number: eventNumber(event) };
+  return String(template).replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+}
+
+/**
+ * The other way around: the event a recording is of, from its file name and the
+ * Capture File Name. "EDCMNL-51.mp4" with "EDCMNL-{number}" is "51". Empty if
+ * the name doesn't fit.
+ */
+export function eventFromFile(template, file) {
+  const parts = String(template).split(/(\{(?:event|event_slug|number)\})/);
+  if (parts.length < 2) return '';
+  const quote = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = parts.map((p, i) => (i % 2 ? (p === '{number}' ? '(\\d+)' : '(.+)') : quote(p))).join('');
+  return new RegExp(`^${re}$`, 'i').exec(String(file).replace(/\.[^.]+$/, ''))?.[1] ?? '';
 }
 
 export function formatBytes(n) {
@@ -90,24 +114,4 @@ export function b2bArtists(name) {
 export function djArtists(name, typed) {
   const list = String(typed ?? '').split(',').map((a) => a.trim()).filter(Boolean);
   return list.length ? list : b2bArtists(name);
-}
-
-/** Episode folder name: {ep} = Vol number, {ep3} = Vol number padded to 3 digits (051). */
-export function episodeFolderName(template, episode) {
-  const ep = String(episode ?? '').trim();
-  const ep3 = /^\d+$/.test(ep) ? String(Number(ep)).padStart(3, '0') : ep;
-  return String(template ?? '').replaceAll('{ep3}', ep3).replaceAll('{ep}', ep).trim();
-}
-
-/**
- * Does a folder name belong to this Vol under the template, whatever the zero
- * padding? "Discord_Music_Night_LIVE_Vol_051" and "..._Vol_51" both match Vol 51.
- */
-export function matchesEpisodeFolder(name, template, episode) {
-  const ep = String(episode ?? '').trim();
-  if (!ep || !String(template ?? '').trim()) return false;
-  const num = /^\d+$/.test(ep) ? `0*${Number(ep)}` : ep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = String(template).trim().split(/(\{ep3\}|\{ep\})/);
-  const re = parts.map((p) => (p === '{ep3}' || p === '{ep}' ? num : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
-  return new RegExp(`^${re}$`, 'i').test(String(name));
 }

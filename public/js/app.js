@@ -1,4 +1,5 @@
-import { parseTime, formatTime, fillTemplate, formatBytes } from './time.js';
+import { parseTime, formatTime, fillTemplate, eventFromFile, formatBytes } from './time.js';
+import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd, suggestBounds } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { initEpisode, showEpisode } from './episode.js';
@@ -14,16 +15,13 @@ const S = {
   jobs: new Map(),
   files: [],
   dir: '',
-  setFiles: [], // exported sets (the sets folder, or the recordings folder)
+  setFiles: [], // exported sets (the Exports Folder, or the recordings folder)
   setsDir: '',
   setsSeparate: false,
-  setsEp: '', // which Vol's sets folder the Files tab and the cutter are looking at
-  setsFolderExists: false,
-  setsPerEpisode: false,
   // cutter
   source: '',
   duration: 0,
-  episode: '',
+  event: '',
   segments: [],
   selected: null,
   loudness: null,
@@ -32,7 +30,6 @@ const S = {
   showStart: null, // seconds: where the waiting-room music gives way to the show
 };
 
-const COLORS = ['#ff3d7f', '#35e8ff', '#fbbf24', '#a78bfa', '#4ade80', '#fb923c', '#f472b6', '#38bdf8', '#facc15', '#c084fc'];
 let segSeq = 0;
 
 // ---------------------------------------------------------------------------
@@ -40,7 +37,7 @@ let segSeq = 0;
 // ---------------------------------------------------------------------------
 
 function showView(name) {
-  if (!$(`#view-${name}`)) name = 'capture';
+  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
@@ -77,7 +74,7 @@ function connect() {
 }
 
 async function loadState() {
-  const st = await api('GET', `/api/state?setsEp=${encodeURIComponent(S.setsEp)}`);
+  const st = await api('GET', '/api/state');
   S.config = st.config;
   if (st.platform) S.platform = st.platform;
   renderPlatform();
@@ -87,6 +84,7 @@ async function loadState() {
   takeFiles(st);
   fillCaptureForm();
   fillSettings();
+  renderPreset();
   renderCapture();
   renderFiles();
   renderJobs();
@@ -114,38 +112,16 @@ function takeFiles(st) {
   S.setFiles = st.setFiles || [];
   S.setsDir = st.setsDir || '';
   S.setsSeparate = Boolean(st.setsSeparate);
-  S.setsFolderExists = Boolean(st.setsFolderExists);
-  S.setsPerEpisode = Boolean(st.setsPerEpisode);
-  // Until a Vol is picked, look at the newest recorded one.
-  if (!S.setsEp) {
-    const newest = Math.max(0, ...S.files.map((f) => Number(/EDCMNL-(\d+)/i.exec(f.name)?.[1] || 0)));
-    if (newest) { S.setsEp = String(newest); if (S.setsPerEpisode) refreshFiles(); }
-  }
   renderSetsTarget();
 }
 
-/** "Sets are saved to …" under Export, for the Vol being cut. */
+/** "Sets are saved to …" above Export. */
 function renderSetsTarget() {
-  const el = $('#export-dir');
-  if (!S.config) return;
-  if (S.setsPerEpisode && !S.episode) { el.textContent = 'the Vol\'s folder (enter the Vol # above)'; return; }
-  el.textContent = S.setsDir ? `${S.setsDir}${S.setsPerEpisode && !S.setsFolderExists ? ' (new folder)' : ''}` : '…';
-}
-
-/** Point the sets folder at a Vol (the one being cut, or picked on the Files tab). */
-let setsEpTimer = null;
-function setSetsEp(ep) {
-  ep = String(ep ?? '').trim();
-  if (ep === S.setsEp) return;
-  S.setsEp = ep;
-  if ($('#sets-ep')) $('#sets-ep').value = ep;
-  clearTimeout(setsEpTimer);
-  setsEpTimer = setTimeout(() => refreshFiles().catch(() => {}), 300);
+  $('#export-dir').textContent = S.setsDir || '…';
 }
 
 async function refreshFiles() {
-  const st = await api('GET', `/api/files?setsEp=${encodeURIComponent(S.setsEp)}`);
-  takeFiles(st);
+  takeFiles(await api('GET', '/api/files'));
   renderFiles();
   renderSourceSelect();
 }
@@ -187,18 +163,16 @@ function onJob(job) {
 
 const capForm = $('#capture-form');
 
-function guessNextEpisode() {
-  let max = 0;
-  for (const f of S.files) {
-    const m = /EDCMNL-(\d+)/i.exec(f.name);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
+/** For numbered shows: the one after the newest recording. */
+function guessNextEvent() {
+  if (!S.config.captureName.includes('{number}')) return '';
+  const max = Math.max(0, ...S.files.map((f) => Number(eventFromFile(S.config.captureName, f.name)) || 0));
   return max ? String(max + 1) : '';
 }
 
 function fillCaptureForm() {
   const c = S.config;
-  if (!capForm.episode.value) capForm.episode.value = guessNextEpisode();
+  if (!capForm.event.value) capForm.event.value = guessNextEvent();
   capForm.channelUrl.value = c.channelUrl;
   capForm.retrySeconds.value = c.retrySeconds;
   capForm.autoRemux.checked = c.autoRemux;
@@ -206,7 +180,7 @@ function fillCaptureForm() {
 }
 
 function captureFileName() {
-  return fillTemplate(S.config?.captureName || 'EDCMNL-{ep}', { episode: capForm.episode.value.trim() || '??' }) + '.ts';
+  return `${fillTemplate(S.config.captureName, { event: capForm.event.value.trim() || '…' })}.ts`;
 }
 function updateCapturePath() {
   if (!S.config) return;
@@ -215,7 +189,7 @@ function updateCapturePath() {
   $('#capture-path').textContent = full;
   $('#capture-path').title = full;
 }
-capForm.episode.addEventListener('input', updateCapturePath);
+capForm.event.addEventListener('input', updateCapturePath);
 
 async function browseFolder(start) {
   try {
@@ -240,7 +214,7 @@ for (const b of $$('[data-browse]')) {
 capForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = {
-    episode: capForm.episode.value.trim(),
+    event: capForm.event.value.trim(),
     channelUrl: capForm.channelUrl.value.trim(),
     retrySeconds: Number(capForm.retrySeconds.value) || 30,
   };
@@ -250,7 +224,7 @@ capForm.addEventListener('submit', async (e) => {
       S.capture = await api('POST', '/api/capture/start', body);
     } catch (err) {
       if (err.status !== 409 || !/already exist/.test(err.message)) throw err;
-      const ok = await dialog({ title: 'Record This Vol Again?', html: `<p>${esc(err.message)} in the recordings folder. This capture will replace ${/ and /.test(err.message) ? 'them' : 'it'}.</p>`, ok: 'Overwrite', danger: true });
+      const ok = await dialog({ title: 'Record This Event Again?', html: `<p>${esc(err.message)} in the recordings folder. This capture will replace ${/ and /.test(err.message) ? 'them' : 'it'}.</p>`, ok: 'Overwrite', danger: true });
       if (!ok) return;
       S.capture = await api('POST', '/api/capture/start', { ...body, overwrite: true });
     }
@@ -268,6 +242,8 @@ $('#capture-stop').addEventListener('click', async () => {
   if (ok && S.capture?.status !== 'idle') api('POST', '/api/capture/stop').catch((err) => toast(err.message, 'error'));
 });
 
+$('#bracelet').innerHTML = COLORS.map((color, i) => `<rect x="26" y="1.5" width="12" height="13" rx="4.5" fill="${color}" style="--i:${i}" transform="rotate(${i * 36} 32 32)"/>`).join('');
+
 function renderCapture() {
   const c = S.capture;
   if (!c) return;
@@ -281,6 +257,7 @@ function renderCapture() {
   const label = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', reconnecting: 'Stream dropped. Reconnecting…', stopping: 'Stopping…' }[c.status];
   const st = $('#cap-state');
   st.textContent = label;
+  $('#bracelet').setAttribute('class', `bracelet ${c.status === 'recording' ? 'rec' : ['waiting', 'reconnecting'].includes(c.status) ? 'wait' : ''}`);
   st.className = `cap-state ${c.status === 'recording' ? 'rec' : ['waiting', 'reconnecting'].includes(c.status) ? 'wait' : ''}`;
 
   let meta = 'Not recording.';
@@ -341,15 +318,10 @@ function renderFiles() {
   $('#files-body').innerHTML = S.files.map((f) => fileRow(f, 'recordings', names)).join('')
     || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
   $('#sets-panel').hidden = !S.setsSeparate;
-  $('#sets-ep-field').hidden = !S.setsPerEpisode;
-  if (document.activeElement !== $('#sets-ep')) $('#sets-ep').value = S.setsEp;
   if (S.setsSeparate) {
-    $('#sets-dir').textContent = S.setsDir || 'Enter a Vol # to see its sets.';
-    let empty = `No exported sets in ${esc(S.setsDir)} yet.`;
-    if (!S.setsDir) empty = 'Enter a Vol # to see its sets.';
-    else if (S.setsPerEpisode && !S.setsFolderExists) empty = `There's no folder for Vol ${esc(S.setsEp)} yet. Exporting creates it.`;
+    $('#sets-dir').textContent = S.setsDir;
     $('#sets-body').innerHTML = S.setFiles.map((f) => fileRow(f, 'sets', names)).join('')
-      || `<tr><td colspan="4" class="hint">${empty}</td></tr>`;
+      || `<tr><td colspan="4" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
   }
 }
 
@@ -386,7 +358,7 @@ async function onFileClick(e) {
     // Let the player drop the file first, so Windows doesn't see it as in use.
     if (folder === 'recordings' && name === S.source) closeSource();
     try {
-      await api('POST', '/api/files/delete', { folder, name, confirm: true, episode: S.setsEp });
+      await api('POST', '/api/files/delete', { folder, name, confirm: true });
       toast(`Deleted ${name}`, 'ok');
       await refreshFiles();
     } catch (err) {
@@ -398,9 +370,8 @@ $('#files-body').addEventListener('click', onFileClick);
 $('#sets-body').addEventListener('click', onFileClick);
 $('#files-refresh').addEventListener('click', refreshFiles);
 for (const b of $$('[data-open-folder]')) {
-  b.addEventListener('click', () => api('POST', '/api/open-folder', { folder: b.dataset.openFolder, episode: S.setsEp }).catch((err) => toast(err.message, 'error')));
+  b.addEventListener('click', () => api('POST', '/api/open-folder', { folder: b.dataset.openFolder }).catch((err) => toast(err.message, 'error')));
 }
-$('#sets-ep').addEventListener('input', (e) => setSetsEp(e.target.value));
 
 // ---------------------------------------------------------------------------
 // settings
@@ -408,16 +379,56 @@ $('#sets-ep').addEventListener('input', (e) => setSetsEp(e.target.value));
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'episodeFolder', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
+  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
+  setForm.dingOn.checked = S.config.dingOn;
 }
+
+/** The preset in use, and what only shows for some presets. */
+function renderPreset() {
+  const { presets, preset, episodePage } = S.config;
+  $('#preset').innerHTML = presets.map((p) => `<option ${p.name === preset ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  $('#preset-name').textContent = preset;
+  $('#preset-list').innerHTML = presets.map((p) => `<li class="${p.name === preset ? 'on' : ''}"><span class="bead"></span><b>${esc(p.name)}</b>
+    <span class="hint">${esc(p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '')}</span>
+    ${p.name === preset ? '<span class="ok-text">In use</span>' : `<button type="button" class="small" data-preset-use="${esc(p.name)}">Use</button>`}
+    ${presets.length > 1 ? `<button type="button" class="small" data-preset-delete="${esc(p.name)}" title="Delete this preset">✕</button>` : ''}</li>`).join('');
+  for (const el of $$('[data-episode-page], .tabs [data-view="episode"]')) el.hidden = !episodePage;
+  if (!episodePage && !$('#view-episode').hidden) showView('capture');
+}
+
+async function changePreset(action, name) {
+  try {
+    S.config = await api('POST', '/api/preset', { action, name });
+    if (action !== 'delete') toast(action === 'add' ? `New preset: ${name}. Change its settings here, then save.` : `Now using ${name}`, 'ok', 3000);
+    capForm.event.value = '';
+    await loadState();
+    refreshAutoFilenames();
+    if (S.source) loadLoudness(true);
+    return true;
+  } catch (err) {
+    toast(err.message, 'error');
+    renderPreset();
+    return false;
+  }
+}
+$('#preset').addEventListener('change', (e) => changePreset('use', e.target.value));
+$('#preset-add').addEventListener('click', async () => { if (await changePreset('add', $('#preset-new').value.trim())) $('#preset-new').value = ''; });
+$('#preset-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#preset-add').click(); } });
+$('#preset-list').addEventListener('click', async (e) => {
+  const use = e.target.closest('[data-preset-use]');
+  const del = e.target.closest('[data-preset-delete]');
+  if (use) changePreset('use', use.dataset.presetUse);
+  if (del && await dialog({ title: `Delete the Preset ${del.dataset.presetDelete}?`, html: '<p>Only its settings are deleted. Recordings and sets stay.</p>', ok: 'Delete', danger: true })) changePreset('delete', del.dataset.presetDelete);
+});
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const patch = { ...Object.fromEntries(new FormData(setForm)), foldersConfirmed: true };
+  const patch = { ...Object.fromEntries(new FormData(setForm)), dingOn: setForm.dingOn.checked, foldersConfirmed: true };
   try {
     S.config = await api('PUT', '/api/config', patch);
     toast('Settings saved', 'ok');
     $('#settings-saved').textContent = `Saved at ${new Date().toLocaleTimeString()}`;
     renderFolders();
+    renderPreset();
     refreshFiles();
     refreshAutoFilenames();
     renderDings();
@@ -458,13 +469,19 @@ function sourceFiles() {
   return S.files.filter((f) => /\.(mp4|mkv)$/i.test(f.name));
 }
 
+/** The recording of a numbered event, for the Episode Page. */
+function recordingOf(number, ext) {
+  return S.files.find((f) => f.name.toLowerCase().endsWith(ext) && Number(eventFromFile(S.config.captureName, f.name)) === Number(number));
+}
+
 function renderSourceSelect() {
+  if (!S.config) return; // still loading
   const files = sourceFiles();
   $('#cut-empty').hidden = files.length > 0;
   $('#cut-main').hidden = files.length === 0;
   const sel = $('#cut-source');
   // Full recordings first, then everything else (exported sets).
-  const full = files.filter((f) => /EDCMNL-\d+/i.test(f.name));
+  const full = files.filter((f) => S.files.some((ts) => ts.name === f.name.replace(/\.[^.]+$/, '.ts')) || eventFromFile(S.config.captureName.replace('{event}', ''), f.name));
   const other = files.filter((f) => !full.includes(f));
   const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
   sel.innerHTML = (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
@@ -524,10 +541,8 @@ async function selectSource(name) {
     $('#duration').textContent = `/ ${formatTime(info.duration)}`;
   }
   const p = proj.project;
-  S.episode = p?.episode || (/(\d+)/.exec(name)?.[1] ?? '');
-  $('#cut-episode').value = S.episode;
-  setSetsEp(S.episode);
-  renderSetsTarget();
+  S.event = p?.event || eventFromFile(S.config.captureName, name) || name.replace(/\.[^.]+$/, '');
+  $('#cut-event').value = S.event;
   S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq }));
   S.selected = S.segments[0]?.id ?? null;
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
@@ -540,7 +555,7 @@ async function loadLoudness(startIfMissing = false) {
   const { data } = await api('GET', `/api/loudness?file=${encodeURIComponent(name)}`).catch(() => ({}));
   if (S.source !== name) return;
   S.loudness = data?.levels || null;
-  S.dings = data?.dings || [];
+  S.dings = (S.config.dingOn && data?.dings) || [];
   S.showEnd = findShowEnd(S.loudness);
   S.showStart = findShowStart(S.loudness);
   renderDings();
@@ -565,10 +580,8 @@ function renderLoudStatus() {
   $('#loud-run')?.addEventListener('click', () => api('POST', '/api/loudness', { file: S.source }).catch((err) => toast(err.message, 'error')));
 }
 
-$('#cut-episode').addEventListener('input', (e) => {
-  S.episode = e.target.value.trim();
-  setSetsEp(S.episode);
-  renderSetsTarget();
+$('#cut-event').addEventListener('input', (e) => {
+  S.event = e.target.value.trim();
   refreshAutoFilenames();
 });
 
@@ -577,7 +590,7 @@ $('#cut-episode').addEventListener('input', (e) => {
 // ---------------------------------------------------------------------------
 
 function autoName(seg) {
-  return fillTemplate(S.config?.setTemplate || '{slug}.mp4', { name: seg.name, episode: S.episode });
+  return fillTemplate(S.config?.setTemplate || '{artist}.mp4', { artist: seg.name, event: S.event });
 }
 
 function refreshAutoFilenames() {
@@ -634,7 +647,7 @@ function changed() {
 function renderSets() {
   const list = $('#sets');
   if (!S.segments.length) {
-    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first DJ starts and press <kbd>N</kbd> (or “+ New Set Here”). Each new set ends the previous one at that point, so host talk stays with the set it follows.</li>`;
+    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first artist starts and press <kbd>N</kbd> (or “+ New Set Here”). Each new set ends the previous one at that point, so talk in between stays with the set it follows.</li>`;
     renderWarnings();
     return;
   }
@@ -646,8 +659,8 @@ function renderSets() {
     s.color = color;
     return `<li class="set ${s.id === S.selected ? 'selected' : ''} ${s.enabled === false ? 'off' : ''}" data-id="${s.id}" style="--c:${color}">
       <div class="set-row">
-        <span class="num">${i + 1}</span>
-        <input class="name" data-f="name" placeholder="DJ Name" value="${esc(s.name)}">
+        <span class="num bead">${i + 1}</span>
+        <input class="name" data-f="name" placeholder="Artist" value="${esc(s.name)}">
         <label class="include" title="Include this set when exporting"><input type="checkbox" data-f="enabled" ${s.enabled === false ? '' : 'checked'}> Export</label>
         ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>' : ''}
         <button class="ic del" data-act="del" title="Delete this set">✕</button>
@@ -758,7 +771,7 @@ function renderWarnings() {
   const seen = new Map();
   on.forEach((s, i) => {
     const label = s.name || `Set ${S.segments.indexOf(s) + 1}`;
-    if (!s.name.trim()) w.push(`${label} has no DJ name.`);
+    if (!s.name.trim()) w.push(`${label} has no artist name.`);
     if (s.end <= s.start) w.push(`${label} ends before it starts.`);
     if (S.showStart !== null && i === 0 && s.start < S.showStart - 5) w.push(`${label} includes ${formatTime(S.showStart - s.start)} of waiting-room music (the show starts at ${formatTime(S.showStart)}).`);
     if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(`${label} runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
@@ -793,9 +806,13 @@ function renderDings() {
   const box = $('#dings-box');
   if (!S.loudness) { box.hidden = true; return; }
   box.hidden = false;
+  const on = S.config.dingOn;
+  $('#dings-title').textContent = on ? 'The Ding List' : 'Start and End';
+  for (const el of $$('[data-ding]', box)) el.hidden = !on;
+  $('#dings-list').hidden = !on;
   const showQuiet = $('#dings-quiet').checked;
   const loud = S.dings.filter((d) => d.loud);
-  $('#dings-count').textContent = S.dings.length
+  $('#dings-count').textContent = !on ? '' : S.dings.length
     ? `${loud.length} loud · ${S.dings.length - loud.length} quiet`
     : 'None found';
   $('#dings-suggest').disabled = !loud.length;
@@ -861,7 +878,7 @@ $('#dings-suggest').addEventListener('click', async () => {
   for (let i = 0; i < bounds.length - 1; i++) {
     S.segments.push({ id: ++segSeq, name: '', start: bounds[i], end: bounds[i + 1], enabled: true, customFile: false });
   }
-  // Keep the DJ names you already typed: each one goes to the new set that
+  // Keep the names you already typed: each one goes to the new set that
   // overlaps its old time range the most.
   const overlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
   for (const o of old) {
@@ -887,12 +904,12 @@ function flushSave() {
   clearTimeout(saveTimer);
   saveTimer = null;
   const segments = S.segments.map(({ id, color, ...s }) => s);
-  api('PUT', '/api/project', { source: S.source, episode: S.episode, segments })
+  api('PUT', '/api/project', { source: S.source, event: S.event, segments })
     .then((r) => { $('#cut-saved').textContent = `Saved ${new Date(r.savedAt).toLocaleTimeString()}`; })
     .catch((err) => toast(`Couldn't save: ${err.message}`, 'error'));
 }
 window.addEventListener('beforeunload', flushSave);
-$('#cut-episode').addEventListener('change', scheduleSave);
+$('#cut-event').addEventListener('change', scheduleSave);
 
 // ---- export ----
 function exportable() {
@@ -903,34 +920,41 @@ $('#export').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   flushSave();
-  // Look at the folder for this Vol right now, so "replaces" is accurate.
-  S.setsEp = S.episode;
-  clearTimeout(setsEpTimer);
-  await refreshFiles().catch(() => {});
-  if (S.setsPerEpisode && !S.setsDir) return toast('Enter the Vol # first: sets go in that Vol\'s folder.', 'error');
+  await refreshFiles().catch(() => {}); // look at the folder right now, so "replaces" is accurate
   const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
   const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono nowrap">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
   const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
   const ok = await dialog({
     title: `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}${S.setsPerEpisode && !S.setsFolderExists ? ' (a new folder)' : ''}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    html: `${warn}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
     ok: anyExisting ? 'Export and Replace' : 'Export',
   });
   if (!ok) return;
   try {
-    await api('POST', '/api/export', { source: S.source, episode: S.episode, segments, overwrite: anyExisting });
+    await api('POST', '/api/export', { source: S.source, segments, overwrite: anyExisting });
     $('#jobs').classList.add('open');
   } catch (err) {
     toast(err.message, 'error', 9000);
   }
 });
 
+/** Another Exports Folder, right where you export. */
+$('#export-browse').addEventListener('click', async () => {
+  const dir = await browseFolder(S.setsDir);
+  if (!dir) return;
+  try {
+    S.config = await api('PUT', '/api/config', { setsDir: dir });
+    fillSettings();
+    await refreshFiles();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
 $('#copy-cmds').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
-    const { script } = await api('POST', '/api/export/preview', { source: S.source, episode: S.episode, segments });
+    const { script } = await api('POST', '/api/export/preview', { source: S.source, segments });
     copyText(`ffmpeg Commands${S.platform.terminal ? ` (for ${S.platform.terminal})` : ''}`, script);
   } catch (err) {
     toast(err.message, 'error');
@@ -1020,171 +1044,11 @@ document.addEventListener('keydown', (e) => {
 
 const ov = $('#tl-overview');
 const dt = $('#tl-detail');
-let drawQueued = false;
-let detailStart = 0; // left edge (seconds) of the zoomed view
+const tl = createTimeline({ overview: ov, detail: dt, video, state: S, zoom: $('#zoom'), hidden: () => $('#view-cut').hidden });
+const { requestDraw, zoomSpan, detailStart } = tl;
 let drag = null;
-
-function requestDraw() {
-  if (drawQueued) return;
-  drawQueued = true;
-  requestAnimationFrame(() => {
-    drawQueued = false;
-    draw();
-    if (!video.paused) requestDraw();
-  });
-}
 window.addEventListener('resize', requestDraw);
 $('#zoom').addEventListener('change', requestDraw);
-
-function prepCanvas(c) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(c.clientWidth * dpr));
-  const h = Math.round(Number(c.getAttribute('height')) * dpr);
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = `${c.getAttribute('height')}px`; }
-  const ctx = c.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w: c.clientWidth, h: Number(c.getAttribute('height')) };
-}
-
-function zoomSpan() {
-  return Math.min(Number($('#zoom').value), S.duration || Infinity);
-}
-
-function draw() {
-  if ($('#view-cut').hidden || !S.duration) {
-    for (const c of [ov, dt]) { const { ctx, w, h } = prepCanvas(c); ctx.clearRect(0, 0, w, h); }
-    return;
-  }
-  const t = video.currentTime;
-  const span = zoomSpan();
-  if (!drag) detailStart = Math.max(0, Math.min(S.duration - span, t - span / 2));
-  drawTimeline(ov, 0, S.duration, { overview: true });
-  drawTimeline(dt, detailStart, detailStart + span, { overview: false });
-}
-
-function niceStep(span, px) {
-  const target = span / (px / 90);
-  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
-  return steps.find((s) => s >= target) || 3600;
-}
-
-function drawTimeline(canvas, from, to, { overview }) {
-  const { ctx, w, h } = prepCanvas(canvas);
-  const span = to - from;
-  const x = (sec) => ((sec - from) / span) * w;
-  const top = 16; // label row
-  ctx.clearRect(0, 0, w, h);
-
-  // loudness bars
-  const lv = S.loudness;
-  const baseY = h - 14;
-  const hMax = baseY - top;
-  if (lv) {
-    ctx.fillStyle = 'rgba(182, 174, 209, 0.45)';
-    for (let px = 0; px < w; px++) {
-      const a = Math.floor(from + (px / w) * span);
-      const b = Math.max(a + 1, Math.floor(from + ((px + 1) / w) * span));
-      let m = -90;
-      for (let i = a; i < b && i < lv.length; i++) if (lv[i] > m) m = lv[i];
-      const frac = Math.max(0, Math.min(1, (m + 50) / 45)); // -50 dB .. -5 dB
-      const bh = frac * hMax;
-      ctx.fillRect(px, baseY - bh, 1, bh);
-    }
-  }
-
-  // sets
-  S.segments.forEach((s) => {
-    if (s.end < from || s.start > to) return;
-    const x1 = Math.max(0, x(s.start));
-    const x2 = Math.min(w, x(s.end));
-    const sel = s.id === S.selected;
-    ctx.globalAlpha = s.enabled === false ? 0.08 : sel ? 0.3 : 0.18;
-    ctx.fillStyle = s.color || '#35e8ff';
-    ctx.fillRect(x1, top, x2 - x1, baseY - top);
-    ctx.globalAlpha = 1;
-    ctx.fillRect(x1, 2, x2 - x1, top - 4);
-    if (!overview || sel) {
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = sel ? 2 : 1;
-      for (const ex of [x(s.start), x(s.end)]) {
-        if (ex < -2 || ex > w + 2) continue;
-        ctx.beginPath(); ctx.moveTo(ex, 2); ctx.lineTo(ex, baseY); ctx.stroke();
-      }
-    }
-    // label
-    ctx.save();
-    ctx.beginPath(); ctx.rect(x1, 0, x2 - x1, top); ctx.clip();
-    ctx.fillStyle = '#14111f';
-    ctx.font = '600 10px Inter, Segoe UI, sans-serif';
-    ctx.fillText(s.name || '(unnamed)', x1 + 4, 11);
-    ctx.restore();
-  });
-
-  // dings: tall yellow line = loud (likely set change), short tick = quiet
-  for (const d of S.dings) {
-    if (d.t < from || d.t > to) continue;
-    const dx = Math.round(x(d.t)) + 0.5;
-    ctx.strokeStyle = d.loud ? 'rgba(253, 224, 71, 0.95)' : 'rgba(253, 224, 71, 0.45)';
-    ctx.lineWidth = d.loud ? 1.5 : 1;
-    ctx.beginPath();
-    ctx.moveTo(dx, d.loud ? top : baseY - 12);
-    ctx.lineTo(dx, baseY);
-    ctx.stroke();
-    if (d.loud) {
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(dx, baseY - 1); ctx.lineTo(dx - 4, baseY + 5); ctx.lineTo(dx + 4, baseY + 5); ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  // before the show starts (waiting room): shade it out
-  if (S.showStart !== null && S.showStart > from) {
-    const sx = Math.min(w, x(S.showStart));
-    ctx.fillStyle = 'rgba(15, 13, 24, 0.75)';
-    ctx.fillRect(0, top, sx, baseY - top);
-    ctx.fillStyle = '#8880a3';
-    ctx.font = '10px Inter, Segoe UI, sans-serif';
-    if (sx > 60) ctx.fillText('waiting room', Math.max(4, sx - 70), baseY - 4);
-  }
-
-  // after the show ends: shade it out
-  if (S.showEnd !== null && S.showEnd < to) {
-    const ex = Math.max(0, x(S.showEnd));
-    ctx.fillStyle = 'rgba(15, 13, 24, 0.75)';
-    ctx.fillRect(ex, top, w - ex, baseY - top);
-    ctx.fillStyle = '#8880a3';
-    ctx.font = '10px Inter, Segoe UI, sans-serif';
-    if (w - ex > 40) ctx.fillText('end screen', ex + 4, baseY - 4);
-  }
-
-  // ticks
-  const step = niceStep(span, w);
-  ctx.fillStyle = '#8880a3';
-  ctx.strokeStyle = 'rgba(136, 128, 163, 0.35)';
-  ctx.font = '10px ui-monospace, Consolas, monospace';
-  ctx.lineWidth = 1;
-  for (let s = Math.ceil(from / step) * step; s <= to; s += step) {
-    const tx = Math.round(x(s)) + 0.5;
-    ctx.beginPath(); ctx.moveTo(tx, baseY); ctx.lineTo(tx, baseY + 4); ctx.stroke();
-    const label = step >= 60 ? formatTime(s).replace(/:00$/, '') : formatTime(s);
-    ctx.fillText(label, Math.min(tx + 2, w - 50), h - 2);
-  }
-
-  // zoom window marker on the overview
-  if (overview) {
-    const span2 = zoomSpan();
-    ctx.strokeStyle = 'rgba(53, 232, 255, 0.6)';
-    ctx.strokeRect(x(detailStart) + 0.5, top - 1, Math.max(2, (span2 / span) * w), baseY - top + 2);
-  }
-
-  // playhead
-  const px = x(video.currentTime);
-  if (px >= 0 && px <= w) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(Math.round(px) - 1, 0, 2, baseY);
-  }
-}
 
 // ---- timeline mouse ----
 function timeAt(canvas, clientX, from, to) {
@@ -1194,12 +1058,13 @@ function timeAt(canvas, clientX, from, to) {
 
 function edgeNear(clientX) {
   const span = zoomSpan();
+  const left = detailStart();
   const r = dt.getBoundingClientRect();
   const pxPerSec = r.width / span;
   let best = null;
   for (const s of S.segments) {
     for (const edge of ['start', 'end']) {
-      const ex = r.left + (s[edge] - detailStart) * pxPerSec;
+      const ex = r.left + (s[edge] - left) * pxPerSec;
       const d = Math.abs(ex - clientX);
       if (d <= 6 && (!best || d < best.d)) best = { seg: s, edge, d };
     }
@@ -1216,8 +1081,9 @@ dt.addEventListener('pointerdown', (e) => {
   if (!S.duration) return;
   const hit = edgeNear(e.clientX);
   dt.setPointerCapture(e.pointerId);
-  const from = detailStart;
-  const to = detailStart + zoomSpan();
+  const from = detailStart();
+  const to = from + zoomSpan();
+  tl.hold(true); // the view stays put while dragging
   if (hit) {
     // Edges shared by back-to-back sets move together so no gap opens up.
     const val = hit.seg[hit.edge];
@@ -1249,6 +1115,7 @@ function endDrag() {
   if (drag?.kind === 'edge' && drag.moved) { sortSegments(); changed(); }
   else if (drag?.kind === 'edge') renderSets();
   drag = null;
+  tl.hold(false);
   requestDraw();
 }
 dt.addEventListener('pointerup', endDrag);
@@ -1300,7 +1167,7 @@ function renderJobs() {
         <span class="hint">${j.status === 'running' ? `${Math.round(j.progress * 100)}%${eta(j)}` : ''}${j.status === 'done' && j.startedAt ? `took ${formatTime((j.endedAt - j.startedAt) / 1000)}` : ''}</span>
         ${['queued', 'running'].includes(j.status) ? `<button class="small" data-cancel="${j.id}">Cancel</button>` : ''}
       </div>
-      ${j.status === 'running' ? `<div class="bar"><i style="width:${(j.progress * 100).toFixed(1)}%"></i></div>` : ''}
+      ${j.status === 'running' ? `<div class="bar" role="progressbar" aria-valuenow="${Math.round(j.progress * 100)}"><i style="width:${(j.progress * 100).toFixed(1)}%"></i></div>` : ''}
       ${j.error ? `<div class="err">${esc(j.error)}</div>` : ''}
       <details data-id="${j.id}" ${open.has(String(j.id)) ? 'open' : ''}><summary>Command &amp; Log</summary><pre>${esc(j.command)}\n\n${esc(j.log.join('\n'))}</pre></details>
     </li>`).join('');
@@ -1315,6 +1182,6 @@ setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')
 // boot
 // ---------------------------------------------------------------------------
 
-initEpisode({ getState: () => S });
+initEpisode({ getState: () => S, recordingOf });
 connect();
 showView(location.hash.slice(1) || 'capture');

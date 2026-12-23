@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MNL VODs</title>
+  <title>KandiCUT</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="dot"></span>MNL <b>VODs</b></div>
+    <img class="brand" src="/logo.svg" alt="KandiCUT" width="330" height="42">
     <nav class="tabs" role="tablist">
-      <button role="tab" data-view="capture" aria-selected="true">1 · Capture</button>
-      <button role="tab" data-view="files">2 · Files</button>
-      <button role="tab" data-view="cut">3 · Cut Sets</button>
-      <button role="tab" data-view="episode">4 · Episode Page</button>
+      <button role="tab" data-view="capture" aria-selected="true">Capture</button>
+      <button role="tab" data-view="files">Files</button>
+      <button role="tab" data-view="cut">Cut Sets</button>
+      <button role="tab" data-view="episode" hidden>Episode Page</button>
       <button role="tab" data-view="settings">Settings</button>
     </nav>
     <div class="status-line">
+      <label class="preset-pick" title="The settings of one show, kept together. Make and delete them in Settings."><span>Preset</span> <select id="preset"></select></label>
       <span id="capture-badge" class="badge" hidden></span>
       <span id="conn" class="badge off" title="Connection to the local app">Offline</span>
     </div>
@@ -25,7 +26,7 @@
 
   <div id="folder-warn" class="folder-warn" hidden>
     <b>Make sure you set your folders!</b>
-    <span>Choose where recordings are saved, where finished sets go (your MEGA sync folder) and where the website lives.</span>
+    <span>Choose where recordings are saved and where finished sets go.</span>
     <button class="small" data-goto-settings>Set Folders</button>
   </div>
   <div id="tool-warn" class="tool-warn" hidden></div>
@@ -35,18 +36,18 @@
       <div class="panel capture-panel">
         <div class="panel-head">
           <div>
-            <h2>Record the Live Stream</h2>
+            <h2>Record a Live Stream</h2>
             <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.</p>
           </div>
         </div>
         <form id="capture-form" class="fields">
-          <label class="field">
-            <span class="field-label">Vol #</span>
-            <input name="episode" inputmode="numeric" required placeholder="51">
+          <label class="field span-2">
+            <span class="field-label">Event Name</span>
+            <input name="event" required maxlength="120" placeholder="Festival Day 1">
           </label>
-          <label class="field span-3">
-            <span class="field-label">Twitch Channel</span>
-            <input name="channelUrl" required>
+          <label class="field span-2">
+            <span class="field-label">Stream Link</span>
+            <input name="channelUrl" required placeholder="https://www.twitch.tv/…">
           </label>
           <label class="field">
             <span class="field-label">Retry Every (Seconds)</span>
@@ -58,7 +59,7 @@
               <code id="capture-path" class="folder-path">…</code>
               <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
             </div>
-            <span class="field-hint">The file name comes from the Vol #.</span>
+            <span class="field-hint">Named after the event.</span>
           </div>
           <label class="check span-4"><input type="checkbox" name="autoRemux"> Convert to .mp4 automatically when the capture ends</label>
           <div class="actions span-4">
@@ -69,7 +70,8 @@
       </div>
       <div class="panel capture-status">
         <div class="cap-head">
-          <div>
+          <svg class="bracelet" id="bracelet" viewBox="0 0 64 64" aria-hidden="true"></svg>
+          <div class="cap-now">
             <div class="cap-state" id="cap-state">Idle</div>
             <div class="cap-meta" id="cap-meta">Not recording.</div>
           </div>
@@ -104,7 +106,6 @@
             <p class="section-sub" id="sets-dir"></p>
           </div>
           <div class="actions">
-            <label class="inline-field" id="sets-ep-field">Vol # <input id="sets-ep" inputmode="numeric"></label>
             <button data-open-folder="sets">Open Folder</button>
           </div>
         </div>
@@ -123,8 +124,8 @@
           <select id="cut-source"></select>
         </label>
         <label class="field ep">
-          <span class="field-label">Vol #</span>
-          <input id="cut-episode" inputmode="numeric">
+          <span class="field-label">Event Name</span>
+          <input id="cut-event" maxlength="120">
         </label>
         <div class="src-info" id="src-info"></div>
         <span class="saved" id="cut-saved"></span>
@@ -163,12 +164,12 @@
 
           <div class="timeline-block">
             <div class="tl-label"><span>Whole Show</span><span class="hint" id="loud-status"></span></div>
-            <canvas id="tl-overview" height="76"></canvas>
+            <canvas id="tl-overview" height="92"></canvas>
             <div class="tl-label">
               <span>Zoom <select id="zoom"><option value="120">2 min</option><option value="600" selected>10 min</option><option value="1800">30 min</option></select></span>
-              <span class="hint">Click to seek. Drag a set's edge to move it. Quiet stretches are usually host talk.</span>
+              <span class="hint">Click to seek. Drag a set's edge to move it. Quiet stretches are often talk or breaks.</span>
             </div>
-            <canvas id="tl-detail" height="120"></canvas>
+            <canvas id="tl-detail" height="150"></canvas>
           </div>
 
           <details class="shortcuts">
@@ -193,20 +194,20 @@
           <div id="warnings" class="warnings"></div>
 
           <details class="dings" id="dings-box" open hidden>
-            <summary>The Ding List <span id="dings-count" class="hint"></span></summary>
-            <p class="hint">The host's ding marks set changes (yellow lines on the timeline). Some loud dings are other alerts, so listen before you cut.</p>
-            <div class="actions"><button id="dings-suggest" class="accent">Suggest Sets From Dings</button><label class="check"><input type="checkbox" id="dings-quiet"> Show quiet dings</label></div>
+            <summary><span id="dings-title">The Ding List</span> <span id="dings-count" class="hint"></span></summary>
+            <p class="hint" data-ding>The host's ding marks set changes (white lines on the timeline). Some loud dings are other alerts, so listen before you cut.</p>
+            <div class="actions" data-ding><button id="dings-suggest" class="accent">Suggest Sets From Dings</button><label class="check"><input type="checkbox" id="dings-quiet"> Show quiet dings</label></div>
             <div id="show-start" class="show-end"></div>
             <div id="show-end" class="show-end"></div>
             <ol id="dings-list"></ol>
           </details>
 
           <div class="export">
-            <p class="export-to">Sets are saved to <code id="export-dir">…</code> <button class="link" data-goto-settings>Change</button></p>
+            <p class="export-to">Sets are saved to <code id="export-dir">…</code> <button class="link" id="export-browse">Change</button></p>
             <div class="actions">
               <button id="export" class="primary big">Export All Sets</button>
               <button id="copy-cmds">Copy ffmpeg Commands</button>
-              <button id="copy-yaml">Copy Site YAML</button>
+              <button id="copy-yaml" data-episode-page>Copy Site YAML</button>
             </div>
           </div>
         </div>
@@ -312,6 +313,17 @@
     <!-- SETTINGS -->
     <section id="view-settings" class="view" hidden>
       <form id="settings-form" class="settings">
+        <div class="panel" id="presets-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Presets</h2>
+              <p class="section-sub">Each show keeps its own link, folders, file names and set-change sound. Save Settings saves them in <b id="preset-name"></b>.</p>
+            </div>
+          </div>
+          <ul id="preset-list" class="preset-list"></ul>
+          <div class="input-with-button preset-new"><input id="preset-new" maxlength="60" placeholder="Name of a new preset, like a festival"><button type="button" id="preset-add">+ New Preset</button></div>
+        </div>
+
         <div class="panel" id="folders-panel">
           <div class="panel-head">
             <div>
@@ -326,16 +338,11 @@
               <span class="field-hint">Full stream captures (.ts and .mp4) are saved here. The Files and Cut Sets tabs read from here.</span>
             </div>
             <div class="field span-4">
-              <span class="field-label">Sets Folder</span>
+              <span class="field-label">Exports Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
-              <span class="field-hint">Exported DJ sets go here. Point it at the folder MEGA syncs (like <span data-example="sets"></span>), and finished sets upload on their own. Leave it empty to use the recordings folder.</span>
+              <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own. Leave it empty to use the recordings folder.</span>
             </div>
-            <label class="field span-4">
-              <span class="field-label">Episode Folder</span>
-              <input name="episodeFolder" placeholder="Discord_Music_Night_LIVE_Vol_{ep3}">
-              <span class="field-hint">Inside the Sets Folder, each Vol's sets go in their own folder. <code>{ep3}</code> is the Vol number with 3 digits (051), <code>{ep}</code> without (51). If the Vol already has a folder, it's used; if not, it's created. Leave empty to put sets straight in the Sets Folder.</span>
-            </label>
-            <div class="field span-4">
+            <div class="field span-4" data-episode-page>
               <span class="field-label">Website Folder</span>
               <span class="input-with-button"><input name="sitePath" data-example="site"><button type="button" data-browse="sitePath">Browse…</button></span>
               <span class="field-hint">Your copy of the edcmnl-site repo. The Episode Page tab writes here.</span>
@@ -354,12 +361,12 @@
             <label class="field span-2">
               <span class="field-label">Capture File Name</span>
               <input name="captureName" required>
-              <span class="field-hint"><code>{ep}</code> is the Vol number. <code>.ts</code> is added.</span>
+              <span class="field-hint"><code>{event}</code> is the event name, <code>{number}</code> only its number. <code>.ts</code> is added.</span>
             </label>
             <label class="field span-2">
               <span class="field-label">Set File Name</span>
               <input name="setTemplate" required>
-              <span class="field-hint"><code>{slug}</code> is the DJ name, like spectral_redshift. <code>{ep}</code> is the Vol number.</span>
+              <span class="field-hint"><code>{artist}</code>, <code>{event}</code> and <code>{number}</code>. For small letters with underscores: <code>{artist_slug}</code>, <code>{event_slug}</code>.</span>
             </label>
           </div>
         </div>
@@ -367,20 +374,21 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <h2>Ding Detection</h2>
-              <p class="section-sub">The host's set-change ding, used to suggest cuts.</p>
+              <h2>Set-Change Sound</h2>
+              <p class="section-sub">For shows where the host plays the same sound at every set change. The app finds it and suggests the cuts.</p>
             </div>
           </div>
           <div class="fields">
+            <label class="check span-4"><input type="checkbox" name="dingOn"> Listen for a set-change sound</label>
             <label class="field span-2">
-              <span class="field-label">Ding Pitch (Hz)</span>
+              <span class="field-label">Sound's Pitch (Hz)</span>
               <input name="dingHz" type="number" min="200" max="3900">
-              <span class="field-hint">MNL's ding is 3150 Hz.</span>
+              <span class="field-hint">A steady tone between 200 and 3900 Hz.</span>
             </label>
             <label class="field span-2">
-              <span class="field-label">Cut After the Ding (Seconds)</span>
+              <span class="field-label">Cut After the Sound (Seconds)</span>
               <input name="dingOffset" type="number" step="0.5">
-              <span class="field-hint">Counted from the end of the ding.</span>
+              <span class="field-hint">Counted from the end of the sound.</span>
             </label>
           </div>
         </div>
@@ -389,7 +397,7 @@
           <div class="panel-head">
             <div>
               <h2>Tools</h2>
-              <p class="section-sub">The programs MNL VODs runs. Leave the plain names to use whatever is on PATH.</p>
+              <p class="section-sub">The programs KandiCUT runs. Leave the plain names to use whatever is on PATH.</p>
             </div>
             <button type="button" id="tools-check">Check Again</button>
           </div>

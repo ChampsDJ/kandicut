@@ -135,7 +135,7 @@ exec "$here/../../python/bin/python${PY}" -I -m streamlink "$@"
 export const APP_FILES = /^(server\/|public\/|assets\/|docs\/images\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
 
 /** Files that must be runnable in the macOS and Linux downloads. */
-export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(mnl-vods|mnl-vods-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
+export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
 
 const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
 
@@ -159,7 +159,7 @@ async function build(id, sources, version) {
   const t = TARGETS[id];
   const win = t.os === 'win32';
   const work = path.join(DIST, 'work', id);
-  const app = path.join(work, 'mnl-vods');
+  const app = path.join(work, 'kandicut');
   const tools = path.join(app, 'tools');
   const exe = win ? '.exe' : '';
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -170,7 +170,7 @@ async function build(id, sources, version) {
   if (win) fs.writeFileSync(path.join(app, 'Make Desktop Shortcut.cmd'), '@echo off\r\ncd /d "%~dp0"\r\ntools\\node\\node.exe scripts\\install-shortcut.mjs\r\npause\r\n');
   else {
     fs.writeFileSync(path.join(app, 'make-shortcut.sh'), '#!/bin/sh\ncd "$(dirname "$0")" && exec tools/node/node scripts/install-shortcut.mjs\n');
-    if (t.os === 'darwin') fs.writeFileSync(path.join(app, 'MNL VODs.command'), '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/start.sh"\n');
+    if (t.os === 'darwin') fs.writeFileSync(path.join(app, 'KandiCUT.command'), '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/start.sh"\n');
   }
 
   // Node.js
@@ -236,7 +236,7 @@ async function build(id, sources, version) {
   }
   for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
 
-  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `MNL VODs ${version} comes with these programs, unmodified:
+  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `KandiCUT ${version} comes with these programs, unmodified:
 
 ${runtime}
 ffmpeg ${ffVersion} (GPL version 3)
@@ -262,9 +262,9 @@ Python and streamlink's own packages (PSF and others, see their folders)
   thirdParty(`Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
   https://nodejs.org   source: https://github.com/nodejs/node`);
   if (native) await tryOut(app, { ffVersion, slVersion });
-  outs.push(await pack(`mnl-vods-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
-    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'mnl-vods'], { maxBuffer: 16 << 20 })
-    : writeTarGz(part, files(app, 'mnl-vods/')))));
+  outs.push(await pack(`kandicut-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut'], { maxBuffer: 16 << 20 })
+    : writeTarGz(part, files(app, 'kandicut/')))));
 
   // The app: the same files and tools, inside Electron instead of next to Node.js.
   const electron = await download(asset(sources.electron.assets.find((a) => a.name === `electron-${sources.electron.tag_name}-${t.os}-${t.cpu}.zip`)));
@@ -277,23 +277,23 @@ Python and streamlink's own packages (PSF and others, see their folders)
   fs.renameSync(tools, path.join(inner, 'tools'));
   if (t.os === 'darwin') {
     const icon = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
-    outs.push(await pack(`mnl-vods-${version}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
+    outs.push(await pack(`kandicut-${version}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
   } else {
-    const folder = win ? 'MNL VODs' : 'mnl-vods-app';
+    const folder = win ? 'KandiCUT' : 'kandicut-app';
     const dir = await unpack(electron, path.join(work, folder));
     renameElectron(dir, win);
-    const program = path.join(dir, win ? 'MNL VODs.exe' : 'mnl-vods-app');
+    const program = path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app');
     checkProgram(program, t);
     if (win) {
       if (process.platform !== 'win32') throw new Error('The Windows app can only be built on Windows (its icon and name are set by a Windows program)');
-      const text = { ProductName: 'MNL VODs', FileDescription: 'MNL VODs', CompanyName: 'ChampsDJ', LegalCopyright: 'MIT License', OriginalFilename: 'MNL VODs.exe', InternalName: 'MNL VODs' };
+      const text = { ProductName: 'KandiCUT', FileDescription: 'KandiCUT', CompanyName: 'ChampsDJ', LegalCopyright: 'MIT License', OriginalFilename: 'KandiCUT.exe', InternalName: 'KandiCUT' };
       const rcedit = await download(RCEDIT);
-      await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'mnl-vods.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
+      await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
     }
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     if (native) await tryDesktop(program, { ffVersion, slVersion });
     if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
-    outs.push(await pack(`mnl-vods-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+    outs.push(await pack(`kandicut-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
       : writeTarGz(part, files(dir, `${folder}/`)))));
   }
@@ -309,7 +309,7 @@ export const freePort = () => new Promise((resolve) => { const s = net.createSer
 /** An environment with nothing but the system's own programs on PATH, and settings in a throwaway folder. */
 export function bareEnv(home, extra) {
   const PATH = process.platform === 'win32' ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
-  return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|mnl_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|kandi_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
 }
 
 function checkTools(tools, expected, log) {
@@ -328,10 +328,10 @@ async function until(check, what, log, tries = 240) {
 
 /** Open the packed app's window (hidden), look at its page, and close it the way a user does. */
 export async function tryDesktop(program, expected) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-try-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi-try-'));
   const [port, debug] = [await freePort(), await freePort()];
   // With an option, as the Linux launcher passes one: that must never stop it from starting.
-  const proc = spawn(program, ['--no-first-run'], { env: bareEnv(home, { PORT: String(port), MNL_HIDDEN: '1', MNL_DEBUG_PORT: String(debug) }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(program, ['--no-first-run'], { env: bareEnv(home, { PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: String(debug) }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
   const gone = new Promise((r) => proc.once('exit', r));
@@ -371,7 +371,7 @@ export async function tryDesktop(program, expected) {
 
 /** Start the packed app with nothing else on PATH: it must find its own tools and keep its settings outside its folder. */
 export async function tryOut(app, expected) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-try-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi-try-'));
   const port = await freePort();
   const proc = spawn(path.join(app, 'tools', 'node', process.platform === 'win32' ? 'node.exe' : 'node'), ['server/index.js'], { cwd: app, env: bareEnv(home, { PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
@@ -408,7 +408,7 @@ async function main() {
 
   // Old downloads go first, so dist/ never mixes two builds. The one that gets
   // started here is built last, with the computer to itself.
-  for (const f of fs.readdirSync(DIST)) if (/^(mnl-vods-.*\.(zip|tar\.gz)|SHA256SUMS\.txt|CHECKSUMS\.md)$/.test(f)) fs.rmSync(path.join(DIST, f));
+  for (const f of fs.readdirSync(DIST)) if (/^(kandicut-.*\.(zip|tar\.gz)|SHA256SUMS\.txt|CHECKSUMS\.md)$/.test(f)) fs.rmSync(path.join(DIST, f));
   const wanted = ids.length ? ids : Object.keys(TARGETS);
   const failed = [];
   const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));

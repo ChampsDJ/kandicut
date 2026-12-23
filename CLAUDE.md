@@ -1,10 +1,10 @@
-# CLAUDE.md — mnl-vods
+# CLAUDE.md — KandiCUT (repo mnl-vods)
 
 Desktop app and browser version from one codebase (Node, no dependencies;
-Windows, macOS and Linux) that captures the MNL Twitch stream with
-streamlink, converts it to .mp4, cuts it into per-DJ sets with ffmpeg (into
-the Vol's folder in the MEGA sync folder), and writes/publishes the episode
-page for edcmnl-site. Read `README.md` first: it documents every tab, with
+Windows, macOS and Linux) that records any live stream with streamlink, converts
+it to .mp4 and cuts it into a video per set with ffmpeg. It was called MNL VODs
+until 2.1.0; the MNL preset still writes and publishes the episode page for
+edcmnl-site. Read `README.md` first: it documents every tab, with
 labeled screenshots.
 
 ## Hard rules
@@ -36,11 +36,15 @@ labeled screenshots.
   2026-12-22 to bring them back as `ROADMAP.md` describes (3.1 and 3.2). *Best*
   and *Original* stay the defaults. The user doesn't want the keyframe caveat
   repeated around the app and docs.
-- **Where it's going: `ROADMAP.md`.** MNL becomes a preset. Don't add new
-  MNL-only names, defaults or patterns to the code. The Episode Page stays, behind
-  the MNL preset (user's decision). The new name isn't chosen yet: don't rename
-  anything until the user picks one. Keep the roadmap current when plans change
-  or a part ships.
+- **Where it's going: `ROADMAP.md`.** Everything MNL-only lives in the MNL preset
+  (`server/presets.js`) and the Episode Page behind it (user's decision). Don't add
+  MNL names, defaults or patterns anywhere else. Keep the roadmap current when
+  plans change or a part ships.
+- **Pause at every release.** Hand the user a build to try, and only publish it, or
+  start the next version, after their feedback (user's decision, 2026-12-23).
+- **The look is kandi:** pony beads, rainbow, neon on deep purple. Beads come from
+  `scripts/brand.mjs` (icon, logo), `public/js/timeline.js` and `.bead` in the CSS.
+  Don't use EDC's, Insomniac's or a festival's names or logos in the app's own brand.
 
 ## The user's real setup (don't touch it while developing)
 
@@ -58,7 +62,7 @@ labeled screenshots.
   `name.mp4.tmp` and rename when done for that reason (MEGA ignores `*.tmp`).
   Keep that.
 - Never run a dev/test server against the real `data/` with real folders and
-  then click Save/Export/Capture. Use `MNL_DATA_DIR` (below).
+  then click Save/Export/Capture. Use `KANDI_DATA_DIR` (below).
 
 ## Working on it
 
@@ -71,7 +75,7 @@ npm run package      # release downloads for all systems, into dist/ (git-ignore
 npm run screenshots  # remake docs/images/*.png for the README
 ```
 
-- **`MNL_DATA_DIR`** points the server at throwaway settings. All end-to-end
+- **`KANDI_DATA_DIR`** points the server at throwaway settings. All end-to-end
   tests use it via `startServer()` in `test/helpers/harness.js` (spare port,
   temp folders). Tests check the real `data/config.json` is untouched; keep
   it that way.
@@ -82,7 +86,7 @@ npm run screenshots  # remake docs/images/*.png for the README
   goes for ffmpeg.
 - **A dropped stream** (`server/capture.js`): streamlink quits, and a new one
   appends to the same `.ts` through `--stdout` and an open file, for
-  `MNL_RECONNECT_SECONDS` (180; the tests set it lower, 0 turns it off). ffmpeg
+  `KANDI_RECONNECT_SECONDS` (180; the tests set it lower, 0 turns it off). ffmpeg
   copes with the clock starting over in the middle of the file. Tried with a real
   Twitch drop on 2026-12-22.
 - **Whole show:** `test/helpers/walkthrough.js` clicks through everything from
@@ -110,12 +114,12 @@ npm run screenshots  # remake docs/images/*.png for the README
   Linux (x64 and ARM) and Windows machines on 2026-12-22. Nobody has captured a
   real show on macOS or Linux yet.
 - **The app (2.0)** is `desktop/main.mjs` in Electron. It forks
-  `server/index.js` (`MNL_DESKTOP=1`, messages in `server/desktop.js`) and shows
+  `server/index.js` (`KANDI_DESKTOP=1`, messages in `server/desktop.js`) and shows
   its page. Electron isn't an npm dependency: `scripts/desktop-package.mjs` puts
   our files into Electron's prebuilt zips. Don't fork the repo or the page per
   version. `electron` can only be imported in `desktop/main.mjs`; decisions go in
-  `desktop/logic.mjs`, where tests reach them. Test hooks: `MNL_HIDDEN`,
-  `MNL_DEBUG_PORT`. Nothing the app imports may look at `process.argv`: a
+  `desktop/logic.mjs`, where tests reach them. Test hooks: `KANDI_HIDDEN`,
+  `KANDI_DEBUG_PORT`. Nothing the app imports may look at `process.argv`: a
   packaged app has other arguments there (that once stopped it from starting).
 - **Release downloads:** `scripts/package.mjs` bundles the newest Electron or Node
   LTS, ffmpeg and streamlink (checksums verified) for five targets, two downloads
@@ -137,7 +141,11 @@ npm run screenshots  # remake docs/images/*.png for the README
 
 ## Code notes
 
-- `public/js/time.js` (times, file names, episode folder names) and
+- Settings: the flat ones in `config.json` are in use; `presets` holds a copy per
+  show (`PRESET_KEYS`), and saving updates the one in use. Settings without
+  `presets` are from version 2 and become the MNL preset (`fromVersion2`). Tests that
+  save settings without `presets` get the MNL preset that way.
+- `public/js/time.js` (times, file names) and
   `public/js/show.js` (show start/end, set suggestions) are shared by the
   server, the page and the tests. Keep them free of Node and DOM APIs.
 - `data/` is git-ignored: settings, saved set lists (`projects/`), episode

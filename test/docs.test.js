@@ -26,7 +26,7 @@ test('every picture in the guide has the table that matches its labels', () => {
   const all = pictures();
   assert.ok(all.length >= 9, 'found the pictures');
   for (const { name, rows } of all) {
-    const at = readme.indexOf(`](docs/images/${name}.png)`);
+    const at = readme.lastIndexOf(`](docs/images/${name}.png)`);
     assert.ok(at > 0, `${name}.png is in the README`);
     assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'images', `${name}.png`)), `${name}.png exists`);
     const table = readme.slice(at).split('\n').slice(4);

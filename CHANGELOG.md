@@ -8,6 +8,48 @@ fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.0.0] - 2026-12-23
+
+**MNL VODs is now KandiCUT, an app for any show.**
+
+### New
+
+- **A new name, icon, logo and look.** Every set is a bead on a string, and the sound
+  is a loom of beads that light up in its color. A bracelet shows whether the app is
+  waiting or recording.
+- **Presets** keep a show's link, folders, file names and set-change sound together.
+  Switch between shows with one menu.
+- **Event names** can be any text, like *Festival Day 2*. File names can use
+  `{artist}`, `{event}` and `{number}`.
+- **Change the Exports Folder** right next to the Export button.
+
+### Changed
+
+- Sets go exactly in the **Exports Folder** (it was called Sets Folder). The app no
+  longer finds or makes a folder per Vol.
+- The set-change sound is off unless a preset uses it. Without it you still see where
+  the show starts and ends.
+- The **Episode Page** only shows with the *MNL* preset.
+- In file names, `{slug}` is now `{artist_slug}` and `{ep}` is `{number}`. Yours are
+  changed for you.
+- New installs save recordings in `Videos\KandiCUT` on Windows.
+
+### Fixed
+
+- With another Capture File Name in Settings, parts of the app still looked for
+  `EDCMNL-`.
+
+### Upgrade notes
+
+- Your settings, saved sets and drafts are copied the first time KandiCUT starts, and
+  your settings become the *MNL* preset. The old `mnl-vods` settings folder stays.
+- The app asks you to check your folders once, because sets now go exactly in the
+  Exports Folder.
+- **Before you export the next Vol,** choose its folder with **Change** next to the
+  Export button. You can make a new folder in the window that opens.
+- The program is called something else now, so make the desktop shortcut again
+  (**File → Make Desktop Shortcut**) and delete the old one.
+
 ## [2.1.0] - 2026-12-23
 
 **A stream that drops no longer ends the recording.**
@@ -377,6 +419,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/ChampsDJ/mnl-vods/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.6.0...v1.0.0

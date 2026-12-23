@@ -1,5 +1,5 @@
 // End-to-end tests: start the real server on a spare port with throwaway
-// settings (MNL_DATA_DIR) and throwaway recordings/sets folders, then drive it
+// settings (KANDI_DATA_DIR) and throwaway recordings/sets folders, then drive it
 // over HTTP like the page does. Never touches the real settings or folders.
 //
 // The export tests need ffmpeg + ffprobe with libx264: set FFMPEG / FFPROBE,
@@ -14,7 +14,6 @@ import { ROOT, startServer, makeClip, mediaDuration as duration, needsMedia as m
 const tmp = tempDir('server-test');
 const REC = path.join(tmp, 'rec');
 const MEGA = path.join(tmp, 'mega');
-const SETS99 = path.join(MEGA, 'Discord_Music_Night_LIVE_Vol_99'); // made by hand, unpadded
 const REAL_CONFIG_BEFORE = realConfigStamp();
 let srv;
 const api = (...a) => srv.api(...a);
@@ -23,7 +22,7 @@ const waitJobs = (...a) => srv.waitJobs(...a);
 
 before(async () => {
   fs.mkdirSync(REC, { recursive: true });
-  fs.mkdirSync(SETS99, { recursive: true });
+  fs.mkdirSync(MEGA, { recursive: true });
   if (FFMPEG) makeClip(path.join(REC, 'EDCMNL-99.mp4'));
   fs.writeFileSync(path.join(REC, 'notes.txt'), 'not a video');
   srv = await startServer({ config: { outputDir: REC, setsDir: MEGA }, env: { REAL_FFMPEG: FFMPEG || '' } });
@@ -94,33 +93,36 @@ test('folder settings must be full paths', async () => {
   assert.equal(json.config.outputDir, REC, 'a refused change must not be saved');
 });
 
-test('the Episode Folder must be a plain name with the Vol number in it', async () => {
-  for (const bad of ['Vol', '..\\{ep}', 'a/{ep}', 'Vol:{ep}', '.{ep}']) {
-    assert.equal((await api('PUT', '/api/config', { episodeFolder: bad })).status, 400, bad);
-  }
-  const { json } = await api('GET', '/api/state');
-  assert.equal(json.config.episodeFolder, 'Discord_Music_Night_LIVE_Vol_{ep3}');
+test('presets: each show keeps its own settings', async () => {
+  const preset = (action, name) => api('POST', '/api/preset', { action, name });
+  const before = (await srv.state()).config;
+  assert.equal(before.preset, 'MNL', 'settings from version 2 became the MNL preset');
+  assert.deepEqual(before.presets.map((p) => p.name), ['MNL', 'Any Show']);
+  assert.equal((await preset('use', 'Any Show')).json.captureName, '{event}');
+  assert.equal((await srv.state()).config.outputDir, REC, 'folders stay when a preset has none of its own');
+  assert.equal((await preset('add', 'Festival')).json.preset, 'Festival');
+  await api('PUT', '/api/config', { channelUrl: 'https://example.com/live', setTemplate: '{artist}.mp4' });
+  assert.equal((await preset('use', 'MNL')).json.channelUrl, before.channelUrl);
+  const back = (await preset('use', 'Festival')).json;
+  assert.deepEqual([back.channelUrl, back.setTemplate], ['https://example.com/live', '{artist}.mp4'], 'saving the settings saved the preset');
+  for (const [action, name] of [['add', 'festival'], ['add', ' '], ['use', 'nope'], ['delete', 'nope'], ['explode', 'MNL']]) assert.equal((await preset(action, name)).status, 400, `${action} ${name}`);
+  assert.equal((await preset('delete', 'Festival')).json.preset, 'MNL', 'deleting the one in use goes to another');
+  await preset('delete', 'Any Show');
+  assert.equal((await preset('delete', 'MNL')).status, 400, 'the last one stays');
+  const { presets, ...now } = (await srv.state()).config;
+  const { presets: _, ...was } = before;
+  assert.deepEqual(now, was, 'MNL is as it was');
 });
 
-test('the Vol # can\'t be used to point outside the sets folder', async () => {
-  for (const ep of ['..', '../x', '..\\x', 'a b', '1.5']) {
-    const res = await api('POST', '/api/open-folder', { folder: 'sets', episode: ep });
-    assert.equal(res.status, 400, ep);
-    const files = await api('GET', `/api/files?setsEp=${encodeURIComponent(ep)}`);
-    assert.equal(files.json.setsDir, null, ep);
-  }
-});
-
-test('the Files tab finds a Vol\'s existing folder, whatever its padding', async () => {
-  for (const ep of ['99', '099']) {
-    const { json } = await api('GET', `/api/files?setsEp=${ep}`);
-    assert.equal(json.setsDir, SETS99);
-    assert.equal(json.setsFolderExists, true);
-  }
-  const { json } = await api('GET', '/api/files?setsEp=7');
-  assert.equal(json.setsDir, path.join(MEGA, 'Discord_Music_Night_LIVE_Vol_007'));
-  assert.equal(json.setsFolderExists, false);
-  assert.equal(fs.existsSync(json.setsDir), false, 'just looking must not create the folder');
+test('just looking at the files never creates a folder', async () => {
+  const dir = path.join(tmp, 'not-there');
+  await api('PUT', '/api/config', { setsDir: dir });
+  fs.rmSync(dir, { recursive: true });
+  try {
+    const { json } = await api('GET', '/api/files');
+    assert.deepEqual([json.setsDir, json.setFiles, json.setsSeparate], [dir, [], true]);
+    assert.equal(fs.existsSync(dir), false);
+  } finally { await api('PUT', '/api/config', { setsDir: MEGA }); }
 });
 
 // ---- exporting sets -----------------------------------------------------------
@@ -132,71 +134,51 @@ const SETS = [
 
 test('export refuses bad sets before running anything', media, async () => {
   const cases = [
-    [{ source: 'EDCMNL-99.mp4', segments: SETS }, /Vol #/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [] }, /No sets/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'A', start: '0:30', end: '0:10', filename: 'a.mp4' }] }, /after start/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'A', start: '5:00', end: '6:00', filename: 'a.mp4' }] }, /after the video ends/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'A', start: 'abc', end: '0:10', filename: 'a.mp4' }] }, /invalid/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'A', start: '-0:10', end: '0:10', filename: 'a.mp4' }] }, /invalid|before the start/],
-    [{ source: 'EDCMNL-99.mp4', episode: '99', segments: [SETS[0], { ...SETS[1], filename: 'TEST_ONE_vol99.mp4' }] }, /both write/],
-    [{ source: 'nope.mp4', episode: '99', segments: SETS }, /not found/],
+    [{ source: 'EDCMNL-99.mp4', segments: [] }, /No sets/],
+    [{ source: 'EDCMNL-99.mp4', segments: [{ name: 'A', start: '0:30', end: '0:10', filename: 'a.mp4' }] }, /after start/],
+    [{ source: 'EDCMNL-99.mp4', segments: [{ name: 'A', start: '5:00', end: '6:00', filename: 'a.mp4' }] }, /after the video ends/],
+    [{ source: 'EDCMNL-99.mp4', segments: [{ name: 'A', start: 'abc', end: '0:10', filename: 'a.mp4' }] }, /invalid/],
+    [{ source: 'EDCMNL-99.mp4', segments: [{ name: 'A', start: '-0:10', end: '0:10', filename: 'a.mp4' }] }, /invalid|before the start/],
+    [{ source: 'EDCMNL-99.mp4', segments: [SETS[0], { ...SETS[1], filename: 'TEST_ONE_vol99.mp4' }] }, /both write/],
+    [{ source: 'nope.mp4', segments: SETS }, /not found/],
   ];
   for (const [body, msg] of cases) {
     const res = await api('POST', '/api/export', body);
     assert.equal(res.status >= 400, true, JSON.stringify(body));
     assert.match(res.json.error, msg);
   }
-  assert.deepEqual(fs.readdirSync(SETS99), [], 'nothing written');
+  assert.deepEqual(fs.readdirSync(MEGA), [], 'nothing written');
 });
 
-test('export writes each set into the Vol\'s existing folder, via a .tmp file', media, async () => {
-  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: SETS });
+test('export writes each set exactly into the Exports Folder, via a .tmp file', media, async () => {
+  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: SETS });
   assert.equal(res.status, 200, res.text);
-  assert.ok(res.json.every((j) => j.output.endsWith('.mp4.tmp') && j.target === path.join(SETS99, path.basename(j.target))));
+  assert.ok(res.json.every((j) => j.output.endsWith('.mp4.tmp') && j.target === path.join(MEGA, path.basename(j.target))));
   const done = await waitJobs(res.json.map((j) => j.id));
   assert.deepEqual(done.map((j) => j.status), ['done', 'done'], JSON.stringify(done.map((j) => j.error)));
-  assert.deepEqual(fs.readdirSync(SETS99).sort(), ['test_one_vol99.mp4', 'test_two_vol99.mp4'], 'no .tmp left behind');
-  assert.ok(Math.abs(duration(path.join(SETS99, 'test_one_vol99.mp4')) - 20) < 2.5);
-  assert.ok(Math.abs(duration(path.join(SETS99, 'test_two_vol99.mp4')) - 40) < 2.5, 'trimmed to the end of the video');
-  const { json } = await api('GET', '/api/files?setsEp=99');
+  assert.deepEqual(fs.readdirSync(MEGA).sort(), ['test_one_vol99.mp4', 'test_two_vol99.mp4'], 'no .tmp left behind');
+  assert.ok(Math.abs(duration(path.join(MEGA, 'test_one_vol99.mp4')) - 20) < 2.5);
+  assert.ok(Math.abs(duration(path.join(MEGA, 'test_two_vol99.mp4')) - 40) < 2.5, 'trimmed to the end of the video');
+  const { json } = await api('GET', '/api/files');
   assert.deepEqual(json.setFiles.map((f) => f.name).sort(), ['test_one_vol99.mp4', 'test_two_vol99.mp4']);
 });
 
 test('exporting again needs an explicit overwrite', media, async () => {
-  const before = fs.statSync(path.join(SETS99, 'test_one_vol99.mp4')).mtimeMs;
-  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: [SETS[0]] });
+  const before = fs.statSync(path.join(MEGA, 'test_one_vol99.mp4')).mtimeMs;
+  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [SETS[0]] });
   assert.equal(res.status, 409);
   assert.match(res.json.error, /test_one_vol99\.mp4/);
-  const again = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: [{ ...SETS[0], end: '0:10' }], overwrite: true });
+  const again = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [{ ...SETS[0], end: '0:10' }], overwrite: true });
   assert.equal(again.status, 200, again.text);
   await waitJobs(again.json.map((j) => j.id));
-  assert.ok(fs.statSync(path.join(SETS99, 'test_one_vol99.mp4')).mtimeMs > before);
-  assert.ok(Math.abs(duration(path.join(SETS99, 'test_one_vol99.mp4')) - 10) < 2.5, 'replaced with the new cut');
+  assert.ok(fs.statSync(path.join(MEGA, 'test_one_vol99.mp4')).mtimeMs > before);
+  assert.ok(Math.abs(duration(path.join(MEGA, 'test_one_vol99.mp4')) - 10) < 2.5, 'replaced with the new cut');
 });
 
-test('a new Vol gets a new, zero-padded folder', media, async () => {
-  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '7', segments: [{ name: 'X', start: 0, end: 5, filename: 'x_vol7.mp4' }] });
-  assert.equal(res.status, 200, res.text);
-  await waitJobs(res.json.map((j) => j.id));
-  assert.ok(fs.existsSync(path.join(MEGA, 'Discord_Music_Night_LIVE_Vol_007', 'x_vol7.mp4')));
-});
-
-test('with no Episode Folder, sets go straight into the Sets Folder', media, async () => {
-  assert.equal((await api('PUT', '/api/config', { episodeFolder: '' })).status, 200);
-  try {
-    const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [{ name: 'Flat', start: 0, end: 5, filename: 'flat.mp4' }] });
-    assert.equal(res.status, 200, res.text);
-    await waitJobs(res.json.map((j) => j.id));
-    assert.ok(fs.existsSync(path.join(MEGA, 'flat.mp4')));
-  } finally {
-    await api('PUT', '/api/config', { episodeFolder: 'Discord_Music_Night_LIVE_Vol_{ep3}' });
-  }
-});
-
-test('with no Sets Folder, a set can\'t overwrite the recording it\'s cut from', media, async () => {
+test('with no Exports Folder, a set can\'t overwrite the recording it\'s cut from', media, async () => {
   assert.equal((await api('PUT', '/api/config', { setsDir: '' })).status, 200);
   try {
-    const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'Oops', start: 0, end: 5, filename: 'edcmnl-99.mp4' }] });
+    const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [{ name: 'Oops', start: 0, end: 5, filename: 'edcmnl-99.mp4' }] });
     assert.equal(res.status, 400);
     assert.match(res.json.error, /overwrite the source/);
   } finally {
@@ -209,7 +191,7 @@ async function withSlowFfmpeg(fn) {
   await api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
   try { return await fn(); } finally { await api('PUT', '/api/config', { ffmpegPath: FFMPEG }); }
 }
-const SLOW = { source: 'EDCMNL-99.mp4', episode: '99', segments: [{ name: 'Slow', start: 0, end: 60, filename: 'slow_vol99.mp4' }] };
+const SLOW = { source: 'EDCMNL-99.mp4', segments: [{ name: 'Slow', start: 0, end: 60, filename: 'slow_vol99.mp4' }] };
 
 test('while a set exports: no double export, no deleting it, and cancel leaves nothing behind', media, () => withSlowFfmpeg(async () => {
   const res = await api('POST', '/api/export', SLOW);
@@ -221,7 +203,7 @@ test('while a set exports: no double export, no deleting it, and cancel leaves n
     assert.equal(twice.status, 409, twice.text);
     assert.match(twice.json.error, /already being exported/);
     // Neither the set being written nor the recording it's cut from can be deleted.
-    let del = await api('POST', '/api/files/delete', { folder: 'sets', episode: '99', name: 'slow_vol99.mp4', confirm: true });
+    let del = await api('POST', '/api/files/delete', { folder: 'sets', name: 'slow_vol99.mp4', confirm: true });
     assert.ok([404, 409].includes(del.status), del.text);
     del = await api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-99.mp4', confirm: true });
     assert.equal(del.status, 409);
@@ -232,7 +214,7 @@ test('while a set exports: no double export, no deleting it, and cancel leaves n
   const [job] = await waitJobs([id]);
   assert.equal(job.status, 'canceled');
   await new Promise((r) => setTimeout(r, 300));
-  assert.ok(!fs.readdirSync(SETS99).some((f) => f.startsWith('slow_vol99')), 'no .tmp or partial file left');
+  assert.ok(!fs.readdirSync(MEGA).some((f) => f.startsWith('slow_vol99')), 'no .tmp or partial file left');
 }));
 
 test('cancelling Convert Again keeps the .mp4 you already had', media, async () => {
@@ -283,7 +265,7 @@ test('Convert Again works while the old .mp4 is playing in the browser', media, 
 });
 
 test('sets keep the original video and audio, even if re-encoding is asked for', media, async () => {
-  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', episode: '8', segments: [{ name: 'X', start: 0, end: 5, filename: 'x_vol8.mp4' }], encode: { mode: 'x264' } });
+  const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [{ name: 'X', start: 0, end: 5, filename: 'x_vol8.mp4' }], encode: { mode: 'x264' } });
   const [job] = await waitJobs(res.json.map((j) => j.id));
   assert.match(job.command, / -c copy /);
   assert.ok(!job.command.includes('libx264'));
@@ -291,12 +273,15 @@ test('sets keep the original video and audio, even if re-encoding is asked for',
 });
 
 test('Copy ffmpeg Commands uses this system\'s quoting, one command per set', media, async () => {
-  const { json } = await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', episode: '99', segments: [SETS[0], { ...SETS[1], filename: 'two words.mp4' }] });
+  const { json } = await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', segments: [SETS[0], { ...SETS[1], filename: 'two words.mp4' }] });
   const [first, second] = json.script.split(process.platform === 'win32' ? ' && ^\n' : ' && \\\n');
   assert.ok(first.endsWith('test_one_vol99.mp4') && first.includes(' -c copy '), first);
   assert.match(second, process.platform === 'win32' ? /two words\.mp4"$/ : /two words\.mp4'$/);
-  const fresh = (await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', episode: '55', segments: [SETS[0]] })).json.script;
-  assert.match(fresh, /^mkdir .*Discord_Music_Night_LIVE_Vol_055/, 'a new Vol\'s folder is made first');
+  fs.renameSync(MEGA, `${MEGA}-away`);
+  try {
+    const fresh = (await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', segments: [SETS[0]] })).json.script;
+    assert.match(fresh, /^mkdir .*mega/, 'a missing folder is made first');
+  } finally { fs.renameSync(`${MEGA}-away`, MEGA); }
 });
 
 test('the page is told what system it runs on', async () => {
@@ -320,25 +305,24 @@ test('a browser that hangs up mid-video doesn\'t bother the server', media, asyn
 test('a set that appears while exporting isn\'t silently replaced', media, () => withSlowFfmpeg(async () => {
   const res = await api('POST', '/api/export', { ...SLOW, segments: [{ ...SLOW.segments[0], end: 10 }] });
   assert.equal(res.status, 200, res.text);
-  fs.writeFileSync(path.join(SETS99, 'slow_vol99.mp4'), 'someone else\'s file');
+  fs.writeFileSync(path.join(MEGA, 'slow_vol99.mp4'), 'someone else\'s file');
   const [job] = await waitJobs(res.json.map((j) => j.id));
   assert.equal(job.status, 'failed');
   assert.match(job.error, /appeared in the meantime/);
-  assert.equal(fs.readFileSync(path.join(SETS99, 'slow_vol99.mp4'), 'utf8'), 'someone else\'s file');
-  assert.ok(!fs.existsSync(path.join(SETS99, 'slow_vol99.mp4.tmp')));
-  fs.rmSync(path.join(SETS99, 'slow_vol99.mp4'));
+  assert.equal(fs.readFileSync(path.join(MEGA, 'slow_vol99.mp4'), 'utf8'), 'someone else\'s file');
+  assert.ok(!fs.existsSync(path.join(MEGA, 'slow_vol99.mp4.tmp')));
+  fs.rmSync(path.join(MEGA, 'slow_vol99.mp4'));
 }));
 
 // ---- deleting files ---------------------------------------------------------
 
 test('delete needs confirmation, a bare video file name, and the right folder', async () => {
-  fs.writeFileSync(path.join(SETS99, 'gone_vol99.mp4'), 'x');
+  fs.writeFileSync(path.join(MEGA, 'gone_vol99.mp4'), 'x');
   const cases = [
-    [{ folder: 'sets', episode: '99', name: 'gone_vol99.mp4' }, 400, /confirmation/],
-    [{ folder: 'sets', episode: '99', name: 'gone_vol99.mp4', confirm: 'yes' }, 400, /confirmation/],
-    [{ folder: 'sets', name: 'gone_vol99.mp4', confirm: true }, 400, /Vol #/],
-    [{ folder: 'sets', episode: '99', name: '..\\..\\rec\\EDCMNL-99.mp4', confirm: true }, 400, /Bad file name/],
-    [{ folder: 'sets', episode: '99', name: '../gone_vol99.mp4', confirm: true }, 400, /Bad file name/],
+    [{ folder: 'sets', name: 'gone_vol99.mp4' }, 400, /confirmation/],
+    [{ folder: 'sets', name: 'gone_vol99.mp4', confirm: 'yes' }, 400, /confirmation/],
+    [{ folder: 'sets', name: '..\\..\\rec\\EDCMNL-99.mp4', confirm: true }, 400, /Bad file name/],
+    [{ folder: 'sets', name: '../gone_vol99.mp4', confirm: true }, 400, /Bad file name/],
     [{ folder: 'recordings', name: 'notes.txt', confirm: true }, 400, /Only video/],
     [{ folder: 'recordings', name: 'missing.mp4', confirm: true }, 404, /already gone/],
   ];
@@ -347,11 +331,11 @@ test('delete needs confirmation, a bare video file name, and the right folder', 
     assert.equal(res.status, status, JSON.stringify(body));
     assert.match(res.json.error, msg);
   }
-  assert.ok(fs.existsSync(path.join(SETS99, 'gone_vol99.mp4')));
+  assert.ok(fs.existsSync(path.join(MEGA, 'gone_vol99.mp4')));
   assert.ok(fs.existsSync(path.join(REC, 'notes.txt')));
-  const ok = await api('POST', '/api/files/delete', { folder: 'sets', episode: '99', name: 'gone_vol99.mp4', confirm: true });
+  const ok = await api('POST', '/api/files/delete', { folder: 'sets', name: 'gone_vol99.mp4', confirm: true });
   assert.equal(ok.status, 200);
-  assert.ok(!fs.existsSync(path.join(SETS99, 'gone_vol99.mp4')));
+  assert.ok(!fs.existsSync(path.join(MEGA, 'gone_vol99.mp4')));
   assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')), 'the recording with a similar name is untouched');
 });
 

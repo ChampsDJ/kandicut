@@ -19,7 +19,7 @@ before(async () => {
   if (FFMPEG) makeClip(STREAM, { seconds: 20, format: 'mpegts' });
   srv = await startServer({
     config: { outputDir: REC, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true },
-    env: { FAKE_STREAM_TS: STREAM, MNL_RECONNECT_SECONDS: '0' }, // here, the end of the stream is the end
+    env: { FAKE_STREAM_TS: STREAM, KANDI_RECONNECT_SECONDS: '0' }, // here, the end of the stream is the end
   });
 });
 
@@ -29,9 +29,9 @@ after(async () => {
 });
 
 let lastJobId = 0; // jobs made after the latest start() are the ones to look at
-async function start(episode, extra = {}) {
+async function start(event, extra = {}) {
   lastJobId = Math.max(0, ...(await srv.state()).jobs.map((j) => j.id));
-  return srv.api('POST', '/api/capture/start', { episode, retrySeconds: 1, ...extra });
+  return srv.api('POST', '/api/capture/start', { event, retrySeconds: 1, ...extra });
 }
 const captureOf = async () => (await srv.state()).capture;
 
@@ -166,7 +166,7 @@ test('Ctrl+C or closing the terminal stops streamlink, keeps the recording and q
     const rec = path.join(tmp, signal);
     const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM } });
     try {
-      await s.api('POST', '/api/capture/start', { episode: '60', channelUrl: 'https://fake.test/slow' });
+      await s.api('POST', '/api/capture/start', { event: '60', channelUrl: 'https://fake.test/slow' });
       const file = path.join(rec, 'EDCMNL-60.ts');
       await s.waitFor(() => fs.existsSync(file) && fs.statSync(file).size > 0, { what: 'the recording' });
       assert.equal(await s.quit(signal), 0, 'a clean exit');
@@ -183,16 +183,16 @@ test('Ctrl+C or closing the terminal stops streamlink, keeps the recording and q
 /** The same, but looking for a dropped stream for `seconds`. */
 async function withReconnect(seconds, run) {
   const rec = path.join(tmp, `drops-${seconds}`);
-  const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM, MNL_RECONNECT_SECONDS: String(seconds) } });
+  const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, retrySeconds: 1, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM, KANDI_RECONNECT_SECONDS: String(seconds) } });
   try { await run(s, rec); } finally { await s.stop(); }
 }
 const statusIs = (s, status) => s.waitFor(async () => { const c = (await s.state()).capture; return c.status === status && c; }, { every: 40, what: status });
 
 test('a stream that drops and comes back is recorded into the same file', needsMedia, () => withReconnect(15, async (s, rec) => {
-  await s.api('POST', '/api/capture/start', { episode: '61', channelUrl: 'https://fake.test/drops' });
+  await s.api('POST', '/api/capture/start', { event: '61', channelUrl: 'https://fake.test/drops' });
   const c = await statusIs(s, 'reconnecting');
   assert.ok(c.reconnectUntil > Date.now(), 'says until when it looks');
-  assert.equal((await s.api('POST', '/api/capture/start', { episode: '62', channelUrl: 'https://fake.test/live' })).status, 409, 'still busy');
+  assert.equal((await s.api('POST', '/api/capture/start', { event: '62', channelUrl: 'https://fake.test/live' })).status, 409, 'still busy');
   assert.equal((await s.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-61.ts', confirm: true })).status, 409, 'the file is still in use');
   assert.deepEqual((await s.state()).jobs, [], 'not converted yet');
   const back = await statusIs(s, 'recording');
@@ -211,7 +211,7 @@ test('a stream that drops and comes back is recorded into the same file', needsM
 
 test('a stream that stays away ends the capture, keeps the recording and converts it', needsMedia, () => withReconnect(3, async (s, rec) => {
   const t0 = Date.now();
-  await s.api('POST', '/api/capture/start', { episode: '63', channelUrl: 'https://fake.test/drops-for-good' });
+  await s.api('POST', '/api/capture/start', { event: '63', channelUrl: 'https://fake.test/drops-for-good' });
   await statusIs(s, 'reconnecting');
   const end = await statusIs(s, 'idle');
   assert.ok(Date.now() - t0 < 15000);
@@ -237,10 +237,12 @@ test('streamlink errors end the capture with the reason in the log', needsMedia,
   }
 });
 
-test('the Vol # must be a plain number or name', async () => {
-  for (const episode of ['', '../50', '5 0', '50/..']) {
-    const res = await start(episode, { channelUrl: 'https://fake.test/live' });
-    assert.equal(res.status, 400, episode);
-  }
+test('an event name can be any text, but never a path', async () => {
+  for (const event of ['', ' ', '...', 'x'.repeat(130)]) assert.equal((await start(event, { channelUrl: 'https://fake.test/live' })).status, 400, event);
+  for (const channelUrl of ['--config=x', 'file:///etc/passwd', 'https://a b', 'twitch']) assert.equal((await start('50', { channelUrl })).status, 400, channelUrl);
   assert.equal((await captureOf()).status, 'idle');
+  await srv.api('PUT', '/api/config', { captureName: '{event}' });
+  const res = await start('../Night 1: "Über"', { channelUrl: 'https://fake.test/no-streams' });
+  assert.equal(res.json.file, '_Night 1_ _Über_.ts');
+  await srv.waitFor(async () => (await captureOf()).status === 'idle', { what: 'the capture to end' });
 });

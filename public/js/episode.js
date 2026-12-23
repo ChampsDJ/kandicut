@@ -5,7 +5,7 @@ import { djArtists } from './time.js';
 const LINK_LABELS = ['SoundCloud', 'Mixcloud', 'YouTube', 'Twitch', 'Main Set VOD', 'Afters VOD'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-let app = null; // { getState } from app.js
+let app = null; // { getState, recordingOf } from app.js
 let info = null; // site info: nextVol, artists, ...
 let E = blank(); // the episode being edited
 let saveTimer = null;
@@ -89,19 +89,17 @@ async function loadInfo() {
 }
 
 function recordingDate(vol) {
-  const { files } = app.getState();
   // The .ts is created when the capture starts. The .mp4 is made after the show
   // (often past midnight), so step back ~6 hours from it.
-  const ts = files.find((x) => new RegExp(`^EDCMNL-0*${vol}\\.ts$`, 'i').test(x.name));
-  const mp4 = files.find((x) => new RegExp(`^EDCMNL-0*${vol}\\.mp4$`, 'i').test(x.name));
+  const ts = app.recordingOf(vol, '.ts');
+  const mp4 = app.recordingOf(vol, '.mp4');
   if (!ts && !mp4) return '';
   const d = new Date(ts ? ts.created || ts.mtime : (mp4.created || mp4.mtime) - 6 * 3600e3);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 async function setsForVol(vol) {
-  const { files } = app.getState();
-  const src = files.find((x) => new RegExp(`^EDCMNL-0*${vol}\\.mp4$`, 'i').test(x.name));
+  const src = app.recordingOf(vol, '.mp4');
   if (!src) return null;
   const { project } = await api('GET', `/api/project?source=${encodeURIComponent(src.name)}`).catch(() => ({}));
   if (!project?.segments?.length) return null;
@@ -128,7 +126,7 @@ export async function showEpisode() {
   await loadInfo();
   if (!E.vol) {
     // Prefer the episode being cut; otherwise the next one the site doesn't have yet.
-    const cutting = Number(app.getState().episode);
+    const cutting = Number(app.getState().event);
     const vol = cutting && info && !info.existingVols.includes(cutting) ? cutting : info?.nextVol || cutting || '';
     await loadVol(vol);
   } else {
@@ -274,7 +272,7 @@ export function initEpisode(appApi) {
 
   $('#ep-from-sets').addEventListener('click', async () => {
     const names = await setsForVol(E.vol);
-    if (!names) return toast(`No named sets for Vol ${E.vol} on the Cut Sets tab (looked for EDCMNL-${E.vol}.mp4).`, 'error', 7000);
+    if (!names) return toast(`No named sets for Vol ${E.vol} on the Cut Sets tab (looked for its .mp4 in the recordings folder).`, 'error', 7000);
     if (E.djs.some((d) => d.name || d.vod)) {
       const ok = await dialog({ title: 'Replace the DJ List?', html: `<p>Use the ${names.length} sets from the Cut Sets tab, in set order? MEGA links you've already pasted stay with the DJ they belong to.</p>`, ok: 'Replace' });
       if (!ok) return;

@@ -1,5 +1,5 @@
 // Finds the host's "ding" in the stream audio: a short, almost pure tone
-// (about 3150 Hz on MNL streams). During a ding nearly all of the sound
+// (its pitch is a setting). During a ding nearly all of the sound
 // energy sits at that one pitch, which music and talking almost never do,
 // so measuring "how much of this 50 ms frame is that tone" picks it out.
 
@@ -82,7 +82,7 @@ export class DingDetector {
 }
 
 /**
- * MNL streams have two kinds of ding: a loud one at each set change and a
+ * Streams can have two kinds of ding: a loud one at each set change and a
  * quieter one (time warnings). Split them at the biggest gap in loudness,
  * if there is a clear one.
  */

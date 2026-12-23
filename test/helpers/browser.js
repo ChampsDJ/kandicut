@@ -173,7 +173,7 @@ async function drive(wsUrl, { width, height, end }) {
   return { evaluate, waitFor, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }
 
-/** Drive the window of an app that was started with a debugging port (MNL_DEBUG_PORT). */
+/** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */
 export async function attach(port, { width = 1600, height = 1200 } = {}) {
   const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page' && t.url.startsWith('http'));
   return drive(page.webSocketDebuggerUrl, { width, height, end: async () => {} });

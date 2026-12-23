@@ -1,5 +1,5 @@
 // Shared test setup: run the real server on a spare port with throwaway
-// settings (MNL_DATA_DIR), and find ffmpeg/ffprobe/Chrome when present.
+// settings (KANDI_DATA_DIR), and find ffmpeg/ffprobe/Chrome when present.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,7 +41,7 @@ export function mediaDuration(file) {
 }
 
 export function tempDir(prefix) {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `mnl-${prefix}-`));
+  return fs.mkdtempSync(path.join(os.tmpdir(), `kandi-${prefix}-`));
 }
 
 function freePort() {
@@ -66,7 +66,7 @@ export async function startServer({ config, env = {} }) {
   }));
   const port = await freePort();
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-    env: { ...process.env, PORT: String(port), MNL_DATA_DIR: dataDir, ...env },
+    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

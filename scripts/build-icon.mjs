@@ -1,4 +1,4 @@
-// Builds assets/mnl-vods.ico from assets/icon.svg (large sizes) and
+// Builds assets/kandicut.ico from assets/icon.svg (large sizes) and
 // assets/icon-small.svg (16-48 px), using headless Chrome or Edge to render.
 // Usage: node scripts/build-icon.mjs
 import { spawn } from 'node:child_process';
@@ -25,7 +25,7 @@ const browser = browsers.find((b) => fs.existsSync(b));
 if (!browser) throw new Error('Chrome or Edge is needed to render the icon.');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mnl-icon-'));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi-icon-'));
 const port = 9400 + Math.floor(Math.random() * 400);
 const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank']);
 
@@ -75,7 +75,7 @@ try {
     dir.writeUInt32LE(offset, o + 12);
     offset += png.length;
   });
-  const out = path.join(ASSETS, 'mnl-vods.ico');
+  const out = path.join(ASSETS, 'kandicut.ico');
   fs.writeFileSync(out, Buffer.concat([header, dir, ...pngs.map(([, p]) => p)]));
   fs.writeFileSync(path.join(ASSETS, 'icon-256.png'), pngs.at(-1)[1]);
   console.log(`Wrote ${out} (${pngs.map(([s]) => s).join(', ')} px)`);

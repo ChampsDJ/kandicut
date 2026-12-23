@@ -1,6 +1,6 @@
 // Cut accuracy on a REAL recording. Opt-in: `npm run test:real` (not part of
 // `npm test`). Uses the newest EDCMNL-*.mp4 in the recordings folder from your
-// settings, or the file in $MNL_REAL_VOD. The recording is only read: the
+// settings, or the file in $KANDI_REAL_VOD. The recording is only read: the
 // server runs with throwaway settings, and the test sets go to a temp folder
 // that's deleted afterwards.
 //
@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { startServer, mediaDuration, FFMPEG, FFPROBE, ROOT, tempDir } from './helpers/harness.js';
 
 function findVod() {
-  if (process.env.MNL_REAL_VOD) return process.env.MNL_REAL_VOD;
+  if (process.env.KANDI_REAL_VOD) return process.env.KANDI_REAL_VOD;
   let dir;
   try { dir = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).outputDir; } catch { return null; }
   if (!dir || !fs.existsSync(dir)) return null;
@@ -24,7 +24,7 @@ function findVod() {
 }
 
 const VOD = findVod();
-const ready = VOD && FFMPEG && FFPROBE ? {} : { skip: 'no real recording found (or no ffmpeg); set MNL_REAL_VOD' };
+const ready = VOD && FFMPEG && FFPROBE ? {} : { skip: 'no real recording found (or no ffmpeg); set KANDI_REAL_VOD' };
 const tmp = tempDir('real-vod');
 let srv;
 let vodStat;
@@ -34,7 +34,7 @@ before(async () => {
   if (ready.skip) return;
   vodStat = fs.statSync(VOD);
   length = mediaDuration(VOD);
-  srv = await startServer({ config: { outputDir: path.dirname(VOD), setsDir: tmp, episodeFolder: '' } });
+  srv = await startServer({ config: { outputDir: path.dirname(VOD), setsDir: tmp } });
 });
 
 after(async () => {

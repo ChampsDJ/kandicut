@@ -23,9 +23,9 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryD
 // ---- folders and paths -----------------------------------------------------------
 
 test('each system gets sensible default folders', () => {
-  assert.deepEqual(defaultFolders('win32'), { outputDir: 'C:\\streamlink-output', sitePath: 'F:\\websites\\edcmnl-site' });
-  assert.deepEqual(defaultFolders('darwin', '/Users/dj'), { outputDir: '/Users/dj/Movies/MNL VODs', sitePath: '' });
-  assert.deepEqual(defaultFolders('linux', '/home/dj'), { outputDir: '/home/dj/Videos/MNL VODs', sitePath: '' });
+  assert.deepEqual(defaultFolders('win32', 'C:\\Users\\dj'), { outputDir: 'C:\\Users\\dj\\Videos\\KandiCUT' });
+  assert.deepEqual(defaultFolders('darwin', '/Users/dj'), { outputDir: '/Users/dj/Movies/KandiCUT' });
+  assert.deepEqual(defaultFolders('linux', '/home/dj'), { outputDir: '/home/dj/Videos/KandiCUT' });
 });
 
 test('the page is told the separator, trash name and example paths', () => {
@@ -79,7 +79,7 @@ test('copied commands are quoted for the system\'s own terminal', () => {
   assert.equal(quoteArg('C:\\My Sets\\a.mp4', 'win32'), '"C:\\My Sets\\a.mp4"');
   assert.equal(quoteArg('+faststart', 'win32'), '+faststart');
   assert.equal(quoteArg('/home/dj/a_1.mp4', 'linux'), '/home/dj/a_1.mp4');
-  assert.equal(quoteArg('/home/dj/MNL VODs/$(x) `y` "z".mp4', 'linux'), '\'/home/dj/MNL VODs/$(x) `y` "z".mp4\'');
+  assert.equal(quoteArg('/home/dj/KandiCUT/$(x) `y` "z".mp4', 'linux'), '\'/home/dj/KandiCUT/$(x) `y` "z".mp4\'');
   assert.equal(quoteArg("DJ's.mp4", 'darwin'), "'DJ'\\''s.mp4'");
   assert.equal(quoteArg('', 'linux'), "''");
   assert.equal(makeFolderCommand('F:\\My Sets\\Vol_1', 'win32'), 'mkdir "F:\\My Sets\\Vol_1"');
@@ -90,8 +90,8 @@ test('copied commands are quoted for the system\'s own terminal', () => {
 
 test('each system opens folders with its own command, and a missing one is only reported', async () => {
   assert.deepEqual(['win32', 'darwin', 'linux'].map(openCommand), ['explorer.exe', 'open', 'xdg-open']);
-  const err = await new Promise((resolve) => openPath('/x', resolve, 'mnl-no-such-opener'));
-  assert.match(err.message, /Couldn't open \/x \(mnl-no-such-opener/);
+  const err = await new Promise((resolve) => openPath('/x', resolve, 'kandi-no-such-opener'));
+  assert.match(err.message, /Couldn't open \/x \(kandi-no-such-opener/);
 });
 
 /** Stands in for a child process: notes the signals and ends on `diesOn`. */
@@ -128,7 +128,7 @@ test('Windows and macOS pickers get the start folder as data, never inside the s
   const nasty = '/x"; do shell script "rm -rf ~';
   const win = pickerCommand('folder', nasty, { platform: 'win32' });
   assert.equal(win.bin, 'powershell.exe');
-  assert.equal(win.env.MNL_START_DIR, nasty);
+  assert.equal(win.env.KANDI_START_DIR, nasty);
   assert.ok(!win.stdin.includes(nasty));
   for (const [kind, verb] of [['folder', 'choose folder'], ['image', 'choose file']]) {
     const mac = pickerCommand(kind, nasty, { platform: 'darwin' });
@@ -154,7 +154,7 @@ test('Linux uses whichever picker is installed, the desktop\'s own first', () =>
 });
 
 test('picker answers: a path, Cancel, or a real error', () => {
-  assert.equal(pickerResult(0, '/Users/dj/MNL VODs/\n', ''), '/Users/dj/MNL VODs');
+  assert.equal(pickerResult(0, '/Users/dj/KandiCUT/\n', ''), '/Users/dj/KandiCUT');
   assert.equal(pickerResult(0, 'F:\\MNLVODs\r\n', ''), 'F:\\MNLVODs');
   assert.equal(pickerResult(0, 'F:\\\r\n', ''), 'F:\\', 'a drive keeps its slash');
   assert.equal(pickerResult(0, '/\n', ''), '/');
@@ -167,11 +167,11 @@ test('picker answers: a path, Cancel, or a real error', () => {
 });
 
 test('running a picker: returns the path, allows one at a time, and recovers from errors', async () => {
-  const node = (code) => ({ bin: process.execPath, args: ['-e', code], env: { MNL_START_DIR: 'Ünï cödé' } });
-  const first = runPicker(node('setTimeout(() => console.log(process.env.MNL_START_DIR), 200)'));
+  const node = (code) => ({ bin: process.execPath, args: ['-e', code], env: { KANDI_START_DIR: 'Ünï cödé' } });
+  const first = runPicker(node('setTimeout(() => console.log(process.env.KANDI_START_DIR), 200)'));
   await assert.rejects(runPicker(node('')), /already open/);
   assert.equal(await first, 'Ünï cödé');
-  await assert.rejects(runPicker({ bin: 'mnl-no-such-picker', args: [] }), /ENOENT/);
+  await assert.rejects(runPicker({ bin: 'kandi-no-such-picker', args: [] }), /ENOENT/);
   await assert.rejects(runPicker(node('console.error("boom"); process.exit(3)')), /boom/);
   assert.equal(await runPicker(node('')), null, 'usable again after errors');
 });
@@ -187,7 +187,7 @@ test('pickers start in the nearest folder that exists', () => {
 test('the Windows picker scripts are valid PowerShell', { skip: !WIN && 'Windows only' }, () => {
   for (const kind of ['folder', 'image']) {
     const script = pickerCommand(kind, '', { platform: 'win32' }).stdin;
-    execFileSync('powershell.exe', ['-NoProfile', '-Command', '[void][scriptblock]::Create($env:MNL_SCRIPT)'], { env: { ...process.env, MNL_SCRIPT: script }, stdio: 'pipe' });
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', '[void][scriptblock]::Create($env:KANDI_SCRIPT)'], { env: { ...process.env, KANDI_SCRIPT: script }, stdio: 'pipe' });
   }
 });
 
@@ -203,7 +203,7 @@ test('start.sh and the macOS shortcut start the app from a folder with spaces an
   fs.mkdirSync(bin, { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'start.sh'), path.join(root, 'start.sh'));
   fs.writeFileSync(path.join(bin, 'node'), '#!/bin/sh\n[ "$1" = -p ] && { echo 22; exit; }\necho "node $*"\nbasename "$PWD"\nexit 7\n', { mode: 0o755 });
-  const shortcut = path.join(tmp, 'MNL VODs.command');
+  const shortcut = path.join(tmp, 'KandiCUT.command');
   fs.writeFileSync(shortcut, macCommand(root.replaceAll('\\', '/')));
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   for (const script of [path.join(root, 'start.sh'), shortcut]) {
@@ -231,9 +231,9 @@ test('start.sh skips a node that is too old and takes the newest one nvm has', n
 });
 
 test('the Linux desktop entry quotes odd folder names', () => {
-  const plain = desktopEntry('/home/dj/mnl-vods');
-  assert.match(plain, /^Exec=\/bin\/sh "\/home\/dj\/mnl-vods\/start\.sh"$/m);
-  assert.match(plain, /^Icon=\/home\/dj\/mnl-vods\/assets\/icon-256\.png$/m);
+  const plain = desktopEntry('/home/dj/kandicut');
+  assert.match(plain, /^Exec=\/bin\/sh "\/home\/dj\/kandicut\/start\.sh"$/m);
+  assert.match(plain, /^Icon=\/home\/dj\/kandicut\/assets\/icon-256\.png$/m);
   assert.match(plain, /^Terminal=true$/m);
   assert.match(desktopEntry('/home/dj/100% "MNL" $x'), /^Exec=\/bin\/sh "\/home\/dj\/100%% \\\\"MNL\\\\" \\\\\$x\/start\.sh"$/m);
 });
