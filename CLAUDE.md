@@ -90,7 +90,9 @@ npm run screenshots  # remake docs/images/*.png for the README
   push, pull request or schedule trigger. Run `npm test`
   locally before every push. The media and browser tests skip themselves if
   ffmpeg or Chrome is missing. On Windows only the Ctrl+C test may be skipped.
-- macOS and Linux have not been tried on real machines (as of 1.0.0).
+- 2.0.0's downloads all started on GitHub's real Mac (Apple Silicon and Intel),
+  Linux (x64 and ARM) and Windows machines on 2026-12-22. Nobody has captured a
+  real show on macOS or Linux yet.
 - **The app (2.0)** is `desktop/main.mjs` in Electron. It forks
   `server/index.js` (`MNL_DESKTOP=1`, messages in `server/desktop.js`) and shows
   its page. Electron isn't an npm dependency: `scripts/desktop-package.mjs` puts

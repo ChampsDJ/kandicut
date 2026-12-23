@@ -43,9 +43,9 @@ tagged afterwards from the commit history, so `package.json` still says
 
 ### Known limits
 
-- The Windows app was started and checked. The macOS and Linux apps are put
-  together the same way and their contents were checked, but nobody has started
-  them on a real computer yet. If something is off there, please open an issue.
+- Every download was started and checked on a real machine of its kind (GitHub's
+  Macs, Linux and Windows computers). Nobody has used the macOS and Linux
+  versions for a whole show yet. If something is off there, please open an issue.
 
 ### Under the hood
 
