@@ -624,8 +624,8 @@ folders, so your real settings, recordings and sets are never touched:
 The media tests make short test videos, so they need an ffmpeg build with
 libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
 test needs Chrome, Edge or Chromium (or set `CHROME`). Without them those
-tests are skipped. Tests only run on your computer, so run them before you
-push. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
+tests are skipped. Nothing runs on its own when you push, so run them
+first. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
 Windows picker and `start.cmd`) only on Windows.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
@@ -685,6 +685,9 @@ To make a new release:
 5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
    the changelog section as its notes and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
+6. On GitHub, open **Actions → Check a release → Run workflow** and type the
+   version. It runs the tests and starts the release's downloads on real Mac,
+   Linux and Windows machines.
 
 ## Questions and ideas
 

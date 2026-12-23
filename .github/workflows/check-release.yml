@@ -1,0 +1,49 @@
+# Runs the tests and starts a published release on real Mac, Linux and Windows
+# machines. Only when started by hand: Actions → Check a release → Run workflow.
+name: Check a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to check, like 2.0.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install ffmpeg
+        run: |
+          case "$RUNNER_OS" in
+            macOS) brew install ffmpeg ;;
+            Linux) sudo apt-get update -q && sudo apt-get install -yq ffmpeg xvfb ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+      - name: Tests
+        run: npm test
+      - name: Start the release
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/try-release.mjs "$VERSION"
+          else
+            node scripts/try-release.mjs "$VERSION"
+          fi

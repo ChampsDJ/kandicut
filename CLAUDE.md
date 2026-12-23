@@ -84,7 +84,10 @@ npm run screenshots  # remake docs/images/*.png for the README
   against the real channel. Don't loosen these guards.
 - `test/names.test.js` pins file names to sets already uploaded in
   `F:\MNLVODs`. If the slug rule changes, those must still match.
-- No CI: the user turned off GitHub Actions to save minutes. Run `npm test`
+- No automatic CI: the user turned that off. The only workflow, `check-release.yml`,
+  is started by hand (approved 2026-12-22): it runs the tests and starts a
+  published release on real Mac, Linux and Windows machines. Never give it a
+  push, pull request or schedule trigger. Run `npm test`
   locally before every push. The media and browser tests skip themselves if
   ffmpeg or Chrome is missing. On Windows only the Ctrl+C test may be skipped.
 - macOS and Linux have not been tried on real machines (as of 1.0.0).
