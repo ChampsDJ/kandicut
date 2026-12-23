@@ -13,16 +13,14 @@ Each version waits for feedback on the one before it.
 
 ## 3.2: YouTube and downloads
 
-- **yt-dlp** joins streamlink and ffmpeg inside the app.
-- **Record a YouTube live**, from now or from the start of the stream. yt-dlp
-  calls recording from the start experimental.
-- **Download a finished video**, then cut it like a recording.
+Built, and being tried: yt-dlp inside the app, recording a YouTube live, and
+downloading a finished video to cut. Still to come:
+
+- **Record a live from its start.** yt-dlp calls that experimental.
 - **Quality:** choose from what the stream or video offers. *Best* stays the
   default.
 - **Update the tools from the app.** Sites change often and break these tools, so
   a fix shouldn't have to wait for a new version of the app.
-- YouTube needs a JavaScript runtime next to yt-dlp. Whether the Node.js that's
-  already in the app will do has to be tried first.
 
 **What it could cover** (checked 2026-12-22):
 

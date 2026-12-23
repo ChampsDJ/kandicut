@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// A stand-in for yt-dlp. The link's path picks what it is:
+//   /live        live: sends the clip in $FAKE_STREAM_TS to stdout, then ends
+//   /soon        not live the first 2 times, then as /live (counts in $FAKE_YT_COUNT)
+//   /video       a finished video: "downloads" the clip as video.mp4 here
+//   /slow-video  the same, but it takes until it's stopped
+//   /list        a playlist
+//   anything else: a link it can't use
+import fs from 'node:fs';
+
+const args = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+if (args.includes('--version')) { console.log('2026.01.01'); process.exit(0); }
+if (args.at(-2) !== '--') { console.error('ERROR: the link has to come after --'); process.exit(2); }
+let mode = new URL(args.at(-1)).pathname.slice(1);
+if (mode === 'soon') {
+  const tries = Number(fs.existsSync(process.env.FAKE_YT_COUNT) ? fs.readFileSync(process.env.FAKE_YT_COUNT, 'utf8') : 0) + 1;
+  fs.writeFileSync(process.env.FAKE_YT_COUNT, String(tries));
+  if (tries <= 2) { console.error('ERROR: [youtube:tab] soon: The channel is not currently live'); process.exit(1); }
+  mode = 'live';
+}
+const say = (o) => console.log(JSON.stringify(o));
+if (args.includes('--print')) {
+  if (mode === 'live') say({ live_status: 'is_live', title: 'Neon Picnic Live', _type: 'video' });
+  else if (mode.endsWith('video')) say({ live_status: 'not_live', title: 'Neon Picnic 2025', _type: 'video' });
+  else if (mode === 'list') { say({ title: 'One', _type: 'url' }); say({ title: 'Two', _type: 'url' }); } else { console.error('ERROR: [youtube] xx: This video is unavailable'); process.exit(1); }
+  process.exit(0);
+}
+if (args[args.indexOf('-o') + 1] === '-') {
+  const data = fs.readFileSync(process.env.FAKE_STREAM_TS);
+  const slow = process.env.FAKE_MODE === 'slow'; // 15 s, for the screenshots
+  const size = slow ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
+  for (let i = 0; i < data.length; i += size) { fs.writeSync(1, data.subarray(i, i + size)); await sleep(slow ? 150 : 20); }
+  await sleep(1200);
+  process.exit(0);
+}
+console.log('[download] Destination: video.f1.mp4');
+for (const p of [10, 50]) { console.log(`kandi  ${p}.0%`); await sleep(100); }
+fs.writeFileSync('video.f1.mp4.part', 'half');
+if (mode === 'slow-video') await sleep(60000);
+fs.copyFileSync(process.env.FAKE_STREAM_TS, 'video.mp4');
+console.log('[Merger] Merging formats into "video.mp4"');

@@ -17,13 +17,14 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in its original quality, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.1.0**
+**Current version: 3.2.0**
 
 ## What it does
 
 - **Records on its own.** Start it before the show. It waits, records, and stops when
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
+- **Takes YouTube too:** it records lives, and downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
 - **Suggests the cuts.** It listens for where the music stops between sets, and makes
@@ -76,9 +77,11 @@ also covers updating, and the version that runs in your browser.
 - **Your recordings stay on your computer.** The app has no account and uploads
   nothing. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**
-- It uses two free tools, [streamlink](https://streamlink.github.io) and
-  [ffmpeg](https://ffmpeg.org), which come with it. Twitch is the site that's tested;
-  streamlink [knows many more](https://streamlink.github.io/plugins.html).
+- It uses three free tools, [streamlink](https://streamlink.github.io),
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org), which come
+  with it. Twitch and YouTube are the sites that are tested; there are many more for
+  [live streams](https://streamlink.github.io/plugins.html) and
+  [finished videos](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
 - Only record what you're allowed to.
 
 It started as *MNL VODs*, made for
@@ -99,11 +102,12 @@ done by these free, open source projects. Thank you!
 
 | Project | What it does here |
 | --- | --- |
-| [streamlink](https://streamlink.github.io) | records the streams |
+| [streamlink](https://streamlink.github.io) | records streams from Twitch and other channels |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | records YouTube lives and downloads finished videos |
 | [FFmpeg](https://ffmpeg.org) | converts, cuts, and reads the sound |
 | [Electron](https://www.electronjs.org) | the app's window, on every system |
 | [Node.js](https://nodejs.org) | runs the app's own code |
-| [Python](https://www.python.org) | runs streamlink |
+| [Python](https://www.python.org) | runs streamlink and yt-dlp |
 
 The ready-made programs in the downloads come from
 [BtbN](https://github.com/BtbN/FFmpeg-Builds) (FFmpeg for Windows and Linux),
@@ -117,4 +121,4 @@ Made by [ChampsDJ](https://github.com/ChampsDJ).
 ## License
 
 [MIT](LICENSE). The downloads also contain Electron or Node.js, ffmpeg (GPL),
-streamlink and Python under their own licenses, listed in `tools/THIRD-PARTY.txt`.
+streamlink, yt-dlp and Python under their own licenses, listed in `tools/THIRD-PARTY.txt`.

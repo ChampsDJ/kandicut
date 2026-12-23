@@ -113,7 +113,7 @@ test('presets: each show keeps its own settings', async () => {
   assert.deepEqual([fresh.outputDir, fresh.setsDir, fresh.channelUrl, fresh.captureName, fresh.dingOn, fresh.episodePage, fresh.sitePath], [own, '', 'https://example.com/a', '{event}', false, false, ''], 'its own folders, and nothing of MNL');
   assert.equal((await api('PUT', '/api/config', { episodePage: true })).json.episodePage, false, 'only MNL has the Episode Page');
   assert.equal((await api('POST', '/api/preset', { action: 'add', name: 'Bad', outputDir: 'not/a/full/path' })).status, 400);
-  const streams = [{ stage: 'Main', url: 'https://example.com/1' }, { stage: 'Tent', url: 'https://example.com/2' }];
+  const streams = [{ stage: 'Main', url: 'https://example.com/1', tool: 'streamlink' }, { stage: 'Tent', url: 'https://example.com/2', tool: 'yt-dlp' }];
   await api('PUT', '/api/config', { streams });
   await preset('use', 'MNL');
   const again = (await preset('use', 'Desert')).json;

@@ -203,9 +203,19 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 .captures.many .cap-head { margin-bottom: 8px; }
 .captures.many .log { height: 180px; }
 .capture summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; }
+/* One space per tool, each with its own links. */
+.spaces { display: grid; gap: 12px; }
+.space { display: grid; gap: 8px; padding: 14px 16px 16px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 14px; background: var(--panel-2); }
+.space[data-tool="streamlink"] { --c: #9a86d6; }
+.space[data-tool="yt-dlp"] { --c: #e0588f; }
+.space h3 { margin: 0; font-size: 16px; }
+.space .hint { margin: 0; font-size: 14px; }
+.space .note { margin: 0; font-size: 14px; color: var(--amber); }
+.streams:empty { display: none; }
 .streams { display: grid; gap: 8px; }
 .stream { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: center; }
 .streams.many .stream { grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; }
+.streams.one .stream { grid-template-columns: minmax(0, 1fr) 42px; }
 .streams.many .stream-heads { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; gap: 8px; }
 .stream .live { justify-self: center; width: 14px; height: 14px; border-radius: 50%; background: var(--rec); animation: pulse 1.6s infinite; }
 .stream button { padding: 0; min-width: 40px; }

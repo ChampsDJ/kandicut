@@ -51,11 +51,12 @@ export async function checkTools({ autoFix = true } = {}) {
   }
 
   const probeRun = await run(cfg.ffprobePath, ['-hide_banner', '-version']);
-  const slRun = await run(cfg.streamlinkPath, ['--version']);
+  const [slRun, ytRun] = await Promise.all([run(cfg.streamlinkPath, ['--version']), run(cfg.ytdlpPath, ['--ignore-config', '--version'])]);
   return {
     ffmpeg,
     ffprobe: { bin: cfg.ffprobePath, ok: probeRun.ok, version: /ffprobe version (\S+)/.exec(probeRun.out)?.[1], error: probeRun.error },
     streamlink: { bin: cfg.streamlinkPath, ok: slRun.ok, version: /streamlink (\S+)/.exec(slRun.out)?.[1], error: slRun.error },
+    ytdlp: { bin: cfg.ytdlpPath, ok: ytRun.ok, version: ytRun.ok ? ytRun.out.trim().split(/\s+/)[0] : undefined, error: ytRun.error },
     notes,
   };
 }

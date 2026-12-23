@@ -22,6 +22,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, the app window's limits, and private things in the repo or the downloads |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, cancelling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
+| `ytdlp.test.js` | YouTube lives and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, cancelling, bad links |
 | `show.test.js` | a generated 7-minute show: show start/end, guessed set changes, the ding list and Suggest Sets From Dings, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: the first start, presets, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete |
 | `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
@@ -56,8 +57,8 @@ the table under each picture, and `docs.test.js` fails if they differ. It reads 
 Folder for the Episode Page picture, but never writes to it.
 
 `npm run package` builds two downloads per system in `dist/`: the app and the
-browser version. It gets the newest Electron, Node.js LTS, ffmpeg release and
-streamlink at that moment, checks each one against its published SHA-256
+browser version. It gets the newest Electron, Node.js LTS, ffmpeg release,
+streamlink and yt-dlp at that moment, checks each one against its published SHA-256
 checksum, and writes the versions to `tools/THIRD-PARTY.txt`. It takes Electron's
 ready-made program for each system and puts the app's files, name and icon in, so
 there's nothing to compile. The ones for your own computer are started and

@@ -24,7 +24,9 @@ export function pushLog(log, text) {
 /**
  * Runs ffmpeg-style jobs one at a time.
  * spec: { type, label, bin, args, duration, output, overwrite, onStdout(chunk, job), onClose(job, code),
- *         finalize(): runs after success, before the job counts as done; throwing fails the job }
+ *         finalize(): runs after success, before the job counts as done; throwing fails the job,
+ *         cleanup(): runs last, however it ended,
+ *         beside: true starts it at once, next to the others (a download waits for the internet, not the computer) }
  */
 export class JobManager extends EventEmitter {
   constructor() {
@@ -73,6 +75,10 @@ export class JobManager extends EventEmitter {
     return publicJob(job);
   }
 
+  get busy() {
+    return this.jobs.some((j) => ['queued', 'running'].includes(j.status));
+  }
+
   cancel(id) {
     const job = this.jobs.find((j) => j.id === Number(id));
     if (!job) return false;
@@ -105,6 +111,7 @@ export class JobManager extends EventEmitter {
   }
 
   pump() {
+    for (const j of this.jobs.filter((x) => x.status === 'queued' && x._spec.beside)) this.run(j);
     if (this.running) return;
     const next = this.jobs.find((j) => j.status === 'queued');
     if (next) this.run(next);
@@ -112,14 +119,14 @@ export class JobManager extends EventEmitter {
 
   run(job) {
     const spec = job._spec;
-    this.running = job;
+    if (!spec.beside) this.running = job;
     job.status = 'running';
     job.startedAt = Date.now();
     this.changed(job);
 
     let proc;
     try {
-      proc = spawn(...toolCommand(spec.bin, spec.args), { windowsHide: true, cwd: spec.cwd });
+      proc = spawn(...toolCommand(spec.bin, spec.args), { windowsHide: true, cwd: spec.cwd, env: spec.env });
     } catch (err) {
       return this.finish(job, -1, err.message);
     }
@@ -163,6 +170,7 @@ export class JobManager extends EventEmitter {
     if (status !== 'done' && spec.output && !spec.outputExisted) {
       await fs.promises.rm(spec.output, { force: true, maxRetries: 5, retryDelay: 100 }).catch((err) => pushLog(job.log, `Couldn't remove ${spec.output}: ${err.message}`));
     }
+    await Promise.resolve(spec.cleanup?.()).catch((err) => pushLog(job.log, `Couldn't tidy up: ${err.message}`));
     Object.assign(job, { status, error, endedAt: Date.now() });
     if (status === 'done') job.progress = 1;
     try { spec.onClose?.(job, code); } catch (err) { pushLog(job.log, `post-step failed: ${err.message}`); }

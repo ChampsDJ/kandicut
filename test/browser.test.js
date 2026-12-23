@@ -370,6 +370,32 @@ test('a preset keeps several streams', ready, async () => {
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL'`);
 });
 
+test('YouTube links have a space of their own', ready, async () => {
+  const before = (await srv.state()).config.preset;
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+  await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA, streams: [] });
+  await page.goto(`${srv.url}/?spaces=1`);
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show'`);
+  const rows = (tool) => count(`.space[data-tool="${tool}"] .stream`);
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [1, 0]);
+  await page.click('#video-add');
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [0, 1], 'the empty row makes way, so one link needs no stage name');
+  assert.equal(await count('.stream [name="stage"]'), 0);
+  await page.type('.stream [name="channelUrl"]', 'https://www.youtube.com/@neonpicnic');
+  await page.type('#capture-form [name="event"]', 'Day 1');
+  assert.equal(await text('#capture-files'), 'Day 1.tsor .mp4 for a finished video');
+  await page.click('#stream-add');
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 2], 'one of each: now they need names');
+  await page.type('.space[data-tool="streamlink"] [name="channelUrl"]', 'https://www.twitch.tv/neonpicnic');
+  await page.evaluate('document.activeElement.blur()');
+  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 2 && streams[0].tool === 'yt-dlp' && streams[1].tool === 'streamlink'; }, { what: 'both to be saved with their tool' });
+  await srv.api('PUT', '/api/config', { streams: [] });
+  await srv.api('POST', '/api/preset', { action: 'use', name: before });
+  await page.goto(`${srv.url}/?spaces=done`);
+  await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(before)}`);
+  assert.deepEqual(page.errors, []);
+});
+
 test('the tabs are all one size, in the middle of the bar', ready, async () => {
   try {
     for (const width of [1500, 1390, 1100]) {

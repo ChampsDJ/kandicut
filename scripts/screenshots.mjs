@@ -37,7 +37,8 @@ const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
 const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 2960, 3680] };
 const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
-const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic' }, { stage: 'Forest Stage', url: 'https://www.twitch.tv/neonpicnic_forest' }];
+const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Forest Stage', url: 'https://www.youtube.com/live', tool: 'yt-dlp' }];
+const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
 const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4' };
 const legends = [];
 
@@ -52,7 +53,7 @@ execFileSync(FFMPEG, ['-v', 'error', '-i', path.join(REC, 'Neon Picnic Day 1.mp4
 makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '640x360' }); // ~25 s to "stream"
 
 const srv = await startServer({
-  config: { ...SHOWN, outputDir: REC, setsDir: SETS, sitePath: SITE, streamlinkPath: FAKE, foldersConfirmed: false,
+  config: { ...SHOWN, outputDir: REC, setsDir: SETS, sitePath: SITE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: false,
     presets: [{ name: 'Neon Picnic', settings: SHOWN }, ...builtInPresets()] },
   env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
@@ -61,7 +62,7 @@ const page = await openBrowser({ width: 1600, height: 2400 });
 /** Stop at once if the demo's settings ever point anywhere but the throwaway folders. */
 async function checkDemoSettings() {
   const { config } = await srv.state();
-  const ok = config.outputDir === REC && config.setsDir === SETS && config.streamlinkPath === FAKE;
+  const ok = config.outputDir === REC && config.setsDir === SETS && config.streamlinkPath === FAKE && config.ytdlpPath === FAKE_YT;
   if (!ok) throw new Error(`demo settings changed: ${JSON.stringify({ outputDir: config.outputDir, setsDir: config.setsDir, streamlinkPath: config.streamlinkPath })}`);
 }
 
@@ -75,7 +76,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
+  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -263,8 +264,10 @@ try {
     area: ['header', '#view-capture'],
     callouts: [
       { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The files are named after it.' },
-      { sel: '#streams', label: 'Streams', pos: 'top', desc: 'The link of each live stream, like a Twitch channel. With more than one, each has a stage name.' },
+      { sel: '.space[data-tool="streamlink"] .streams', label: 'Channels', pos: 'inside-center', pad: 2, desc: 'The link of each live stream on Twitch, Kick and other sites. With more than one link, each has a stage name.' },
       { sel: '#stream-add', label: 'Add a Stream', pos: 'right', desc: 'Record another one at the same time.' },
+      { sel: '.space[data-tool="yt-dlp"] .streams', label: 'YouTube', pos: 'inside-center', pad: 2, desc: 'YouTube lives to record, and finished videos to download.' },
+      { sel: '#video-add', label: 'Add a YouTube Link', pos: 'right', desc: 'A live, a channel or a finished video.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
       { sel: '.saves', label: 'Saves To', desc: 'The Recordings Folder, and every file that goes in it. The names change as you type.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
@@ -274,7 +277,7 @@ try {
       { sel: '.capture:first-child .cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
       { sel: '.capture:first-child .cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
       { sel: '.capture:last-child [data-stop]', label: 'Stop One', pos: 'top-right', desc: 'Stops only this stream.' },
-      { sel: '.capture:last-child summary', label: "streamlink's Log", pos: 'bottom', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
+      { sel: '.capture:last-child summary', label: 'Log', pos: 'bottom', desc: 'Exactly what streamlink or yt-dlp is doing, starting with the command it was given.' },
     ],
   });
   await page.click('#capture-stop');

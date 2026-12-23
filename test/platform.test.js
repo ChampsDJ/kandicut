@@ -35,7 +35,7 @@ test('the page is told the separator, trash name and example paths', () => {
     assert.deepEqual([info.os, info.sep, info.trash], [os, '/', 'Trash']);
     for (const p of Object.values(info.examples)) assert.match(p, /^\/home\/dj\//);
   }
-  assert.match(platformInfo('darwin', '/Users/dj').install, /brew install streamlink ffmpeg/);
+  assert.match(platformInfo('darwin', '/Users/dj').install, /brew install streamlink yt-dlp ffmpeg/);
 });
 
 test('~ means the home folder', () => {

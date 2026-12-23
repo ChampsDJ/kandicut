@@ -5,13 +5,14 @@ import path from 'node:path';
 import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
 import { saveJson } from './save.js';
-import { JobManager } from './jobs.js';
+import { JobManager, pushLog } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools } from './tools.js';
+import { downloadArgs, downloadProgress, lookUp, YTDLP_ENV } from './ytdlp.js';
 import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
@@ -228,6 +229,36 @@ function viaTemp(final, overwrite) {
   };
 }
 
+/** Download a finished video as the recording of this event. It's made in a folder of its own, so nothing half-done shows up. */
+function queueDownload(cfg, { link, title, event, stage, overwrite }) {
+  const base = fillTemplate(cfg.captureName, { event, artist: '' });
+  const name = safeFileName(stage ? `${base} - ${stage}` : base, '.mp4');
+  const target = resolveMedia(name);
+  if (jobs.writing(target)) throw new HttpError(409, `${name} is being made right now`);
+  if (fs.existsSync(target) && !overwrite) throw new HttpError(409, `${name} already exists`);
+  fs.mkdirSync(outDir(), { recursive: true });
+  const work = fs.mkdtempSync(path.join(outDir(), '.kandicut-download-'));
+  return jobs.add({
+    type: 'download',
+    label: `Download ${title || link} → ${name}`,
+    file: name,
+    bin: cfg.ytdlpPath,
+    args: downloadArgs(cfg, link),
+    cwd: work,
+    env: YTDLP_ENV,
+    beside: true,
+    target,
+    onStdout: downloadProgress((line, job) => pushLog(job.log, line)),
+    finalize: async () => {
+      const made = path.join(work, 'video.mp4');
+      if (!fs.existsSync(made)) throw new Error('yt-dlp finished without a video. Its log says more.');
+      if (!overwrite && fs.existsSync(target)) throw new Error(`${name} appeared in the meantime; not replacing it`);
+      await replaceFile(made, target);
+    },
+    cleanup: () => fs.promises.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+  });
+}
+
 /** Where a recording's sets are saved. Names that only differ in special characters ("Zoë", "Zoé") each get their own file. */
 function projectPath(source) {
   const plain = source.replace(/[^\w.-]/g, '_');
@@ -417,9 +448,15 @@ const routes = {
     const event = fileSafe(body.event);
     if (!event) throw new HttpError(400, 'Enter an event name');
     if (event.length > 120) throw new HttpError(400, 'That event name is too long');
+    const tool = body.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink';
     const link = String(body.channelUrl || cfg.channelUrl || '').trim();
     if (!/^https?:\/\/[^\s]+$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
     const stage = fileSafe(body.stage || '').slice(0, 60);
+    // yt-dlp does both: a live is recorded, a finished video downloaded.
+    if (tool === 'yt-dlp' && !captures.recording(link)) {
+      const { kind, title } = await lookUp(cfg, link).catch((err) => { throw new HttpError(400, err.message); });
+      if (kind === 'video') return { download: queueDownload(cfg, { link, title, event, stage, overwrite: Boolean(body.overwrite) }) };
+    }
     const running = captures.recording(link);
     if (running) throw new HttpError(409, `That stream is being recorded right now (${running.state.file}).`);
     const base = fillTemplate(cfg.captureName, { event, artist: '' });
@@ -432,7 +469,9 @@ const routes = {
     if (wouldReplace.length && !body.overwrite) throw new HttpError(409, `${wouldReplace.join(' and ')} already exist${wouldReplace.length > 1 ? '' : 's'}`);
     return captures.start({
       stage,
-      bin: cfg.streamlinkPath,
+      tool,
+      bin: tool === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath,
+      ffmpegPath: cfg.ffmpegPath,
       url: link,
       retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)),
       outPath,
@@ -653,7 +692,7 @@ function shutdown(signal) {
   setInterval(() => {
     // A publish that was committed but not pushed couldn't be repeated, so that gets more time.
     const over = Date.now() - closingSince > (publishing ? 60000 : waitMs);
-    if ((!captures.busy && !jobs.running && !publishing) || over) process.exit(0);
+    if ((!captures.busy && !jobs.busy && !publishing) || over) process.exit(0);
   }, 100);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);

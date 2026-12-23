@@ -8,6 +8,24 @@ fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.2.0] - 2026-12-23
+
+**YouTube: record lives, and download finished videos.**
+
+### New
+
+- **A space for YouTube on the Capture tab**, next to the one for Twitch and other channels.
+  Paste a link: a live is recorded, a live that hasn't begun is waited for, and a finished
+  video is downloaded, ready to cut. A channel's own link works too.
+- Links from both spaces can run at the same time, each in its own file.
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** does this. It's inside the downloads, like
+  streamlink and ffmpeg.
+
+### Fixed
+
+- A settings file that names a preset missing from its list no longer makes the app start
+  over with new settings.
+
 ## [3.1.0] - 2026-12-23
 
 **Suggested cuts for any show, and dings only where there are dings.**
@@ -476,6 +494,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.2.0]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/ChampsDJ/kandicut/compare/v2.0.0...v2.1.0

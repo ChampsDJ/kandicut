@@ -20,10 +20,10 @@ export function platformInfo(platform = process.platform, home = os.homedir()) {
   const common = { os: platform, sep: pathsFor(platform).sep };
   if (platform === 'win32') {
     return { ...common, trash: 'Recycle Bin', terminal: 'Command Prompt', examples: { sets: 'D:\\Finished Sets', site: 'D:\\websites\\my-site', cover: 'D:\\flyers\\flyer.jpg' },
-      install: 'Install streamlink from streamlink.github.io and a full ffmpeg build from gyan.dev.' };
+      install: 'Install streamlink from streamlink.github.io, yt-dlp from github.com/yt-dlp/yt-dlp and a full ffmpeg build from gyan.dev.' };
   }
   return { ...common, trash: 'Trash', terminal: 'Terminal', examples: { sets: at('Finished Sets'), site: at('websites', 'my-site'), cover: at('Pictures', 'flyer.jpg') },
-    install: platform === 'darwin' ? 'With Homebrew: brew install streamlink ffmpeg' : 'Install streamlink and ffmpeg with your package manager.' };
+    install: platform === 'darwin' ? 'With Homebrew: brew install streamlink yt-dlp ffmpeg' : 'Install streamlink, yt-dlp and ffmpeg with your package manager.' };
 }
 
 /** "~/Videos" → "/home/you/Videos". */
@@ -86,9 +86,9 @@ export function moveOldData(dir) {
   return true;
 }
 
-/** Folders of the ffmpeg and streamlink that come with a downloaded app (scripts/package.mjs). None in a copy from git. */
+/** Folders of the ffmpeg, streamlink and yt-dlp that come with a downloaded app (scripts/package.mjs). None in a copy from git. */
 export function bundledDirs(root) {
-  return [['ffmpeg'], ['streamlink', 'bin']].map((d) => path.join(root, 'tools', ...d)).filter((d) => fs.existsSync(d));
+  return [['ffmpeg'], ['streamlink', 'bin'], ['yt-dlp']].map((d) => path.join(root, 'tools', ...d)).filter((d) => fs.existsSync(d));
 }
 
 /** The full path of a program that comes with the app; anything else is returned as it is. */

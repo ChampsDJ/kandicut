@@ -131,11 +131,16 @@ export const STREAMLINK_SH = `#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 exec "$here/../../python/bin/python${PY}" -I -m streamlink "$@"
 `;
+/** The same for yt-dlp, one folder higher. */
+export const YTDLP_SH = `#!/bin/sh
+here=$(cd "$(dirname "$0")" && pwd) || exit 1
+exec "$here/../python/bin/python${PY}" -I -m yt_dlp "$@"
+`;
 
 export const APP_FILES = /^(server\/|public\/|assets\/|docs\/|tutorials\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
 
 /** Files that must be runnable in the macOS and Linux downloads. */
-export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);
+export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|yt-dlp\/yt-dlp|python\/bin\/python[\d.]+)$/.test(name);
 
 const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
 
@@ -201,6 +206,7 @@ async function build(id, sources, version) {
     put(findFile(dir, 'LICENSE.txt'), path.join(tools, 'ffmpeg', 'LICENSE.txt'));
   }
 
+  const ytVersion = win ? sources.ytdlp.tag_name : sources.ytdlpPy;
   // streamlink: a ready-made folder on Windows; elsewhere Python plus its packages
   let slVersion;
   if (win) {
@@ -210,6 +216,9 @@ async function build(id, sources, version) {
     const root = path.dirname(path.dirname(findFile(dir, 'bin/streamlink.exe')));
     // Its own ffmpeg is left out: ours is on PATH.
     fs.cpSync(root, path.join(tools, 'streamlink'), { recursive: true, filter: (f) => path.relative(root, f) !== 'ffmpeg' });
+    // yt-dlp: a ready-made folder too.
+    await unpack(await download(asset(sources.ytdlp.assets.find((x) => x.name === 'yt-dlp_win.zip'))), path.join(tools, 'yt-dlp'));
+    checkProgram(path.join(tools, 'yt-dlp', 'yt-dlp.exe'), t);
   } else {
     const a = sources.python.assets.find((x) => x.name.startsWith(`cpython-${PY}.`) && x.name.endsWith(`-${t.python}-install_only_stripped.tar.gz`));
     const lib = `python/lib/python${PY}`;
@@ -222,10 +231,11 @@ async function build(id, sources, version) {
     const site = path.join(tools, ...lib.split('/'), 'site-packages');
     await run(process.platform === 'win32' ? 'python' : 'python3', ['-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--no-compile', '--target', site, '--upgrade',
       '--only-binary=:all:', '--implementation', 'cp', '--python-version', PY, ...['cp313', 'abi3', 'none'].flatMap((x) => ['--abi', x]),
-      ...t.wheels.flatMap((w) => ['--platform', w]), `streamlink==${sources.streamlinkPy}`], { maxBuffer: 16 << 20 });
+      ...t.wheels.flatMap((w) => ['--platform', w]), `streamlink==${sources.streamlinkPy}`, `yt-dlp[default]==${sources.ytdlpPy}`], { maxBuffer: 16 << 20 });
     fs.rmSync(path.join(site, 'bin'), { recursive: true, force: true }); // launchers for this computer, not the target
     slVersion = sources.streamlinkPy;
     if (!fs.existsSync(path.join(site, 'streamlink', '__main__.py'))) throw new Error('streamlink is missing');
+    if (!fs.existsSync(path.join(site, 'yt_dlp', '__main__.py')) || !fs.existsSync(path.join(site, 'yt_dlp_ejs'))) throw new Error('yt-dlp is missing');
     for (const f of walk(site).filter((n) => /\.(so|dylib)$/.test(n))) {
       const head = fs.readFileSync(path.join(site, f));
       if (head.readUInt32BE(0) !== 0xcafebabe) checkProgram(path.join(site, f), t); // cafebabe: Intel and Apple Silicon in one
@@ -233,6 +243,8 @@ async function build(id, sources, version) {
     checkProgram(path.join(tools, 'python', 'bin', `python${PY}`), t);
     fs.mkdirSync(path.join(tools, 'streamlink', 'bin'), { recursive: true });
     fs.writeFileSync(path.join(tools, 'streamlink', 'bin', 'streamlink'), STREAMLINK_SH);
+    fs.mkdirSync(path.join(tools, 'yt-dlp'), { recursive: true });
+    fs.writeFileSync(path.join(tools, 'yt-dlp', 'yt-dlp'), YTDLP_SH);
   }
   for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
 
@@ -244,7 +256,9 @@ ffmpeg ${ffVersion} (GPL version 3)
   source: https://ffmpeg.org/download.html   license: https://www.gnu.org/licenses/gpl-3.0.html
 streamlink ${slVersion} (BSD 2-Clause)
   https://streamlink.github.io   source: https://github.com/streamlink/streamlink
-Python and streamlink's own packages (PSF and others, see their folders)
+yt-dlp ${ytVersion} (The Unlicense; the Windows program also has parts under GPL version 3 and others)
+  https://github.com/yt-dlp/yt-dlp
+Python and the packages that streamlink and yt-dlp use (PSF and others, see their folders)
   https://www.python.org${win ? '   builds: https://github.com/streamlink/windows-builds' : '   builds: https://github.com/astral-sh/python-build-standalone'}
 `);
   const pack = async (name, entries) => {
@@ -261,7 +275,7 @@ Python and streamlink's own packages (PSF and others, see their folders)
   // The browser version. Try it for real when it's for this computer, then pack it.
   thirdParty(`Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
   https://nodejs.org   source: https://github.com/nodejs/node`);
-  if (native) await tryOut(app, { ffVersion, slVersion });
+  if (native) await tryOut(app, { ffVersion, slVersion, ytVersion });
   outs.push(await pack(`kandicut-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
     ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut-browser-version'], { maxBuffer: 16 << 20 })
     : writeTarGz(part, files(app, 'kandicut-browser-version/')))));
@@ -291,7 +305,7 @@ Python and streamlink's own packages (PSF and others, see their folders)
       await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
     }
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
-    if (native) await tryDesktop(program, { ffVersion, slVersion });
+    if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
     if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
     outs.push(await pack(`kandicut-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
@@ -300,7 +314,7 @@ Python and streamlink's own packages (PSF and others, see their folders)
 
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   for (const out of outs) console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
-  console.log(`  ${id}: Electron ${sources.electron.tag_name}, Node.js ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}`);
+  console.log(`  ${id}: Electron ${sources.electron.tag_name}, Node.js ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}, yt-dlp ${ytVersion}`);
   return outs;
 }
 
@@ -313,8 +327,8 @@ export function bareEnv(home, extra) {
 }
 
 function checkTools(tools, expected, log) {
-  for (const name of ['ffmpeg', 'ffprobe', 'streamlink']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
-  if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version)) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
+  for (const name of ['ffmpeg', 'ffprobe', 'streamlink', 'ytdlp']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
+  if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version) || tools.ytdlp.version.replace(/\b0+(?=\d)/g, '') !== expected.ytVersion.replace(/\b0+(?=\d)/g, '')) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
 }
 
 async function until(check, what, log, tries = 240) {
@@ -396,15 +410,16 @@ async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-  const [nodes, electron, ffmpeg, streamlink, python, pypi] = await Promise.all([
+  const [nodes, electron, ffmpeg, streamlink, python, pypi, ytdlp, ytPypi] = await Promise.all([
     get('https://nodejs.org/dist/index.json').then((r) => r.json()),
     latest('electron/electron'), latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
     get('https://pypi.org/pypi/streamlink/json').then((r) => r.json()),
+    latest('yt-dlp/yt-dlp'), get('https://pypi.org/pypi/yt-dlp/json').then((r) => r.json()),
   ]);
   const node = { version: nodes.find((n) => n.lts).version };
   node.base = `https://nodejs.org/dist/${node.version}`;
   node.sums = await (await get(`${node.base}/SHASUMS256.txt`)).text();
-  const sources = { node, electron, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
+  const sources = { node, electron, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, ytdlp, ytdlpPy: ytPypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
 
   // Old downloads go first, so dist/ never mixes two builds. The one that gets
   // started here is built last, with the computer to itself.

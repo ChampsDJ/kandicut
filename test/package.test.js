@@ -56,11 +56,11 @@ test('programs keep their executable permission in the .tar.gz, and long paths s
   const src = path.join(tmp, 'content.txt');
   fs.writeFileSync(src, 'hello '.repeat(200));
   const out = path.join(tmp, 'x.tar.gz');
-  const names = ['start.sh', 'tools/node/node', 'tools/streamlink/bin/streamlink', 'tools/python/bin/python3.13', 'tools/node/LICENSE'];
+  const names = ['start.sh', 'tools/node/node', 'tools/streamlink/bin/streamlink', 'tools/yt-dlp/yt-dlp', 'tools/python/bin/python3.13', 'tools/node/LICENSE'];
   await writeTarGz(out, [...names.map((n) => ({ name: `kandicut/${n}`, file: src, mode: isProgram(n) ? 0o755 : 0o644 })), { name: long, file: src, mode: 0o644 }]);
   const tar = WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
   const list = execFileSync(tar, ['-tvf', out], { encoding: 'utf8' }).trim().split(/\r?\n/);
-  assert.deepEqual(list.map((l) => l.slice(0, 10)), ['-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rw-r--r--', '-rw-r--r--']);
+  assert.deepEqual(list.map((l) => l.slice(0, 10)), ['-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rwxr-xr-x', '-rw-r--r--', '-rw-r--r--']);
   assert.ok(list.at(-1).endsWith(long));
   const dir = path.join(tmp, 'out');
   fs.mkdirSync(dir);
@@ -84,8 +84,9 @@ test('programs that come with the app are used first; a copy from git has none',
   const file = path.join(root, 'tools', 'ffmpeg', WIN ? 'ffmpeg.exe' : 'ffmpeg');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.join(root, 'tools', 'streamlink', 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'tools', 'yt-dlp'), { recursive: true });
   fs.writeFileSync(file, '', { mode: 0o755 });
-  assert.deepEqual(bundledDirs(root), ['ffmpeg', path.join('streamlink', 'bin')].map((d) => path.join(root, 'tools', d)));
+  assert.deepEqual(bundledDirs(root), ['ffmpeg', path.join('streamlink', 'bin'), 'yt-dlp'].map((d) => path.join(root, 'tools', d)));
   assert.equal(bundledTool('ffmpeg', root), file, 'copied commands name it in full: it isn\'t on the terminal\'s PATH');
   assert.equal(bundledTool('/my/own/ffmpeg', root), '/my/own/ffmpeg');
 });

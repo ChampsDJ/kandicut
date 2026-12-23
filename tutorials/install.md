@@ -4,7 +4,7 @@
 
 1. Download the app for your computer from the
    [latest release](https://github.com/ChampsDJ/kandicut/releases/latest).
-   streamlink and ffmpeg are inside, so there's nothing else to install.
+   streamlink, yt-dlp and ffmpeg are inside, so there's nothing else to install.
 
    | Computer | File ends in |
    | --- | --- |
@@ -98,7 +98,7 @@ that one.
 | Opens in | its own window | your browser, next to a console or terminal window |
 | Closing it during a capture | asks first | closing the page is fine; closing the console window stops it |
 | Computer going to sleep | kept awake during captures and jobs | up to your computer's settings |
-| Inside | Electron, streamlink, ffmpeg | Node.js, streamlink, ffmpeg (a smaller download) |
+| Inside | Electron, streamlink, yt-dlp, ffmpeg | Node.js, streamlink, yt-dlp, ffmpeg (a smaller download) |
 
 To use the browser version, download the file with `browser-version` in its name
 and unpack it. You get a folder called `kandicut-browser-version`.
@@ -119,8 +119,8 @@ A copy from Git is the browser version. It uses the programs on your computer an
 keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 20 or newer,
 [streamlink](https://streamlink.github.io) and a **full** ffmpeg build with
 libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
-`brew install node streamlink ffmpeg`; Linux: your package manager, and
-`pipx install streamlink`). Then:
+`brew install node streamlink yt-dlp ffmpeg`; Linux: your package manager, and
+`pipx install streamlink` and `pipx install "yt-dlp[default]"`). Then:
 
 ```bash
 git clone https://github.com/ChampsDJ/kandicut.git

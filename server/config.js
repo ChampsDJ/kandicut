@@ -19,7 +19,7 @@ export const DEFAULTS = {
   outputDir: defaultFolders().outputDir,
   setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: '', // the first of the streams
-  streams: [], // [{ stage, url }]: a festival has several at once
+  streams: [], // [{ stage, url, tool }]: a festival has several at once
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
@@ -32,6 +32,7 @@ export const DEFAULTS = {
   theme: THEMES[0].id,
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
+  ytdlpPath: 'yt-dlp',
   ffmpegPath: 'ffmpeg',
   ffprobePath: 'ffprobe',
   foldersConfirmed: false, // true once the folders have been saved in Settings
@@ -83,7 +84,7 @@ export function fromSaved(saved) {
   return cfg;
 }
 
-const pick = (cfg) => Object.fromEntries(PRESET_KEYS.map((k) => [k, cfg[k]]));
+function pick(cfg) { return Object.fromEntries(PRESET_KEYS.map((k) => [k, cfg[k]])); } // a function: load() needs it before this line runs
 
 export function getConfig() {
   return current;
@@ -92,8 +93,8 @@ export function getConfig() {
 /** The streams of a show. Always at least one row, and the first is the show's own link. */
 function cleanStreams(list, channelUrl = '') {
   const rows = (Array.isArray(list) ? list : []).slice(0, 20)
-    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim() })).filter((s) => s.stage || s.url);
-  return rows.length ? rows : [{ stage: '', url: channelUrl }];
+    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim(), tool: s?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink' })).filter((s) => s.stage || s.url);
+  return rows.length ? rows : [{ stage: '', url: channelUrl, tool: 'streamlink' }];
 }
 
 function clean(key, value) {
@@ -119,7 +120,7 @@ export function updateConfig(patch) {
   const next = { ...current };
   for (const key of EDITABLE) if (key in patch) next[key] = clean(key, patch[key]);
   if ('streams' in patch) next.channelUrl = next.streams[0].url;
-  else if ('channelUrl' in patch) next.streams = [{ stage: '', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
+  else if ('channelUrl' in patch) next.streams = [{ stage: '', tool: 'streamlink', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
   Object.assign(next, ownParts(next.preset));
   next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: pick(next) } : p));
   return save(next);

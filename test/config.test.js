@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, tempDir } from './helpers/harness.js';
+import { ROOT, startServer, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('config-test');
 process.env.KANDI_DATA_DIR = path.join(tmp, 'data');
@@ -45,7 +45,7 @@ test('only MNL keeps an Episode Page and dings, and an unknown theme is the usua
   const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }], size: 'huge' });
   assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.size, cfg.presets.map((p) => [p.name, p.settings.episodePage])], [false, '', 'dark', 'normal', [['Any Show', false], ['Coachella', false], ['MNL', true]]]);
   assert.deepEqual([cfg.dingOn, ...cfg.presets.map((p) => p.settings.dingOn)], [false, false, false, true], 'dings are MNL\'s');
-  assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test' }], 'the link of before is its first stream');
+  assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test', tool: 'streamlink' }], 'the link of before is its first stream');
 });
 
 test('the default preset is always there, on top, and keeps its own settings', () => {
@@ -90,4 +90,12 @@ test('the settings folder from before the new name is copied, once', () => {
 
 test('no Exports Folder is a valid choice', () => {
   assert.equal(fromSaved({ outputDir: tmp, setsDir: '', foldersConfirmed: true }).foldersConfirmed, true);
+});
+
+test('settings whose preset is missing from the list are still read at the start', async () => {
+  const srv = await startServer({ config: { preset: 'Lost Show', presets: [], outputDir: tmp } });
+  try {
+    const { config } = await srv.state();
+    assert.deepEqual([config.outputDir, config.preset, config.presets.some((p) => p.name === 'Lost Show')], [tmp, 'Lost Show', true]);
+  } finally { await srv.stop(); }
 });

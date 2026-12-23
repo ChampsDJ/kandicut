@@ -24,7 +24,7 @@ export function about({ version }) {
       <p><b>Version ${esc(version || '')}</b></p>
       <p>Records live streams and cuts them into sets. Free and open source, under the MIT license.</p>
       <p class="actions"><a href="https://github.com/ChampsDJ/kandicut" target="_blank" rel="noopener">KandiCUT on GitHub</a><a href="https://github.com/ChampsDJ/kandicut/releases" target="_blank" rel="noopener">What's New</a><a href="https://github.com/ChampsDJ/kandicut/issues" target="_blank" rel="noopener">Report a Problem</a></p>
-      <p class="hint">Made with streamlink and ffmpeg.</p></div>`,
+      <p class="hint">Made with streamlink, yt-dlp and ffmpeg.</p></div>`,
     ok: 'Close',
     cancel: '',
     slim: true,

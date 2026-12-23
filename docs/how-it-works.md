@@ -5,12 +5,15 @@ page as its front end: no dependencies and no build step. The desktop app is
 [Electron](https://www.electronjs.org) showing that same page in its own window.
 It starts the server, and stops it when you close the window. The browser version
 is the server on its own. The page talks to
-the server, and the server runs streamlink and ffmpeg for you and streams
+the server, and the server runs streamlink, yt-dlp and ffmpeg for you and streams
 progress back to the page (Server-Sent Events). It only listens on
 `127.0.0.1`, so nothing outside your computer can reach it.
 
 **Capture** runs `streamlink --retry-streams` as a child process, one for each stream,
-and watches its log and the file's size to know when recording really starts.
+and watches its log and the file's size to know when recording really starts. For YouTube it first asks yt-dlp what a link is. A live
+goes through `yt-dlp -o -` straight into the `.ts` file; a finished video is a job that
+runs next to the queue, in a hidden folder of its own until it's done. yt-dlp needs
+Node.js to read YouTube's pages, and gets the one the app runs on.
 
 **Convert and export** are ffmpeg jobs in a queue that runs one at a time.
 The server reads ffmpeg's `-progress` output for the progress bar and time
@@ -59,13 +62,14 @@ the files it wrote.
 server/
   guard.js       who may talk to the server
   index.js       routes, file serving (with Range support for video seeking)
-  capture.js     streamlink capture (start, stop, progress)
+  capture.js     recording with streamlink or yt-dlp (start, stop, progress)
+  ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   media.js       ffprobe, audio analysis, ffmpeg command builders
   ding.js        finds the host's set-change ding
   site.js        episode pages for edcmnl-site (write, build, publish)
   presets.js     the presets that come with the app, and settings from version 2
-  tools.js       finds working streamlink/ffmpeg/ffprobe
+  tools.js       finds working streamlink/yt-dlp/ffmpeg/ffprobe
   platform.js    everything that differs between Windows, macOS and Linux
   pick-folder.js the system's own folder and image pickers
   config.js      settings, and where they are saved

@@ -11,9 +11,11 @@
   [Install](install.md#install).
 - **The stream was away for more than 3 minutes:** the capture has ended. Start a
   new one with another name, like `Neon Picnic Day 2b`, so the first part isn't replaced.
-- **Captures stop working after Twitch changes something:** you may need a newer
-  streamlink than the one in your download. Get the latest release of this app,
-  or install the newest streamlink and put its full path in **Settings → Tools**.
+- **Captures stop working after Twitch or YouTube changes something:** you may need a newer
+  streamlink or yt-dlp than the one in your download. Get the latest release of this app,
+  or install the newest one and put its full path in **Settings → Tools**.
+- **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
+  address for a while. Try later. The app can't sign in.
 - **"streamlink not found" or "ffmpeg not found":** check **Settings → Tools**
   and press **Check Again**. On macOS and Linux the app also looks in the usual
   Homebrew, pipx and snap folders. Some apps install a cut-down ffmpeg and put

@@ -71,7 +71,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | The Ding (*MNL* preset) | on (pitch 3150 Hz, cut 2.5 s after it) |
 | Colors | Dark |
 | Display Size | Normal |
-| Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
+| Tools | `streamlink`, `yt-dlp`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
 All but the tools, colors and display size belong to the preset you're using.
 

@@ -260,29 +260,34 @@ const isRecording = (s) => s.url.trim() && running().some((c) => sameLink(c.url,
 
 /** One row per stream. With one there's no stage to name. */
 function renderStreams() {
-  if (!S.streams.length) S.streams = [{ stage: '', url: '' }];
+  if (!S.streams.length) S.streams = [{ stage: '', url: '', tool: 'streamlink' }];
   const many = S.streams.length > 1;
-  $('#streams').className = `streams${many ? ' many' : ''}`;
-  $('#streams-label').textContent = many ? 'Streams' : 'Stream Link';
   $('#capture-named').innerHTML = many
     ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
     : 'Named after the <b class="part-event">event name</b>.';
-  $('#streams').innerHTML = (many ? '<div class="stream-heads field-hint" aria-hidden="true"><span>Stage Name</span><span>Stream Link</span></div>' : '') + S.streams.map((s, i) => {
+  const heads = '<div class="stream-heads field-hint" aria-hidden="true"><span>Stage Name</span><span>Link</span></div>';
+  const rows = S.streams.map((s, i) => {
     const live = isRecording(s);
     return `<div class="stream" data-i="${i}">
       ${many ? `<input name="stage" maxlength="60" placeholder="Stage ${i + 1}" aria-label="Stage" value="${esc(s.stage)}" ${live ? 'disabled' : ''}>` : ''}
-      <input name="channelUrl" placeholder="https://www.twitch.tv/…" aria-label="Stream link" value="${esc(s.url)}" ${live ? 'disabled' : ''}>
-      ${!many ? '' : live ? '<span class="live" title="Being recorded"></span>' : '<button type="button" data-remove title="Remove this stream">✕</button>'}
+      <input name="channelUrl" placeholder="${s.tool === 'yt-dlp' ? 'https://www.youtube.com/…' : 'https://www.twitch.tv/…'}" aria-label="Stream link" value="${esc(s.url)}" ${live ? 'disabled' : ''}>
+      ${!many && s.tool !== 'yt-dlp' ? '' : live ? '<span class="live" title="Being recorded"></span>' : '<button type="button" data-remove title="Remove this stream">✕</button>'}
     </div>`;
-  }).join('');
+  });
+  for (const space of $$('.space')) {
+    const own = rows.filter((_, i) => S.streams[i].tool === space.dataset.tool);
+    const list = $('.streams', space);
+    list.className = `streams${many ? ' many' : space.dataset.tool === 'yt-dlp' ? ' one' : ''}`;
+    list.innerHTML = own.length ? (many ? heads : '') + own.join('') : '';
+  }
   renderStart();
   updateCapturePath();
 }
 
 function renderStart() {
   const left = S.streams.filter((s) => !isRecording(s)).length;
-  $('#capture-start').disabled = !left;
-  $('#capture-start').textContent = left > 1 ? `● Start ${left} Captures` : '● Start Capture';
+  $('#capture-start').disabled = !left || S.starting;
+  $('#capture-start').textContent = S.starting ? 'Looking at the Link…' : left > 1 ? `● Start ${left} Captures` : '● Start Capture';
 }
 
 $('#streams').addEventListener('input', (e) => {
@@ -297,11 +302,16 @@ $('#streams').addEventListener('click', (e) => {
   renderStreams();
   saveStreams();
 });
-$('#stream-add').addEventListener('click', () => {
-  S.streams.push({ stage: '', url: '' });
+/** A new row. An empty one that was only waiting to be filled in makes way for the other space's. */
+function addStream(tool) {
+  S.streams = S.streams.filter((s) => s.tool === tool || s.url.trim() || s.stage.trim());
+  S.streams.push({ stage: '', url: '', tool });
   renderStreams();
-  $(`.stream[data-i="${S.streams.length > 2 ? S.streams.length - 1 : 0}"] input`).focus();
-});
+  const i = S.streams.length === 2 && !S.streams[0].stage.trim() ? 0 : S.streams.length - 1; // the first one needs a name now too
+  $(`.stream[data-i="${i}"] input`).focus();
+}
+$('#stream-add').addEventListener('click', () => addStream('streamlink'));
+$('#video-add').addEventListener('click', () => addStream('yt-dlp'));
 
 /** The streams belong to the preset, so they're there again next time. */
 async function saveStreams() {
@@ -323,7 +333,7 @@ function updateCapturePath() {
     const note = twice ? 'Needs a different stage name' : many && !s.url.trim() ? 'No link yet' : '';
     const part = (kind, text, missing) => `<span class="part-${kind}${text ? '' : ' missing'}">${esc(text || missing)}</span>`;
     const name = part('event', event && fillTemplate(S.config.captureName, { event }), 'event name');
-    return `<li><code>${name}${many ? ` - ${part('stage', stages[i], `stage ${i + 1} name`)}` : ''}.ts</code>${note ? `<span class="note">${note}</span>` : ''}</li>`;
+    return `<li><code>${name}${many ? ` - ${part('stage', stages[i], `stage ${i + 1} name`)}` : ''}.ts</code>${s.tool === 'yt-dlp' && !note ? '<span class="hint">or .mp4 for a finished video</span>' : ''}${note ? `<span class="note">${note}</span>` : ''}</li>`;
   }).join('');
   const list = $('#capture-files');
   if (list.innerHTML !== html) list.innerHTML = html;
@@ -355,7 +365,7 @@ capForm.addEventListener('submit', async (e) => {
   const event = capForm.event.value.trim();
   const retrySeconds = Number(capForm.retrySeconds.value) || 30;
   const many = S.streams.length > 1;
-  const start = S.streams.filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), retrySeconds }));
+  const start = S.streams.filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), tool: s.tool, retrySeconds }));
   if (!start.length) return toast('Enter the link of a stream first', 'error');
   // Two stages with one name would want the same file: say so before anything starts.
   const names = start.map((s) => s.stage.toLowerCase());
@@ -363,20 +373,28 @@ capForm.addEventListener('submit', async (e) => {
   try {
     S.config = await api('PUT', '/api/config', { streams: S.streams, retrySeconds, autoRemux: capForm.autoRemux.checked });
   } catch (err) { return toast(err.message, 'error'); }
+  const begin = async (body) => {
+    const { download } = await api('POST', '/api/capture/start', body);
+    if (download) toast(`${body.stage ? `${body.stage}: ` : ''}This is a finished video, so it's being downloaded. The Jobs bar shows how far it is.`, 'ok', 8000);
+  };
+  S.starting = true;
+  renderStart();
   for (const body of start) {
     try {
       try {
-        await api('POST', '/api/capture/start', body);
+        await begin(body);
       } catch (err) {
         if (err.status !== 409 || !/already exist/.test(err.message)) throw err;
         const ok = await dialog({ title: 'Record This Event Again?', html: `<p>${esc(err.message)} in the recordings folder. This capture will replace ${/ and /.test(err.message) ? 'them' : 'it'}.</p>`, ok: 'Overwrite', danger: true });
         if (!ok) continue;
-        await api('POST', '/api/capture/start', { ...body, overwrite: true });
+        await begin({ ...body, overwrite: true });
       }
     } catch (err) {
       toast(`${body.stage ? `${body.stage}: ` : ''}${err.message}`, 'error', 8000);
     }
   }
+  S.starting = false;
+  renderStart();
 });
 
 let stopAsking = null; // the captures the "Stop the Capture?" dialog is about
@@ -440,7 +458,7 @@ function renderCaptures() {
           <div class="cap-big">00:00:00</div>
           <button type="button" class="small danger" data-stop="${c.id}" hidden>■ Stop</button>
         </div>
-        <details ${list.length > 1 ? '' : 'open'}><summary>streamlink's Log</summary><pre class="log"></pre></details>
+        <details ${list.length > 1 ? '' : 'open'}><summary>${esc(c.tool || 'streamlink')}'s Log</summary><pre class="log"></pre></details>
       </div>`);
       el = root.lastElementChild;
       if (list.length === 2) for (const d of $$('details', root)) d.open = false; // several logs at once are a wall of text
@@ -611,7 +629,7 @@ for (const b of $$('[data-open-folder]')) {
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
+  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ytdlpPath', 'ffmpegPath', 'ffprobePath', 'dingHz', 'dingOffset']) setForm[k].value = S.config[k] ?? '';
   setForm.dingOn.checked = S.config.dingOn;
 }
 
@@ -753,6 +771,9 @@ function renderTools() {
     ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
     : `<span class="bad-text">✗ Not working: ${esc(info.error || '')}</span>`);
   $('#tool-streamlink').innerHTML = status(t.streamlink);
+  $('#tool-ytdlp').innerHTML = status(t.ytdlp);
+  $('#ytdlp-missing').hidden = t.ytdlp.ok;
+  $('#ytdlp-missing').textContent = "yt-dlp isn't working on this computer. Settings, Tools says where the app looks for it.";
   $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok && !t.ffmpeg.libx264 ? ' · <span class="hint">cut-down build; a full one is safer</span>' : '');
   $('#tool-ffprobe').innerHTML = status(t.ffprobe);
   const problems = [];

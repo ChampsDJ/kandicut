@@ -63,9 +63,21 @@
             <input name="retrySeconds" type="number" min="1">
           </label>
           <div class="field span-4">
-            <span class="field-label" id="streams-label">Stream Link</span>
-            <div id="streams" class="streams"></div>
-            <div><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
+            <div class="spaces" id="streams">
+              <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
+                <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
+                <p class="hint">For live streams on most sites. You can start before the channel is live.</p>
+                <div class="streams"></div>
+                <div><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
+              </section>
+              <section class="space" data-tool="yt-dlp" aria-labelledby="space-ytdlp">
+                <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
+                <p class="hint">A YouTube live is recorded. A finished video, from YouTube and many other sites, is downloaded.</p>
+                <p class="note" id="ytdlp-missing" hidden></p>
+                <div class="streams"></div>
+                <div><button type="button" class="small accent" id="video-add">+ Add a YouTube Link</button></div>
+              </section>
+            </div>
           </div>
           <div class="field span-4">
             <span class="field-label">Saves To</span>
@@ -448,6 +460,7 @@
           <table class="tool-table">
             <tbody>
               <tr><td>streamlink</td><td><input name="streamlinkPath"></td><td id="tool-streamlink" class="hint">Checking…</td></tr>
+              <tr><td>yt-dlp</td><td><input name="ytdlpPath"></td><td id="tool-ytdlp" class="hint">Checking…</td></tr>
               <tr><td>ffmpeg</td><td><input name="ffmpegPath"></td><td id="tool-ffmpeg" class="hint">Checking…</td></tr>
               <tr><td>ffprobe</td><td><input name="ffprobePath"></td><td id="tool-ffprobe" class="hint">Checking…</td></tr>
             </tbody>
