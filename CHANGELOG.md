@@ -8,6 +8,10 @@ something works, a patch only fixes things. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## Unreleased
+
+The next release will be **1.0.0**. Add its changes here as they're made.
+
 ## [0.6.0] - 2026-12-22
 
 **Tested from capture to page, with a labeled guide to every tab.** This
