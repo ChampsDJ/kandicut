@@ -42,7 +42,7 @@ function stretched(d, sx, sy) {
 
 /**
  * The icon: the logo in two lines, KANDI above CUT, as big as they go.
- * `small` (up to 64 pixels) leaves out everything but the letters, so they stay readable.
+ * `small` (16 and 20 pixels) leaves out everything but the letters, so they stay readable.
  */
 function icon({ small = false } = {}) {
   const bead = (cx, cy, w, h, letter, lit) => {
