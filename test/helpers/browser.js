@@ -27,7 +27,7 @@ export function findChrome() {
 }
 
 /** Drive the page at `wsUrl` (a DevTools address). `end` stops the program showing it. */
-async function drive(wsUrl, { width, height, end }) {
+async function drive(wsUrl, { width, height, timezone = '', end }) {
   const ws = new WebSocket(wsUrl);
   await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
 
@@ -51,6 +51,7 @@ async function drive(wsUrl, { width, height, end }) {
   });
   await send('Runtime.enable');
   await send('Page.enable');
+  if (timezone) await send('Emulation.setTimezoneOverride', { timezoneId: timezone });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 
   async function evaluate(expression) {
@@ -188,7 +189,7 @@ export async function attach(port, { width = 1600, height = 1200 } = {}) {
   return drive(page.webSocketDebuggerUrl, { width, height, end: async () => {} });
 }
 
-export async function openBrowser({ width = 1600, height = 1200 } = {}) {
+export async function openBrowser({ width = 1600, height = 1200, timezone = '' } = {}) {
   const bin = findChrome();
   const profile = tempDir('chrome');
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
@@ -224,5 +225,5 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ }
   }
 
-  return drive(page.webSocketDebuggerUrl, { width, height, end });
+  return drive(page.webSocketDebuggerUrl, { width, height, timezone, end });
 }

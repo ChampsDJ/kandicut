@@ -136,6 +136,40 @@ test('stopping before the channel goes live records nothing and converts nothing
   assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), [], 'no convert job');
 });
 
+test('a schedule: starts at its time, stops at its time, and remembers when it began', needsMedia, async () => {
+  for (const [bad, why] of [[{ stopAt: Date.now() - 1000 }, /already over/], [{ startAt: Date.now() + 9e5, stopAt: Date.now() + 5e5 }, /after the start/], [{ startAt: 'soon' }, /isn't a date/]]) {
+    const res = await start('70', { channelUrl: 'https://fake.test/slow', ...bad });
+    assert.equal(res.status, 400);
+    assert.match(res.json.error, why);
+  }
+  const startAt = Date.now() + 2500;
+  assert.equal((await start('70', { channelUrl: 'https://fake.test/slow', startAt, stopAt: startAt + 5000 })).status, 200);
+  assert.equal((await captureOf()).status, 'scheduled');
+  assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-70.ts')));
+  const { seen, final } = await watchCapture();
+  assert.ok(seen.includes('recording'), seen.join());
+  assert.ok(final.recordingSince >= startAt && final.endedAt >= startAt + 5000 && final.endedAt < startAt + 12000);
+  assert.match(final.log.join('\n'), /It's the stop time/);
+  assert.equal((await convertJobFor('EDCMNL-70.ts')).status, 'done');
+  const { json } = await srv.api('GET', '/api/recording?file=EDCMNL-70.mp4');
+  assert.deepEqual(json, { startedAt: final.recordingSince, drops: [] });
+});
+
+test('canceling a schedule leaves an older recording with that name alone', needsMedia, async () => {
+  const file = path.join(REC, 'EDCMNL-71.ts');
+  fs.writeFileSync(file, 'an older one');
+  assert.equal((await start('71', { channelUrl: 'https://fake.test/live', startAt: Date.now() + 60000, overwrite: true })).status, 200);
+  await srv.api('POST', '/api/capture/stop', {});
+  const { final } = await watchCapture();
+  assert.equal(final.bytes, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'an older one');
+  await sleep(300);
+  assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), []);
+  const { json } = await srv.api('GET', '/api/recording?file=EDCMNL-71.ts');
+  assert.deepEqual([json.startedAt, json.endedAt > 0], [null, true], 'only the file\'s date is known');
+  fs.rmSync(file);
+});
+
 test('an existing recording is never overwritten without saying so', needsMedia, async () => {
   const before = fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs;
   const res = await start('50', { channelUrl: 'https://fake.test/live' });
@@ -233,6 +267,8 @@ test('a stream that drops and comes back is recorded into the same file', needsM
   const back = await statusIs(s, 'recording');
   assert.equal(back.drops.length, 1);
   assert.ok(back.drops[0].seconds >= 1 && back.drops[0].seconds < 10, JSON.stringify(back.drops));
+  const known = (await s.api('GET', '/api/recording?file=EDCMNL-61.ts')).json;
+  assert.deepEqual(known, { startedAt: back.recordingSince, drops: [{ at: back.drops[0].at, seconds: back.drops[0].seconds }] }, 'set times can be found around it');
   // It ends (which looks like another drop), and Stop says: that was all.
   await statusIs(s, 'reconnecting');
   await s.api('POST', '/api/capture/stop', {});

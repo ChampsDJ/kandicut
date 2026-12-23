@@ -19,6 +19,8 @@ import { execFileSync } from 'node:child_process';
 import { startServer, makeClip, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from '../test/helpers/harness.js';
 import { findChrome, openBrowser } from '../test/helpers/browser.js';
 import { builtInPresets } from '../server/presets.js';
+import { momentIn } from '../public/js/lineup.js';
+import { pathKey } from '../server/platform.js';
 import { writeShowWav, makeShowVideo } from '../test/fixtures/demo-show.js';
 
 if (!FFMPEG || !FFPROBE || !findChrome()) {
@@ -40,6 +42,7 @@ const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'H
 const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Forest Stage', url: 'https://www.youtube.com/live', tool: 'yt-dlp' }];
 const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
 const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4' };
+const LINEUP = `8:00 PM - 8:15 PM  ${DJS[0]}\n8:15 PM - 8:27 PM  ${DJS[1]}\n8:27 PM - 8:38 PM  ${DJS[2]}\n8:38 PM  ${DJS[3]}\n8:50 PM  ${DJS[4]}\n9:01 PM - 9:10 PM  ${DJS[5]}`;
 const legends = [];
 
 // ---- the demo -------------------------------------------------------------------
@@ -57,7 +60,10 @@ const srv = await startServer({
     presets: [{ name: 'Neon Picnic', settings: SHOWN }, ...builtInPresets()] },
   env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
-const page = await openBrowser({ width: 1600, height: 2400 });
+// When the demo show was "recorded". The browser gets a time zone of its own, so this computer's isn't in the pictures.
+const ZONE = 'America/Los_Angeles';
+fs.writeFileSync(path.join(srv.dataDir, 'recordings.json'), JSON.stringify({ [pathKey(path.join(REC, 'Neon Picnic Day 1'))]: { startedAt: momentIn('2026-06-20T19:57', ZONE), drops: [] } }));
+const page = await openBrowser({ width: 1600, height: 2400, timezone: ZONE });
 
 /** Stop at once if the demo's settings ever point anywhere but the throwaway folders. */
 async function checkDemoSettings() {
@@ -271,7 +277,9 @@ try {
       { sel: '#video-add', label: 'Add a YouTube Link', pos: 'right', desc: 'One more: a live stream, a channel or a finished video.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
       { sel: '.saves', label: 'Saves To', desc: 'The Recordings Folder, and every file that goes in it. The names change as you type.' },
-      { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
+      { sel: '#capture-space', label: 'Room Left', pos: 'left', desc: 'Free space on that disk, and about how many hours still fit. Turns amber when it gets tight.' },
+      { sel: '#schedule', label: 'Schedule', pos: 'right', desc: 'Start and stop at set times, also overnight and in another time zone.' },
+      { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'bottom-right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
       { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the streams, then records.' },
       { sel: '#capture-stop', label: 'Stop All', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
@@ -336,6 +344,7 @@ try {
     margin: 30,
     callouts: [
       { sel: '#set-add', label: 'New Set Here', desc: 'New set at the playhead (N). The set before it ends there.' },
+      { sel: '#lineup', label: 'Paste Set Times', desc: 'Makes all the sets from a lineup with times.' },
       { sel: '#sets .set:nth-child(2) input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },
       { sel: '#sets .set:nth-child(2) .include', label: 'Export', desc: 'Untick to leave this set out of the export.' },
       { sel: '#sets .set:nth-child(2) [data-act="merge"]', label: 'Merge Up', desc: 'Removes this cut: the set joins the one above.' },
@@ -353,12 +362,53 @@ try {
     area: ['.export'],
     margin: 50,
     callouts: [
-      { sel: '.export-to', label: 'Saved To', pos: 'top-right', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
+      { sel: '.format-now', label: 'Change Format', pos: 'top-right', desc: 'What the sets are exported as. *Original* keeps the quality of the stream.' },
+      { sel: '.export-to:not(.format-now)', label: 'Saved To', pos: 'inside-center', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
     ],
   });
   await page.viewport(1600, 2400);
+
+  await page.click('#format-change');
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  await page.evaluate(`document.querySelector('.format input[value="h264"]').click()`);
+  await shot('format', {
+    title: 'Export Format',
+    area: ['#dlg'],
+    compact: true,
+    callouts: [
+      { sel: '.formats fieldset:first-child', label: 'Video', desc: '*Original* copies the stream as it is. The others make a new video, for older or newer devices.' },
+      { sel: '.formats fieldset:nth-child(2)', label: 'For a Video Editor', desc: 'Very large files that edit smoothly.' },
+      { sel: '.formats fieldset:nth-child(3)', label: 'Only the Sound', desc: 'For a phone, a podcast or a music program.' },
+      { sel: '[data-size="h264"]', label: 'Size and Time', desc: 'About how large your sets get together, and how long it takes.' },
+      { sel: '[data-for="height"]', label: 'Size', desc: 'Smaller, if you like. Never larger than the recording.' },
+      { sel: '[data-for="fps"]', label: 'Frames per Second', desc: 'Fewer make smaller files.' },
+      { sel: '[data-for="quality"]', label: 'Quality', desc: 'Good is fine for nearly everything. *Fit a File Size…* aims at a number of MB per set.' },
+      ...(await page.evaluate(`!document.querySelector('[data-for="gpu"]').hidden`) ? [{ sel: '[data-for="gpu"]', label: 'Graphics Card', desc: 'Much faster. Only there when yours can do the format.' }] : []),
+      { sel: '#dlg-ok', label: 'Use This Format', desc: 'Saves it with the preset. The file names get the right ending.' },
+    ],
+  });
+  await page.click('#dlg-cancel');
+  await sleep(300);
+
+  await page.click('#lineup');
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = ${q(LINEUP)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); }`);
+  await shot('lineup', {
+    title: 'Paste Set Times',
+    area: ['#dlg'],
+    compact: true,
+    callouts: [
+      { sel: '#st-text', label: 'The Lineup', desc: 'Paste it as you found it. A line needs a time and a name.' },
+      { sel: '#st-start', label: 'The Recording Started', desc: 'The app remembers this for everything it records. For other videos it guesses.' },
+      { sel: '#st-zone', label: 'The Times Are In', desc: 'The time zone of the show.' },
+      { sel: '#st-found', label: 'The Sets', desc: 'Where each one is in the recording, before anything changes.' },
+      { sel: '#dlg-ok', label: 'Make the Sets', desc: 'Replaces the sets you have now, if there are any.' },
+    ],
+  });
+  await page.click('#dlg-cancel');
+  await sleep(300);
 
   // Export (with the confirm dialog), then Files.
   await page.click('#export');
@@ -368,7 +418,7 @@ try {
     area: ['#dlg'],
     callouts: [
       { sel: '#dlg-body table', label: 'The Sets', pos: 'top-right', desc: 'Every set that will be exported, with its file name and length.' },
-      { sel: '#dlg-body p.hint', label: 'Where', pos: 'bottom', desc: 'The folder they go in.' },
+      { sel: '#dlg-body p.hint', label: 'Where', pos: 'bottom', desc: 'The format, and the folder they go in.' },
       { sel: '#dlg-ok', label: 'Export', pos: 'left', desc: 'Starts the jobs. (Says Export and Replace if some already exist.)' },
     ],
   });

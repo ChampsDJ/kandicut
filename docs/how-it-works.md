@@ -27,6 +27,18 @@ the set (`-ss`/`-to` before `-i`) instead of decoding the show up to it: a
 hand-written command. A copy starts on the video keyframe at or just before
 the cut, at most a couple of seconds early.
 
+**Other formats** are encoded anew (`encode.js`), with the same fast seek but cut exactly. ffmpeg
+lists every graphics card encoder it was built with, so the app tries each one on a moment of black
+video and only offers those that work.
+
+**Set times:** when a capture starts, and when its stream comes back after a drop, the server writes
+that down in `recordings.json`. A pasted lineup is read into minutes on a clock, put in order past
+midnight, and moved to the day on which most of it is in the recording. The time the stream was away
+is taken off.
+
+**A schedule** is a capture that waits for its time before it starts streamlink or yt-dlp. It only
+exists while the app runs.
+
 **The audio analysis** decodes the recording's audio once to 8 kHz mono
 through ffmpeg, and the result is cached with your [settings](../tutorials/install.md#update). From it, the app
 works out:
@@ -52,6 +64,8 @@ server/
   capture.js     recording with streamlink or yt-dlp (start, stop, progress)
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
+  encode.js      the ffmpeg options of every export format, graphics cards, your own options
+  recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   site.js        episode pages for edcmnl-site (write, build, publish)
   presets.js     the presets that come with the app, and settings from version 2
@@ -70,6 +84,11 @@ public/
   js/app.js      capture, files, cutter
   js/episode.js  the Episode Page tab
   js/timeline.js the bead timelines
+  js/formats.js  the export formats, and how large they get (shared with the server)
+  js/export-format.js  the window to choose one
+  js/lineup.js   reads set times and finds them in a recording
+  js/set-times.js  the windows for pasted set times and for a schedule
+  js/space.js    how many hours still fit on the disk
   js/show.js     show start and end from the audio
   js/themes.js   the colors (shared with the server)
   js/desktop.js  the bar and menu of the app window, About
@@ -101,6 +120,8 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
   command line, so nothing in them can become a command or an option. The tools are only looked
   for on PATH, not in whatever folder the app happens to be started from.
 - yt-dlp's log loses the video addresses, because your internet address is in them.
+- Your own ffmpeg options are checked against a list. None of them can open another file, or write
+  anywhere but the set.
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page.
 - It never overwrites a recording or a set without asking. A canceled or

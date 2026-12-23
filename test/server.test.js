@@ -295,7 +295,7 @@ test('Convert Again works while the old .mp4 is playing in the browser', media, 
   await reader.cancel().catch(() => {});
 });
 
-test('sets keep the original video and audio, even if re-encoding is asked for', media, async () => {
+test('sets keep the original video and audio, until another format is chosen', media, async () => {
   const res = await api('POST', '/api/export', { source: 'EDCMNL-99.mp4', segments: [{ name: 'X', start: 0, end: 5, filename: 'x_vol8.mp4' }], encode: { mode: 'x264' } });
   const [job] = await waitJobs(res.json.map((j) => j.id));
   assert.match(job.command, / -c copy /);
@@ -313,6 +313,11 @@ test('Copy ffmpeg Commands uses this system\'s quoting, one command per set', me
     const fresh = (await api('POST', '/api/export/preview', { source: 'EDCMNL-99.mp4', segments: [SETS[0]] })).json.script;
     assert.match(fresh, /^mkdir .*mega/, 'a missing folder is made first');
   } finally { fs.renameSync(`${MEGA}-away`, MEGA); }
+});
+
+test('says how much room is left on the disks', async () => {
+  const { json } = await api('GET', '/api/space');
+  assert.ok(json.recordings > 0 && json.sets > 0, JSON.stringify(json));
 });
 
 test('the page is told what system it runs on', async () => {
@@ -354,7 +359,7 @@ test('delete needs confirmation, a bare video file name, and the right folder', 
     [{ folder: 'sets', name: 'gone_vol99.mp4', confirm: 'yes' }, 400, /confirmation/],
     [{ folder: 'sets', name: '..\\..\\rec\\EDCMNL-99.mp4', confirm: true }, 400, /Bad file name/],
     [{ folder: 'sets', name: '../gone_vol99.mp4', confirm: true }, 400, /Bad file name/],
-    [{ folder: 'recordings', name: 'notes.txt', confirm: true }, 400, /Only video/],
+    [{ folder: 'recordings', name: 'notes.txt', confirm: true }, 400, /Only recordings and sets/],
     [{ folder: 'recordings', name: 'missing.mp4', confirm: true }, 404, /already gone/],
   ];
   for (const [body, status, msg] of cases) {

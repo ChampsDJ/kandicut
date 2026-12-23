@@ -81,7 +81,7 @@
             </div>
           </div>
           <div class="field span-4">
-            <span class="field-label">Saves To</span>
+            <span class="field-label saves-label">Saves To <span id="capture-space" class="space-left"></span></span>
             <div class="saves">
               <div class="folder-row">
                 <code id="capture-path" class="folder-path">…</code>
@@ -89,12 +89,13 @@
               </div>
               <ul id="capture-files" class="save-files"></ul>
             </div>
-            <span class="field-hint" id="capture-named"></span>
+            <span class="field-hint"><span id="capture-named"></span> <b id="capture-when" class="when"></b></span>
           </div>
           <div class="actions span-4">
             <button type="submit" class="primary" id="capture-start">● Start Capture</button>
             <button type="button" class="danger" id="capture-stop" disabled>■ Stop Capture</button>
             <label class="check"><input type="checkbox" name="autoRemux"> Convert to .mp4 when it ends</label>
+            <button type="button" class="small accent" id="schedule" title="Start and stop at set times">Schedule…</button>
           </div>
         </form>
       </div>
@@ -212,6 +213,7 @@
           <div class="panel-head">
             <h2>Sets</h2>
             <div class="actions">
+              <button id="lineup" title="Make the sets from a lineup with times">Paste Set Times</button>
               <button id="set-add" class="accent" title="New set starting at the playhead (N)">+ New Set Here</button>
             </div>
           </div>
@@ -220,6 +222,7 @@
 
           <div class="export">
             <div id="folder-note" class="folder-note" hidden></div>
+            <div class="export-to format-now"><span>Format: <b id="format-now"></b></span><button class="link" id="format-change">Change Format</button></div>
             <div class="export-to"><span>Sets are saved to</span><code id="export-dir">…</code><button class="link" id="export-browse">Change Exports Folder</button></div>
             <div class="actions">
               <button id="export" class="primary big">Export All Sets</button>

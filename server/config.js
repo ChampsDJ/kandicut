@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
 import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, MNL_STREAMS, oneStream, ownParts, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
+import { cleanExport } from '../public/js/formats.js';
 import { QUALITY_KEYS, qualityOr } from '../public/js/quality.js';
 import { THEMES } from '../public/js/themes.js';
 
@@ -21,7 +22,7 @@ export const DEFAULTS = {
   setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: '', // the first of the streams
   streams: [], // [{ stage, url, tool }]: a festival has several at once
-  ...BEST, // the most to record in, for streamlink and for yt-dlp
+  ...BEST, // the most to record in, for streamlink and for yt-dlp; exportAs: what sets are exported as; timeZone: of set times, '' = this computer's
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
@@ -76,7 +77,7 @@ export function fromSaved(saved) {
   for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => PRESET_KEYS.includes(k))), ...ownParts(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   if (cfg.oneStream) setOneStream(cfg);
-  for (const key of ['theme', 'size', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
+  for (const key of ['theme', 'size', 'exportAs', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -103,8 +104,15 @@ function cleanStreams(list, channelUrl = '') {
   return rows.length ? rows : [{ stage: '', url: channelUrl, tool: 'streamlink' }];
 }
 
+function isZone(value) {
+  if (typeof value !== 'string' || !value) return false;
+  try { return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: value })); } catch { return false; }
+}
+
 function clean(key, value) {
   if (key === 'streams') return cleanStreams(value);
+  if (key === 'exportAs') return cleanExport(value);
+  if (key === 'timeZone') return isZone(value) ? value : '';
   for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;

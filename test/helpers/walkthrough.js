@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { FORMATS } from '../../public/js/formats.js';
 import { SHOW } from './live-channel.js';
 import { sleep } from './harness.js';
 
@@ -138,6 +139,32 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
     }
   }
   say('cut and exported 4 sets');
+
+  // The app knows when it recorded this, so it finds set times in it.
+  await page.click('#lineup');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-start')`, { what: 'Paste Set Times' });
+  assert.match(await text('.lineup .fields .field-hint'), /The app kept this/);
+  await page.evaluate(`{ const from = document.querySelector('#st-start').value.slice(11, 16).split(':'); const t = (Number(from[0]) * 60 + Number(from[1]) + 2) % 1440; const el = document.querySelector('#st-text');
+    el.value = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' Crux'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  await page.waitFor(`/^Crux00:0[12]:/.test(document.querySelector('#st-found').textContent.trim())`, { what: 'the set to be found' });
+  await page.click('#dlg-cancel');
+
+  // Every format, with the ffmpeg and the graphics card there are: 3 seconds each.
+  const send = async (method, route, body) => { const r = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await r.json(); assert.ok(r.ok, json.error); return json; };
+  const formats = FORMATS.filter((f) => !['original', 'custom'].includes(f.id));
+  for (const f of formats) {
+    await send('PUT', '/api/config', { exportAs: { format: f.id } });
+    await send('POST', '/api/export', { source: 'EDCMNL-51.mp4', segments: [{ name: f.id, start: cuts[1] + 5.3, end: cuts[1] + 8.3, filename: `try-${f.id}` }] });
+  }
+  await send('PUT', '/api/config', { exportAs: { format: 'original' } });
+  await jobsDone('cut', names.length + formats.length);
+  for (const f of formats) {
+    const file = path.join(folder, `try-${f.id}.${f.ext}`);
+    assert.ok(Math.abs(seconds(file) - 3) < 0.25, `${f.id}: ${seconds(file)} s`);
+    if (f.kind !== 'audio') { const rgb = colorAt(file, 1); assert.ok(rgb.length === 3 && rgb.every((v, k) => Math.abs(v - SHOW.sets[1].rgb[k]) < 60), `${f.id} shows ${rgb}`); }
+    fs.rmSync(file);
+  }
+  say(`exported in ${formats.length} more formats, with ${(await state()).tools.gpu?.name || 'no'} graphics card`);
 
   // Episode Page: the DJs from the sets, links, write, build, publish.
   await sleep(1000); // the sets save themselves

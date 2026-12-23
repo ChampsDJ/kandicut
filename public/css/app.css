@@ -185,6 +185,10 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 .save-files code { font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
 .save-files .note, .save-files .now { font-size: 14px; color: var(--amber); }
 .save-files .now.rec { color: var(--rec); }
+.saves-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.space-left { font-weight: 400; font-size: 13px; color: var(--ink-faint); }
+.when { color: var(--amber); }
+.space-left.low { font-weight: 600; color: var(--amber); }
 .part-event { color: var(--link); }
 .part-stage { color: var(--green); }
 .save-files .missing { font-style: italic; opacity: .85; text-decoration: underline dotted; }
@@ -354,6 +358,7 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 
 .export-to { font-size: 14px; color: var(--ink-soft); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 12px; }
 .export-to code { order: 1; width: 100%; color: var(--ink); font-size: 14px; }
+.format-now b { color: var(--ink); }
 .folder-note { font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--amber) 14%, transparent); border: 1px solid var(--amber); border-radius: 12px; padding: 9px 12px; }
 .folder-note b { color: var(--amber); }
 
@@ -443,6 +448,26 @@ dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--li
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h3 { font-size: 20px; }
 dialog .fields { margin-top: 14px; }
+/* Export formats: a row each, with how large and how long. */
+.formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; margin-top: 12px; align-items: start; }
+.formats fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 2px; }
+.formats fieldset:nth-child(3) { grid-area: 1 / 2 / span 2; }
+.formats legend { font-size: 13px; font-weight: 700; color: var(--ink-faint); padding: 6px 10px 4px; }
+.format { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid transparent; border-radius: 12px; cursor: pointer; }
+.format:hover { background: var(--panel-2); }
+.format:has(input:checked) { border-color: var(--link); background: color-mix(in srgb, var(--link) 10%, transparent); }
+.format input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--link); }
+.format .what { flex: 1; min-width: 0; }
+.format .hint, .size-of .hint { display: block; font-size: 13px; }
+.size-of { flex: none; text-align: right; font-size: 14px; }
+.lineup { display: grid; gap: 12px; margin-top: 10px; }
+.lineup .fields { margin-top: 0; }
+dialog .lineup textarea { height: 190px; }
+.lineup .note { color: var(--amber); }
+.st-found { max-height: 230px; overflow-y: auto; }
+.st-found .faint { opacity: .6; }
+.st-found td { padding: 7px 10px; }
+@media (max-width: 760px) { .formats { grid-template-columns: minmax(0, 1fr); } .formats fieldset:nth-child(3) { grid-area: auto; } }
 dialog.slim { max-width: 640px; }
 .about { text-align: center; display: grid; gap: 12px; justify-items: center; }
 .about img { width: min(420px, 100%); height: auto; }

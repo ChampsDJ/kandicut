@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the app is going. Nothing on this page exists yet: the
+Where the app is going. Except for 3.3, nothing on this page exists yet: the
 [README](README.md) describes the app as it is today, and the
 [changelog](CHANGELOG.md) what each version changed. Plans can change.
 
@@ -8,45 +8,16 @@ Where the app is going. Nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**What's next:** 3.3 finishes what the app can do, and 4.0 is about how it looks and feels.
+**What's next:** 3.3 finishes what the app can do. Once it's out and its bugs are fixed, 4.0 is about
+how it looks and feels.
 
 Each version waits for feedback on the one before it.
 
 ## 3.3: Exports and Festivals
 
-### Export Formats
-
-Exporting without re-encoding stays the default: it's fast and keeps the
-original quality. For everything else, the export page gets choices that each say
-what they're for, how big the file gets and how long it takes:
-
-| Choice | For |
-| --- | --- |
-| **Original** (default) | the same quality, in seconds |
-| **H.264 .mp4** | plays everywhere |
-| **H.265 or AV1** | smaller files, for newer devices |
-| **ProRes or DNxHR .mov** | editing in a video editor; very large |
-| **Audio only** | MP3, AAC, Opus, FLAC or WAV |
-| **Custom** | your own ffmpeg options, for anything else the bundled ffmpeg can do |
-
-- Resolution, frame rate, and quality or file size.
-- The graphics card (NVIDIA, AMD, Intel or Apple) when there is one, which is
-  much faster.
-- **Exact cuts**, for the exports that re-encode.
-- Your choices can be saved in a preset.
-
-The bundled ffmpeg has more than 200 encoders. A list of all of them would help
-nobody, so the common ones get explanations and *Custom* reaches the rest.
-
-### Festivals
-
-- **Paste the set times** and get the cuts, with the artists' names. The app knows when the
-  recording started.
-- **Start and stop at set times**, for overnight and other time zones.
-- **A warning before the disk is full**, with how many hours still fit.
-
-Together they make one evening's work: paste the lineup of every stage, let it record, and
-export each set in the format you need.
+Built, and being tried before it's released: export formats, exact cuts, pasted set times, starting
+and stopping at set times, and a warning before the disk is full. The [changelog](CHANGELOG.md) has
+the details.
 
 ## 4.0: A Real App
 

@@ -31,7 +31,7 @@ export async function startChannel(ffmpeg, dir) {
   writeShowWav(wav, SHOW);
   const at = [0, SHOW.start, ...SHOW.changes, SHOW.end, SHOW.length];
   const colors = ['black', ...SHOW.sets.map((s) => s.color), 'black'];
-  const parts = colors.flatMap((c, i) => ['-f', 'lavfi', '-i', `color=c=${c}:s=160x120:r=5:d=${at[i + 1] - at[i]}`]);
+  const parts = colors.flatMap((c, i) => ['-f', 'lavfi', '-i', `color=c=${c}:s=320x240:r=5:d=${at[i + 1] - at[i]}`]);
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...parts, '-i', wav,
     '-filter_complex', `${colors.map((_, i) => `[${i}:v]`).join('')}concat=n=${colors.length}:v=1:a=0,format=yuv420p[v]`, '-map', '[v]', '-map', `${colors.length}:a`,
     '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-t', String(SHOW.length),

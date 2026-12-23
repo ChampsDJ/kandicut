@@ -263,8 +263,73 @@ test('Files: several files go at once, after one question that names them all', 
   for (const f of [path.join(MEGA, names[2]), path.join(REC, names[0])]) fs.rmSync(f);
 });
 
-test('sets are exported as they are: there are no encoding choices', ready, async () => {
-  for (const sel of ['#quality', '#quality-refresh', '#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
+test('Change Format: sizes, the choices that fit, and file names that follow', ready, async () => {
+  const project = { source: 'EDCMNL-99.mp4', event: '99', segments: [{ name: 'Crux', start: 5, end: 25, filename: 'x.mp4', customFile: false }, { name: 'Yahir', start: 25, end: 50, filename: 'mine.mp4', customFile: true }] };
+  await srv.api('PUT', '/api/project', project);
+  await page.goto(`${srv.url}/?format#cut`);
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the sets' });
+  assert.equal(await text('#format-now'), 'Original');
+  const open = async () => { await page.click('#format-change'); await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the formats' }); };
+  await open();
+  assert.match(await text('[data-size="original"]'), /^about [\d.]+ [KM]B/);
+  assert.equal(await visible('#fmt-choices'), false, 'Original has nothing to choose');
+  await page.evaluate(`document.querySelector('.format input[value="h264"]').click()`);
+  assert.deepEqual([await visible('[name="height"]'), await visible('[name="megabytes"]')], [true, false]);
+  await page.evaluate(`document.querySelector('.format input[value="custom"]').click()`);
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#dlg .bad-text')`, { what: 'the reason it can\'t' });
+  assert.match(await text('#dlg .bad-text'), /Type your ffmpeg options/);
+  await page.evaluate(`document.querySelector('.format input[value="mp3"]').click()`);
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#format-now').textContent === 'MP3'`, { what: 'MP3 to be in use' });
+  assert.match(await value(`${row(1)} [data-f="filename"]`), /^crux_mix.*\.mp3$/);
+  assert.equal(await value(`${row(2)} [data-f="filename"]`), 'mine.mp3');
+  await srv.api('PUT', '/api/config', { exportAs: { format: 'original' } });
+});
+
+test('Paste Set Times makes the sets, and says which aren\'t in the recording', ready, async () => {
+  await page.goto(`${srv.url}/?lineup#cut`);
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the sets' });
+  await page.click('#lineup');
+  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the lineup' });
+  assert.equal(await page.evaluate(`document.querySelector('#dlg-ok').disabled`), true, 'nothing to make yet');
+  const fill = (sel, v) => page.evaluate(`{ const el = document.querySelector('${sel}'); el.value = ${q(v)}; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  await fill('#st-start', '2026-07-04T19:59:50');
+  await fill('#st-text', '8:00 PM Neon <b>Fox\n8:00:30 nonsense\n9:00 PM Papabear');
+  assert.equal(await count('#st-found b'), 0, 'names are only text');
+  assert.match(await text('#st-found'), /Neon <b>Fox\s*00:00:10 → 00:01:00.*Papabear\s*Not in this recording/);
+  assert.equal(await text('#dlg-ok'), 'Replace With 1 Set');
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 1`, { what: 'the new set' });
+  assert.deepEqual([await value(`${row(1)} .name`), await times(1)], ['Neon <b>Fox', { start: 10, end: 60 }]);
+  assert.equal(await page.evaluate(`document.querySelector('#dlg-ok').disabled`), false);
+  await sleep(1000); // saved
+});
+
+test('Schedule: says when, refuses a time that\'s over, and can be cleared', ready, async () => {
+  await page.goto(`${srv.url}/?schedule#capture`);
+  await page.waitFor(`document.querySelector('#capture-space').textContent`, { what: 'the free space' });
+  assert.match(await text('#capture-space'), /[KMGT]B free: /);
+  const open = async (from) => {
+    await page.click('#schedule');
+    await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-from')`, { what: 'the times' });
+    await page.evaluate(`{ const el = document.querySelector('#st-from'); el.value = '${from}'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+    await page.click('#dlg-ok');
+  };
+  await open('2020-01-01T20:00');
+  await page.waitFor(`document.querySelector('#dlg .bad-text')`, { what: 'the reason' });
+  await page.click('#dlg-cancel');
+  await sleep(100);
+  const year = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  await open(`${year}T20:00`);
+  await page.waitFor(`document.querySelector('#capture-start').textContent === '● Schedule'`, { what: 'the button to say so' });
+  assert.match(await text('#capture-when'), /^Starts .*8:00|^Starts .*20:00/);
+  await open('');
+  await page.waitFor(`document.querySelector('#capture-start').textContent === '● Start Capture'`, { what: 'the usual button' });
+});
+
+test('Settings has no encoding choices: those are on Cut Sets', ready, async () => {
+  for (const sel of ['#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
   assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
 });
 

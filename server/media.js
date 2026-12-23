@@ -11,11 +11,17 @@ import { samePath } from './platform.js';
 // those can pull any other file on this computer into a recording.
 const ONLY_VIDEO = ['-format_whitelist', 'mpegts,mov,matroska,flv,ogg,aac,mp3'];
 
+/** "60000/1001" as a number. */
+function rate(text) {
+  const [a, b] = String(text).split('/').map(Number);
+  return a > 0 && b > 0 ? a / b : 0;
+}
+
 export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
     execFile(
       ffprobe,
-      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'json', file],
+      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate', '-of', 'json', file],
       { windowsHide: true, timeout: 120000, maxBuffer: 1 << 20 },
       (err, stdout, stderr) => {
         if (err) {
@@ -29,7 +35,7 @@ export function probe(ffprobe, file) {
           const audio = info.streams?.find((s) => s.codec_type === 'audio');
           resolve({
             duration: Number(info.format?.duration) || 0,
-            video: video ? { codec: video.codec_name, width: video.width, height: video.height } : null,
+            video: video ? { codec: video.codec_name, width: video.width, height: video.height, fps: rate(video.avg_frame_rate) } : null,
             audio: audio ? { codec: audio.codec_name } : null,
           });
         } catch (e) {
@@ -111,13 +117,13 @@ export function remuxArgs(input, output, overwrite) {
 
 /**
  * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
- * instead of decoding everything before it. The video and audio are copied,
- * never re-encoded, so nothing is lost; the cut snaps to the keyframe at or
- * before the start (Twitch: one every 2 s).
+ * instead of decoding everything before it. Without `encode` the video and audio
+ * are copied, so nothing is lost; the cut snaps to the keyframe at or before the
+ * start (Twitch: one every 2 s). With it (encodeArgs), the cut is exact.
  */
-export function cutArgs({ input, output, start, end, overwrite, forDisplay = false, format = null }) {
-  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), ...(forDisplay ? [] : ONLY_VIDEO), '-i', input,
-    '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'];
+export function cutArgs({ input, output, start, end, overwrite, forDisplay = false, format = null, encode = null }) {
+  const args = ['-hide_banner', overwrite ? '-y' : '-n', ...(encode?.before || []), '-ss', formatTime(start, true), '-to', formatTime(end, true), ...(forDisplay ? [] : ONLY_VIDEO), '-i', input,
+    ...(encode ? encode.args : ['-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'])];
   if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
   if (format) args.push('-f', format); // needed when writing to a .tmp name
   args.push(output);

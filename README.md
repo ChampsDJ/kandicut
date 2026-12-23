@@ -27,7 +27,10 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Takes YouTube too:** it records live streams, and downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
-- **Exports in seconds,** in the quality that was streamed.
+- **Exports in seconds,** in the quality that was streamed. *New in 3.3:* or as H.264, H.265, AV1,
+  ProRes, DNxHR, MP3 and more.
+- **Made for festivals** *(new in 3.3)***:** paste the set times to get every cut, start and stop at
+  set times, and see how many hours still fit on the disk.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
 

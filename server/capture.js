@@ -37,12 +37,22 @@ export class Capture extends EventEmitter {
     return { ...this.state, log: this.state.log.slice(-80) };
   }
 
-  /** opts: { id, stage, tool, quality, bin, ffmpegPath, url, retrySeconds, outPath, fileName, force, reconnectSeconds, onEnd(state) } */
+  /**
+   * opts: { id, stage, tool, quality, bin, ffmpegPath, url, retrySeconds, outPath, fileName, force, reconnectSeconds,
+   *         startAt, stopAt: moments in ms, or null, onRecording(state): it started, or is back after a drop, onEnd(state) }
+   */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const yt = opts.tool === 'yt-dlp';
     const args = yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
-    if (yt) fs.closeSync(fs.openSync(opts.outPath, opts.force ? 'w' : 'wx')); // it writes to a file we open
+    const later = opts.startAt > Date.now();
+    const begin = () => {
+      if (yt) fs.closeSync(fs.openSync(opts.outPath, opts.force ? 'w' : 'wx')); // it writes to a file we open
+      this.begin = null;
+      this.state.status = 'waiting';
+      if (yt) this.reconnect(); else this.run(args);
+    };
+    this.begin = begin;
 
     this.opts = opts;
     this.active = true;
@@ -53,7 +63,9 @@ export class Capture extends EventEmitter {
       tool: opts.tool || 'streamlink',
       url: opts.url,
       retrySeconds: opts.retrySeconds,
-      status: 'waiting',
+      status: later ? 'scheduled' : 'waiting',
+      startAt: later ? opts.startAt : null,
+      stopAt: opts.stopAt || null,
       file: opts.fileName,
       path: opts.outPath,
       startedAt: Date.now(),
@@ -66,7 +78,9 @@ export class Capture extends EventEmitter {
       reconnectUntil: null,
     };
     pushLog(this.state.log, `> ${this.state.command}`);
-    if (yt) this.reconnect(); else this.run(args);
+    if (!later) {
+      try { begin(); } catch (err) { this.active = false; this.state.status = 'idle'; throw err; }
+    }
 
     // Watch the file grow so the UI can show size and know recording really started.
     this.poll = setInterval(() => this.check(), 1000);
@@ -107,6 +121,18 @@ export class Capture extends EventEmitter {
 
   check() {
     if (!this.active) return;
+    if (this.state.stopAt && Date.now() >= this.state.stopAt && this.state.status !== 'stopping') {
+      pushLog(this.state.log, 'It\'s the stop time.');
+      return void this.stop();
+    }
+    if (this.begin) {
+      if (Date.now() < this.state.startAt) return;
+      try { this.begin(); } catch (err) {
+        pushLog(this.state.log, `Couldn't start: ${err.message}`);
+        return this.finish(-1);
+      }
+      return this.emitState();
+    }
     const { reconnectUntil } = this.state;
     if (reconnectUntil && Date.now() > reconnectUntil && this.state.status === 'reconnecting') {
       pushLog(this.state.log, `The stream didn't come back within ${formatWait(this.opts.reconnectSeconds)}.`);
@@ -126,12 +152,14 @@ export class Capture extends EventEmitter {
     if (this.state.status === 'waiting') {
       this.state.status = 'recording';
       this.state.recordingSince = Date.now();
+      this.opts.onRecording?.(this.state);
     } else if (this.state.status === 'reconnecting' && !this.givingUp) {
       const drop = this.state.drops.at(-1);
       drop.seconds = Math.round((Date.now() - drop.at) / 1000);
       this.state.status = 'recording';
       this.state.reconnectUntil = null;
       pushLog(this.state.log, `The stream is back after ${formatTime(drop.seconds)}. Recording on into ${this.state.file}.`);
+      this.opts.onRecording?.(this.state);
     }
   }
 
@@ -205,8 +233,10 @@ export class Capture extends EventEmitter {
     clearTimeout(this.retry);
     this.active = false;
     this.givingUp = false;
-    const bytes = this.size();
-    if (!bytes && this.state.tool === 'yt-dlp') fs.rmSync(this.state.path, { force: true }); // the empty file we made
+    const never = Boolean(this.begin); // it was still waiting for its time: that name may be another recording's
+    this.begin = null;
+    const bytes = never ? 0 : this.size();
+    if (!bytes && !never && this.state.tool === 'yt-dlp') fs.rmSync(this.state.path, { force: true }); // the empty file we made
     Object.assign(this.state, { bytes, exitCode: code, status: 'idle', endedAt: Date.now(), reconnectUntil: null });
     // The last "drop" was simply the end of the show.
     if (this.state.drops.at(-1)?.seconds === null) this.state.endedAt = this.state.drops.pop().at;

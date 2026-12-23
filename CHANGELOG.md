@@ -8,6 +8,34 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.3] - 2026-12-23
+
+*Not released yet.*
+
+**Exports and festivals: more formats, and tools for a whole weekend.**
+
+### New
+
+- **Export formats.** *Original* stays the default: the same quality, in seconds. **Change Format**
+  on Cut Sets has the others, each with what it's for, about how large it gets and how long it takes:
+  - H.264, H.265 and AV1 video, with a size, frame rate and quality, or a file size to aim at
+  - ProRes and DNxHR for a video editor
+  - MP3, AAC, Opus, FLAC and WAV for only the sound
+  - *Custom*, with your own ffmpeg options
+- **Your graphics card** (NVIDIA, AMD, Intel or Apple) does the work when it can, which is much faster.
+- **Exact cuts** in every format that's made anew.
+- **Paste Set Times:** paste a lineup and get all the sets, with the artists' names. The app remembers
+  when each recording started, and when its stream was away. It works past midnight, in any time
+  zone, and with several stages at once.
+- **Schedule:** start and stop a capture at set times, also overnight and in another time zone.
+- **Room on the disk:** the Capture tab says how much is free and about how many hours still fit. It
+  warns you when it gets tight, and before an export that won't fit.
+- A preset keeps its own format and time zone.
+
+### Changed
+
+- Exported sound is listed with the sets on the Files tab.
+
 ## [3.2.1] - 2026-12-23
 
 **A small layout fix for 3.2.**
@@ -545,6 +573,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.3]: https://github.com/ChampsDJ/kandicut/compare/v3.2.1...v3.3
 [3.2.1]: https://github.com/ChampsDJ/kandicut/compare/v3.2...v3.2.1
 [3.2]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2
 [3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0

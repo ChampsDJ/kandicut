@@ -1,5 +1,9 @@
 import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
 import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
+import { describe, extOf, sizeOf, withExt } from './formats.js';
+import { askFormat, sourceRate } from './export-format.js';
+import { askLineup, askSchedule, shortWhen } from './set-times.js';
+import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd } from './show.js';
@@ -24,10 +28,13 @@ const S = {
   setFiles: [], // exported sets (the Exports Folder, or the recordings folder)
   setsDir: '',
   setsSeparate: false,
+  space: { recordings: null, sets: null }, // free bytes on their disks
+  schedule: { startAt: null, stopAt: null }, // for the next capture
   // cutter
   source: '',
   loading: false, // its saved sets aren't here yet
   duration: 0,
+  info: null, // what ffprobe says about it
   event: '',
   segments: [],
   selected: null,
@@ -106,6 +113,7 @@ async function loadState() {
   renderTools();
   renderFolders();
   if (!$('#view-episode').hidden) showEpisode();
+  loadSpace();
   if (!S.config.foldersConfirmed) firstStart();
 }
 
@@ -130,8 +138,9 @@ function takeFiles(st) {
   renderSetsTarget();
 }
 
-/** "Sets are saved to …" above Export. */
+/** The format and "Sets are saved to …" above Export. */
 function renderSetsTarget() {
+  if (S.config) $('#format-now').textContent = describe(S.config.exportAs);
   $('#export-dir').textContent = S.setsDir || '…';
   const note = folderNote();
   $('#folder-note').hidden = !note;
@@ -305,7 +314,60 @@ function renderStreams() {
 function renderStart() {
   const left = used().filter((s) => !isRecording(s)).length;
   $('#capture-start').disabled = (!left && used().length > 0) || S.starting;
-  $('#capture-start').textContent = S.starting ? 'Looking at the Link…' : left > 1 ? `● Start ${left} Captures` : '● Start Capture';
+  const verb = S.schedule.startAt ? 'Schedule' : 'Start';
+  $('#capture-start').textContent = S.starting ? 'Looking at the Link…' : left > 1 ? `● ${verb} ${left} Captures` : S.schedule.startAt ? '● Schedule' : '● Start Capture';
+  const { startAt, stopAt } = S.schedule;
+  $('#capture-when').textContent = startAt || stopAt ? `Starts ${startAt ? shortWhen(startAt) : 'right away'}, stops ${stopAt ? shortWhen(stopAt) : 'when the stream ends'}.` : '';
+  renderSpace();
+}
+
+$('#schedule').addEventListener('click', async () => {
+  let ask = { ...S.schedule, zone: S.config.timeZone };
+  for (;;) {
+    ask = await askSchedule({ ...ask, inApp: Boolean(window.kandi) });
+    if (!ask) return;
+    const { startAt, stopAt } = ask;
+    if (stopAt && stopAt <= Math.max(Date.now(), startAt || 0)) ask.problem = startAt && stopAt <= startAt ? 'The stop time has to be after the start time.' : 'The stop time is already over.';
+    else if (startAt && startAt <= Date.now()) ask.problem = 'The start time is already over. Leave it empty to start right away.';
+    else break;
+  }
+  S.schedule = { startAt: ask.startAt, stopAt: ask.stopAt };
+  renderStart();
+  saveZone(ask.zone);
+});
+
+/** The time zone belongs to the preset: a show is always in the same place. */
+async function saveZone(timeZone) {
+  if (timeZone === S.config.timeZone) return;
+  try { S.config = await api('PUT', '/api/config', { timeZone }); } catch (err) { toast(err.message, 'error'); }
+}
+
+async function loadSpace() {
+  S.space = await api('GET', '/api/space').catch(() => S.space);
+  renderSpace();
+}
+setInterval(loadSpace, 30000);
+
+let toldFull = false;
+/** How much still fits, next to "Saves To". */
+function renderSpace() {
+  const el = $('#capture-space');
+  const free = S.space.recordings;
+  if (!S.config || free === null) { el.textContent = ''; return; }
+  const recording = running().filter((c) => c.status === 'recording');
+  // What a running capture really takes, once it has run for a minute.
+  const measured = (c) => { const s = (Date.now() - c.recordingSince) / 1000; return s > 60 ? c.bytes / s : usualRate(S.config.streamQuality); };
+  const plan = used().filter((s) => !isRecording(s)).map((s) => usualRate(S.config[QUALITY_KEYS[s.tool]]));
+  const rate = [...running().map((c) => (recording.includes(c) ? measured(c) : usualRate(S.config.streamQuality))), ...(running().length ? [] : plan)].reduce((a, b) => a + b, 0) || usualRate(S.config.streamQuality);
+  const hours = hoursLeft({ free, rate, recorded: recording.reduce((n, c) => n + c.bytes, 0), convert: S.config.autoRemux });
+  const ends = Math.max(S.schedule.stopAt || 0, ...running().map((c) => c.stopAt || 0));
+  const begins = running().length ? Date.now() : S.schedule.startAt || Date.now();
+  const short = ends > 0 && (ends - begins) / 3600000 > hours;
+  el.textContent = `${formatBytes(free)} free: ${hoursText(hours)}${short ? ', not enough for this schedule' : ''}`;
+  el.title = `An estimate for ${Math.max(1, running().length || plan.length)} stream(s)${S.config.autoRemux ? ', with room to convert to .mp4' : ''}`;
+  el.className = `space-left ${short || hours < TIGHT ? 'low' : ''}`;
+  if (hours >= FULL || !recording.length) toldFull = toldFull && hours < FULL;
+  else if (!toldFull) { toldFull = true; toast(`The disk is nearly full: ${hoursText(hours)} still fits. Make room, or the recording stops.`, 'error', 20000); }
 }
 
 $('#streams').addEventListener('input', (e) => {
@@ -399,7 +461,7 @@ capForm.addEventListener('submit', async (e) => {
   const event = capForm.event.value.trim();
   const retrySeconds = Number(capForm.retrySeconds.value) || 30;
   const many = used().length > 1;
-  const start = used().filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), tool: s.tool, retrySeconds }));
+  const start = used().filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), tool: s.tool, retrySeconds, ...S.schedule }));
   if (!start.length) return toast('Enter the link of a stream first', 'error');
   // Two stages with one name would want the same file: say so before anything starts.
   const names = start.map((s) => s.stage.toLowerCase());
@@ -412,6 +474,7 @@ capForm.addEventListener('submit', async (e) => {
     if (download) toast(`${body.stage ? `${body.stage}: ` : ''}This is a finished video, so it's being downloaded. The Jobs bar shows how far it is.`, 'ok', 8000);
   };
   S.starting = true;
+  let failed = false;
   renderStart();
   for (const body of start) {
     try {
@@ -424,10 +487,12 @@ capForm.addEventListener('submit', async (e) => {
         await begin({ ...body, overwrite: true });
       }
     } catch (err) {
+      failed = true;
       toast(`${body.stage ? `${body.stage}: ` : ''}${err.message}`, 'error', 8000);
     }
   }
   S.starting = false;
+  if (!failed) S.schedule = { startAt: null, stopAt: null }; // it was for these
   renderStart();
 });
 
@@ -449,15 +514,17 @@ $('#captures').addEventListener('click', (e) => {
 
 const BRACELET = COLORS.map((color, i) => `<rect x="26" y="1.5" width="12" height="13" rx="4.5" fill="${color}" style="--i:${i}" transform="rotate(${i * 36} 32 32)"/>`).join('');
 const IDLE = { id: 0, status: 'idle', log: [], drops: [] };
-const LABELS = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: '● Recording', reconnecting: 'Stream dropped. Reconnecting…', stopping: 'Stopping…' };
+const LABELS = { idle: 'Idle', scheduled: 'Scheduled', waiting: 'Waiting for the stream…', recording: '● Recording', reconnecting: 'Stream dropped. Reconnecting…', stopping: 'Stopping…' };
 const captureClass = (c) => (c.status === 'recording' ? 'rec' : ['waiting', 'reconnecting'].includes(c.status) ? 'wait' : '');
 
 function captureMeta(c) {
   let meta = 'Nothing is being recorded.';
-  if (c.status === 'waiting') meta = `Channel isn't live yet. Checking every ${c.retrySeconds}s. Saving to ${c.file}.`;
+  if (c.status === 'scheduled') meta = `Starts ${shortWhen(c.startAt)}. Saving to ${c.file}. Leave the app open.`;
+  else if (c.status === 'waiting') meta = `Channel isn't live yet. Checking every ${c.retrySeconds}s. Saving to ${c.file}.`;
   else if (c.status === 'reconnecting') meta = `Everything so far is safe in ${c.file} (${formatBytes(c.bytes)}). Checking every few seconds until ${new Date(c.reconnectUntil).toLocaleTimeString()}, then the capture ends.`;
   else if (c.status === 'recording' || c.status === 'stopping') meta = `${c.file} · ${formatBytes(c.bytes)}`;
   else if (c.file && c.endedAt) meta = c.bytes ? `Last capture: ${c.file} · ${formatBytes(c.bytes)}` : 'Last capture ended without recording anything. Check the log.';
+  if (c.stopAt && c.status !== 'idle') meta += ` Stops ${shortWhen(c.stopAt)}.`;
   // Drops that it got over: where in the recording, and how much is missing.
   const drops = (c.drops || []).filter((d) => d.seconds !== null);
   if (drops.length) meta += ` The stream dropped ${drops.length === 1 ? 'once' : `${drops.length} times`} (away ${drops.map((d) => `${formatTime(d.seconds)} at ${new Date(d.at).toLocaleTimeString()}`).join(', ')}).`;
@@ -473,7 +540,7 @@ function renderCaptures() {
   $('#capture-stop').disabled = !active.some((c) => c.status !== 'stopping');
   $('#capture-stop').textContent = active.length > 1 ? `■ Stop All ${active.length} Captures` : '■ Stop Capture';
   const ids = active.map((c) => c.id).join();
-  if (S.config && ids !== wasRunning) renderStreams(); // a row is locked while it records
+  if (S.config && ids !== wasRunning) { renderStreams(); loadSpace(); } // a row is locked while it records
   updateCapturePath();
   renderBusy();
   wasRunning = ids;
@@ -514,7 +581,7 @@ function renderCaptures() {
   const rec = active.filter((c) => c.status === 'recording');
   const bytes = formatBytes(active.reduce((n, c) => n + c.bytes, 0));
   badge.hidden = !active.length;
-  badge.textContent = active.length > 1 ? (rec.length ? `● REC ${rec.length} of ${active.length} · ${bytes}` : `${active.length} streams: waiting…`)
+  badge.textContent = active.length > 1 ? (rec.length ? `● REC ${rec.length} of ${active.length} · ${bytes}` : active.every((c) => c.status === 'scheduled') ? `${active.length} scheduled` : `${active.length} streams: waiting…`)
     : rec.length ? `● REC ${bytes}` : active[0]?.status === 'reconnecting' ? 'Reconnecting…' : LABELS[active[0]?.status];
   badge.className = `badge ${rec.length ? 'rec' : 'wait'}`;
   tickElapsed();
@@ -524,7 +591,8 @@ function tickElapsed() {
   for (const c of S.captures) {
     const to = c.status === 'idle' ? c.endedAt : Date.now();
     const el = $(`.capture[data-id="${c.id}"] .cap-big`);
-    if (el) el.textContent = c.recordingSince && to ? formatTime((to - c.recordingSince) / 1000) : '00:00:00';
+    if (el && c.status === 'scheduled') el.textContent = `−${formatTime(Math.max(0, c.startAt - Date.now()) / 1000)}`;
+    else if (el) el.textContent = c.recordingSince && to ? formatTime((to - c.recordingSince) / 1000) : '00:00:00';
   }
 }
 setInterval(tickElapsed, 1000);
@@ -860,6 +928,7 @@ function closeSource() {
   S.source = '';
   S.loading = false;
   S.duration = 0;
+  S.info = null;
   S.loudness = null;
   S.showEnd = null;
   S.showStart = null;
@@ -879,6 +948,7 @@ async function selectSource(name) {
   S.source = name;
   $('#cut-source').value = name;
   S.duration = 0;
+  S.info = null;
   S.loudness = null;
   S.showEnd = null;
   S.showStart = null;
@@ -901,7 +971,7 @@ async function selectSource(name) {
   $('#cut-event').value = S.event;
   renderSetsTarget();
   // Names nobody typed follow the pattern in use now, not the one of when they were saved.
-  S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq, filename: s.customFile ? s.filename : autoName(s) }));
+  S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq, filename: s.customFile ? withExt(s.filename, setExt()) : autoName(s) }));
   S.selected = S.segments[0]?.id ?? null;
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
   renderSets();
@@ -910,6 +980,7 @@ async function selectSource(name) {
   if (S.source !== name) return;
   if (info) {
     S.duration = info.duration;
+    S.info = info;
     const v = info.video ? `${info.video.width}×${info.video.height} ${info.video.codec}` : 'no video';
     $('#src-info').textContent = `${formatTime(info.duration)} · ${v} · ${info.audio?.codec ?? 'no audio'}`;
     $('#duration').textContent = `/ ${formatTime(info.duration)}`;
@@ -956,12 +1027,15 @@ $('#cut-event').addEventListener('input', (e) => {
 // cutter: sets
 // ---------------------------------------------------------------------------
 
+/** Set files end in what the export format makes. */
+const setExt = () => (S.config ? extOf(S.config.exportAs) : 'mp4');
+
 function autoName(seg) {
-  return fillTemplate(S.config?.setTemplate || '{artist}.mp4', { artist: seg.name, event: S.event });
+  return withExt(fillTemplate(S.config?.setTemplate || '{artist}.mp4', { artist: seg.name, event: S.event }), setExt());
 }
 
 function refreshAutoFilenames() {
-  for (const s of S.segments) if (!s.customFile) s.filename = autoName(s);
+  for (const s of S.segments) s.filename = s.customFile ? withExt(s.filename, setExt()) : autoName(s);
   renderSets();
 }
 
@@ -989,6 +1063,25 @@ function addSetAtPlayhead() {
   setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
 }
 $('#set-add').addEventListener('click', addSetAtPlayhead);
+
+/** Sets from a lineup that somebody posted: the app knows when the recording started. */
+$('#lineup').addEventListener('click', async () => {
+  const name = S.source;
+  if (!S.duration || S.loading) return toast('The video is still being read. Try again in a moment.', 'info');
+  const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
+  const answer = await askLineup({ start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
+  if (!answer || S.source !== name) return;
+  S.segments = answer.sets.map((s) => {
+    const seg = { id: ++segSeq, name: s.name, start: Math.round(s.start * 10) / 10, end: Math.round(s.end * 10) / 10, enabled: true, customFile: false };
+    seg.filename = autoName(seg);
+    return seg;
+  });
+  sortSegments();
+  S.selected = S.segments[0]?.id ?? null;
+  changed();
+  toast(`Made ${answer.sets.length} set${answer.sets.length > 1 ? 's' : ''}.${answer.missed ? ` ${answer.missed} ${answer.missed > 1 ? "aren't" : "isn't"} in this recording.` : ''} Artists rarely start on the minute, so check each cut.`, 'ok', 8000);
+  saveZone(answer.zone);
+});
 
 function setEdge(seg, edge, t) {
   if (!seg) return toast('Select a set first (or press N to add one)', 'info', 2500);
@@ -1116,7 +1209,7 @@ setsEl.addEventListener('input', (e) => {
 
 setsEl.addEventListener('change', (e) => {
   const f = e.target.dataset.f;
-  if (f !== 'start' && f !== 'end') { if (f === 'filename') renderSets(); return; }
+  if (f !== 'start' && f !== 'end') { if (f === 'filename') refreshAutoFilenames(); return; }
   const seg = S.segments.find((s) => s.id === Number(e.target.closest('.set').dataset.id));
   const t = parseTime(e.target.value);
   if (!Number.isFinite(t)) { toast('Use a time like 01:06:00 or 1:06:00.5', 'error'); renderSets(); return; }
@@ -1173,6 +1266,22 @@ window.addEventListener('beforeunload', flushSave);
 $('#cut-event').addEventListener('change', scheduleSave);
 
 // ---- export ----
+$('#format-change').addEventListener('click', async () => {
+  let [now, problem] = [S.config.exportAs, ''];
+  for (;;) {
+    now = await askFormat({ now, problem, info: recordingInfo(), sets: exportable(), card: S.tools?.gpu, preset: S.config.preset });
+    if (!now) return;
+    try {
+      S.config = await api('PUT', '/api/config', { exportAs: now });
+      break;
+    } catch (err) { problem = err.message; }
+  }
+  renderSetsTarget();
+  refreshAutoFilenames();
+  scheduleSave();
+});
+const recordingInfo = () => ({ video: S.info?.video || null, source: sourceRate(S.files.find((f) => f.name === S.source), S.duration) });
+
 function exportable() {
   return S.segments.filter((s) => s.enabled !== false).map(({ name, start, end, filename }) => ({ name, start, end, filename }));
 }
@@ -1181,15 +1290,17 @@ $('#export').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   flushSave();
-  await refreshFiles().catch(() => {}); // look at the folder right now, so "replaces" is accurate
+  await Promise.all([refreshFiles().catch(() => {}), loadSpace()]); // look at the folder right now, so "replaces" is accurate
   const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
   const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono nowrap">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
   const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
   const note = folderNote();
+  const size = sizeOf(S.config.exportAs, segments, recordingInfo());
+  const full = size !== null && S.space.sets !== null && size > S.space.sets ? `<p style="color:var(--amber)">This needs about ${formatBytes(size)}, and only ${formatBytes(S.space.sets)} is free there.</p>` : '';
   const ok = await dialog({
     title: `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Format: ${esc(describe(S.config.exportAs))}. Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
     ok: `${anyExisting ? 'Export and Replace' : 'Export'}${note ? ' Here Anyway' : ''}`,
   });
   if (!ok) return;
@@ -1450,6 +1561,8 @@ function renderBusy() {
   const recording = say('recording', '● Recording');
   say('reconnecting', 'Reconnecting to');
   say('waiting', 'Waiting for');
+  const later = running().filter((c) => c.status === 'scheduled');
+  if (later.length) parts.push(`${later.length > 1 ? `${later.length} captures start` : 'A capture starts'} ${shortWhen(Math.min(...later.map((c) => c.startAt)))}`);
   say('stopping', 'Stopping');
   if (now) parts.push(`${now.label} ${Math.round(now.progress * 100)}%`);
   if (count('running') > 1) parts.push(`${count('running') - 1} more running`);

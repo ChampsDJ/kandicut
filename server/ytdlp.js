@@ -32,15 +32,15 @@ export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_
 export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', ...sort(cfg.quality), '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
   '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
 
-/** What a link is: { kind: 'live' | 'soon' | 'video', title }. Throws with the reason if it's nothing we can use. */
+/** What a link is: { kind: 'live' | 'soon' | 'video', title, wentLive: when, for a live that's over }. Throws with the reason if it's nothing we can use. */
 export function lookUp(cfg, url) {
-  const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type})j', '--', liveLink(url)];
+  const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type,release_timestamp})j', '--', liveLink(url)];
   return new Promise((resolve, reject) => {
     execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 60000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
       const found = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
       const [first] = found;
       if (found.length > 1 || first?._type === 'url') return reject(new Error('That link is a list of videos. Open one of them and paste its link.'));
-      if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: first.title || '' });
+      if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: first.title || '', wentLive: /^(was|post)_live$/.test(first.live_status) && first.release_timestamp > 0 ? first.release_timestamp * 1000 : null });
       if (notLiveYet(stderr)) return resolve({ kind: 'soon', title: '' });
       if (err?.code === 'ENOENT') return reject(new Error("yt-dlp isn't installed. Tools, in Settings, says where the app looks for it."));
       if (err?.killed) return reject(new Error("yt-dlp got no answer about that link within a minute. Try again."));

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { toolCommand } from './jobs.js';
 import path from 'node:path';
 import { getConfig, updateConfig } from './config.js';
+import { cardsFor, tryArgs } from './encode.js';
 import { findOnPath } from './platform.js';
 
 function run(bin, args) {
@@ -23,6 +24,17 @@ async function inspectFfmpeg(bin) {
     version: /ffmpeg version (\S+)/.exec(v.out)?.[1] || 'unknown',
     libx264: /\blibx264\b/.test(enc.out),
   };
+}
+
+/** The graphics card that encodes, and in which formats: { name, encoders }. ffmpeg lists what it could do anywhere, so try it. */
+export async function findCard(bin, os = process.platform) {
+  const listed = (await run(bin, ['-hide_banner', '-encoders'])).out;
+  for (const { name, encoders } of cardsFor(os)) {
+    const found = await Promise.all(Object.entries(encoders).filter(([, e]) => listed.includes(` ${e} `)).map(async ([codec, e]) => ((await run(bin, tryArgs(e, codec))).ok ? [codec, e] : null)));
+    const works = found.filter(Boolean);
+    if (works.length) return { name, encoders: Object.fromEntries(works) };
+  }
+  return null;
 }
 
 /**

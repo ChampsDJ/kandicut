@@ -23,6 +23,8 @@
   when it ends** on the Capture tab.
 - **Delete** removes a file for good, not to the Recycle Bin or Trash. It
   always asks first, and it refuses while the file is being recorded or used by a job.
+- **Sound** that you exported, like an `.mp3`, is listed under **Exported Sets**, when that's a folder
+  of its own.
 - **Several at once:** tick the files, or the box on top for all of them, and press
   **Delete Selected**. One question names every file first.
 - **Convert Again** replaces the `.mp4` only once the new one is finished.

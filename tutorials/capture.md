@@ -12,14 +12,16 @@
 | 6 | **Add a YouTube Link** | One more: a live stream, a channel or a finished video. |
 | 7 | **Retry Every** | How often to check whether the channel is live yet. |
 | 8 | **Saves To** | The Recordings Folder, and every file that goes in it. The names change as you type. |
-| 9 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
-| 10 | **Start** | Starts waiting for the streams, then records. |
-| 11 | **Stop All** | Stops early. What was recorded is kept and converted. |
-| 12 | **Recording** | Shows on every tab while a capture is running. |
-| 13 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
-| 14 | **Time Recorded** | How long it has been recording. |
-| 15 | **Stop One** | Stops only this stream. |
-| 16 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
+| 9 | **Room Left** | Free space on that disk, and about how many hours still fit. Turns amber when it gets tight. |
+| 10 | **Schedule** | Start and stop at set times, also overnight and in another time zone. |
+| 11 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
+| 12 | **Start** | Starts waiting for the streams, then records. |
+| 13 | **Stop All** | Stops early. What was recorded is kept and converted. |
+| 14 | **Recording** | Shows on every tab while a capture is running. |
+| 15 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
+| 16 | **Time Recorded** | How long it has been recording. |
+| 17 | **Stop One** | Stops only this stream. |
+| 18 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
 
 ## Start
 
@@ -31,6 +33,18 @@
 
 The bracelet shows what it's doing. A light runs around it while it waits, and all its
 beads are lit while it records.
+
+## Start and Stop at Set Times
+
+Press **Schedule…** to choose when it starts, when it stops, or both. That's useful overnight, or
+for a channel that's live all weekend when you only want one evening.
+
+- An empty **Start** is right away, and an empty **Stop** is when the stream ends.
+- Pick the show's time zone and type the times from its poster. The app shows them in your own time.
+- The button then says **Schedule**. The time left counts down on the right.
+- Leave the app open. It keeps the computer from falling asleep, but a laptop with its lid closed
+  sleeps anyway. In the browser version, keep the computer awake yourself.
+- A schedule is for one capture. The time zone is saved in the preset.
 
 ## Several Streams at Once
 
@@ -76,6 +90,13 @@ when and for how long.
 Those 3 minutes pass first. Then the capture ends and is converted to `.mp4`. Press
 **Stop Capture** if you don't want to wait: it asks first, and what was recorded is kept
 and converted.
+
+## How Much Fits on the Disk
+
+**Saves To** says how much room is left, and about how many hours that is for the streams on the
+page. While it records, it goes by what they really take. Converting to `.mp4` needs room for a
+second copy, so that's counted too. It turns amber under 3 hours, or when a schedule is longer than
+what fits, and warns you once more in the last hour.
 
 ## Good to Know
 
