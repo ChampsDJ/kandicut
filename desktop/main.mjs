@@ -10,7 +10,7 @@ import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
 import { themeOf } from '../public/js/themes.js';
-import { frameColors, isOwnPage, isWebLink, quitQuestion, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { frameColors, isOwnPage, isWebLink, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -34,6 +34,9 @@ app.setAppUserModelId('ChampsDJ.KandiCUT');
 if (!process.env.KANDI_DATA_DIR) moveOldData(DATA);
 fs.mkdirSync(WINDOW_DIR, { recursive: true });
 app.setPath('userData', WINDOW_DIR);
+if (process.platform === 'win32' && !process.env.KANDI_HIDDEN) {
+  try { repairShortcut(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KandiCUT.lnk'), process.execPath, { shell, exists: fs.existsSync }); } catch (err) { console.error(err.message); }
+}
 // For the packaging check: lets it look at the page.
 if (process.env.KANDI_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.KANDI_DEBUG_PORT);
 
@@ -97,7 +100,7 @@ async function watchOther() {
 const shown = new Set(); // or they're gone before anyone clicks them
 /** A message from the system, also when the window is behind others. */
 function notify({ title, body }) {
-  if (!Notification.isSupported()) return;
+  if (process.env.KANDI_HIDDEN || !Notification.isSupported()) return; // a check must not leave a Start menu shortcut behind
   const n = new Notification({ title, body, icon: path.join(ROOT, 'assets', 'icon-256.png') });
   shown.add(n);
   n.on('click', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });

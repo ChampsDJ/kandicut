@@ -1,5 +1,7 @@
 // The app window's decisions, apart from Electron so the tests can check them.
 
+import path from 'node:path';
+
 /** Pages that may open inside the window: only the app's own. */
 export function isOwnPage(url, page) {
   try { return new URL(url).origin === new URL(page).origin; } catch { return false; }
@@ -39,4 +41,16 @@ export function statusOf(state) {
 export function savedBounds(saved) {
   const ok = saved && ['width', 'height'].every((k) => Number.isFinite(saved[k]) && saved[k] >= 500 && saved[k] <= 10000);
   return ok ? { width: Math.round(saved.width), height: Math.round(saved.height) } : { width: 1500, height: 950 };
+}
+
+/**
+ * Windows takes the taskbar's icon from the Start menu shortcut, which Electron makes for the first notification.
+ * If that copy of the app is gone, so is the icon: point it to this one. Any other shortcut stays as it is.
+ */
+export function repairShortcut(link, program, { shell, exists }) {
+  if (!exists(link)) return false;
+  let old;
+  try { old = shell.readShortcutLink(link).target; } catch { return false; }
+  if (!old || exists(old)) return false;
+  return shell.writeShortcutLink(link, 'update', { target: program, cwd: path.dirname(program), icon: program, iconIndex: 0 });
 }

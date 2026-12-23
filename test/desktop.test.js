@@ -9,7 +9,7 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { isOwnPage, isWebLink, quitQuestion, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { isOwnPage, isWebLink, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
 import { APP_FILES, isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
@@ -29,6 +29,18 @@ test('only the app\'s own page opens in the window; web links go to the browser'
   for (const url of ['http://localhost:4546/', 'https://localhost:4545/', 'http://localhost:4545.evil.test/', 'file:///C:/x', 'nonsense']) assert.ok(!isOwnPage(url, page), url);
   assert.ok(isWebLink('https://www.edcdiscordmusicnight.live/episodes/vol-51/'));
   for (const url of ['file:///C:/Windows/System32/calc.exe', 'ms-settings:', 'javascript:alert(1)', '']) assert.ok(!isWebLink(url), url);
+});
+
+test('a Start menu shortcut to a copy that is gone gets the running one, any other is left alone', () => {
+  const run = (target, there) => {
+    const wrote = [];
+    const shell = { readShortcutLink: () => { if (!target) throw new Error('not a shortcut'); return { target }; }, writeShortcutLink: (...a) => { wrote.push(a); return true; } };
+    return [repairShortcut('/menu/K.lnk', '/new/K.exe', { shell, exists: (f) => there.includes(f) }), wrote.map(([link, how, { target: to, icon }]) => [link, how, to, icon])];
+  };
+  assert.deepEqual(run('/old/K.exe', ['/menu/K.lnk']), [true, [['/menu/K.lnk', 'update', '/new/K.exe', '/new/K.exe']]]);
+  assert.deepEqual(run('/old/K.exe', ['/menu/K.lnk', '/old/K.exe']), [false, []], 'the other copy is still there');
+  assert.deepEqual(run('/old/K.exe', []), [false, []], 'never makes one');
+  assert.deepEqual(run(null, ['/menu/K.lnk']), [false, []], 'broken');
 });
 
 test('quitting asks first only while something is running', () => {
