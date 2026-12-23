@@ -17,7 +17,7 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.1.0**
+**Current version: 3.1**
 
 ## What it does
 

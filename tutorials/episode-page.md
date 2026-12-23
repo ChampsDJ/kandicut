@@ -30,7 +30,8 @@ the **Website Folder** in Settings.
 
 1. It opens on the next Vol the site doesn't have yet. Check the air date
    and the next show date.
-2. **Load From Cut Sets** brings in the DJ names in set order. Each DJ's
+2. **Load From Cut Sets** brings in the DJ names in set order. If the page is on another Vol
+   than the recording you're cutting, it offers to switch. Each DJ's
    profile link and spelling come from the newest past episode they played.
    b2b sets get one link per artist; for other group names, press **Group** and
    list the artists.

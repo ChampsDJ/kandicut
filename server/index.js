@@ -9,7 +9,7 @@ import { JobManager, pushLog } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
-import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
+import { parseTime, fillTemplate, fileSafe, shortVersion } from '../public/js/time.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools } from './tools.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
@@ -22,7 +22,7 @@ const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PLATFORM = platformInfo();
-const { version: VERSION } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(path.delimiter);
 
 const jobs = new JobManager();

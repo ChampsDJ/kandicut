@@ -3,12 +3,12 @@
 What changed in each version of KandiCUT (MNL VODs before 3.0), newest first. The same notes are on
 the [Releases page](https://github.com/ChampsDJ/kandicut/releases).
 
-Versions are `MAJOR.MINOR.PATCH`: a minor version adds features, a patch only
-fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
+Versions are like `3.2`: the first number is a big step, the second adds features. One that
+only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a third.) Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [3.2.0] - 2026-12-23
+## [3.2] - 2026-12-23
 
 *Not released yet: it's still being tried.*
 
@@ -40,10 +40,12 @@ tagged afterwards from the commit history, so `package.json` still says
 
 ### Fixed
 
+- **Load From Cut Sets** on the Episode Page said it couldn't find any sets when the page was
+  on another Vol than the recording you're cutting. Now it offers to switch to that Vol.
 - A settings file that names a preset missing from its list no longer makes the app start
   over with new settings.
 
-## [3.1.0] - 2026-12-23
+## [3.1] - 2026-12-23
 
 **Suggested cuts for any show, and dings only where there are dings.**
 
@@ -65,7 +67,7 @@ tagged afterwards from the commit history, so `package.json` still says
   Presets that listened for a sound in 3.0 get suggested cuts instead.
 - The text above the list says what it shows and what to do with it.
 
-## [3.0.0] - 2026-12-23
+## [3.0] - 2026-12-23
 
 **MNL VODs is now KandiCUT, an app for any show.**
 
@@ -511,9 +513,9 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
-[3.2.0]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2.0
-[3.1.0]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0
-[3.0.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
+[3.2]: https://github.com/ChampsDJ/kandicut/compare/v3.1.0...v3.2
+[3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0
+[3.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/ChampsDJ/kandicut/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ChampsDJ/kandicut/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/ChampsDJ/kandicut/compare/v0.6.0...v1.0.0

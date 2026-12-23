@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers/harness.js';
+import { shortVersion } from '../public/js/time.js';
 
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const readme = read('README.md');
@@ -68,7 +69,7 @@ test('links inside the docs go somewhere', () => {
 });
 
 test('the version is the same everywhere', () => {
-  const { version } = JSON.parse(read('package.json'));
+  const version = shortVersion(JSON.parse(read('package.json')).version);
   const v = version.replaceAll('.', '\\.');
   // The README names what you can download, so a version that's still being tried isn't it.
   const released = changelog.split(/^## \[/m).slice(1).find((s) => !s.includes('*Not released yet')).split(']')[0];
@@ -80,4 +81,8 @@ test('the version is the same everywhere', () => {
 test('every test file and command is described', () => {
   for (const f of fs.readdirSync(path.join(ROOT, 'test')).filter((n) => n.endsWith('.test.js'))) assert.ok(docs['docs/development.md'].includes(`\`${f}\``), `${f} isn't in docs/development.md`);
   for (const s of Object.keys(JSON.parse(read('package.json')).scripts)) assert.match(docs['docs/development.md'], new RegExp(`npm (run )?${s}\\b`), `npm run ${s} isn't in docs/development.md`);
+});
+
+test('a version loses its last .0, and nothing else', () => {
+  assert.deepEqual(['3.2.0', '3.2.1', '3.0.0', '3.10.0', '3.2', '10.0.10'].map(shortVersion), ['3.2', '3.2.1', '3.0', '3.10', '3.2', '10.0.10']);
 });

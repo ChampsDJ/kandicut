@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readZip } from './zip.mjs';
+import { shortVersion } from '../public/js/time.js';
 
 /** Files of ours that go into the app (from git). */
 export const DESKTOP_FILES = /^(server\/|public\/|desktop\/|assets\/|scripts\/shortcut-files\.mjs$|LICENSE$)/;
@@ -41,7 +42,7 @@ export function infoPlist(text, version) {
   let xml = text;
   for (const [key, value] of Object.entries({
     CFBundleDisplayName: 'KandiCUT', CFBundleName: 'KandiCUT', CFBundleIdentifier: 'com.champsdj.kandicut', CFBundleIconFile: 'kandicut.icns',
-    CFBundleShortVersionString: version, CFBundleVersion: version, LSApplicationCategoryType: 'public.app-category.video',
+    CFBundleShortVersionString: shortVersion(version), CFBundleVersion: version, LSApplicationCategoryType: 'public.app-category.video',
   })) xml = set(xml, key, value);
   xml = xml.replace(/\s*<key>NS\w+UsageDescription<\/key>\s*<string>[^<]*<\/string>/g, '');
   return xml.replace(/\s*<key>ElectronAsarIntegrity<\/key>\s*<dict>\s*<key>[^<]*<\/key>\s*<dict>[\s\S]*?<\/dict>\s*<\/dict>/, '');

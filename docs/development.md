@@ -100,17 +100,20 @@ Rules that keep it honest:
 1. Add a section to the top of `CHANGELOG.md` (New, Changed, Fixed, and
    Upgrade notes if there's something to do by hand) and its link at the
    bottom.
-2. Set the same version in `package.json` and the README. While a version is only being
+2. Set the same version in `package.json` and the README. It's `3.2`, or `3.2.1` when it only
+   fixes things; only `package.json` always needs three numbers (`3.2.0`). While a version is only being
    tried, its changelog section starts with *Not released yet*, the README keeps the last
    released one, and new things in the guide say which version they're in. Take those notes out now.
 3. Run `npm test`. When everything passes, commit and push.
 4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg,
-   streamlink and yt-dlp. Then `node scripts/try-release.mjs X.Y.Z dist` does a whole show in
+   streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
    the two for your computer. Use them yourself for a while before you publish.
-5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
+5. Tag that commit `v3.2`, push the tag, and create the GitHub release with
    the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
 6. On GitHub, open **Actions → Check a release → Run workflow** and type the
    version. It runs the tests, then does a whole show in the release's app and
    browser version on real Mac, Linux and Windows machines. For just your
-   computer: `node scripts/try-release.mjs X.Y.Z`.
+   computer: `node scripts/try-release.mjs 3.2`. Machines that fail, or that GitHub has none
+   of at the moment, are tried again every 10 minutes until they pass, up to 50 times
+   (`retry-check.yml`). A test that always fails needs a fix, not another try: cancel the run.

@@ -1,0 +1,38 @@
+# Runs the failed machines of a "Check a release" run again, after a break. That run starts
+# this one each time something in it failed, so it goes on until everything passes.
+# To stop it, cancel the run. GitHub itself allows 50 tries.
+name: Retry a check
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The run of "Check a release" to try again
+        required: true
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run_id }}
+    steps:
+      - name: Wait, then run what failed again
+        run: |
+          state() { gh run view "$RUN" --json "$1" --jq ".$1"; }
+          until [ "$(state status)" = completed ]; do sleep 10; done
+          tries=$(state attempt)
+          gh run view "$RUN" --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$(state conclusion)" in
+            success) echo "Everything passed."; exit 0 ;;
+            cancelled) echo "Stopped by hand."; exit 0 ;;
+          esac
+          if [ "$tries" -ge 50 ]; then echo "::error::Still failing after $tries tries, the most GitHub allows"; exit 1; fi
+          sleep 600 # time for a machine to come free
+          [ "$(state attempt)" = "$tries" ] || { echo "Someone already started it again."; exit 0; }
+          gh run rerun "$RUN" --failed

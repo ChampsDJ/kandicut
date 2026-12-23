@@ -140,6 +140,12 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.waitFor(`document.querySelector('#ep-site-status').textContent.includes('Website found')`, { what: 'the website folder' });
   await page.waitFor(`document.querySelector('#ep-vol').value === '51'`, { what: 'the Vol being cut to be picked' });
   await page.waitFor(`document.querySelectorAll('#ep-djs .ep-dj').length === 4`, { what: 'the DJs to fill themselves in from the sets' });
+  // On another Vol, the button offers the one that's open in Cut Sets.
+  await fill('#ep-vol', '60');
+  await page.waitFor(`!document.querySelectorAll('#ep-djs .ep-dj').length`, { what: 'an empty Vol 60' });
+  await page.click('#ep-from-sets');
+  await answer('Switch to Vol 51?');
+  await page.waitFor(`document.querySelector('#ep-vol').value === '51' && document.querySelectorAll('#ep-djs .ep-dj').length === 4`, { what: 'Vol 51 and its DJs' });
   await page.click('#ep-from-sets');
   await answer('Replace the DJ List?');
   await page.waitFor(`!document.querySelector('#dlg').open && document.querySelectorAll('#ep-djs .ep-dj').length === 4`, { what: 'the DJs from the sets' });

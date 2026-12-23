@@ -122,6 +122,9 @@ export function b2bArtists(name) {
   return s.split(/\s+b2b\s+/i).map((a) => a.trim()).filter(Boolean);
 }
 
+/** A version as people read it: 3.2, and 3.2.1 once it has fixes. package.json needs all three numbers. */
+export const shortVersion = (v) => String(v).replace(/^(\d+\.\d+)\.0$/, '$1');
+
 /** A DJ entry's artists: the typed list ("A, B, C") if there is one, else from the b2b name. */
 export function djArtists(name, typed) {
   const list = String(typed ?? '').split(',').map((a) => a.trim()).filter(Boolean);

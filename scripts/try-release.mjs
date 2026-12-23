@@ -2,7 +2,7 @@
 // does a whole show in each: a test stream recorded with the streamlink inside,
 // cut, exported and published to a throwaway website (test/helpers/walkthrough.js).
 // Used by the "Check a release" workflow on real Mac, Linux and Windows machines.
-// Usage: node scripts/try-release.mjs 2.0.0 [folder]   [app|browser]   (a folder: the downloads in there, like dist/, before they're published)
+// Usage: node scripts/try-release.mjs 3.2 [folder]   [app|browser]   (a folder: the downloads in there, like dist/, before they're published)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +16,7 @@ import { walkthrough } from '../test/helpers/walkthrough.js';
 import { TARGETS, bareEnv, freePort, sumFor, tryDesktop, tryOut } from './package.mjs';
 
 const version = String(process.argv[2] || '').replace(/^v/, '');
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Usage: node scripts/try-release.mjs 2.0.0');
+if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new Error('Usage: node scripts/try-release.mjs 3.2');
 const [id] = Object.entries(TARGETS).find(([, t]) => t.os === process.platform && t.cpu === process.arch) || [];
 if (!id) throw new Error(`There is no download for ${process.platform}-${process.arch}`);
 

@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { shortVersion } from '../public/js/time.js';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
 import { DESKTOP_FILES, appPackageJson, macApp, renameElectron } from './desktop-package.mjs';
@@ -161,6 +162,7 @@ async function sha256(file) {
 const programs = []; // the .exe inside the Windows app, for the release notes
 
 async function build(id, sources, version) {
+  const shown = shortVersion(version);
   const t = TARGETS[id];
   const win = t.os === 'win32';
   const work = path.join(DIST, 'work', id);
@@ -248,7 +250,7 @@ async function build(id, sources, version) {
   }
   for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
 
-  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `KandiCUT ${version} comes with these programs, unmodified:
+  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `KandiCUT ${shown} comes with these programs, unmodified:
 
 ${runtime}
 ffmpeg ${ffVersion} (GPL version 3)
@@ -276,7 +278,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
   thirdParty(`Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
   https://nodejs.org   source: https://github.com/nodejs/node`);
   if (native) await tryOut(app, { ffVersion, slVersion, ytVersion });
-  outs.push(await pack(`kandicut-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+  outs.push(await pack(`kandicut-${shown}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
     ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut-browser-version'], { maxBuffer: 16 << 20 })
     : writeTarGz(part, files(app, 'kandicut-browser-version/')))));
 
@@ -291,7 +293,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
   fs.renameSync(tools, path.join(inner, 'tools'));
   if (t.os === 'darwin') {
     const icon = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
-    outs.push(await pack(`kandicut-${version}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
+    outs.push(await pack(`kandicut-${shown}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
   } else {
     const folder = win ? 'KandiCUT' : 'kandicut-app';
     const dir = await unpack(electron, path.join(work, folder));
@@ -307,7 +309,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
     if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
-    outs.push(await pack(`kandicut-${version}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+    outs.push(await pack(`kandicut-${shown}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
       : writeTarGz(part, files(dir, `${folder}/`)))));
   }

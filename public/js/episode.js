@@ -1,6 +1,6 @@
 // The Episode Page tab (only for the MNL preset): builds src/episodes/vol-NN.md for the website.
 import { $, esc, api, toast, dialog } from './ui.js';
-import { djArtists } from './time.js';
+import { djArtists, eventNumber } from './time.js';
 
 const LINK_LABELS = ['SoundCloud', 'Mixcloud', 'YouTube', 'Twitch', 'Main Set VOD', 'Afters VOD'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -98,10 +98,11 @@ function recordingDate(vol) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-async function setsForVol(vol) {
-  const src = app.recordingOf(vol, '.mp4');
-  if (!src) return null;
-  const { project } = await api('GET', `/api/project?source=${encodeURIComponent(src.name)}`).catch(() => ({}));
+const setsForVol = async (vol) => namedSets(app.recordingOf(vol, '.mp4')?.name);
+
+async function namedSets(file) {
+  if (!file) return null;
+  const { project } = await api('GET', `/api/project?source=${encodeURIComponent(file)}`).catch(() => ({}));
   if (!project?.segments?.length) return null;
   return [...project.segments].filter((s) => s.enabled !== false && s.name?.trim()).sort((a, b) => a.start - b.start).map((s) => s.name.trim());
 }
@@ -309,8 +310,26 @@ export function initEpisode(appApi) {
   });
 
   $('#ep-from-sets').addEventListener('click', async () => {
-    const names = await setsForVol(E.vol);
-    if (!names) return toast(`No named sets for Vol ${E.vol} on the Cut Sets tab (looked for its .mp4 in the recordings folder).`, 'error', 7000);
+    let names = await setsForVol(E.vol);
+    if (!names) {
+      // The Vol # above may not be the one on the Cut Sets tab: offer what's open there.
+      const { source, event } = app.getState();
+      names = await namedSets(source);
+      if (!names) return toast(`Vol ${E.vol} has no named sets yet. Open its recording on the Cut Sets tab and name the sets, or change the Vol # here.`, 'error', 7000);
+      const vol = Number(eventNumber(event));
+      const other = vol && vol !== Number(E.vol);
+      const ok = await dialog({
+        title: other ? `Switch to Vol ${vol}?` : 'Use the Sets You Have Open?',
+        html: `<p>This page is on Vol ${esc(E.vol)}, which has no named sets. Cut Sets has <b>${esc(source)}</b> open, with ${names.length} named set${names.length > 1 ? 's' : ''}.</p>`,
+        ok: other ? `Switch to Vol ${vol}` : 'Use Them', slim: true,
+      });
+      if (!ok) return;
+      if (other) {
+        flush();
+        await loadVol(vol);
+        if (E.djs.length === names.length && E.djs.every((d, i) => d.name.trim().toLowerCase() === names[i].toLowerCase())) return; // it filled itself in
+      }
+    }
     if (E.djs.some((d) => d.name || d.vod)) {
       const ok = await dialog({ title: 'Replace the DJ List?', html: `<p>Use the ${names.length} sets from the Cut Sets tab, in set order? MEGA links you've already pasted stay with the DJ they belong to.</p>`, ok: 'Replace' });
       if (!ok) return;
