@@ -86,3 +86,14 @@ test('every test file and command is described', () => {
 test('a version loses its last .0, and nothing else', () => {
   assert.deepEqual(['3.2.0', '3.2.1', '3.0.0', '3.10.0', '3.2', '10.0.10'].map(shortVersion), ['3.2', '3.2.1', '3.0', '3.10', '3.2', '10.0.10']);
 });
+
+test('the GitHub checks are readable, and only ever start by hand or by each other', () => {
+  const dir = path.join(ROOT, '.github', 'workflows');
+  for (const f of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.match(text, /^on:\n {2}workflow_dispatch:\n(?! {2}\S)/m, `${f}: no other trigger`);
+    // GitHub refuses the whole file for a colon in a text without quotes.
+    for (const line of text.match(/^ *(?:- )?(?:name|description): .*$/gm) || []) assert.doesNotMatch(line.replace(/^ *(?:- )?\w+: /, ''), /^[^"'].*: /, `${f}: ${line.trim()} needs quotes`);
+  }
+  assert.match(read('.github', 'workflows', 'check-release.yml'), /needs\.check\.result != 'success'[^]*retry-check\.yml/, 'a check that fails is tried again');
+});

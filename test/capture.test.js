@@ -177,7 +177,16 @@ test('with Auto-Convert off, a capture is left as .ts', needsMedia, async () => 
   }
 });
 
-test('always records the best quality, whatever it is asked for', needsMedia, async () => {
+test('the quality chosen for channels is the most it records', needsMedia, async () => {
+  await srv.api('PUT', '/api/config', { streamQuality: '720' });
+  const res = await start('59', { channelUrl: 'https://fake.test/live' });
+  assert.match(res.json.command, /--stream-sorting-excludes .*>720p60.* https:\/\/fake\.test\/live best,best-unfiltered$/);
+  assert.equal((await watchCapture()).final.bytes, fs.statSync(STREAM).size);
+  await convertJobFor('EDCMNL-59.ts');
+  await srv.api('PUT', '/api/config', { streamQuality: 'best' });
+});
+
+test('records the best quality until another is chosen in the app', needsMedia, async () => {
   const res = await start('57', { channelUrl: 'https://fake.test/live', quality: 'worst' });
   assert.match(res.json.command, / best$/);
   await watchCapture();

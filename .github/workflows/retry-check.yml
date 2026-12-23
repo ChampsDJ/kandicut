@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: The run of "Check a release" to try again
+        description: The run of Check a release to try again
         required: true
 
 permissions:

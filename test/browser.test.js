@@ -268,7 +268,7 @@ test('Files: several files go at once, after one question that names them all', 
   for (const f of [path.join(MEGA, names[2]), path.join(REC, names[0])]) fs.rmSync(f);
 });
 
-test('there is nothing to choose about quality', ready, async () => {
+test('sets are exported as they are: there are no encoding choices', ready, async () => {
   for (const sel of ['#quality', '#quality-refresh', '#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
   assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
 });
