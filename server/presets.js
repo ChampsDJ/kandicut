@@ -32,8 +32,8 @@ export function fromVersion2(saved) {
   const cfg = { ...MNL.settings, ...rest };
   cfg.captureName = names(cfg.captureName);
   cfg.setTemplate = names(cfg.setTemplate);
-  // Sets used to go in a folder inside this one: have it checked before the next export.
-  if (episodeFolder && cfg.setsDir) cfg.foldersConfirmed = false;
+  // Sets used to go in a folder inside this one (also when that setting isn't in the file: it was the default): have it checked before the next export.
+  if (episodeFolder !== '' && cfg.setsDir) cfg.foldersConfirmed = false;
   const [any] = builtInPresets();
   const settings = Object.fromEntries(PRESET_KEYS.filter((k) => k in cfg).map((k) => [k, cfg[k]]));
   return { ...cfg, preset: MNL.name, presets: [{ name: MNL.name, settings }, any] };
