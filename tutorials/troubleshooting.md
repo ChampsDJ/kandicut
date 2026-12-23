@@ -16,18 +16,21 @@
   or install the newest one and put its full path in **Settings → Tools**.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
   address for a while. Try later. The app can't sign in.
-- **"streamlink not found" or "ffmpeg not found":** check **Settings → Tools**
+- **A tool is "Not found on this computer":** check **Settings → Tools**
   and press **Check Again**. On macOS and Linux the app also looks in the usual
   Homebrew, pipx and snap folders. Some apps install a cut-down ffmpeg and put
   it first on PATH. The app spots that and switches to a full build it finds
   elsewhere, and tells you when it does.
+- **A folder called `.kandicut-download-…` in the Recordings Folder:** a download that was cut
+  short, because the computer or the app stopped in the middle of it. When nothing is
+  downloading, you can delete it.
 - **Browse… doesn't open (browser version on Linux):** install `zenity` or `kdialog`, or type the
   path.
 - **The video doesn't play in the cutter (browser version):** the browser has no H.264 support,
   as in some Linux Chromium builds. Use the app or Chrome, or install your system's
   media codecs. Exporting works either way.
-- **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that under
-  **Presets** at the top right.
+- **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that in the
+  **Preset** menu at the top right.
 - **"Already exists" when exporting:** the set is already in the Exports
   Folder. Export again and choose **Export and Replace**, or delete it on
   the Files tab.

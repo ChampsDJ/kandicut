@@ -85,6 +85,7 @@ export class JobManager extends EventEmitter {
     if (job.status === 'queued') {
       job.status = 'canceled';
       job.endedAt = Date.now();
+      this.tidy(job);
       this.changed(job);
     } else if (job.status === 'running') {
       job._canceled = true;
@@ -156,6 +157,11 @@ export class JobManager extends EventEmitter {
     proc.on('close', (code) => this.finish(job, code));
   }
 
+  /** Its own last step, however it ended. */
+  async tidy(job) {
+    try { await job._spec.cleanup?.(); } catch (err) { pushLog(job.log, `Couldn't tidy up: ${err.message}`); }
+  }
+
   async finish(job, code, errMessage) {
     if (job._finishing) return; // error + close can both fire
     job._finishing = true;
@@ -170,7 +176,7 @@ export class JobManager extends EventEmitter {
     if (status !== 'done' && spec.output && !spec.outputExisted) {
       await fs.promises.rm(spec.output, { force: true, maxRetries: 5, retryDelay: 100 }).catch((err) => pushLog(job.log, `Couldn't remove ${spec.output}: ${err.message}`));
     }
-    await Promise.resolve(spec.cleanup?.()).catch((err) => pushLog(job.log, `Couldn't tidy up: ${err.message}`));
+    await this.tidy(job);
     Object.assign(job, { status, error, endedAt: Date.now() });
     if (status === 'done') job.progress = 1;
     try { spec.onClose?.(job, code); } catch (err) { pushLog(job.log, `post-step failed: ${err.message}`); }

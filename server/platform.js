@@ -131,6 +131,9 @@ export function makeFolderCommand(dir, platform = process.platform) {
   return `mkdir ${platform === 'win32' ? '' : '-p '}${quoteArg(dir, platform)}`;
 }
 
+/** Windows looks for a program in the current folder before PATH, where anyone may have put one. This turns that off, also for the programs we start. */
+export const onlyFromPath = (platform = process.platform) => (platform === 'win32' ? { NoDefaultCurrentDirectoryInExePath: '1' } : {});
+
 const alive = (proc) => proc?.pid && proc.exitCode === null && proc.signalCode === null;
 
 /**

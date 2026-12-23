@@ -1,4 +1,4 @@
-// Menus that drop down from a button: the preset menu, and File, Edit, View and Help in the app.
+// Menus that drop down from a button: the preset menu, and File, Edit and Help in the app.
 import { $$ } from './ui.js';
 
 let open = null; // { button, menu }

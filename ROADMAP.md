@@ -11,12 +11,12 @@ streams at once and the new name. Version 3.1 guesses the cuts for any show.
 
 Each version waits for feedback on the one before it.
 
-## 3.2: YouTube and downloads
+## 3.2: YouTube and Downloads
 
-Built, and being tried: yt-dlp inside the app, recording a YouTube live,
+Built, and being tried: yt-dlp inside the app, recording a YouTube live stream,
 downloading a finished video to cut, and choosing the quality. Still to come:
 
-- **Record a live from its start.** yt-dlp calls that experimental.
+- **Record a live stream from its start.** yt-dlp calls that experimental.
 - **Update the tools from the app.** Sites change often and break these tools, so
   a fix shouldn't have to wait for a new version of the app.
 
@@ -25,13 +25,13 @@ downloading a finished video to cut, and choosing the quality. Still to come:
 | Tool | Best at | Sites |
 | --- | --- | --- |
 | [streamlink](https://streamlink.github.io/plugins.html) | live streams | about 135 site plugins, such as Twitch, YouTube, Kick, Vimeo, Dailymotion, Facebook, TikTok and many TV channels, plus direct stream links |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) | finished videos, and YouTube lives | a list of about 1,700 entries (many sites have several), such as YouTube, Twitch, Kick, SoundCloud, Mixcloud, Bandcamp, Vimeo, Instagram and Facebook |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) | finished videos, and YouTube live streams | a list of about 1,700 entries (many sites have several), such as YouTube, Twitch, Kick, SoundCloud, Mixcloud, Bandcamp, Vimeo, Instagram and Facebook |
 
 Being on a list doesn't mean it works today: both projects say sites break. The
 plan is to test Twitch and YouTube for every release, and let you try any other
 link. Not planned: streams with copy protection (DRM).
 
-## 3.3: export formats
+## 3.3: Export Formats
 
 Exporting without re-encoding stays the default: it's fast and keeps the
 original quality. For everything else, the export page gets choices that each say
@@ -55,14 +55,14 @@ what they're for, how big the file gets and how long it takes:
 The bundled ffmpeg has more than 200 encoders. A list of all of them would help
 nobody, so the common ones get explanations and *Custom* reaches the rest.
 
-## 3.4: festivals
+## 3.4: Festivals
 
 - **Paste the set times** and get the cuts. The app knows when the recording
   started, so it doesn't have to guess from the sound.
 - **Start and stop at set times**, for overnight and other time zones.
 - **A warning before the disk is full**, with how many hours still fit.
 
-## Ideas, not planned yet
+## Ideas, Not Planned Yet
 
 - Cut a video that's already on your computer.
 - Artist, event and cover image saved inside the exported files.

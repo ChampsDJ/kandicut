@@ -248,7 +248,7 @@ test('while a set exports: no double export, no deleting it, and cancel leaves n
   assert.ok(!fs.readdirSync(MEGA).some((f) => f.startsWith('slow_vol99')), 'no .tmp or partial file left');
 }));
 
-test('cancelling Convert Again keeps the .mp4 you already had', media, async () => {
+test('canceling Convert Again keeps the .mp4 you already had', media, async () => {
   const ts = path.join(REC, 'EDCMNL-98.ts');
   const mp4 = path.join(REC, 'EDCMNL-98.mp4');
   makeClip(ts, { seconds: 5, format: 'mpegts' });

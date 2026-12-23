@@ -8,14 +8,22 @@ import { DingDetector } from './ding.js';
 import { pipeline } from 'node:stream';
 import { samePath } from './platform.js';
 
+// Only real videos are opened. ffmpeg also reads playlists and lists of files, whatever their name ends in, and
+// those can pull any other file on this computer into a recording.
+const ONLY_VIDEO = ['-format_whitelist', 'mpegts,mov,matroska,flv,ogg,aac,mp3'];
+
 export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
     execFile(
       ffprobe,
-      ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'json', file],
-      { windowsHide: true, maxBuffer: 1 << 20 },
+      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'json', file],
+      { windowsHide: true, timeout: 120000, maxBuffer: 1 << 20 },
       (err, stdout, stderr) => {
-        if (err) return reject(new Error(stderr?.trim() || err.message));
+        if (err) {
+          // "[mov @ 0000] moov atom not found" and the path say little to most people.
+          const why = err.code === 'ENOENT' ? "ffprobe wasn't found. Tools, in Settings, says where the app looks for it" : String(stderr).split(/\r?\n/)[0].replace(/^\[[^\]]*\]\s*/, '').replace(file, 'the file').trim() || 'ffprobe gave no answer';
+          return reject(new Error(`Couldn't read ${path.basename(file)} as a video (${why}).`));
+        }
         try {
           const info = JSON.parse(stdout);
           const video = info.streams?.find((s) => s.codec_type === 'video');
@@ -69,7 +77,7 @@ export function loudnessJob(ffmpeg, file, duration, dingHz) {
     label: `Analyze audio: ${path.basename(file)}`,
     file: path.basename(file),
     bin: ffmpeg,
-    args: ['-hide_banner', '-v', 'error', '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(ANALYSIS_RATE), '-f', 's16le', 'pipe:1'],
+    args: ['-hide_banner', '-v', 'error', ...ONLY_VIDEO, '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(ANALYSIS_RATE), '-f', 's16le', 'pipe:1'],
     duration,
     onStdout(chunk, job) {
       const buf = carry ? Buffer.concat([carry, chunk]) : chunk;
@@ -105,7 +113,7 @@ function toDb(meanSq) {
 
 export function remuxArgs(input, output, overwrite) {
   // -f mp4: the output is a .tmp name until it's finished.
-  return ['-hide_banner', overwrite ? '-y' : '-n', '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
+  return ['-hide_banner', overwrite ? '-y' : '-n', ...ONLY_VIDEO, '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
 }
 
 /**
@@ -115,7 +123,7 @@ export function remuxArgs(input, output, overwrite) {
  * before the start (Twitch: one every 2 s).
  */
 export function cutArgs({ input, output, start, end, overwrite, forDisplay = false, format = null }) {
-  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), '-i', input,
+  const args = ['-hide_banner', overwrite ? '-y' : '-n', '-ss', formatTime(start, true), '-to', formatTime(end, true), ...(forDisplay ? [] : ONLY_VIDEO), '-i', input,
     '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'];
   if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
   if (format) args.push('-f', format); // needed when writing to a .tmp name
@@ -168,7 +176,7 @@ export function sendFile(req, res, file) {
     st = fs.statSync(file);
     if (!st.isFile()) throw new Error('not a file');
   } catch {
-    res.writeHead(404).end('Not found');
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
     return;
   }
   const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';

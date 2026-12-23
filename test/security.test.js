@@ -14,7 +14,9 @@ import { isJson, refuse, SAFE_HEADERS } from '../server/guard.js';
 import { defaultFolders, userDataDir } from '../server/platform.js';
 import { DESKTOP_FILES } from '../scripts/desktop-package.mjs';
 import { APP_FILES } from '../scripts/package.mjs';
-import { startServer, ROOT, tempDir, sleep } from './helpers/harness.js';
+import { cutArgs, loudnessJob, probe, remuxArgs } from '../server/media.js';
+import { planEpisode } from '../server/site.js';
+import { startServer, ROOT, tempDir, sleep, makeClip, needsMedia, FFMPEG, FFPROBE } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 
 const tmp = tempDir('security-test');
@@ -129,6 +131,66 @@ test('bodies that aren\'t what they should be get an answer, not a crash', async
   for (const action of ['constructor', '__proto__', 'toString', undefined]) assert.equal((await srv.api('POST', '/api/preset', { action, name: 'MNL' })).status, 400, String(action));
   assert.equal((await srv.api('PUT', '/api/project', { source: 'show.mp4', segments: 'x' })).status, 400);
   assert.equal((await request('/')).status, 200, 'still there');
+});
+
+test('odd file names, numbers and sets are refused, and nothing outside the folders is touched', async () => {
+  fs.writeFileSync(path.join(tmp, 'outside.mp4'), 'x');
+  const names = ['../outside.mp4', '..\\outside.mp4', path.join(tmp, 'outside.mp4'), 'show.mp4:hidden.mp4', '.hidden.mp4', 'a\0.mp4', 'a\n.mp4', '//server/share/x.mp4', '', null, {}, ['show.mp4']];
+  for (const name of names) {
+    assert.equal((await srv.api('POST', '/api/files/delete', { folder: 'recordings', name, confirm: true })).status, 400, JSON.stringify(name));
+    for (const url of ['/api/remux', '/api/loudness']) assert.equal((await srv.api('POST', url, { file: name })).status, 400, `${url} ${JSON.stringify(name)}`);
+    assert.equal((await srv.api('PUT', '/api/project', { source: name, segments: [] })).status, 400, JSON.stringify(name));
+  }
+  assert.ok(fs.existsSync(path.join(tmp, 'outside.mp4')));
+  for (const url of ['/media/..%2Foutside.mp4', '/media/..%5Coutside.mp4', '/media/a%00.mp4', '/media/%E0%A4%A', '/js/..%2F..%2Fpackage.json', '/js/%00']) assert.ok((await request(url)).status >= 400, url);
+  for (const vol of ['../x', '-1', '1e21', 'NaN', '1.5']) assert.equal((await srv.api('GET', `/api/site/draft?vol=${vol}`)).status, 400, vol);
+  for (const vol of ['../../config', -1, 1e21, null]) assert.equal((await srv.api('PUT', '/api/site/draft', { vol })).status, 400, String(vol));
+  for (const segments of [[null], ['x'], [5], [{}]]) assert.equal((await srv.api('POST', '/api/export/preview', { source: 'show.mp4', segments })).status, 400, JSON.stringify(segments));
+  const { json } = await srv.api('POST', '/api/export/preview', { source: 'show.mp4', segments: [{ name: 'x', start: 0, end: 1, filename: '../../evil.mp4' }] });
+  assert.ok(json.script.includes(path.join(REC, '_.._evil.mp4')), json.script);
+  assert.equal((await request('/')).status, 200, 'still there');
+});
+
+test('a "video" that is really a list of other files is not followed', needsMedia, async () => {
+  // ffmpeg goes by what's in a file, not by its name. A link could lead to one of these.
+  const dir = path.join(tmp, 'lists');
+  fs.mkdirSync(dir);
+  makeClip(path.join(dir, 'private.ts'), { seconds: 2, format: 'mpegts' });
+  const list = path.join(dir, 'show.ts');
+  for (const text of ['ffconcat version 1.0\nfile private.ts\n', '#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nprivate.ts\n#EXT-X-ENDLIST\n']) {
+    fs.writeFileSync(list, text);
+    await assert.rejects(probe(FFPROBE, list), text);
+    const out = path.join(dir, 'out.mp4');
+    for (const args of [remuxArgs(list, out, true), cutArgs({ input: list, output: out, start: 0, end: 1, overwrite: true, format: 'mp4' }), loudnessJob(FFMPEG, list, 2, 1000).args]) {
+      assert.throws(() => execFileSync(FFMPEG, args, { stdio: ['ignore', 'ignore', 'ignore'] }), text);
+    }
+  }
+  for (const ext of ['ts', 'mp4', 'mkv']) {
+    const real = path.join(dir, `real.${ext}`);
+    makeClip(real, { seconds: 2, format: { ts: 'mpegts', mkv: 'matroska' }[ext] || 'mp4' });
+    assert.ok((await probe(FFPROBE, real)).duration > 1, `${ext} still works`);
+  }
+});
+
+test('only real links get on the public episode page', () => {
+  const plan = (dj) => () => planEpisode(path.join(tmp, 'no-site'), { vol: 1, airDate: '2026-01-01', djs: [{ name: 'A', ...dj }] });
+  for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'file:///c:/x', '//evil.test', 'instagram.com/a', 'https://']) {
+    for (const dj of [{ link: bad }, { vod: bad }, { artistLinks: { B: bad } }, { extras: [{ label: 'SoundCloud', url: bad }] }]) assert.throws(plan(dj), /isn't a full link/, JSON.stringify(dj));
+  }
+  assert.throws(plan({ link: 'https://soundcloud.com/a', vod: '' }), /edcmnl-site/, 'a good one gets to the next check');
+  assert.throws(() => planEpisode(tmp, undefined), /no episode/);
+  assert.throws(() => planEpisode(tmp, { vol: 1, airDate: '2026-01-01', djs: [null] }), /isn't a DJ/);
+});
+
+test('a program lying in the folder the app was started from is not run instead of the real one', { skip: process.platform !== 'win32' && 'only Windows looks there' }, async () => {
+  const dir = path.join(tmp, 'downloads');
+  fs.mkdirSync(dir);
+  fs.copyFileSync(process.execPath, path.join(dir, 'kandi-not-on-path.exe'));
+  const own = await startServer({ cwd: dir, env: { NoDefaultCurrentDirectoryInExePath: undefined }, config: { outputDir: REC, streamlinkPath: 'kandi-not-on-path' } });
+  try {
+    const { streamlink } = await own.waitFor(async () => (await own.state()).tools, { what: 'the tool check' });
+    assert.equal(streamlink.ok, false, JSON.stringify(streamlink));
+  } finally { await own.stop(); }
 });
 
 test('a letter that arrives in two halves stays whole', async () => {

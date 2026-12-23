@@ -6,6 +6,7 @@ import path from 'node:path';
 import { startServer, makeClip, needsMedia, FFMPEG, ROOT, tempDir } from './helpers/harness.js';
 import { pickStream } from '../server/capture.js';
 import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from '../server/ytdlp.js';
+import { Capture } from '../server/capture.js';
 
 const tmp = tempDir('ytdlp-test');
 const REC = path.join(tmp, 'rec');
@@ -137,6 +138,28 @@ test("a download doesn't hold up the other jobs, and canceling it leaves nothing
   assert.equal(stopped.status, 'canceled');
   assert.deepEqual(leftovers(), []);
   assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-54.mp4')), false);
+});
+
+test("a moment without internet doesn't end the wait for a live", needsMedia, async () => {
+  assert.equal((await start('57', 'hiccup')).json.status, 'waiting');
+  const c = await ended();
+  assert.equal(c.bytes, fs.statSync(STREAM).size, c.log.join('\n'));
+  assert.equal(c.log.filter((l) => /That check didn't work/.test(l)).length, 2);
+});
+
+test('a stream that comes and goes within a second still ends', async () => {
+  const tool = path.join(tmp, 'burst.mjs');
+  const once = path.join(tmp, 'burst-done');
+  fs.writeFileSync(tool, `import fs from 'node:fs';
+if (fs.existsSync(${JSON.stringify(once)})) { console.error('ERROR: The channel is not currently live'); process.exit(1); }
+fs.writeFileSync(${JSON.stringify(once)}, ''); fs.writeSync(1, Buffer.alloc(1880));`);
+  const capture = new Capture();
+  const done = new Promise((r) => { capture.start({ id: 1, tool: 'yt-dlp', bin: tool, url: 'https://fake.test/x', retrySeconds: 1, outPath: path.join(tmp, 'burst.ts'), fileName: 'burst.ts', reconnectSeconds: 2, onEnd: r }); });
+  const state = await Promise.race([done, new Promise((r) => { setTimeout(r, 15000, null).unref(); })]);
+  if (!state) capture.stop();
+  assert.ok(state, 'it went on looking forever');
+  assert.equal(state.bytes, 1880);
+  assert.match(state.log.join('\n'), /didn't come back within 2 seconds/);
 });
 
 test('links it can’t use say why', needsMedia, async () => {

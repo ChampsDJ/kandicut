@@ -20,9 +20,9 @@ export const sizeFactor = (size) => (size === 'small' ? 0.88 : size === 'large' 
 
 /** What to ask before quitting, or null if nothing is running. */
 export function quitQuestion({ capturing, working, publishing }) {
-  if (capturing) return { message: 'A capture is running. Quit anyway?', detail: 'The recording stops here. What was recorded so far is kept.' };
-  if (working) return { message: 'A job is still running. Quit anyway?', detail: 'Unfinished converts and exports are cancelled. Your recordings and finished sets are kept.' };
-  if (publishing) return { message: 'The episode page is being published. Quit anyway?', detail: 'It\'s finished first, but you won\'t see whether it worked.' };
+  if (capturing) return { message: 'A Capture Is Running. Quit Anyway?', detail: 'The recording stops here. What was recorded so far is kept.' };
+  if (working) return { message: 'A Job Is Still Running. Quit Anyway?', detail: 'Unfinished converts and exports are canceled. Your recordings and finished sets are kept.' };
+  if (publishing) return { message: 'The Episode Page Is Being Published. Quit Anyway?', detail: 'It\'s finished first, but you won\'t see whether it worked.' };
   return null;
 }
 

@@ -12,13 +12,13 @@ tagged afterwards from the commit history, so `package.json` still says
 
 *Not released yet: it's still being tried.*
 
-**YouTube: record lives, and download finished videos.**
+**YouTube: record live streams, and download finished videos.**
 
 ### New
 
 - **A space for YouTube on the Capture tab**, next to the one for Twitch and other channels.
-  Paste a link: a live is recorded, a live that hasn't begun is waited for, and a finished
-  video is downloaded, ready to cut. A channel's own link works too.
+  Paste a link: a live stream is recorded, one that hasn't begun is waited for, and a
+  finished video is downloaded, ready to cut. A channel's own link works too.
 - Links from both spaces can run at the same time, each in its own file.
 - **Quality:** each space has its own choice. *Best (Recommended)* is the default; the others
   are the best there is up to a size, from 360p to 1080p for channels and from 480p to 4K for
@@ -34,7 +34,9 @@ tagged afterwards from the commit history, so `package.json` still says
   in the app's window without scrolling, and with more of them Publish stays in view.
 - **The program's icon** is the full one, with the colored beads, in the taskbar and on the
   desktop too. It was only used for large icons.
-- **Presets** has its label back, above the menu, at every window size.
+- **The preset menu** at the top right says what it is, at every window size.
+- **Capture:** everything up to **Start Capture** fits in the app's window. The log shows up once
+  there's something in it.
 - **The Jobs bar** says when a capture is still waiting for its stream. The rainbow only
   flows once it records.
 
@@ -42,8 +44,23 @@ tagged afterwards from the commit history, so `package.json` still says
 
 - **Load From Cut Sets** on the Episode Page said it couldn't find any sets when the page was
   on another Vol than the recording you're cutting. Now it offers to switch to that Vol.
+- **When two questions came up at once, one click answered both.** Now the second one waits.
+- Sets or an episode that couldn't be read when you opened them are no longer saved over.
+- A stream that came and went within a second could leave its capture looking for it forever.
+- The tab you just clicked lights up right away, not only once the mouse moves off it.
+- Errors about a video or a missing tool are in plain words, and analyzing the audio no longer
+  announces that it's done.
 - A settings file that names a preset missing from its list no longer makes the app start
   over with new settings.
+
+### Security
+
+- **ffmpeg only opens real videos now.** A link could lead to a file that says it's a video but is
+  a list of other files, and ffmpeg would have put those into the recording.
+- **Windows: tools are only started from PATH,** never from the folder the app was started in,
+  where another program with the same name could be.
+- The Episode Page refuses links that aren't real ones, such as `javascript:`.
+- More odd file names, numbers and requests are refused with a clear answer.
 
 ## [3.1] - 2026-12-23
 
@@ -133,7 +150,7 @@ tagged afterwards from the commit history, so `package.json` still says
 - The page can only load and run its own files, only videos are served from your folders,
   and the app's window has no developer tools.
 
-### Upgrade notes
+### Upgrade Notes
 
 - Your settings, saved sets and drafts are copied the first time KandiCUT starts, and
   your settings become the *MNL* preset. The old `mnl-vods` settings folder stays.
@@ -161,14 +178,14 @@ tagged afterwards from the commit history, so `package.json` still says
 - After a show, the capture ends 3 minutes later than before: the app can't know
   whether the stream is over or only dropped. **Stop Capture** ends it right away.
 
-### Tested with a real stream
+### Tested With a Real Stream
 
 - Vol 50 was streamed again on Twitch and recorded with 2.0.0: 1 hour 25 minutes
   without a missing frame, with the show start and set-change dings where they are
   in the original. Then the stream was stopped for half a minute, which is where
   this version comes from.
 
-### Upgrade notes
+### Upgrade Notes
 
 - Download the new version and use it in place of the old one. Your settings, saved
   sets and drafts stay. The app isn't signed: on Windows press **More info → Run
@@ -196,7 +213,7 @@ tagged afterwards from the commit history, so `package.json` still says
 - The browser version is still here, as the downloads with `browser-version` in
   the name. It's the same program with the same settings, in a smaller download.
 
-### Upgrade notes
+### Upgrade Notes
 
 - **From a 1.0.0 download:** your settings, saved sets and drafts are picked up on
   their own.
@@ -207,13 +224,13 @@ tagged afterwards from the commit history, so `package.json` still says
   info → Run anyway**), and on a Mac you run one command first (README, Install,
   step 3).
 
-### Known limits
+### Known Limits
 
 - Every download was started and checked on a real machine of its kind (GitHub's
   Macs, Linux and Windows computers). Nobody has used the macOS and Linux
   versions for a whole show yet. If something is off there, please open an issue.
 
-### Under the hood
+### Under the Hood
 
 - One codebase for both: the app is Electron around the same server and page.
   Still no dependencies to install and nothing to compile.
@@ -254,7 +271,7 @@ original quality.**
 
 ### Fixed
 
-- Cancelling **Convert Again**, or a failed one, ruined the `.mp4` you already
+- Canceling **Convert Again**, or a failed one, ruined the `.mp4` you already
   had. The old file now stays until the new one is finished.
 - Recording a Vol again could replace its `.mp4` without asking when the
   `.ts` was gone. It now asks.
@@ -266,7 +283,7 @@ original quality.**
   could crash the app.
 - Publishing refused a website folder reached through a link.
 
-### Upgrade notes
+### Upgrade Notes
 
 - Using Git? Close the app, run `git pull`, and start it again. Your folders, saved sets
   and drafts are kept. Old quality and encoding settings are ignored.
@@ -276,7 +293,7 @@ original quality.**
 - On a Mac, macOS blocks the download until you run one command (README,
   Install, step 3), because the app isn't signed with Apple.
 
-### Known limits
+### Known Limits
 
 - The macOS and Linux parts are covered by automated tests, but this version
   was developed on Windows and hasn't been used on a real Mac or Linux
@@ -285,7 +302,7 @@ original quality.**
 - Not every loud ding is a set change, so listen to suggested cuts before
   exporting.
 
-### Under the hood
+### Under the Hood
 
 - Everything system-specific is in `server/platform.js`, with tests that check
   all three systems from any one of them.
@@ -323,7 +340,7 @@ now a complete manual with screenshots.
   already running.
 - "Stop the Capture?" stayed open after the stream ended by itself.
 
-### Under the hood
+### Under the Hood
 
 - 73 tests now cover capture (with a fake streamlink), the audio analysis (on
   a generated show) and the page itself in headless Chrome. They use throwaway
@@ -332,7 +349,7 @@ now a complete manual with screenshots.
 - Test runs on GitHub have time limits, and Chrome is fully closed after each
   browser test.
 
-### Known limits
+### Known Limits
 
 - Original Quality cuts can start up to 2 s early. Use Re-Encode for
   frame-exact cuts.
@@ -372,13 +389,13 @@ one.**
 
 - File names containing `\`, `/` or `:` are refused on every platform.
 
-### Upgrade notes
+### Upgrade Notes
 
 - If you set a Sets Folder in 0.4.0, new sets now go in a Vol folder inside it.
   Sets already exported aren't moved. To keep the old behavior, clear
   **Settings → Episode Folder**.
 
-### Under the hood
+### Under the Hood
 
 - End-to-end tests run the real server with throwaway settings
   (`MNL_DATA_DIR`), and file names are checked against sets already uploaded.
@@ -415,7 +432,7 @@ one.**
 - Waiting-room and end-screen warnings didn't say which set they were about.
 - Tool paths you had typed but not saved could be reset.
 
-### Upgrade notes
+### Upgrade Notes
 
 - Open **Settings → Folders**, check the folders and press **Save Settings** to
   clear the banner.
@@ -439,7 +456,7 @@ one.**
 - The recordings folder must be a full path. It's created if it's missing, and
   it can't be changed during a capture.
 
-### Upgrade notes
+### Upgrade Notes
 
 - To get the shortcut, run this once in the app's folder:
   `powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1`
@@ -472,13 +489,13 @@ one.**
   stylized letters become plain ones, and a name ending in "Mix" no longer
   gives `_mix_mix`.
 
-### Upgrade notes
+### Upgrade Notes
 
 - If you saved settings in 0.1.0, your old encoding choice is kept. Pick
   **Original quality** once in the cutter to switch.
 - Each recording's audio is analyzed again the first time you open it.
 
-### Known issues
+### Known Issues
 
 - Waiting-room and end-screen warnings leave out the set's name (fixed in
   0.4.0).

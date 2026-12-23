@@ -2,6 +2,7 @@
 // A stand-in for yt-dlp. The link's path picks what it is:
 //   /live        live: sends the clip in $FAKE_STREAM_TS to stdout, then ends
 //   /soon        not live the first 2 times, then as /live (counts in $FAKE_YT_COUNT)
+//   /hiccup      not live, then twice no internet, then as /live
 //   /video       a finished video: "downloads" the clip as video.mp4 here
 //   /slow-video  the same, but it takes until it's stopped
 //   /list        a playlist
@@ -17,6 +18,13 @@ if (mode === 'soon') {
   const tries = Number(fs.existsSync(process.env.FAKE_YT_COUNT) ? fs.readFileSync(process.env.FAKE_YT_COUNT, 'utf8') : 0) + 1;
   fs.writeFileSync(process.env.FAKE_YT_COUNT, String(tries));
   if (tries <= 2) { console.error('ERROR: [youtube:tab] soon: The channel is not currently live'); process.exit(1); }
+  mode = 'live';
+}
+if (mode === 'hiccup') {
+  const count = `${process.env.FAKE_YT_COUNT}-hiccup`;
+  const tries = Number(fs.existsSync(count) ? fs.readFileSync(count, 'utf8') : 0) + 1;
+  fs.writeFileSync(count, String(tries));
+  if (tries <= 4) { console.error(tries <= 2 ? 'ERROR: [youtube:tab] hiccup: The channel is not currently live' : 'ERROR: Unable to download webpage: getaddrinfo failed'); process.exit(1); }
   mode = 'live';
 }
 const say = (o) => console.log(JSON.stringify(o));

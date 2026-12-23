@@ -2,7 +2,7 @@
 // and the sound is a loom of small beads that light up in the set's color.
 import { formatTime } from './time.js';
 
-// Rainbow order, but neighbours far enough apart to tell sets from each other.
+// Rainbow order, but neighbors far enough apart to tell sets from each other.
 export const COLORS = ['#ff4f9a', '#2fd8ff', '#ffd23e', '#a67bff', '#5df2a0', '#ff8a4c', '#e86bff', '#6ea8ff', '#c8f250', '#ff7b86'];
 
 const STRING = 28; // the row with the sets, at the top

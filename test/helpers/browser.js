@@ -69,9 +69,19 @@ async function drive(wsUrl, { width, height, end }) {
     }
   }
 
-  /** Centre of the first element matching `selector`, scrolled into view and settled (smooth scrolling finished). */
+  /** Center of the first element matching `selector`. Gives a slow computer a moment to draw it. */
   async function center(selector) {
-    const r = await evaluate(`(async () => {
+    for (let i = 0; ; i++) {
+      const r = await settled(selector);
+      if (r?.w && r.h) return r;
+      if (i === 40) throw new Error(r ? `${selector} isn't visible` : `no element matches ${selector}`);
+      await sleep(100);
+    }
+  }
+
+  /** Where it is once it's scrolled into view and holds still, or null. */
+  async function settled(selector) {
+    return evaluate(`(async () => {
       let el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return null;
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -91,9 +101,6 @@ async function drive(wsUrl, { width, height, end }) {
       }
       return null;
     })()`);
-    if (!r) throw new Error(`no element matches ${selector}`);
-    if (!r.w || !r.h) throw new Error(`${selector} isn't visible`);
-    return r;
   }
 
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra });

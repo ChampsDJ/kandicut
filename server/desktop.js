@@ -11,7 +11,7 @@ export function tellDesktop(message) {
 const waiting = new Map(); // pickers that are open: id → { resolve, reject }
 let lastId = 0;
 
-/** Browse… through the app window. Resolves with a path, or null if cancelled. */
+/** Browse… through the app window. Resolves with a path, or null if canceled. */
 export function pickInDesktop(kind, start) {
   if (waiting.size) return Promise.reject(new Error('A picker is already open. Look for it behind other windows.'));
   const id = ++lastId;

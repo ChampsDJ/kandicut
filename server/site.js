@@ -1,5 +1,5 @@
-// Builds episode pages for the edcmnl-site repo, following its rules
-// runbook: src/episodes/vol-NN.md, cover art in src/img/episodes/, the previous
+// Builds episode pages for the edcmnl-site repo, following that repo's own
+// rules: src/episodes/vol-NN.md, cover art in src/img/episodes/, the previous
 // episode's nextShow linked to the new page, and the README episode count.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -206,12 +206,21 @@ function editKeepingEol(text, fn) {
   return out == null ? out : crlf ? out.replace(/\n/g, '\r\n') : out;
 }
 
-/** Everything "Write files" would do, without doing it. */
+/** Everything “Write Files” would do, without doing it. */
 export function planEpisode(sitePath, ep) {
+  if (!ep || typeof ep !== 'object') throw Object.assign(new Error('There is no episode to write'), { status: 400 });
   const n = Number(ep.vol);
   if (!Number.isInteger(n) || n < 1) throw Object.assign(new Error('Enter the Vol number'), { status: 400 });
   if (!parseDate(ep.airDate)) throw Object.assign(new Error('Enter the air date'), { status: 400 });
-  if (!ep.djs?.length) throw Object.assign(new Error('Add at least one DJ'), { status: 400 });
+  if (!Array.isArray(ep.djs) || !ep.djs.length) throw Object.assign(new Error('Add at least one DJ'), { status: 400 });
+  ep.djs.forEach((dj, i) => {
+    if (!dj || typeof dj !== 'object') throw Object.assign(new Error(`DJ ${i + 1} isn't a DJ`), { status: 400 });
+    // These become links on a public page. One like "javascript:…" would run there, and "instagram.com/…" leads nowhere. "/episodes/…" is a page of the site itself.
+    for (const link of [dj.link, dj.vod, ...Object.values(dj.artistLinks || {}), ...(dj.extras || []).map((x) => x?.url)]) {
+      const url = String(link ?? '').trim();
+      if (url && !/^(https?:\/\/[^\s/]|\/(?!\/))/i.test(url)) throw Object.assign(new Error(`${dj.name || `DJ ${i + 1}`}: "${url.slice(0, 80)}" isn't a full link. It has to start with https://`), { status: 400 });
+    }
+  });
   if (ep.coverPath) {
     if (!IMAGE_EXT.test(ep.coverPath)) throw Object.assign(new Error('The cover must be a .jpg, .png or .webp image'), { status: 400 });
     if (!path.isAbsolute(ep.coverPath) || !fs.statSync(ep.coverPath, { throwIfNoEntry: false })?.isFile()) {
@@ -326,7 +335,7 @@ export async function publish(sitePath, vol, airDate) {
   const status = await run('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: sitePath });
   const files = status.stdout.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter(isOurs);
   // README.md and the previous episode may hold your own unrelated edits. Only
-  // commit them if the change is exactly the one "Write Files" makes.
+  // commit them if the change is exactly the one “Write Files” makes.
   const expected = {
     'README.md': (t) => bumpReadme(t, vol),
     [`src/episodes/vol-${vol - 1}.md`]: (t) => linkPreviousEpisode(t, vol, airDate),
@@ -336,12 +345,12 @@ export async function publish(sitePath, vol, airDate) {
     const head = await headText(sitePath, rel);
     const disk = fs.readFileSync(path.join(sitePath, rel), 'utf8').replace(/\r\n/g, '\n');
     if (head === null || disk !== edit(head)) {
-      throw Object.assign(new Error(`${rel} has changes that "Write Files" didn't make. Commit or undo them in the site repo first, then publish again.`), { status: 409 });
+      throw Object.assign(new Error(`${rel} has changes that “Write Files” didn't make. Commit or undo them in the site repo first, then publish again.`), { status: 409 });
     }
   }
-  if (!files.length) throw Object.assign(new Error('Nothing to publish: no changes to this episode\'s files. Press "Write files" first.'), { status: 409 });
+  if (!files.length) throw Object.assign(new Error('Nothing to publish: no changes to this episode\'s files. Press “Write Files” first.'), { status: 409 });
   if (!files.includes(`src/episodes/vol-${vol}.md`) && !(await run('git', ['ls-files', '--error-unmatch', `src/episodes/vol-${vol}.md`], { cwd: sitePath })).ok) {
-    throw Object.assign(new Error(`vol-${vol}.md isn't written yet. Press "Write files" first.`), { status: 409 });
+    throw Object.assign(new Error(`vol-${vol}.md isn't written yet. Press “Write Files” first.`), { status: 409 });
   }
   const add = await run('git', ['add', '--', ...files], { cwd: sitePath });
   if (!add.ok) throw new Error(`git add failed: ${add.stderr.trim()}`);

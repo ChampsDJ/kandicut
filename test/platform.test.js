@@ -158,8 +158,8 @@ test('picker answers: a path, Cancel, or a real error', () => {
   assert.equal(pickerResult(0, 'D:\\Sets\r\n', ''), 'D:\\Sets');
   assert.equal(pickerResult(0, 'D:\\\r\n', ''), 'D:\\', 'a drive keeps its slash');
   assert.equal(pickerResult(0, '/\n', ''), '/');
-  assert.equal(pickerResult(0, '\n', ''), null, 'macOS and Windows: cancelled');
-  assert.equal(pickerResult(1, '', 'Gtk-WARNING: Error loading theme', 1), null, 'Linux: cancelled');
+  assert.equal(pickerResult(0, '\n', ''), null, 'macOS and Windows: canceled');
+  assert.equal(pickerResult(1, '', 'Gtk-WARNING: Error loading theme', 1), null, 'Linux: canceled');
   assert.throws(() => pickerResult(1, '', 'cannot open display: :0', 1), /cannot open display/);
   assert.throws(() => pickerResult(127, '', '', 1), /exit 127/);
   assert.throws(() => pickerResult(1, '', 'execution error: No user interaction allowed. (-1713)'), /No user interaction/, 'macOS and Windows: 1 is a failure');

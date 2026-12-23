@@ -9,6 +9,7 @@ export async function api(method, url, body) {
   if (method !== 'GET') {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body ?? {});
+    opts.keepalive = method === 'PUT' && opts.body.length < 20000; // what's saved while the page closes still arrives
   }
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
@@ -29,7 +30,35 @@ export function toast(text, level = 'info', ms = 5000) {
 }
 
 export const dlg = $('#dlg');
-export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false, must = false }) {
+let asking = false; // until its answer is handled, which is a moment after the window closes
+const waiting = [];
+
+/**
+ * Ask something. Resolves with true for OK. Only one question at a time: a second one waits
+ * its turn, so a click can never answer two of them. `first` goes before the others and closes the one
+ * that's open, as if Cancel was clicked. `onShow` runs once it's on the screen.
+ */
+export function dialog({ first = false, ...question }) {
+  return new Promise((resolve) => {
+    const show = () => {
+      asking = true;
+      fillDialog(question);
+      dlg.showModal();
+      question.onShow?.();
+      dlg.addEventListener('close', () => {
+        asking = false;
+        resolve(dlg.returnValue === 'ok');
+        setTimeout(() => { if (!asking) waiting.shift()?.(); }); // after whoever asked has read its boxes
+      }, { once: true });
+    };
+    if (!asking) return show();
+    if (!first) return void waiting.push(show);
+    waiting.unshift(show);
+    if (dlg.open) dlg.close('');
+  });
+}
+
+function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false, must = false }) {
   dlg.dataset.must = must ? 'yes' : '';
   $('#dlg-title').textContent = title;
   $('#dlg-title').hidden = !title;
@@ -48,8 +77,6 @@ export function dialog({ title, html = '', text = null, ok = 'OK', cancel = 'Can
   $('#dlg-cancel').textContent = cancel;
   $('#dlg-cancel').hidden = !cancel;
   dlg.returnValue = '';
-  dlg.showModal();
-  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true }));
 }
 
 $('#dlg-cancel').addEventListener('click', () => dlg.close(''));

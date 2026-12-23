@@ -1,4 +1,4 @@
-# Cut and export sets
+# Cut and Export Sets
 
 This is the **Cut Sets** tab.
 
@@ -6,7 +6,7 @@ Pick the **Source Video** and check the **Event Name**. The first time you open 
 recording, the app analyzes its audio in the background, which takes a
 minute or two for a full show.
 
-## The player and timelines
+## The Player and Timelines
 
 ![Cut Sets: the player and timelines](../docs/images/cut-player.png)
 
@@ -27,7 +27,7 @@ Every set is a bead on the string, in its own color. The beads below light up as
 as the show is loud. Talk between sets is quieter than the music, so the changeovers
 stand out.
 
-### Keyboard shortcuts
+### Keyboard Shortcuts
 
 These work when you're not typing in a box.
 
@@ -40,7 +40,7 @@ These work when you're not typing in a box.
 | I / O | Move the selected set's start / end to the playhead |
 | Enter / Esc | Leave a text box |
 
-## Making sets
+## Making Sets
 
 ![Cut Sets: one set](../docs/images/cut-set.png)
 
@@ -68,7 +68,7 @@ These work when you're not typing in a box.
   file name, waiting-room music in the first set, and a last set that runs
   past the end screen.
 
-## Suggested cuts and exporting
+## Suggested Cuts and Exporting
 
 ![Cut Sets: suggested cuts and exporting](../docs/images/cut-suggest.png)
 
@@ -80,7 +80,7 @@ These work when you're not typing in a box.
 | 4 | **Show Start** | Where the waiting-room music ends. Listen, or use it as the first set's start. |
 | 5 | **Show End** | Where the audio stops for the end screen. Listen, or use it as the last set's end. |
 | 6 | **Listen** | Plays from 8 s before. |
-| 7 | **+ Cut Here** | Starts a set there (greyed out once one does). |
+| 7 | **+ Cut Here** | Starts a set there (grayed out once one does). |
 | 8 | **Saved To** | The Exports Folder. **Change Exports Folder** picks another one. |
 | 9 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
 | 10 | **Copy Commands** | The ffmpeg commands, to run by hand (in Command Prompt on Windows). |
@@ -94,7 +94,7 @@ These work when you're not typing in a box.
   wrong cut.
 - Sets keep the stream's original quality and take seconds each to export.
 
-### The Ding List (*MNL* preset)
+### The Ding List (*MNL* Preset)
 
 EDC Discord Music Night LIVE plays a ding at every set change. With the *MNL* preset this
 part is called **The Ding List**: it lists every ding instead of guessing, and **Suggest Sets
@@ -114,17 +114,17 @@ to them first.
 | 3 | **Export** | Starts the jobs. (Says Export and Replace if some already exist.) |
 
 - Each set is written as `name.mp4.tmp` and renamed when it's done, so
-  a sync app like MEGA never uploads a half-written set. A cancelled or
+  a sync app like MEGA never uploads a half-written set. A canceled or
   failed set leaves nothing behind.
 - Re-exporting a set that already exists asks before replacing it.
 
 Your sets save automatically as you work, so you can close the app and pick
 up later.
 
-## The right folder
+## The Right Folder
 
 Sets go exactly in the **Exports Folder** shown above the button. **Change Exports
 Folder** picks another one, or makes a new one. With the *MNL* preset the app warns you
 when the folder doesn't look like the one for the Vol you're cutting.
 
-Next: [Files and jobs](files-and-jobs.md)
+Next: [Files and Jobs](files-and-jobs.md)

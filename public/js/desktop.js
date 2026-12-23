@@ -96,9 +96,7 @@ export async function initDesktop({ getState }) {
     if (what === 'about') { if (!dlg.open) about(getState()); return; }
     if (what === 'shortcut') return makeShortcut();
     if (what !== 'quit') return;
-    if (dlg.open) dlg.close('');
-    await new Promise((r) => setTimeout(r)); // the other one's answer goes first
-    const answer = dialog({ title: m.message, html: `<p>${esc(m.detail)}</p>`, ok: 'Quit Anyway', cancel: 'Keep Running', danger: true, slim: true });
+    const answer = dialog({ first: true, title: m.message, html: `<p>${esc(m.detail)}</p>`, ok: 'Quit Anyway', cancel: 'Keep Running', danger: true, slim: true });
     kandi.answer(id, 'asking');
     kandi.answer(id, await answer);
   });

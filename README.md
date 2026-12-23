@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://github.com/ChampsDJ/kandicut/releases/latest">Download</a> ·
 <a href="tutorials/README.md">Tutorials</a> ·
-<a href="CHANGELOG.md">What's new</a> ·
+<a href="CHANGELOG.md">What's New</a> ·
 <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -19,13 +19,13 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 
 **Current version: 3.1**
 
-## What it does
+## What It Does
 
 - **Records on its own.** Start it before the show. It waits, records, and stops when
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
-- **Takes YouTube too** *(in 3.2, which isn't released yet)*: it records lives, and
-  downloads finished videos to cut.
+- **Takes YouTube too** *(in 3.2, which isn't released yet)*: it records live streams,
+  and downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
 - **Suggests the cuts.** It listens for where the music stops between sets, and makes
@@ -34,7 +34,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
 
-## Get it
+## Get It
 
 Download the file for your computer from the
 [latest release](https://github.com/ChampsDJ/kandicut/releases/latest). Everything it
@@ -49,10 +49,10 @@ needs is inside.
 | Linux on ARM | `linux-arm64.tar.gz` |
 
 Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you the
-first time: [Install and update](tutorials/install.md) shows how to get past that. It
+first time: [Install and Update](tutorials/install.md) shows how to get past that. It
 also covers updating, and the version that runs in your browser.
 
-## Your first show
+## Your First Show
 
 1. **First start:** choose where recordings and finished sets go.
 2. **Capture:** type the event's name, paste the stream's link and press
@@ -65,15 +65,15 @@ also covers updating, and the version that runs in your browser.
 
 | Tutorial | For |
 | --- | --- |
-| [Install and update](tutorials/install.md) | every system, step by step |
-| [Record a stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
-| [Cut and export sets](tutorials/cut-sets.md) | the player, the timelines, suggested cuts |
-| [Files and jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
-| [Settings, presets and colors](tutorials/settings.md) | folders, file names, a preset per show |
+| [Install and Update](tutorials/install.md) | every system, step by step |
+| [Record a Stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
+| [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, suggested cuts |
+| [Files and Jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
+| [Settings, Presets and Colors](tutorials/settings.md) | folders, file names, a preset per show |
 | [The Episode Page](tutorials/episode-page.md) | only for EDC Discord Music Night LIVE |
 | [Troubleshooting](tutorials/troubleshooting.md) | when something doesn't work |
 
-## Good to know
+## Good to Know
 
 - **Your recordings stay on your computer.** The app has no account and uploads
   nothing. Its server only answers its own page, on your own computer.
@@ -89,14 +89,14 @@ It started as *MNL VODs*, made for
 [EDC Discord Music Night LIVE](https://www.edcdiscordmusicnight.live). That show is now
 one of its presets.
 
-## Help, ideas and code
+## Help, Ideas and Code
 
 - Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/kandicut/issues).
   Say which system you're on, and copy the **Command & Log** text if a job failed.
-- [How it works](docs/how-it-works.md) explains the inside, and
+- [How It Works](docs/how-it-works.md) explains the inside, and
   [Development](docs/development.md) how to run, test and release it.
 
-## Built with
+## Built With
 
 KandiCUT is plain JavaScript, HTML and CSS with no packages or frameworks. The hard work is
 done by these free, open source projects. Thank you!
@@ -104,7 +104,7 @@ done by these free, open source projects. Thank you!
 | Project | What it does here |
 | --- | --- |
 | [streamlink](https://streamlink.github.io) | records streams from Twitch and other channels |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | records YouTube lives and downloads finished videos |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | records YouTube live streams and downloads finished videos |
 | [FFmpeg](https://ffmpeg.org) | converts, cuts, and reads the sound |
 | [Electron](https://www.electronjs.org) | the app's window, on every system |
 | [Node.js](https://nodejs.org) | runs the app's own code |

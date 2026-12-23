@@ -1,4 +1,4 @@
-# How it works
+# How It Works
 
 The app is a small Node.js web server on your computer with a plain HTML/CSS/JS
 page as its front end: no dependencies and no build step. The desktop app is
@@ -10,7 +10,7 @@ progress back to the page (Server-Sent Events). It only listens on
 `127.0.0.1`, so nothing outside your computer can reach it.
 
 **Capture** runs `streamlink --retry-streams` as a child process, one for each stream,
-and watches its log and the file's size to know when recording really starts. For YouTube it first asks yt-dlp what a link is. A live
+and watches its log and the file's size to know when recording really starts. For YouTube it first asks yt-dlp what a link is. A live stream
 goes through `yt-dlp -o -` straight into the `.ts` file; a finished video is a job that
 runs next to the queue, in a hidden folder of its own until it's done. yt-dlp needs
 Node.js to read YouTube's pages, and gets the one the app runs on.
@@ -109,12 +109,22 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - The page may only load and run its own files (a Content Security Policy), so a
   name or title with code in it stays text.
 - Only videos are served from your folders, whatever else is in them.
+- ffmpeg only opens real videos. It can also read playlists and lists of files, whatever their
+  name ends in, and one of those could pull other files on your computer into a recording.
+- Links and names go to streamlink, yt-dlp and ffmpeg as separate arguments, never through a
+  command line, so nothing in them can become a command or an option. The tools are only looked
+  for on PATH, not in whatever folder the app happens to be started from.
+- yt-dlp's log loses the video addresses, because your internet address is in them.
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page.
-- It never overwrites a recording or a set without asking. A cancelled or
+- It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can
   only ask the window for what's in `desktop/preload.cjs`, like the size of
   everything. It has no developer tools. Links open in your browser.
 - On the website it touches only the episode's own files, and pushes only
-  after you confirm.
+  after you confirm. Only real links (`https://…`) get on the page.
+
+**What it doesn't protect against:** other programs and other people logged in on the same
+computer. They can reach `127.0.0.1` too, and there's no password. Don't leave it running on a
+computer you share with people you don't trust.

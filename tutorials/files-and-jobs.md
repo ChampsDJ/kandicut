@@ -1,4 +1,4 @@
-# Files and jobs
+# Files and Jobs
 
 ## Files
 
@@ -20,14 +20,14 @@
 - **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
   +faststart`). It takes a few minutes and doesn't re-encode. This happens
   automatically after each capture, unless you untick **Convert to .mp4
-  automatically when the capture ends** on the Capture tab.
+  when it ends** on the Capture tab.
 - **Delete** removes a file for good, not to the Recycle Bin or Trash. It
   always asks first, and it refuses while the file is being recorded or used by a job.
 - **Several at once:** tick the files, or the box on top for all of them, and press
   **Delete Selected**. One question names every file first.
 - **Convert Again** replaces the `.mp4` only once the new one is finished.
 
-## The Jobs bar
+## The Jobs Bar
 
 Converting, exporting, the audio analysis, downloading a video and building the site are
 jobs. They run one at a time, in order; only downloads run next to the others. The bar

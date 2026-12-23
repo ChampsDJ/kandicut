@@ -84,7 +84,7 @@ export function fillTemplate(template, { artist, event }) {
   // "Georgio's Mix" with an "{artist_slug}_mix_..." template: don't write "_mix_mix".
   if (String(template).includes('{artist_slug}_mix') && slug.endsWith('_mix')) slug = slug.slice(0, -4);
   const values = { artist: fileSafe(artist) || 'Set', artist_slug: slug, event: fileSafe(event), event_slug: slugify(event), number: eventNumber(event) };
-  return String(template).replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+  return String(template).replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? values[key] : all));
 }
 
 /**

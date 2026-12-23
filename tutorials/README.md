@@ -2,14 +2,14 @@
 
 New here? Do these in order:
 
-1. [Install and update](install.md)
-2. [Settings, presets and colors](settings.md): choose your folders first
-3. [Record a stream](capture.md)
-4. [Cut and export sets](cut-sets.md)
+1. [Install and Update](install.md)
+2. [Settings, Presets and Colors](settings.md): choose your folders first
+3. [Record a Stream](capture.md)
+4. [Cut and Export Sets](cut-sets.md)
 
 Then, when you need them:
 
-- [Files and jobs](files-and-jobs.md)
+- [Files and Jobs](files-and-jobs.md)
 - [The Episode Page](episode-page.md), only for EDC Discord Music Night LIVE
 - [Troubleshooting](troubleshooting.md)
 

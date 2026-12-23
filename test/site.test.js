@@ -168,7 +168,7 @@ test('publish commits only the changes Write Files made', async () => {
   try {
     writeEpisode(dir, EP51(dir));
     fs.appendFileSync(path.join(dir, 'README.md'), 'my own unfinished note\n');
-    await assert.rejects(publish(dir, 51, '2027-01-23'), /README.md has changes that "Write Files" didn't make/);
+    await assert.rejects(publish(dir, 51, '2027-01-23'), /README.md has changes that “Write Files” didn't make/);
     assert.equal(git('log', '--oneline').toString().trim().split('\n').length, 1, 'nothing committed');
 
     git('checkout', '--', 'README.md');

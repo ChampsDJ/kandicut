@@ -47,3 +47,7 @@ test('cutArgs copies the original, with fast seeking', () => {
   const args = cutArgs({ input: 'in.mp4', output: 'out.mp4', start: 590, end: 3960, overwrite: false, forDisplay: true });
   assert.deepEqual(args, ['-hide_banner', '-n', '-ss', '00:09:50', '-to', '01:06:00', '-i', 'in.mp4', '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', 'out.mp4']);
 });
+
+test('only the names we offer are filled in', () => {
+  assert.equal(fillTemplate('{artist}{constructor}{toString}{nope}.mp4', { artist: 'A', event: '' }), 'A{constructor}{toString}{nope}.mp4');
+});

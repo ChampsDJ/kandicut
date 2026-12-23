@@ -55,7 +55,7 @@ function freePort() {
  * Start the server with `config` as its saved settings. Returns helpers:
  * api(method, url, body), raw(path, {host}), state(), waitJobs(ids), waitFor(fn), stop().
  */
-export async function startServer({ config, env = {} }) {
+export async function startServer({ config, env = {}, cwd }) {
   const dataDir = path.join(tempDir('data'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
@@ -69,6 +69,7 @@ export async function startServer({ config, env = {} }) {
   }));
   const port = await freePort();
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
+    cwd,
     env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

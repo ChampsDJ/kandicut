@@ -16,13 +16,14 @@ import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
-import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
+import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PLATFORM = platformInfo();
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
+Object.assign(process.env, onlyFromPath());
 process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(path.delimiter);
 
 const jobs = new JobManager();
@@ -63,7 +64,10 @@ async function refreshTools(opts) {
 // ---- helpers -----------------------------------------------------------------
 
 const SENT = Symbol('response already sent');
-const draftPath = (vol) => path.join(DATA_DIR, 'episodes', `vol-${vol}.json`);
+const draftPath = (vol) => {
+  if (!Number.isInteger(vol) || vol < 1 || vol > 99999) throw new HttpError(400, 'Bad Vol');
+  return path.join(DATA_DIR, 'episodes', `vol-${vol}.json`);
+};
 
 // Cover images the user chose (picker or a saved draft). The preview route
 // serves only these, never an arbitrary file a web page asks for.
@@ -71,14 +75,14 @@ const pickedImages = new Set();
 function isChosenImage(p) {
   if (!isImagePath(p)) return false;
   if (pickedImages.has(pathKey(p))) return true;
-  try {
-    for (const f of fs.readdirSync(path.join(DATA_DIR, 'episodes'))) {
-      if (!f.endsWith('.json')) continue;
+  let drafts = [];
+  try { drafts = fs.readdirSync(path.join(DATA_DIR, 'episodes')).filter((f) => f.endsWith('.json')); } catch { /* none yet */ }
+  return drafts.some((f) => {
+    try {
       const cover = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'episodes', f), 'utf8')).coverPath;
-      if (cover && samePath(cover, p)) return true;
-    }
-  } catch { /* no drafts yet */ }
-  return false;
+      return Boolean(cover) && samePath(cover, p);
+    } catch { return false; } // not readable: the others still count
+  });
 }
 
 class HttpError extends Error {
@@ -97,7 +101,7 @@ function setsDir() {
 /** Resolve a bare file name inside a folder. Rejects anything that tries to escape it. */
 function resolveIn(dir, name) {
   const base = path.basename(String(name || ''));
-  if (!base || base !== name || base.startsWith('.') || /[\\/:]/.test(base)) throw new HttpError(400, `Bad file name: ${name}`);
+  if (!base || base !== name || base.startsWith('.') || /[\\/:\x00-\x1f]/.test(base)) throw new HttpError(400, `Bad file name: ${name}`);
   return path.join(dir, base);
 }
 
@@ -211,7 +215,7 @@ function queueRemux(name, overwrite = false) {
 
 /**
  * Job settings to write "<name>.tmp" and rename it when ffmpeg is done. A
- * cancelled or failed job then never leaves a half-written video, or ruins the
+ * canceled or failed job then never leaves a half-written video, or ruins the
  * one it was replacing, and a sync app watching the folder (MEGA ignores
  * *.tmp) never uploads a partial set.
  */
@@ -237,6 +241,7 @@ function queueDownload(cfg, { link, title, event, stage, overwrite }) {
   if (jobs.writing(target)) throw new HttpError(409, `${name} is being made right now`);
   if (fs.existsSync(target) && !overwrite) throw new HttpError(409, `${name} already exists`);
   fs.mkdirSync(outDir(), { recursive: true });
+  if (closing) throw new HttpError(503, 'The app is closing.');
   const work = fs.mkdtempSync(path.join(outDir(), '.kandicut-download-'));
   return jobs.add({
     type: 'download',
@@ -281,9 +286,10 @@ function readProject(source) {
 function validateSegments(segments, duration) {
   if (!Array.isArray(segments) || !segments.length) throw new HttpError(400, 'No sets to export');
   return segments.map((s, i) => {
+    if (!s || typeof s !== 'object') throw new HttpError(400, `Set ${i + 1} isn't a set`);
     const start = parseTime(s.start);
     const end = parseTime(s.end);
-    const label = s.name || `Set ${i + 1}`;
+    const label = String(s.name || `Set ${i + 1}`);
     if (!Number.isFinite(start) || !Number.isFinite(end)) throw new HttpError(400, `${label}: invalid start/end time`);
     if (end <= start) throw new HttpError(400, `${label}: end must be after start`);
     if (duration && start >= duration) throw new HttpError(400, `${label}: starts after the video ends`);
@@ -348,17 +354,17 @@ const routes = {
   },
 
   'GET /api/site/draft': (req, url) => {
-    const vol = Number(url.searchParams.get('vol'));
-    if (!Number.isInteger(vol)) throw new HttpError(400, 'Bad Vol');
-    try { return { draft: JSON.parse(fs.readFileSync(draftPath(vol), 'utf8')) }; } catch { return { draft: null }; }
+    const file = draftPath(Number(url.searchParams.get('vol')));
+    if (!fs.existsSync(file)) return { draft: null };
+    // One that can't be read is an error, not "none": the page would save an empty one over it.
+    try { return { draft: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (err) { throw new HttpError(500, `Couldn't read the saved episode ${path.basename(file)}: ${err.message}`); }
   },
 
   'PUT /api/site/draft': async (req) => {
     const ep = await readJson(req);
-    const vol = Number(ep.vol);
-    if (!Number.isInteger(vol) || vol < 1) throw new HttpError(400, 'Bad Vol');
-    fs.mkdirSync(path.dirname(draftPath(vol)), { recursive: true });
-    saveJson(draftPath(vol), { ...ep, savedAt: Date.now() });
+    const file = draftPath(Number(ep.vol));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    saveJson(file, { ...ep, savedAt: Date.now() });
     return { ok: true };
   },
 
@@ -392,7 +398,7 @@ const routes = {
     const plan = planEpisode(sitePath, episode);
     // Only publish what's on disk now, and only if it matches this page.
     const stale = plan.changes.filter((c) => c.content !== undefined && (!fs.existsSync(c.abs) || fs.readFileSync(c.abs, 'utf8') !== c.content));
-    if (stale.length) throw new HttpError(409, `Press "Write files" first. Not written yet or changed since: ${stale.map((c) => c.path).join(', ')}`);
+    if (stale.length) throw new HttpError(409, `Press “Write Files” first. Not written yet or changed since: ${stale.map((c) => c.path).join(', ')}`);
     if (publishing) throw new HttpError(409, 'Already publishing.');
     if (closing) throw new HttpError(503, 'The app is closing.');
     publishing = true;
@@ -444,17 +450,18 @@ const routes = {
 
   'POST /api/capture/start': async (req) => {
     const body = await readJson(req);
-    const cfg = getConfig();
+    let cfg = getConfig();
     const event = fileSafe(body.event);
     if (!event) throw new HttpError(400, 'Enter an event name');
     if (event.length > 120) throw new HttpError(400, 'That event name is too long');
     const tool = body.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink';
     const link = String(body.channelUrl || cfg.channelUrl || '').trim();
-    if (!/^https?:\/\/[^\s]+$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
+    if (!/^https?:\/\/\S{1,2000}$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
     const stage = fileSafe(body.stage || '').slice(0, 60);
     // yt-dlp does both: a live is recorded, a finished video downloaded.
     if (tool === 'yt-dlp' && !captures.recording(link)) {
       const { kind, title } = await lookUp(cfg, link).catch((err) => { throw new HttpError(400, err.message); });
+      cfg = getConfig(); // that can take a while, and Settings may have been saved meanwhile
       if (kind === 'video') return { download: queueDownload(cfg, { link, title, event, stage, overwrite: Boolean(body.overwrite) }) };
     }
     const running = captures.recording(link);
@@ -463,6 +470,8 @@ const routes = {
     const fileName = safeFileName(stage ? `${base} - ${stage}` : base, '.ts');
     if (captures.writing(fileName)) throw new HttpError(409, `${fileName} is being recorded right now. Give this stream a stage name of its own.`);
     const outPath = resolveMedia(fileName);
+    const using = jobs.list().find((j) => ['queued', 'running'].includes(j.status) && j.file === fileName);
+    if (using) throw new HttpError(409, `${fileName} is in use by a job (${using.label}). Wait for it or cancel it first.`);
     fs.mkdirSync(outDir(), { recursive: true });
     // Converting afterwards writes the .mp4 too, so an old one counts as well.
     const wouldReplace = [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
@@ -620,7 +629,7 @@ async function handle(req, res) {
     try {
       return sendFile(req, res, resolveMedia(decodeURIComponent(url.pathname.slice(7))));
     } catch (err) {
-      res.writeHead(err.status || 400).end(err.message);
+      res.writeHead(err.status || 400, { 'Content-Type': 'text/plain; charset=utf-8' }).end(err.message);
       return;
     }
   }
@@ -641,7 +650,7 @@ async function handle(req, res) {
 
 const server = http.createServer((req, res) => {
   handle(req, res).catch((err) => {
-    if (!res.headersSent) send(res, 500, { error: err.message });
+    if (res.headersSent) res.destroy(); else send(res, 500, { error: err.message });
   });
 });
 

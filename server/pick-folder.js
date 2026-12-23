@@ -4,7 +4,7 @@ import path from 'node:path';
 import { findOnPath } from './platform.js';
 
 // Shows the system's own "choose a folder" (or image) window and resolves with
-// the chosen path, or null if it was cancelled. A web page can't learn real
+// the chosen path, or null if it was canceled. A web page can't learn real
 // folder paths on its own, so the local server opens the window for it.
 //
 // Windows: PowerShell + Windows Forms. macOS: AppleScript. Linux: kdialog or
@@ -13,7 +13,7 @@ import { findOnPath } from './platform.js';
 // The starting folder is passed as an argument or environment variable, never
 // pasted into a script, so no path can inject code.
 
-const TITLES = { folder: 'Choose a folder for KandiCUT', image: 'Choose the cover image (the main lineup flyer)' };
+const TITLES = { folder: 'Choose a Folder for KandiCUT', image: 'Choose the Cover Image (the Main Lineup Flyer)' };
 const IMAGES = ['jpg', 'jpeg', 'png', 'webp'];
 
 const WINDOWS_DIALOG = {
@@ -100,7 +100,7 @@ export function pickerCommand(kind, start, { platform = process.platform, env = 
   throw new Error('Browse… needs zenity or kdialog. Install one of them, or type the path instead.');
 }
 
-/** The path a picker printed, or null if the window was cancelled. */
+/** The path a picker printed, or null if the window was canceled. */
 export function pickerResult(code, stdout, stderr, cancelCode = 0) {
   const out = stdout.replace(/[\r\n]+$/, '');
   if (out) return out.length > 1 && !/^[A-Za-z]:\\$/.test(out) ? out.replace(/[\\/]$/, '') : out;

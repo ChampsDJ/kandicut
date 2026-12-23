@@ -1,4 +1,4 @@
-# Install and update
+# Install and Update
 
 ## Install
 
@@ -77,7 +77,7 @@ settings become the *MNL* preset. The old folder stays as it was.
 Check the *Upgrade notes* in the [changelog](../CHANGELOG.md) for anything to do
 by hand.
 
-## The app's window
+## The App's Window
 
 The menu is in the bar at the top. **Alt** opens it too.
 
@@ -87,7 +87,7 @@ The menu is in the bar at the top. **Alt** opens it too.
 
 Text too small or too big? **Settings → Colors & Layout → Display Size** has three sizes.
 
-## App or browser version?
+## App or Browser Version?
 
 They're the same program with the same settings, so you can switch any time.
 Only one runs at a time: if the browser version is already open, the app shows
@@ -113,7 +113,7 @@ The page opens at http://localhost:4545. On Linux, if the desktop icon doesn't
 start, right-click it and choose **Allow Launching**. **Browse…** needs `zenity`
 or `kdialog` there; most desktops have one.
 
-## Running it from Git instead
+## Running It From Git Instead
 
 A copy from Git is the browser version. It uses the programs on your computer and
 keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 22 or newer,

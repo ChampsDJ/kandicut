@@ -215,7 +215,7 @@ function fail(err) {
   leaving = true;
   console.error(err.message);
   if (process.env.KANDI_HIDDEN) return app.exit(1);
-  dialog.showErrorBox('KandiCUT couldn\'t start', err.message);
+  dialog.showErrorBox('KandiCUT Couldn\'t Start', err.message);
   app.exit(1);
 }
 

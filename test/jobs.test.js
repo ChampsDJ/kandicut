@@ -1,4 +1,4 @@
-// The job queue on its own: finishing, cancelling and closing.
+// The job queue on its own: finishing, canceling and closing.
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,4 +46,17 @@ test('closing cancels everything, cleans up before it reports idle, and takes no
   assert.ok(!fs.existsSync(output), 'the partial file is gone by the time nothing is running');
   assert.deepEqual(jobs.list().map((j) => j.status), ['canceled', 'canceled']);
   assert.ok(!fs.existsSync(second), 'the waiting job never started');
+});
+
+test('tidying up always happens, also for a job that never started, and a problem there blocks nothing', async () => {
+  const jobs = new JobManager();
+  const tidied = [];
+  jobs.add(node('setTimeout(() => {}, 300)', { cleanup: () => { throw new Error('no'); } })); // not a promise that fails: an error right away
+  const waiting = jobs.add(node('', { cleanup: () => tidied.push('waiting') }));
+  jobs.cancel(waiting.id);
+  jobs.add(node('', { cleanup: () => tidied.push('last') }));
+  await idle(jobs);
+  assert.deepEqual(tidied, ['waiting', 'last']);
+  assert.deepEqual(jobs.list().map((j) => j.status), ['done', 'canceled', 'done']);
+  assert.match(jobs.list()[0].log.join(), /Couldn't tidy up: no/);
 });

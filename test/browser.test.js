@@ -388,6 +388,7 @@ test('a preset keeps several streams', ready, async () => {
   await page.type('.stream[data-i="0"] [name="stage"]', 'Main');
   await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
   await page.type('.stream[data-i="1"] [name="channelUrl"]', 'https://example.com/tent');
+  assert.equal(await count('.space[data-tool="yt-dlp"] .stream [name="stage"]'), 0, 'the empty YouTube box stays out of it');
   // Every file is named, as you type.
   const files = async () => JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('#capture-files li')].map((e) => e.textContent))`));
   await page.type('#capture-form [name="event"]', '');
@@ -406,12 +407,12 @@ test('a preset keeps several streams', ready, async () => {
   await srv.waitFor(async () => (await srv.state()).config.streams.length === 2, { what: 'the streams to be saved' });
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
-  await page.waitFor(`document.querySelectorAll('.stream').length === 1`, { what: "MNL's one stream" });
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL' && document.querySelectorAll('.stream').length === 1`, { what: "MNL's one stream" });
   assert.equal(await value('.stream [name="channelUrl"]'), 'https://www.twitch.tv/edcdiscordmusicnight');
   assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [false, false], 'MNL has one channel, on Twitch');
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Desert Fest"]');
-  await page.waitFor(`document.querySelectorAll('.stream').length === 2`, { what: 'both streams again' });
+  await page.waitFor(`document.querySelectorAll('.stream').length === 3`, { what: 'both streams again, and an empty box for YouTube' });
   assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [true, true]);
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
@@ -425,7 +426,8 @@ test('YouTube links have a space of their own', ready, async () => {
   await page.goto(`${srv.url}/?spaces=1`);
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show'`);
   const rows = (tool) => count(`.space[data-tool="${tool}"] .stream`);
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [1, 0]);
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [1, 1], 'an empty box in each, ready for a link');
+  assert.deepEqual([await count('.stream [name="stage"]'), await text('#capture-start')], [0, '● Start Capture'], "which don't count as streams");
   const choices = (key) => page.evaluate(`[...document.querySelector('[name="${key}"]').options].map((o) => o.text).join(', ')`);
   assert.equal(await choices('streamQuality'), 'Best (Recommended), Up to 1080p, Up to 720p, Up to 480p, Up to 360p');
   assert.equal(await choices('videoQuality'), 'Best (Recommended), Up to 4K, Up to 1440p, Up to 1080p, Up to 720p, Up to 480p');
@@ -433,17 +435,24 @@ test('YouTube links have a space of their own', ready, async () => {
   await page.evaluate(`(() => { const s = document.querySelector('[name="videoQuality"]'); s.value = '1080'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await srv.waitFor(async () => (await srv.state()).config.videoQuality === '1080', { what: 'the quality to be saved' });
   await srv.api('PUT', '/api/config', { videoQuality: 'best' });
-  await page.click('#video-add');
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [0, 1], 'the empty row makes way, so one link needs no stage name');
-  assert.equal(await count('.stream [name="stage"]'), 0);
-  await page.type('.stream [name="channelUrl"]', 'https://www.youtube.com/@neonpicnic');
+  const YT = '.space[data-tool="yt-dlp"] [name="channelUrl"]';
+  await page.type(YT, 'https://www.youtube.com/@neonpicnic');
+  assert.equal(await count('.stream [name="stage"]'), 0, 'one link needs no stage name');
   await page.type('#capture-form [name="event"]', 'Day 1');
   assert.equal(await text('#capture-files'), 'Day 1.tsor .mp4 for a finished video');
-  await page.click('#stream-add');
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 2], 'one of each: now they need names');
   await page.type('.space[data-tool="streamlink"] [name="channelUrl"]', 'https://www.twitch.tv/neonpicnic');
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 2], 'one of each: now they need names');
+  assert.equal(await page.evaluate('document.activeElement.value'), 'https://www.twitch.tv/neonpicnic', 'still typing in the same box');
+  assert.equal(await text('#capture-start'), '● Start 2 Captures');
   await page.evaluate('document.activeElement.blur()');
-  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 2 && streams[0].tool === 'yt-dlp' && streams[1].tool === 'streamlink'; }, { what: 'both to be saved with their tool' });
+  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 2 && streams[0].tool === 'streamlink' && streams[1].tool === 'yt-dlp'; }, { what: 'both to be saved with their tool' });
+  await page.click('.space[data-tool="streamlink"] [data-remove]');
+  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 0], 'taking one away leaves an empty box');
+  await page.type(YT, '');
+  await page.evaluate('document.activeElement.blur()');
+  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 1 && !streams[0].url; }, { what: 'nothing to be left' });
+  await page.click('#video-add');
+  assert.equal(await rows('yt-dlp'), 2, 'one more box');
   await srv.api('PUT', '/api/config', { streams: [] });
   await srv.api('POST', '/api/preset', { action: 'use', name: before });
   await page.goto(`${srv.url}/?spaces=done`);
@@ -453,12 +462,14 @@ test('YouTube links have a space of their own', ready, async () => {
 
 test('the tabs are all one size, in the middle of the bar', ready, async () => {
   try {
-    for (const width of [1500, 1390, 1100]) {
+    for (const width of [1500, 1390, 1100, 720]) {
       await page.viewport(width, 900);
+      const gap = JSON.parse(await page.evaluate(`(() => { const bar = document.querySelector('.topbar').getBoundingClientRect(); const b = document.querySelector('#preset').getBoundingClientRect(); const l = document.querySelector('#preset-label').getBoundingClientRect(); return JSON.stringify({ above: b.top - bar.top, below: bar.bottom - b.bottom, inside: l.top >= b.top && l.bottom <= b.bottom }); })()`));
+      assert.ok(gap.above >= 8 && gap.below >= 10 && gap.inside, `the preset menu keeps clear of the edges at ${width}: ${JSON.stringify(gap)}`);
       const { widths, off } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); return JSON.stringify({ widths: r.map((b) => Math.round(b.width)), off: (r[0].left + r.at(-1).right) / 2 - innerWidth / 2 }); })()`));
       assert.equal(new Set(widths).size, 1, `${widths}`);
       assert.ok(Math.abs(off) <= 1, `${off} px off the middle at ${width}`);
-      assert.ok(await visible('#preset-label'), `the Presets label shows at ${width}`);
+      assert.ok(await visible('#preset-label'), `the Preset label shows at ${width}`);
     }
   } finally { await page.viewport(1500, 1000); }
 });
@@ -560,6 +571,80 @@ for (const os of ['darwin', 'linux']) {
     }
   });
 }
+
+test("the app's usual window: Start Capture in view, no empty log, and the clicked tab is lit", ready, async () => {
+  const preset = (await srv.state()).config.preset;
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+  try {
+    await page.viewport(1500, 914); // 950 less the window's own bar
+    await page.goto(`${srv.url}/?window=1`);
+    await page.waitFor(`document.querySelector('#preset .name')?.textContent === 'Any Show'`);
+    await page.evaluate(`document.querySelector('#tool-warn').hidden = true`); // the tests have no streamlink
+    assert.ok(await page.evaluate(`document.querySelector('#capture-start').getBoundingClientRect().bottom < document.querySelector('#page').getBoundingClientRect().bottom`), 'Start Capture is in view');
+    assert.equal(await visible('.capture .log'), false, 'nothing to show yet');
+    await page.click('nav [data-view="files"]');
+    await sleep(400); // it fades
+    const color = (view) => page.evaluate(`getComputedStyle(document.querySelector('nav [data-view="${view}"]')).backgroundColor`);
+    assert.equal(await color('files'), 'rgb(233, 193, 95)', 'lit, with the mouse still on it');
+  } finally {
+    await page.viewport(1500, 1000);
+    await srv.api('POST', '/api/preset', { action: 'use', name: preset });
+  }
+});
+
+test("a file that isn't a video says so in plain words, once", ready, async () => {
+  const file = path.join(REC, 'Broken.mp4');
+  fs.writeFileSync(file, 'x'.repeat(5000));
+  try {
+    const { status, json } = await srv.api('GET', '/api/probe?file=Broken.mp4');
+    assert.equal(status, 500);
+    assert.match(json.error, /^Couldn't read Broken\.mp4 as a video \([^[\]\\/]+\)\.$/, 'no codes, no path');
+    await page.goto(`${srv.url}/?broken=1#files`);
+    await page.click('[data-open="Broken.mp4"]');
+    await page.waitFor(`document.querySelector('#toasts').textContent.includes("Couldn't read Broken.mp4")`, { what: 'the message' });
+    await sleep(500);
+    assert.doesNotMatch(await text('#toasts'), /Audio analysis/);
+  } finally { fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test('two questions at once wait for each other, so one click never answers both', ready, async () => {
+  await page.goto(`${srv.url}/?questions=1`);
+  await page.waitFor(`document.querySelector('#conn').textContent === 'Connected'`);
+  await page.evaluate(`import('/js/ui.js').then(({ dialog }) => {
+    window.answers = [];
+    dialog({ title: 'Delete This File?' }).then((ok) => answers.push(['delete', ok]));
+    dialog({ title: 'Overwrite?' }).then((ok) => answers.push(['overwrite', ok]));
+  })`);
+  const answers = () => page.evaluate('JSON.stringify(answers)').then(JSON.parse);
+  assert.equal(await text('#dlg-title'), 'Delete This File?', 'the first one stays');
+  await page.click('#dlg-cancel');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Overwrite?'`, { what: 'the second question' });
+  assert.deepEqual(await answers(), [['delete', false]]);
+  // Closing the app asks right away: whatever was open counts as Cancel.
+  await page.evaluate(`import('/js/ui.js').then(({ dialog }) => { dialog({ title: 'Quit?', first: true }).then((ok) => answers.push(['quit', ok])); })`);
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Quit?'`, { what: 'the urgent question' });
+  await page.click('#dlg-ok');
+  await page.waitFor('answers.length === 3');
+  assert.deepEqual(await answers(), [['delete', false], ['overwrite', false], ['quit', true]]);
+});
+
+test("saved sets that couldn't be read are never saved over", ready, async () => {
+  fs.copyFileSync(path.join(REC, 'EDCMNL-99.mp4'), path.join(REC, 'Kept.mp4'));
+  await srv.api('PUT', '/api/project', { source: 'Kept.mp4', event: 'Kept', segments: [{ name: 'A', start: 1, end: 9, filename: 'a.mp4' }] });
+  try {
+    await page.goto(`${srv.url}/?kept=1#cut`);
+    await page.waitFor(`document.querySelector('#cut-source option[value="Kept.mp4"]')`);
+    await page.evaluate(`(() => {
+      const real = window.fetch;
+      window.fetch = (url, o) => (String(url).startsWith('/api/project') && o.method === 'GET' ? Promise.reject(new Error('gone')) : real(url, o));
+      const s = document.querySelector('#cut-source'); s.value = 'Kept.mp4'; s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await page.waitFor(`document.querySelector('#toasts').textContent.includes("Couldn't read the saved sets")`, { what: 'the warning' });
+    await page.click('#set-add');
+    await sleep(1200); // longer than it waits before saving
+    assert.equal((await srv.api('GET', '/api/project?source=Kept.mp4')).json.project.segments[0].name, 'A');
+  } finally { fs.rmSync(path.join(REC, 'Kept.mp4'), { force: true, maxRetries: 5, retryDelay: 200 }); }
+});
 
 test('no errors in the page, and the real settings were never touched', ready, () => {
   assert.deepEqual(page.errors, []);

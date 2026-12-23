@@ -49,7 +49,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   }
   const jobsDone = (type, n) => until(async () => {
     const jobs = (await state()).jobs.filter((j) => j.type === type);
-    const bad = jobs.find((j) => ['error', 'failed', 'cancelled', 'canceled'].includes(j.status));
+    const bad = jobs.find((j) => ['error', 'failed', 'canceled'].includes(j.status));
     if (bad) throw new Error(`${bad.label}: ${bad.status} ${bad.error || ''}\n${(bad.log || []).join('\n')}`);
     return jobs.filter((j) => j.status === 'done').length >= n;
   }, `${n} ${type} job(s)`);

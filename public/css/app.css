@@ -118,15 +118,17 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs button:nth-child(3) { --b: #78cb9f; }
 .tabs button:nth-child(4) { --b: #b3a3e4; }
 .tabs button:nth-child(5) { --b: #74bfe0; }
-.tabs button:hover:not(:disabled) { background: var(--panel-3); border-color: var(--b); color: var(--ink); }
+.tabs button:not([aria-selected="true"]):hover { background: var(--panel-3); border-color: var(--b); color: var(--ink); }
 .tabs button[aria-selected="true"] { color: #1c1f26; background: var(--b); border-color: transparent; font-weight: 700; box-shadow: var(--shine); }
 .status-line { min-width: 0; justify-content: flex-end; display: flex; gap: 10px; align-items: center; }
 /* The preset menu: a bead with the show's name. */
-/* Its label sits on top, where it takes no room from the tabs. The bar stays as low as it was. */
-.preset-pick { min-width: 0; position: relative; display: grid; gap: 4px; margin-block: -8px; }
-.pick-label { padding-left: 12px; font-size: 12px; line-height: 14px; font-weight: 600; color: var(--ink-soft); }
+/* Its label is inside, over the name, so it takes no room from the tabs and never has to hide. */
+.preset-pick { min-width: 0; position: relative; }
+.preset-pick > button .text { min-width: 0; display: grid; text-align: left; }
+.pick-label { font-size: 11.5px; line-height: 13px; font-weight: 600; color: var(--ink-soft); }
+.preset-pick .name { line-height: 18px; }
 .tag { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--panel-3); color: var(--ink-soft); font-size: 12px; font-weight: 600; }
-.preset-pick > button { min-width: 0; min-height: 38px; max-width: 260px; display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 8px; font-weight: 650; }
+.preset-pick > button { min-width: 0; min-height: var(--control-h); max-width: 260px; display: flex; align-items: center; gap: 10px; padding: 3px 14px 3px 9px; font-weight: 650; }
 .preset-pick .bead { width: 20px; height: 24px; border-radius: 8px; flex: none; }
 .preset-pick .name { overflow: hidden; text-overflow: ellipsis; }
 .preset-pick > button::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 2px; border: solid var(--ink-soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -206,22 +208,21 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 .capture summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; }
 /* One space per tool, each with its own links. */
 .spaces { display: grid; gap: 12px; }
-.space { display: grid; gap: 8px; padding: 14px 16px 16px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 14px; background: var(--panel-2); }
+.space { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 16px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 14px; background: var(--panel-2); }
 .space[data-tool="streamlink"] { --c: #9a86d6; }
 .space[data-tool="yt-dlp"] { --c: #e0588f; }
-.space { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.space > * { grid-column: 1 / -1; }
-.space > h3 { grid-column: 1; margin: 0; font-size: 16px; }
-.space > .quality { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); }
-.quality select { width: auto; min-height: 36px; padding-block: 4px; font-size: 14px; }
-@media (max-width: 640px) { .space > h3, .space > .quality { grid-column: 1 / -1; } }
+/* "+ Add" sits next to the only box, and under a list of them. */
+.space > * { flex: 1 1 100%; min-width: 0; }
+.space > h3 { flex: 1 1 auto; margin: 0; font-size: 16px; }
+.space > .quality, .space > .add { flex: none; }
+.space > .streams:not(.many) { flex: 1 1 240px; }
+.space > .quality { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); }
 .space .hint { margin: 0; font-size: 14px; }
 .space .note { margin: 0; font-size: 14px; color: var(--amber); }
 .streams:empty { display: none; }
 .streams { display: grid; gap: 8px; }
 .stream { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: center; }
 .streams.many .stream { grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; }
-.streams.one .stream { grid-template-columns: minmax(0, 1fr) 42px; }
 .streams.many .stream-heads { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr) 42px; gap: 8px; }
 .stream .live { justify-self: center; width: 14px; height: 14px; border-radius: 50%; background: var(--rec); animation: pulse 1.6s infinite; }
 .stream button { padding: 0; min-width: 40px; }

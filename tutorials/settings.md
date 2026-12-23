@@ -1,4 +1,4 @@
-# Settings, presets and colors
+# Settings, Presets and Colors
 
 ![Settings → Presets and Folders](../docs/images/settings-folders.png)
 
@@ -26,7 +26,7 @@ The app asks for both the first time you start it.
 ## Presets
 
 A preset is everything that belongs to one show: its streams, folders and file names.
-Switch shows with the **Presets** menu at the top right. **Save Settings** saves in the
+Switch shows with the **Preset** menu at the top right. **Save Settings** saves in the
 preset you're using.
 
 **+ New Preset** asks for a name, the stream's link and the folders. It starts with the
@@ -49,7 +49,7 @@ the whole app changes right away. It's the same for every preset.
 In the app, **Display Size** below them makes everything a step smaller or larger. In the
 browser version, use your browser's own zoom.
 
-## File names
+## File Names
 
 A set's name follows the pattern of the preset you're using, unless you typed one yourself.
 
@@ -59,7 +59,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | `{artist_slug}`, `{event_slug}` | in small letters with underscores: `Georgio's` gives `georgios`, `J.A.R.` gives `jar` |
 | `{number}` | only the event's number: `51` for `Vol 51` |
 
-## All settings
+## All Settings
 
 | Setting | Default |
 | --- | --- |
@@ -68,7 +68,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Stream Link | empty |
 | Quality (one for channels, one for YouTube and finished videos) | Best |
 | Retry Every | 30 s |
-| Convert to .mp4 automatically | on |
+| Convert to .mp4 when it ends | on |
 | Capture File Name | `{event}` (`.ts` is added) |
 | Set File Name | `{artist} - {event}.mp4` |
 | Colors | Dark |
@@ -79,4 +79,4 @@ All but the tools, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 
-Next: [Record a stream](capture.md)
+Next: [Record a Stream](capture.md)

@@ -107,18 +107,27 @@ async function namedSets(file) {
   return [...project.segments].filter((s) => s.enabled !== false && s.name?.trim()).sort((a, b) => a.start - b.start).map((s) => s.name.trim());
 }
 
+let loadTurn = 0;
 async function loadVol(vol) {
   vol = Number(vol);
   if (!vol) return;
   setStep(1);
   $('#ep-result').hidden = true;
-  const { draft } = await api('GET', `/api/site/draft?vol=${vol}`).catch(() => ({}));
+  const turn = ++loadTurn;
+  let draft;
+  try { ({ draft } = await api('GET', `/api/site/draft?vol=${vol}`)); } catch (err) {
+    // Starting an empty one would be saved over it.
+    toast(err.message, 'error', 9000);
+    return render();
+  }
+  if (turn !== loadTurn) return; // another Vol was chosen meanwhile
   if (draft) {
     E = { ...blank(vol), ...draft, vol };
   } else {
+    const names = await setsForVol(vol);
+    if (turn !== loadTurn) return;
     E = blank(vol);
     E.airDate = recordingDate(vol);
-    const names = await setsForVol(vol);
     if (names) E.djs = names.map((name) => ({ name, link: '', vod: '', extras: [] }));
     for (const dj of E.djs) applyLookup(dj);
   }

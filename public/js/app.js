@@ -17,7 +17,7 @@ const S = {
   platform: { os: 'win32', sep: '\\', trash: 'Recycle Bin', examples: {}, install: '' }, // the computer the app runs on (server/platform.js)
   version: '',
   captures: [], // running now, or ended since the last time nothing ran
-  streams: [], // the rows of the capture form: { stage, url }
+  streams: [], // the rows of the capture form: { stage, url, tool, spare }. A spare one is an empty box, ready for a link
   jobs: new Map(),
   files: [],
   dir: '',
@@ -26,6 +26,7 @@ const S = {
   setsSeparate: false,
   // cutter
   source: '',
+  loading: false, // its saved sets aren't here yet
   duration: 0,
   event: '',
   segments: [],
@@ -163,12 +164,12 @@ const folderField = (id, label, value, { placeholder = '', hint = '', required =
     ${hint ? `<span class="field-hint">${hint}</span>` : ''}</div>`;
 
 /** The Browse… buttons of folderField() in the open dialog. */
-function pickInDialog(changed = () => {}) {
+function pickInDialog(changed) {
   for (const b of $$('#dlg-body [data-pick]')) {
     b.addEventListener('click', async () => {
       const dir = await browseFolder($(`#${b.dataset.pick}`).value.trim() || S.config.outputDir);
       const input = $(`#${b.dataset.pick}`);
-      if (dir && input) { input.value = dir; changed(); }
+      if (dir && input) { input.value = dir; changed?.(); }
     });
   }
 }
@@ -182,8 +183,7 @@ async function firstStart() {
   const { outputDir } = S.config;
   let [out, sets, problem] = [outputDir, S.config.setsDir || `${outputDir.replace(/[\\/]+$/, '')}${S.platform.sep}Sets`, ''];
   while (!S.config.foldersConfirmed) {
-    while (dlg.open) await new Promise((r) => dlg.addEventListener('close', r, { once: true })); // another question goes first
-    const done = dialog({
+    const ok = await dialog({
       title: 'First, Choose Your Folders',
       html: `<p class="section-sub">KandiCUT needs both before you can go on. Keep these or choose your own. You can change them in Settings any time.</p>
         <div class="fields">${folderField('fs-out', 'Recordings Folder', out, { required: true, hint: 'Whole streams are saved here. They\'re big: a few GB per hour.' })}
@@ -193,9 +193,8 @@ async function firstStart() {
       cancel: '',
       slim: true,
       must: true,
+      onShow: pickInDialog,
     });
-    pickInDialog();
-    const ok = await done;
     if ($('#fs-out')) [out, sets] = [$('#fs-out').value.trim(), $('#fs-sets').value.trim()];
     if (!ok) { await new Promise((r) => setTimeout(r, 50)); continue; }
     if (!out || !sets) { problem = 'Choose both folders.'; continue; }
@@ -222,7 +221,7 @@ function onJob(job) {
   // New jobs open the drawer, except the audio analysis the cutter starts on its own (it shows its own progress).
   if (!prev && job.type !== 'loudness') $('#jobs').classList.add('open');
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
-    if (job.status === 'done') toast(`Done: ${job.label}`, 'ok');
+    if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok'); } // the cutter shows that one itself
     else toast(`Failed: ${job.label}\n${job.error || ''}`, 'error', 9000);
     if (job.type !== 'loudness') refreshFiles();
     if (job.type === 'site') siteJob(job);
@@ -256,7 +255,7 @@ function fillCaptureForm() {
   const c = S.config;
   for (const key of Object.values(QUALITY_KEYS)) capForm[key].value = c[key];
   if (!capForm.event.value) capForm.event.value = guessNextEvent();
-  S.streams = structuredClone(c.streams);
+  S.streams = c.streams.map((s) => ({ ...s, spare: !s.url && !s.stage }));
   renderStreams();
   capForm.retrySeconds.value = c.retrySeconds;
   capForm.autoRemux.checked = c.autoRemux;
@@ -267,10 +266,18 @@ const running = () => S.captures.filter((c) => c.status !== 'idle');
 const sameLink = (a, b) => [a, b].map((u) => u.trim().replace(/\/+$/, '').toLowerCase()).every((u, _, l) => u === l[0]);
 const isRecording = (s) => s.url.trim() && running().some((c) => sameLink(c.url, s.url));
 
-/** One row per stream. With one there's no stage to name. */
+/** The rows that count. */
+const used = () => S.streams.filter((s) => !s.spare);
+
+/** One row per stream, and an empty box where there's none yet. With one stream there's no stage to name. */
 function renderStreams() {
-  if (!S.streams.length) S.streams = [{ stage: '', url: '', tool: 'streamlink' }];
-  const many = S.streams.length > 1;
+  for (const tool of S.config.oneStream ? ['streamlink'] : ['streamlink', 'yt-dlp']) {
+    const own = S.streams.filter((s) => s.tool === tool);
+    if (!own.length) S.streams.push({ stage: '', url: '', tool, spare: true });
+    if (own.length > 1) S.streams = S.streams.filter((s) => s.tool !== tool || !s.spare);
+  }
+  S.streams = [...used(), ...S.streams.filter((s) => s.spare)]; // so the numbers of the others don't change
+  const many = used().length > 1;
   for (const el of $$('[data-many-streams]')) el.hidden = S.config.oneStream;
   $('#capture-named').innerHTML = many
     ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
@@ -278,54 +285,71 @@ function renderStreams() {
   const heads = '<div class="stream-heads field-hint" aria-hidden="true"><span>Stage Name</span><span>Link</span></div>';
   const rows = S.streams.map((s, i) => {
     const live = isRecording(s);
+    const named = many && !s.spare;
     return `<div class="stream" data-i="${i}">
-      ${many ? `<input name="stage" maxlength="60" placeholder="Stage ${i + 1}" aria-label="Stage" value="${esc(s.stage)}" ${live ? 'disabled' : ''}>` : ''}
+      ${named ? `<input name="stage" maxlength="60" placeholder="Stage ${used().indexOf(s) + 1}" aria-label="Stage" value="${esc(s.stage)}" ${live ? 'disabled' : ''}>` : ''}
       <input name="channelUrl" placeholder="${s.tool === 'yt-dlp' ? 'https://www.youtube.com/…' : 'https://www.twitch.tv/…'}" aria-label="Stream link" value="${esc(s.url)}" ${live ? 'disabled' : ''}>
-      ${!many && s.tool !== 'yt-dlp' ? '' : live ? '<span class="live" title="Being recorded"></span>' : '<button type="button" data-remove title="Remove this stream">✕</button>'}
+      ${!named ? '' : live ? '<span class="live" title="Being recorded"></span>' : '<button type="button" data-remove title="Remove this stream">✕</button>'}
     </div>`;
   });
   for (const space of $$('.space')) {
     const own = rows.filter((_, i) => S.streams[i].tool === space.dataset.tool);
+    const named = many && used().some((s) => s.tool === space.dataset.tool);
     const list = $('.streams', space);
-    list.className = `streams${many ? ' many' : space.dataset.tool === 'yt-dlp' ? ' one' : ''}`;
-    list.innerHTML = own.length ? (many ? heads : '') + own.join('') : '';
+    list.className = `streams${named ? ' many' : ''}`;
+    list.innerHTML = (named ? heads : '') + own.join('');
   }
   renderStart();
   updateCapturePath();
 }
 
 function renderStart() {
-  const left = S.streams.filter((s) => !isRecording(s)).length;
-  $('#capture-start').disabled = !left || S.starting;
+  const left = used().filter((s) => !isRecording(s)).length;
+  $('#capture-start').disabled = (!left && used().length > 0) || S.starting;
   $('#capture-start').textContent = S.starting ? 'Looking at the Link…' : left > 1 ? `● Start ${left} Captures` : '● Start Capture';
 }
 
 $('#streams').addEventListener('input', (e) => {
   const s = S.streams[Number(e.target.closest('.stream').dataset.i)];
   if (e.target.name === 'stage') s.stage = e.target.value; else s.url = e.target.value;
-  updateCapturePath();
+  if (!s.spare || !s.url.trim()) return updateCapturePath();
+  // The first letter in an empty box makes it a stream, and a second stream means they all need names.
+  s.spare = false;
+  if (used().length === 1) { renderStart(); return updateCapturePath(); }
+  const at = e.target.selectionStart;
+  renderStreams();
+  const box = $(`.stream[data-i="${S.streams.indexOf(s)}"] [name="channelUrl"]`);
+  box.focus();
+  box.setSelectionRange(at, at);
 });
-$('#streams').addEventListener('change', saveStreams);
+$('#streams').addEventListener('change', () => {
+  // The only box, emptied again, is just an empty box.
+  const [only, ...more] = used();
+  if (only && !more.length && !only.url.trim() && !only.stage.trim()) { only.spare = true; renderStart(); updateCapturePath(); }
+  saveStreams();
+});
 $('#streams').addEventListener('click', (e) => {
   if (!e.target.closest('[data-remove]')) return;
   S.streams.splice(Number(e.target.closest('.stream').dataset.i), 1);
   renderStreams();
   saveStreams();
 });
-/** A new row. An empty one that was only waiting to be filled in makes way for the other space's. */
+/** One more box in this space. */
 function addStream(tool) {
-  S.streams = S.streams.filter((s) => s.tool === tool || s.url.trim() || s.stage.trim());
-  S.streams.push({ stage: '', url: '', tool });
+  for (const s of S.streams) if (s.tool === tool) s.spare = false;
+  const added = { stage: '', url: '', tool };
+  S.streams.push(added);
   renderStreams();
-  const i = S.streams.length === 2 && !S.streams[0].stage.trim() ? 0 : S.streams.length - 1; // the first one needs a name now too
-  $(`.stream[data-i="${i}"] input`).focus();
+  const [first] = used();
+  const next = used().length === 2 && !first.stage.trim() ? first : added; // the first one needs a name now too
+  $(`.stream[data-i="${S.streams.indexOf(next)}"] input`).focus();
 }
 $('#stream-add').addEventListener('click', () => addStream('streamlink'));
 $('#video-add').addEventListener('click', () => addStream('yt-dlp'));
 
 /** The streams belong to the preset, so they're there again next time. */
 async function saveStreams() {
-  try { S.config = await api('PUT', '/api/config', { streams: S.streams }); } catch (err) { toast(err.message, 'error'); }
+  try { S.config = await api('PUT', '/api/config', { streams: used() }); } catch (err) { toast(err.message, 'error'); }
 }
 function updateCapturePath() {
   if (!S.config) return;
@@ -333,10 +357,11 @@ function updateCapturePath() {
   $('#capture-path').textContent = dir;
   $('#capture-path').title = dir;
   // Every file this will make, as you type. One that's being recorded keeps the name it started with.
-  const many = S.streams.length > 1;
+  const rows = used().length ? used() : [{ stage: '', url: '', tool: 'streamlink' }];
+  const many = rows.length > 1;
   const event = capForm.event.value.trim();
-  const stages = S.streams.map((s) => fileSafe(s.stage).slice(0, 60));
-  const html = S.streams.map((s, i) => {
+  const stages = rows.map((s) => fileSafe(s.stage).slice(0, 60));
+  const html = rows.map((s, i) => {
     const live = s.url.trim() && running().find((c) => sameLink(c.url, s.url));
     if (live) return `<li><code>${esc(live.file)}</code><span class="now ${captureClass(live)}">${LABELS[live.status]}</span></li>`;
     const twice = many && stages[i] && stages.some((n, j) => j !== i && n.toLowerCase() === stages[i].toLowerCase());
@@ -374,14 +399,14 @@ capForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const event = capForm.event.value.trim();
   const retrySeconds = Number(capForm.retrySeconds.value) || 30;
-  const many = S.streams.length > 1;
-  const start = S.streams.filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), tool: s.tool, retrySeconds }));
+  const many = used().length > 1;
+  const start = used().filter((s) => !isRecording(s) && (s.url.trim() || !many)).map((s) => ({ event, stage: many ? s.stage.trim() : '', channelUrl: s.url.trim(), tool: s.tool, retrySeconds }));
   if (!start.length) return toast('Enter the link of a stream first', 'error');
   // Two stages with one name would want the same file: say so before anything starts.
   const names = start.map((s) => s.stage.toLowerCase());
   if (many && names.some((n, i) => !n || names.indexOf(n) !== i)) return toast('Give every stream a stage name of its own. The files are named after them.', 'error', 7000);
   try {
-    S.config = await api('PUT', '/api/config', { streams: S.streams, streamQuality: capForm.streamQuality.value, videoQuality: capForm.videoQuality.value, retrySeconds, autoRemux: capForm.autoRemux.checked });
+    S.config = await api('PUT', '/api/config', { streams: used(), streamQuality: capForm.streamQuality.value, videoQuality: capForm.videoQuality.value, retrySeconds, autoRemux: capForm.autoRemux.checked });
   } catch (err) { return toast(err.message, 'error'); }
   const begin = async (body) => {
     const { download } = await api('POST', '/api/capture/start', body);
@@ -429,7 +454,7 @@ const LABELS = { idle: 'Idle', waiting: 'Waiting for the stream…', recording: 
 const captureClass = (c) => (c.status === 'recording' ? 'rec' : ['waiting', 'reconnecting'].includes(c.status) ? 'wait' : '');
 
 function captureMeta(c) {
-  let meta = 'Not recording.';
+  let meta = 'Nothing is being recorded.';
   if (c.status === 'waiting') meta = `Channel isn't live yet. Checking every ${c.retrySeconds}s. Saving to ${c.file}.`;
   else if (c.status === 'reconnecting') meta = `Everything so far is safe in ${c.file} (${formatBytes(c.bytes)}). Checking every few seconds until ${new Date(c.reconnectUntil).toLocaleTimeString()}, then the capture ends.`;
   else if (c.status === 'recording' || c.status === 'stopping') meta = `${c.file} · ${formatBytes(c.bytes)}`;
@@ -482,6 +507,7 @@ function renderCaptures() {
     const log = $('.log', el);
     const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
     log.textContent = c.log.join('\n');
+    $('details', el).hidden = !c.log.length;
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
 
@@ -648,7 +674,7 @@ function renderPreset() {
   const bead = (p) => `--c:${COLORS[presets.indexOf(p) % COLORS.length]}`;
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
-  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}"></span><span class="name">${esc(preset)}</span>`;
+  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}"></span><span class="text"><span class="pick-label" id="preset-label">Preset</span><span class="name">${esc(preset)}</span></span>`;
   const tag = (p) => (p === presets[0] ? ' <span class="tag">Default</span>' : '');
   $('#preset-menu').innerHTML = presets.map((p) => `<button type="button" role="menuitemradio" aria-checked="${p === now}" data-preset="${esc(p.name)}" style="${bead(p)}">
       <span class="bead"></span><span class="text"><b>${esc(p.name)}${tag(p)}</b><span class="hint">${esc(link(p)) || 'No stream link yet'}</span></span>${p === now ? '<span class="ok-text">✓</span>' : ''}</button>`).join('')
@@ -682,7 +708,13 @@ async function changePreset(action, name, own = {}) {
 async function newPreset(was = {}) {
   const old = S.config.preset;
   const v = { name: '', channelUrl: '', outputDir: S.config.outputDir, setsDir: S.config.setsDir, ...was };
-  const done = dialog({
+  const val = (id) => $(`#${id}`).value.trim();
+  const note = () => {
+    const same = [['recordings', val('np-out') === S.config.outputDir], ['exports', val('np-sets') === S.config.setsDir]].filter(([, s]) => s).map(([n]) => n);
+    $('#np-note').hidden = !same.length;
+    $('#np-note').innerHTML = `<b>Same ${same.join(' and ')} folder${same.length > 1 ? 's' : ''} as ${esc(old)}.</b> Choose others, unless you want both shows' files together.`;
+  };
+  const ok = await dialog({
     title: 'New Preset',
     html: `<p class="section-sub">A preset keeps one show's settings together.</p><div class="fields">
       <label class="field span-4"><span class="field-label">Name</span><input id="np-name" maxlength="60" placeholder="Neon Picnic" value="${esc(v.name)}"></label>
@@ -692,18 +724,13 @@ async function newPreset(was = {}) {
       <div id="np-note" class="folder-note span-4"></div></div>`,
     ok: 'Create Preset',
     slim: true,
+    onShow: () => {
+      note();
+      $('#dlg-body').oninput = note;
+      pickInDialog(note);
+      $('#np-name').focus();
+    },
   });
-  const val = (id) => $(`#${id}`).value.trim();
-  const note = () => {
-    const same = [['recordings', val('np-out') === S.config.outputDir], ['exports', val('np-sets') === S.config.setsDir]].filter(([, s]) => s).map(([n]) => n);
-    $('#np-note').hidden = !same.length;
-    $('#np-note').innerHTML = `<b>Same ${same.join(' and ')} folder${same.length > 1 ? 's' : ''} as ${esc(old)}.</b> Choose others, unless you want both shows' files together.`;
-  };
-  note();
-  $('#dlg-body').oninput = note;
-  pickInDialog(note);
-  $('#np-name').focus();
-  const ok = await done;
   $('#dlg-body').oninput = null;
   if (!ok) return;
   const own = { channelUrl: val('np-url'), outputDir: val('np-out'), setsDir: val('np-sets') };
@@ -778,11 +805,11 @@ function renderTools() {
   if (!t) return;
   const status = (info, extra = '') => (info.ok
     ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
-    : `<span class="bad-text">✗ Not working: ${esc(info.error || '')}</span>`);
+    : `<span class="bad-text">✗ ${/ENOENT/.test(info.error) ? 'Not found on this computer' : `Not working: ${esc(info.error || '')}`}</span>`);
   $('#tool-streamlink').innerHTML = status(t.streamlink);
   $('#tool-ytdlp').innerHTML = status(t.ytdlp);
   $('#ytdlp-missing').hidden = t.ytdlp.ok;
-  $('#ytdlp-missing').textContent = "yt-dlp isn't working on this computer. Settings, Tools says where the app looks for it.";
+  $('#ytdlp-missing').textContent = "yt-dlp isn't working on this computer. Tools, in Settings, says where the app looks for it.";
   $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok && !t.ffmpeg.libx264 ? ' · <span class="hint">cut-down build; a full one is safer</span>' : '');
   $('#tool-ffprobe').innerHTML = status(t.ffprobe);
   const problems = [];
@@ -833,6 +860,7 @@ $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value))
 function closeSource() {
   flushSave();
   S.source = '';
+  S.loading = false;
   S.duration = 0;
   S.loudness = null;
   S.dings = [];
@@ -867,18 +895,13 @@ async function selectSource(name) {
   renderSets();
   requestDraw();
 
-  const [proj, info] = await Promise.all([
-    api('GET', `/api/project?source=${encodeURIComponent(name)}`).catch(() => ({})),
-    api('GET', `/api/probe?file=${encodeURIComponent(name)}`).catch((err) => { toast(err.message, 'error'); return null; }),
-  ]);
+  // The saved sets first: reading a big video can take a while, and nothing may be saved over them before they're here.
+  S.loading = true;
+  const probing = api('GET', `/api/probe?file=${encodeURIComponent(name)}`).catch((err) => { toast(err.message, 'error'); return null; });
+  const proj = await api('GET', `/api/project?source=${encodeURIComponent(name)}`).catch((err) => { toast(`Couldn't read the saved sets, so changes aren't saved: ${err.message}`, 'error', 9000); return null; });
   if (S.source !== name) return;
-  if (info) {
-    S.duration = info.duration;
-    const v = info.video ? `${info.video.width}×${info.video.height} ${info.video.codec}` : 'no video';
-    $('#src-info').textContent = `${formatTime(info.duration)} · ${v} · ${info.audio?.codec ?? 'no audio'}`;
-    $('#duration').textContent = `/ ${formatTime(info.duration)}`;
-  }
-  const p = proj.project;
+  S.loading = !proj;
+  const p = proj?.project;
   S.event = p?.event || eventFromFile(S.config.captureName, name) || name.replace(/\.[^.]+$/, '');
   $('#cut-event').value = S.event;
   renderSetsTarget();
@@ -887,7 +910,17 @@ async function selectSource(name) {
   S.selected = S.segments[0]?.id ?? null;
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
   renderSets();
-  loadLoudness(true);
+  requestDraw();
+  const info = await probing;
+  if (S.source !== name) return;
+  if (info) {
+    S.duration = info.duration;
+    const v = info.video ? `${info.video.width}×${info.video.height} ${info.video.codec}` : 'no video';
+    $('#src-info').textContent = `${formatTime(info.duration)} · ${v} · ${info.audio?.codec ?? 'no audio'}`;
+    $('#duration').textContent = `/ ${formatTime(info.duration)}`;
+    renderWarnings();
+  } else $('#src-info').textContent = '';
+  loadLoudness(Boolean(info)); // a video that can't be read has no sound to analyze
 }
 
 async function loadLoudness(startIfMissing = false) {
@@ -1255,6 +1288,7 @@ $('#dings-suggest').addEventListener('click', async () => {
 // ---- saving ----
 let saveTimer = null;
 function scheduleSave() {
+  if (S.loading) return;
   clearTimeout(saveTimer);
   $('#cut-saved').textContent = 'Unsaved changes…';
   saveTimer = setTimeout(flushSave, 700);

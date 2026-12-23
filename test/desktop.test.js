@@ -32,9 +32,9 @@ test('only the app\'s own page opens in the window; web links go to the browser'
 });
 
 test('quitting asks first only while something is running', () => {
-  assert.match(quitQuestion({ capturing: true, working: true }).message, /capture is running/);
-  assert.match(quitQuestion({ capturing: false, working: true }).message, /job is still running/);
-  assert.match(quitQuestion({ publishing: true }).message, /being published/);
+  assert.match(quitQuestion({ capturing: true, working: true }).message, /Capture Is Running/);
+  assert.match(quitQuestion({ capturing: false, working: true }).message, /Job Is Still Running/);
+  assert.match(quitQuestion({ publishing: true }).message, /Being Published/);
   assert.equal(quitQuestion({ capturing: false, working: false }), null);
 });
 

@@ -1,6 +1,6 @@
 # Development
 
-## Run and test
+## Run and Test
 
 ```bash
 npm start          # start the browser version
@@ -19,16 +19,16 @@ folders, so your real settings, recordings and sets are never touched:
 | File | What it checks |
 | --- | --- |
 | `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut by the dings, exported and published to a throwaway website |
-| `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, the app window's limits, and private things in the repo or the downloads |
-| `server.test.js` | security rules, settings checks, presets, exporting, deleting, cancelling, double-clicks |
+| `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, videos that are really lists of other files, links that are really scripts, planted programs, the app window's limits, and private things in the repo or the downloads |
+| `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
-| `ytdlp.test.js` | YouTube lives and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, cancelling, bad links |
+| `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |
 | `show.test.js` | a generated 7-minute show: show start/end, guessed set changes, the ding list and Suggest Sets From Dings, through the real analysis |
-| `browser.test.js` | the page in headless Chrome: the first start, presets, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete |
+| `browser.test.js` | the page in headless Chrome: the first start, presets, one or more links, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete, two questions at once |
 | `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
 | `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
-| `jobs.test.js` | the job queue: finishing, cancelling, closing |
+| `jobs.test.js` | the job queue: finishing, canceling, closing |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | the README and tutorials against the app: screenshot tables, button names, links and versions |
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
@@ -42,8 +42,8 @@ libx264 (on PATH, or set `FFMPEG` / `FFPROBE`). The page
 tests need Chrome, Edge or Chromium (or set `CHROME`), and the whole show needs
 streamlink (or set `STREAMLINK`). Without them those
 tests are skipped. Nothing runs on its own when you push, so run them
-first. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
-Windows picker and `start.cmd`) only on Windows.
+first. One test (Ctrl+C handling) runs only on macOS and Linux, and three (the
+Windows picker, `start.cmd` and planted programs) only on Windows.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
 `$KANDI_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
@@ -71,7 +71,7 @@ system.
 The icon and logo are drawn by `node scripts/brand.mjs`, bead by bead.
 `node scripts/build-icon.mjs` makes `assets/kandicut.ico` from them.
 
-## How we test
+## How We Test
 
 Five layers, from quick to real. A change belongs in the lowest one that can catch it breaking.
 
@@ -95,7 +95,7 @@ Rules that keep it honest:
 - By hand before a release: two live channels at once, an ad break or a dropped stream, and one
   export that you watch.
 
-## Make a release
+## Make a Release
 
 1. Add a section to the top of `CHANGELOG.md` (New, Changed, Fixed, and
    Upgrade notes if there's something to do by hand) and its link at the

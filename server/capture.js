@@ -9,6 +9,7 @@ import { formatTime } from '../public/js/time.js';
 /** The link and which of its streams: the best, or the best up to a size (any, if all are larger). */
 export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['--stream-sorting-excludes', `>${quality}p60`, url, 'best,best-unfiltered'] : [url, 'best']);
 
+const MISSES = 10; // failed checks in a row before waiting for a live ends
 const TS_PACKET = 188; // a .ts file is a row of these
 
 /**
@@ -45,6 +46,7 @@ export class Capture extends EventEmitter {
 
     this.opts = opts;
     this.active = true;
+    this.misses = null; // failed checks in a row, counted once the live is known to be still to come
     this.state = {
       id: opts.id,
       stage: opts.stage || '',
@@ -149,11 +151,14 @@ export class Capture extends EventEmitter {
     this.proc = null;
     this.state.exitCode = code;
     const bytes = this.size();
+    if (bytes > this.state.bytes) this.markRecording(); // it came and went between two looks at the file
     const wasRecording = this.state.status === 'recording';
     this.state.bytes = bytes;
     // yt-dlp doesn't wait for a live by itself.
-    if (this.state.status === 'waiting' && !bytes && (this.offline || (code === 0 && this.state.tool === 'yt-dlp'))) {
-      pushLog(this.state.log, `Not live yet. Checking again in ${this.opts.retrySeconds} seconds.`);
+    const notYet = this.offline || (code === 0 && this.state.tool === 'yt-dlp');
+    if (this.state.status === 'waiting' && !bytes && (notYet || (this.misses !== null && ++this.misses <= MISSES))) {
+      if (notYet) this.misses = 0; // from here on a failed check or two, like a moment without internet, doesn't end the wait
+      pushLog(this.state.log, `${notYet ? 'Not live yet' : "That check didn't work"}. Checking again in ${this.opts.retrySeconds} seconds.`);
       this.emitState();
       this.retry = setTimeout(() => this.reconnect(), this.opts.retrySeconds * 1000);
       return;
