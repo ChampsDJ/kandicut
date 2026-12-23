@@ -1,6 +1,6 @@
 // Presets: the settings that belong to one show, kept together under a name.
 
-export const PRESET_KEYS = ['channelUrl', 'streams', 'streamQuality', 'videoQuality', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'dingOn', 'dingHz', 'dingOffset', 'episodePage', 'sitePath', 'oneStream'];
+export const PRESET_KEYS = ['channelUrl', 'streams', 'streamQuality', 'videoQuality', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'autoRemux', 'episodePage', 'sitePath', 'oneStream'];
 
 /** What every preset records in until something else is chosen. */
 export const BEST = { streamQuality: 'best', videoQuality: 'best' };
@@ -12,9 +12,6 @@ export const MNL = {
     channelUrl: 'https://www.twitch.tv/edcdiscordmusicnight',
     captureName: 'EDCMNL-{number}',
     setTemplate: '{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4',
-    dingOn: true,
-    dingHz: 3150,
-    dingOffset: 2.5,
     episodePage: true,
     oneStream: true, // it's only ever live on that channel
   },
@@ -22,10 +19,10 @@ export const MNL = {
 export const MNL_STREAMS = [{ stage: '', url: MNL.settings.channelUrl, tool: 'streamlink' }];
 
 /** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
-export const FRESH = { channelUrl: '', streams: [], ...BEST, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '', oneStream: false };
+export const FRESH = { channelUrl: '', streams: [], ...BEST, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', episodePage: false, sitePath: '', oneStream: false };
 
-/** What only MNL has: the Episode Page for its website, a sound at set changes (always on, not in Settings), and just one channel. */
-export const ownParts = (name) => (name === MNL.name ? { oneStream: true, dingOn: true } : { episodePage: false, sitePath: '', dingOn: false, oneStream: false });
+/** What only MNL has: the Episode Page for its website, and just one channel. */
+export const ownParts = (name) => (name === MNL.name ? { oneStream: true } : { episodePage: false, sitePath: '', oneStream: false });
 
 /** MNL's streams: its own channel, unless there's exactly one other link that streamlink records. */
 export const oneStream = (streams) => (streams.length === 1 && streams[0].url && streams[0].tool === 'streamlink' ? [{ ...streams[0], stage: '' }] : structuredClone(MNL_STREAMS));
@@ -35,7 +32,7 @@ export const DEFAULT_PRESET = 'Any Show';
 
 /** What a new install has. */
 export const builtInPresets = () => structuredClone([
-  { name: DEFAULT_PRESET, settings: { channelUrl: '', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false } },
+  { name: DEFAULT_PRESET, settings: { channelUrl: '', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', episodePage: false } },
   MNL,
 ]);
 

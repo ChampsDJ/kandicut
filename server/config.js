@@ -26,9 +26,6 @@ export const DEFAULTS = {
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
   autoRemux: true,
-  dingOn: false, // listen for a sound the host plays at set changes
-  dingHz: 1000,
-  dingOffset: 2.5, // seconds after the sound ends
   episodePage: false, // the Episode Page tab
   sitePath: '',
   oneStream: false, // this show only has one channel: no second stream, no YouTube
@@ -74,9 +71,9 @@ export function fromSaved(saved) {
   // The default one is always there, on top.
   const [any] = builtInPresets();
   cfg.presets = [cfg.presets.find((p) => p.name === any.name) || any, ...cfg.presets.filter((p) => p.name !== any.name)];
-  // The Episode Page and the dings are MNL's. In 3.0 any preset could listen for a sound.
+  // The Episode Page is MNL's. Settings that no longer exist go, also from the presets.
   Object.assign(cfg, ownParts(cfg.preset));
-  for (const p of cfg.presets) Object.assign(p.settings, ownParts(p.name));
+  for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => PRESET_KEYS.includes(k))), ...ownParts(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   if (cfg.oneStream) setOneStream(cfg);
   for (const key of ['theme', 'size', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
@@ -113,8 +110,6 @@ function clean(key, value) {
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.max(1, Number(value) || DEFAULTS.retrySeconds);
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
-  if (key === 'dingHz') return Math.min(3900, Math.max(200, Number(value) || DEFAULTS.dingHz));
-  if (key === 'dingOffset') return Number.isFinite(Number(value)) ? Number(value) : DEFAULTS.dingOffset;
   if (FOLDERS.includes(key) || key.endsWith('Path')) return expandHome(value) || (FOLDERS.includes(key) ? '' : DEFAULTS[key]);
   return String(value ?? '').trim();
 }

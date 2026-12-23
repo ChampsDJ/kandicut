@@ -15,10 +15,10 @@ const { saveJson } = await import('../server/save.js');
 const { moveOldData } = await import('../server/platform.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
-test('settings from 0.6.0 load, without the removed quality and encoding choices', () => {
+test('settings from 0.6.0 load, without the removed quality, encoding and ding choices', () => {
   const cfg = fromSaved({ outputDir: tmp, setsDir: tmp, quality: '720p60,720p,best', encode: { mode: 'x264', preset: 'veryfast', crf: '20' }, dingHz: 3000, foldersConfirmed: true });
   assert.deepEqual(Object.keys(cfg).sort(), Object.keys(DEFAULTS).sort());
-  assert.deepEqual([cfg.outputDir, cfg.setsDir, cfg.dingHz, cfg.foldersConfirmed], [tmp, tmp, 3000, false]);
+  assert.deepEqual([cfg.outputDir, cfg.setsDir, cfg.foldersConfirmed], [tmp, tmp, false]);
   assert.equal(cfg.channelUrl, 'https://www.twitch.tv/edcdiscordmusicnight', 'missing settings are the ones version 2 had');
 });
 
@@ -31,7 +31,7 @@ test('folders that aren\'t full paths on this system are asked for again', () =>
 
 test('settings from version 2 become the MNL preset, with the same file names', () => {
   const cfg = fromSaved({ outputDir: tmp, setsDir: tmp, sitePath: tmp, episodeFolder: 'Vol_{ep3}', captureName: 'EDCMNL-{ep}', setTemplate: '{slug}_vol{ep}.mp4', channelUrl: 'https://x.test', foldersConfirmed: true });
-  assert.deepEqual([cfg.preset, cfg.captureName, cfg.setTemplate, cfg.dingOn, cfg.dingHz, cfg.episodePage, cfg.sitePath], ['MNL', 'EDCMNL-{number}', '{artist_slug}_vol{number}.mp4', true, 3150, true, tmp]);
+  assert.deepEqual([cfg.preset, cfg.captureName, cfg.setTemplate, cfg.episodePage, cfg.sitePath], ['MNL', 'EDCMNL-{number}', '{artist_slug}_vol{number}.mp4', true, tmp]);
   assert.equal(cfg.foldersConfirmed, false, 'asks to check the Exports Folder, now that sets go exactly there');
   assert.equal(fromSaved({ setsDir: tmp, foldersConfirmed: true }).foldersConfirmed, false, 'also when the Episode Folder was never changed, so it is not in the file');
   assert.equal(fromSaved({ setsDir: tmp, episodeFolder: '', foldersConfirmed: true }).foldersConfirmed, true, 'not when sets already went straight in the folder');
@@ -40,11 +40,11 @@ test('settings from version 2 become the MNL preset, with the same file names', 
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
 });
 
-test('only MNL keeps an Episode Page and dings, and an unknown theme is the usual one', () => {
+test('only MNL keeps an Episode Page, removed settings go, and an unknown theme is the usual one', () => {
   const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp, dingOn: true };
   const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }], size: 'huge' });
   assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.size, cfg.presets.map((p) => [p.name, p.settings.episodePage])], [false, '', 'dark', 'normal', [['Any Show', false], ['Coachella', false], ['MNL', true]]]);
-  assert.deepEqual([cfg.dingOn, ...cfg.presets.map((p) => p.settings.dingOn)], [false, false, false, true], 'dings are MNL\'s');
+  assert.ok(!/ding(On|Hz|Offset)/.test(JSON.stringify(cfg)), 'the ding settings of 3.1 are gone, also from the presets');
   assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test', tool: 'streamlink' }], 'the link of before is its first stream');
 });
 
@@ -78,7 +78,7 @@ test('settings are never half saved, and a broken file is kept', () => {
 });
 
 test('a new install knows no show', () => {
-  assert.deepEqual([DEFAULTS.preset, DEFAULTS.channelUrl, DEFAULTS.captureName, DEFAULTS.dingOn, DEFAULTS.episodePage], ['Any Show', '', '{event}', false, false]);
+  assert.deepEqual([DEFAULTS.preset, DEFAULTS.channelUrl, DEFAULTS.captureName, DEFAULTS.episodePage], ['Any Show', '', '{event}', false]);
 });
 
 test('the settings folder from before the new name is copied, once', () => {

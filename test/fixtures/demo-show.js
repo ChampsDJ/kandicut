@@ -1,12 +1,11 @@
 // A made-up MNL show for the tests and the README screenshots: waiting-room
-// music, a louder show with the host's 3150 Hz dings at known times, and a
-// silent end screen.
+// music, a louder show, and a silent end screen.
 
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 /**
- * show: { length, start, end, dings: [s], quietDings: [s], beeps: [s], breaks: [s] } (seconds)
+ * show: { length, start, end, breaks: [s] } (seconds)
  * A break is 25 s of somebody talking quietly between two sets.
  * Writes 8 kHz mono 16-bit WAV.
  */
@@ -15,11 +14,6 @@ export function writeShowWav(file, show, rate = 8000) {
   const pcm = Buffer.alloc(44 + n * 2);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-  const bursts = [
-    ...(show.dings || []).map((at) => ({ at, freq: 3150, amp: 0.3 })),
-    ...(show.quietDings || []).map((at) => ({ at, freq: 3150, amp: 0.04 })),
-    ...(show.beeps || []).map((at) => ({ at, freq: 1000, amp: 0.3 })),
-  ];
   for (let i = 0; i < n; i++) {
     const t = i / rate;
     let v;
@@ -31,9 +25,6 @@ export function writeShowWav(file, show, rate = 8000) {
       v = swell * (0.12 * rnd() + 0.2 * Math.sin(2 * Math.PI * 110 * t) + 0.08 * Math.sin(2 * Math.PI * 440 * t));
     }
     if (show.breaks?.some((at) => t >= at && t < at + 25)) v = t % 1 < 0.6 ? 0.01 * rnd() : 0;
-    for (const b of bursts) {
-      if (t >= b.at && t < b.at + 0.8) v = 0.002 * rnd() + b.amp * Math.sin(2 * Math.PI * b.freq * t) * Math.exp(-(t - b.at) * 2);
-    }
     pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), 44 + i * 2);
   }
   pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + n * 2, 4); pcm.write('WAVE', 8);

@@ -15,7 +15,7 @@ export const SHOW = {
   length: 420,
   start: 150, // waiting room before this
   end: 390, // silent end screen after this
-  dings: [200, 260, 320],
+  changes: [200, 260, 320], // where one set ends and the next begins
   drop: 230, // the stream stops here for a moment, but the show waits for it
   sets: [
     { name: 'Spectral Redshift', color: 'red', rgb: [255, 0, 0] },
@@ -29,7 +29,7 @@ export async function startChannel(ffmpeg, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const wav = path.join(dir, 'show.wav');
   writeShowWav(wav, SHOW);
-  const at = [0, SHOW.start, ...SHOW.dings, SHOW.end, SHOW.length];
+  const at = [0, SHOW.start, ...SHOW.changes, SHOW.end, SHOW.length];
   const colors = ['black', ...SHOW.sets.map((s) => s.color), 'black'];
   const parts = colors.flatMap((c, i) => ['-f', 'lavfi', '-i', `color=c=${c}:s=160x120:r=5:d=${at[i + 1] - at[i]}`]);
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...parts, '-i', wav,

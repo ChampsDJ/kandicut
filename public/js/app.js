@@ -2,7 +2,7 @@ import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumb
 import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
-import { findShowStart, findShowEnd, guessSetChanges, suggestBounds } from './show.js';
+import { findShowStart, findShowEnd } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
@@ -32,7 +32,6 @@ const S = {
   segments: [],
   selected: null,
   loudness: null,
-  dings: [],
   showEnd: null, // seconds: where the audio stops for good (end screen)
   showStart: null, // seconds: where the waiting-room music gives way to the show
 };
@@ -792,7 +791,6 @@ setForm.addEventListener('submit', async (e) => {
     renderPreset();
     refreshFiles();
     refreshAutoFilenames();
-    renderDings();
     if (S.source) loadLoudness(true); // it may work now, with another ffmpeg
     api('POST', '/api/tools/check', { autoFix: false }).catch(() => {});
   } catch (err) {
@@ -863,7 +861,6 @@ function closeSource() {
   S.loading = false;
   S.duration = 0;
   S.loudness = null;
-  S.dings = [];
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -873,7 +870,6 @@ function closeSource() {
   $('#src-info').textContent = '';
   $('#cut-saved').textContent = '';
   renderSets();
-  renderDings();
   requestDraw();
 }
 
@@ -884,7 +880,6 @@ async function selectSource(name) {
   $('#cut-source').value = name;
   S.duration = 0;
   S.loudness = null;
-  S.dings = [];
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -930,9 +925,6 @@ async function loadLoudness(startIfMissing = false) {
   S.loudness = data?.levels || null;
   S.showEnd = findShowEnd(S.loudness);
   S.showStart = findShowStart(S.loudness);
-  // Where sets change: the host's dings, or a best guess from the sound.
-  S.dings = S.config.dingOn ? data?.dings || [] : S.loudness ? guessSetChanges(S.loudness, S).map((g) => ({ ...g, dur: 0 })) : [];
-  renderDings();
   renderWarnings();
   if (!S.loudness && startIfMissing && !loudJob()) {
     await api('POST', '/api/loudness', { file: name }).catch((err) => toast(`Audio analysis: ${err.message}`, 'error'));
@@ -983,12 +975,7 @@ function selectedSeg() {
 
 /** New set at the playhead. If the playhead is inside a set, that set now ends here. */
 function addSetAtPlayhead() {
-  addCutAt(playhead());
-}
-
-/** Start a new set at time t (seconds); a set already running at t now ends there. */
-function addCutAt(rawT, { focus = true } = {}) {
-  const t = Math.round(rawT * 10) / 10;
+  const t = Math.round(playhead() * 10) / 10;
   const dur = S.duration || video.duration || t + 3600;
   const containing = S.segments.find((s) => s.enabled !== false && s.start < t && s.end > t);
   const nextStart = Math.min(dur, ...S.segments.filter((s) => s.start > t).map((s) => s.start));
@@ -999,8 +986,7 @@ function addCutAt(rawT, { focus = true } = {}) {
   sortSegments();
   S.selected = seg.id;
   changed();
-  if (focus) setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
-  return seg;
+  setTimeout(() => $(`.set[data-id="${seg.id}"] input.name`)?.focus(), 0);
 }
 $('#set-add').addEventListener('click', addSetAtPlayhead);
 
@@ -1014,7 +1000,6 @@ function setEdge(seg, edge, t) {
 
 function changed() {
   renderSets();
-  renderDings();
   requestDraw();
   scheduleSave();
 }
@@ -1040,17 +1025,19 @@ function renderSets() {
         ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>' : ''}
         <button class="ic del" data-act="del" title="Delete this set">✕</button>
       </div>
-      <div class="set-row edge">
+      <div class="edges">
+       <div class="edge">
         <span class="edge-label">Start</span>
         <input class="t" data-f="start" value="${formatTime(s.start, true)}" title="Start time">
         <button class="ic" data-act="set-start" title="Move the start to the playhead (I)">⤓ Use Playhead</button>
         <button class="ic" data-act="go-start" title="Jump to the start">▶ Go</button>
-      </div>
-      <div class="set-row edge">
+       </div>
+       <div class="edge">
         <span class="edge-label">End</span>
         <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End time">
         <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
         <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
+       </div>
       </div>
       <div class="set-row">
         <input class="fn" data-f="filename" value="${esc(s.filename)}" title="Output file name">
@@ -1110,7 +1097,6 @@ setsEl.addEventListener('input', (e) => {
       seg.filename = autoName(seg);
       $('[data-f="filename"]', li).value = seg.filename;
     }
-    for (const el of $$('#dings-list .used')) if (el.dataset.set === String(seg.id)) el.textContent = `✓ ${seg.name || 'Set'}`;
     renderWarnings();
     requestDraw();
     scheduleSave();
@@ -1165,125 +1151,6 @@ function renderWarnings() {
   });
   $('#warnings').innerHTML = w.map((t) => `<div>⚠ ${esc(t)}</div>`).join('');
 }
-
-// ---- where sets change: the host's dings (MNL), or guesses from the sound ----
-
-const MARKS = {
-  ding: {
-    title: 'The Ding List',
-    about: 'The host plays a ding at every set change, shown as white lines on the timeline. A few dings mean something else, so listen first. <b>+ Cut Here</b> starts a set right after the ding.',
-    suggest: 'Suggest Sets From Dings', more: 'Show quiet dings', none: 'No dings to show.',
-    count: (a, b) => `${a} loud · ${b} quiet`,
-    from: (n) => `${n} loud ding${n === 1 ? '' : 's'}`, wrong: 'Not every loud ding is a set change.',
-  },
-  guess: {
-    title: 'Suggested Cuts',
-    about: 'Best guesses at where one set ends and the next begins: places where the music drops out, shown as white lines on the timeline. Listen before you trust one. <b>+ Cut Here</b> starts a set there.',
-    suggest: 'Suggest Sets', more: 'Show weaker guesses', none: 'Nothing here sounds like a set change.',
-    count: (a, b) => `${a} likely · ${b} weaker`,
-    from: (n) => `${n} likely spot${n === 1 ? '' : 's'}`, wrong: 'These are guesses from the sound, so some can be wrong or missing.',
-  },
-};
-const marks = () => MARKS[S.config.dingOn ? 'ding' : 'guess'];
-
-function dingOffset() {
-  return S.config.dingOn ? Number(S.config.dingOffset) : 0;
-}
-
-/** The set (if any) that starts close after this ding, i.e. a cut already made for it. */
-function setForDing(d) {
-  return S.segments.find((s) => s.start >= d.t - 5 && s.start <= d.t + d.dur + 20);
-}
-
-function renderDings() {
-  const box = $('#dings-box');
-  if (!S.loudness) { box.hidden = true; return; }
-  box.hidden = false;
-  const on = S.config.dingOn;
-  const m = marks();
-  $('#dings-title').textContent = m.title;
-  $('#dings-about').innerHTML = m.about;
-  $('#dings-suggest').textContent = m.suggest;
-  $('#dings-quiet-label').textContent = m.more;
-  const showQuiet = $('#dings-quiet').checked;
-  const loud = S.dings.filter((d) => d.loud);
-  $('#dings-count').textContent = S.dings.length ? m.count(loud.length, S.dings.length - loud.length) : 'None found';
-  $('#dings-suggest').disabled = !loud.length;
-  const list = S.dings.filter((d) => d.loud || showQuiet);
-  const end = S.showEnd;
-  const last = S.segments.at(-1);
-  const start = S.showStart;
-  const first = S.segments[0];
-  $('#show-start').innerHTML = start === null
-    ? '<span class="hint">No countdown/waiting room found at the start.</span>'
-    : `<span><b>Show Starts</b> <span class="mono">${formatTime(start)}</span><br><span class="hint">Waiting-room music ends</span></span>
-       <button class="ic" data-start-listen title="Play from 8 seconds before the show starts">▶ Listen</button>
-       <button class="ic" data-start-set ${!first || Math.abs(first.start - start) < 1 ? 'disabled' : ''} title="Make the first set start here">Use as First Set's Start</button>`;
-  $('#show-end').innerHTML = end === null
-    ? '<span class="hint">No end screen found (the audio never goes silent for good).</span>'
-    : `<span><b>Show Ends</b> <span class="mono">${formatTime(end)}</span><br><span class="hint">The audio stops (end screen)</span></span>
-       <button class="ic" data-end-listen title="Play the last 10 seconds before the audio stops">▶ Listen</button>
-       <button class="ic" data-end-set ${!last || Math.abs(last.end - end) < 1 ? 'disabled' : ''} title="Make the last set end here">Use as Last Set's End</button>`;
-  $('#dings-list').innerHTML = list.map((d) => {
-    const used = setForDing(d);
-    return `<li class="ding ${d.loud ? 'loud' : 'quiet'}">
-      ${on ? `<span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>` : ''}
-      <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
-      <span class="hint" ${on ? '' : `title="The sound drops ${d.drop} dB here"`}>${on ? `${d.level.toFixed(0)} dB` : d.loud ? 'Likely' : 'Maybe'}</span>
-      <span class="used" data-set="${used?.id ?? ''}" title="${used ? `This set starts here, at ${formatTime(used.start)}` : ''}">${used ? `✓ ${esc(used.name || 'Set')}` : ''}</span>
-      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before">▶ Listen</button>
-      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="${on ? `Start a new set ${dingOffset()} seconds after the ding` : 'Start a new set here'}">+ Cut Here</button>
-    </li>`;
-  }).join('') || `<li class="hint">${m.none}</li>`;
-}
-
-$('#dings-quiet').addEventListener('change', renderDings);
-$('#show-start').addEventListener('click', (e) => {
-  if (e.target.closest('[data-start-listen]')) { seek(S.showStart - 8); video.play().catch(() => {}); }
-  if (e.target.closest('[data-start-set]')) { const first = S.segments[0]; if (first) { first.start = S.showStart; changed(); } }
-});
-$('#show-end').addEventListener('click', (e) => {
-  if (e.target.closest('[data-end-listen]')) { seek(S.showEnd - 10); video.play().catch(() => {}); }
-  if (e.target.closest('[data-end-set]')) { const last = S.segments.at(-1); if (last) { last.end = S.showEnd; changed(); } }
-});
-$('#dings-list').addEventListener('click', (e) => {
-  const listen = e.target.closest('[data-ding-listen]');
-  const cut = e.target.closest('[data-ding-cut]');
-  if (listen) { seek(Number(listen.dataset.dingListen) - 8); video.play().catch(() => {}); }
-  if (cut) { const t = Number(cut.dataset.dingCut) + dingOffset(); seek(t); addCutAt(t); }
-});
-
-$('#dings-suggest').addEventListener('click', async () => {
-  const loud = S.dings.filter((d) => d.loud);
-  if (S.segments.length) {
-    const ok = await dialog({
-      title: 'Replace Your Sets?',
-      html: `<p>This replaces the ${S.segments.length} set${S.segments.length > 1 ? 's' : ''} you have with ${loud.length + 1} suggested ones, cut at ${marks().from(loud.length)}.</p>
-        <p class="hint">${marks().wrong} Listen to each one and use ⤒ Merge Up on a set to undo a wrong cut.</p>`,
-      ok: 'Replace',
-    });
-    if (!ok) return;
-  }
-  const old = S.segments.filter((s) => s.name.trim());
-  const dur = S.duration || video.duration;
-  const bounds = suggestBounds(loud, { showStart: S.showStart, showEnd: S.showEnd, duration: dur, offset: dingOffset() });
-  S.segments = [];
-  for (let i = 0; i < bounds.length - 1; i++) {
-    S.segments.push({ id: ++segSeq, name: '', start: bounds[i], end: bounds[i + 1], enabled: true, customFile: false });
-  }
-  // Keep the names you already typed: each one goes to the new set that
-  // overlaps its old time range the most.
-  const overlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
-  for (const o of old) {
-    let best = null;
-    for (const s of S.segments) if (!s.name && overlap(o, s) > (best ? overlap(o, best) : 0)) best = s;
-    if (best) best.name = o.name;
-  }
-  for (const s of S.segments) s.filename = autoName(s);
-  S.selected = S.segments[0]?.id ?? null;
-  changed();
-  toast(`Made ${S.segments.length} sets from ${marks().from(loud.length)}. ${S.showStart === null ? "Set the first set's start (I) and check each cut." : 'Check each cut.'}`, 'ok', 8000);
-});
 
 // ---- saving ----
 let saveTimer = null;

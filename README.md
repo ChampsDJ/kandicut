@@ -28,8 +28,6 @@ video per artist. Use it for a weekly show or for a festival with five stages at
   and downloads finished videos to cut.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
-- **Suggests the cuts.** It listens for where the music stops between sets, and makes
-  all the sets with one click. You check them and type the names.
 - **Exports in seconds,** in the quality that was streamed.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
@@ -57,8 +55,8 @@ also covers updating, and the version that runs in your browser.
 1. **First start:** choose where recordings and finished sets go.
 2. **Capture:** type the event's name, paste the stream's link and press
    **Start Capture**.
-3. **Cut Sets:** open the recording, press **Suggest Sets**, check each cut and type the
-   artists' names. Or press **N** where each artist starts.
+3. **Cut Sets:** open the recording, press **N** where each artist starts, and type
+   their names.
 4. Press **Export All Sets**.
 
 ## Tutorials
@@ -67,7 +65,7 @@ also covers updating, and the version that runs in your browser.
 | --- | --- |
 | [Install and Update](tutorials/install.md) | every system, step by step |
 | [Record a Stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
-| [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, suggested cuts |
+| [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, exporting |
 | [Files and Jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](tutorials/settings.md) | folders, file names, a preset per show |
 | [The Episode Page](tutorials/episode-page.md) | only for EDC Discord Music Night LIVE |

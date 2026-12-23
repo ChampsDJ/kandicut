@@ -21,8 +21,8 @@ body {
   color: var(--ink);
   font: 15px/1.5 ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
-#page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) transparent; }
-.sets, #dings-list, .log, .jobs-body { scrollbar-color: var(--line) transparent; }
+#page { container: page / size; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) transparent; }
+.sets, .log, .jobs-body { scrollbar-color: var(--line) transparent; }
 
 /* ---- type scale ---- */
 h2 { font-size: 21px; font-weight: 700; margin: 0; letter-spacing: .005em; }
@@ -253,14 +253,14 @@ table.files { width: 100%; border-collapse: collapse; font-size: 15px; }
 .files .ext.mp4 { color: var(--link); }
 
 /* ---- cutter ---- */
-.cut-top { display: flex; gap: 18px; align-items: end; padding: 16px 20px; }
-.cut-top .field select { min-width: 340px; }
+.cut-top { display: flex; gap: 18px; align-items: end; padding: 16px 20px; margin-bottom: 18px; }
+.cut-top .field:first-child { flex: 1; min-width: 0; }
 .cut-top .ep input { width: 220px; }
-.src-info { color: var(--ink-faint); font-size: 14px; padding-bottom: 10px; }
-.saved { margin-left: auto; color: var(--ink-faint); font-size: 14px; padding-bottom: 10px; }
+.src-info { color: var(--ink-faint); font-size: 14px; display: grid; gap: 2px; min-height: 42px; align-content: center; }
+.saved { font-size: 13px; }
 .empty { text-align: center; color: var(--ink-soft); padding: 48px; font-size: 16px; }
 
-.cut-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(480px, 32vw, 640px); gap: 18px; align-items: start; }
+.cut-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 43vw, 860px); gap: 18px; align-items: start; }
 .player-wrap { background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; max-height: 68vh; width: 100%; border: 1px solid var(--line); }
 video { width: 100%; height: 100%; display: block; }
 .player-col { container-type: inline-size; }
@@ -310,7 +310,7 @@ canvas + .tl-label { margin-top: 12px; }
 .shortcuts ul { margin: 8px 0; padding-left: 20px; line-height: 1.8; }
 kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; }
 
-.sets { list-style: none; margin: 0; padding: 0 6px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: 52vh; overflow-y: auto; overflow-x: hidden; }
+.sets { list-style: none; margin: 0; padding: 0 6px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .sets > li.hint { font-size: 14px; line-height: 1.6; }
 .set {
   border: 1px solid var(--line);
@@ -323,11 +323,20 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .set .num { color: #1c1f26; font-weight: 800; font-size: 14px; min-width: 30px; height: 30px; flex: none; }
 .set input { min-height: 40px; padding: 6px 10px; background: var(--panel); }
 .set input.name { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; }
-.set .edge-label { flex: none; width: 40px; padding-left: 30px; box-sizing: content-box; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-.set input.t { flex: none; width: 112px; font-family: var(--mono); font-size: 15px; text-align: center; }
+/* Start and End side by side, or under each other where that doesn't fit. */
+.edges { display: grid; gap: 8px 12px; margin: 8px 0; }
+.edge { display: flex; flex-wrap: wrap; gap: 3px 5px; align-items: center; }
+.set .edge-label { width: 38px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.set .edge .ic { padding-inline: 7px; }
+@container sets (min-width: 585px) {
+  .edges { grid-template-columns: repeat(2, max-content); column-gap: min(3cqw, 32px); }
+  .edge { display: grid; grid-template-columns: repeat(3, max-content); }
+  .set .edge-label { grid-column: 1 / -1; width: auto; }
+}
+.set input.t { flex: none; width: 92px; padding-inline: 2px; font-family: var(--mono); font-size: 15px; text-align: center; }
 .set .len { color: var(--ink-faint); font: 14px var(--mono); }
-.set input.fn { flex: 1; min-width: 0; font: 13px var(--mono); color: var(--ink-soft); margin-left: 30px; }
-.set .ic { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+.set input.fn { flex: 1; min-width: 0; font: 13px var(--mono); color: var(--ink-soft); }
+.set .ic { flex: none; min-height: 40px; padding: 6px 10px; white-space: nowrap; font-size: 14px; font-weight: 600; }
 .set .ic.del { min-width: 40px; padding: 6px 0; color: var(--ink-faint); }
 .set .ic.del:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
 .set .include { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); padding: 0 4px; cursor: pointer; }
@@ -336,23 +345,15 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .warnings div { font-size: 14px; color: var(--amber); background: color-mix(in srgb, var(--amber) 11%, transparent); border-radius: 12px; padding: 7px 10px; }
 .export { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; display: grid; gap: 14px; }
 .sets-col, .player-col { min-width: 0; }
+/* The sets get the whole height of the page, with Export always in view under them. */
+.sets-col { position: sticky; top: 22px; max-height: calc(100cqh - 44px); min-height: 420px; display: flex; flex-direction: column; container: sets / inline-size; }
+.sets-col > :not(.sets) { flex: none; }
+.sets-col > .warnings { flex: 0 1 auto; max-height: 90px; overflow-y: auto; }
+/* A low window: the sets keep their room, and the page scrolls to Export. */
+@container page (max-height: 700px) { .sets-col { position: static; max-height: 780px; } }
 
-/* ---- dings ---- */
-.dings { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
-.dings summary { cursor: pointer; font-size: 18px; font-weight: 700; }
-.dings summary .hint { font-size: 14px; margin-left: 6px; }
-.dings p { margin: 8px 0; font-size: 14px; }
-#dings-list { list-style: none; margin: 10px 0 0; padding: 0 6px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 260px; overflow-y: auto; overflow-x: hidden; }
-.ding, .show-end { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 8px 10px; border-radius: 12px; background: var(--panel-2); }
-.show-end { margin-top: 8px; }
-.show-end > span:first-child { flex: 1; }
-.ding.quiet { opacity: .6; }
-.ding .bell { width: 18px; text-align: center; }
-.ding .used { flex: 1; min-width: 0; color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ding .ic, .show-end .ic { min-height: 38px; padding: 5px 14px; font-size: 14px; font-weight: 600; }
-.dings .actions { margin: 10px 0 4px; }
-.export-to { font-size: 14px; color: var(--ink-soft); display: grid; justify-items: start; gap: 3px; }
-.export-to code { color: var(--ink); font-size: 14px; }
+.export-to { font-size: 14px; color: var(--ink-soft); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 12px; }
+.export-to code { order: 1; width: 100%; color: var(--ink); font-size: 14px; }
 .folder-note { font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--amber) 14%, transparent); border: 1px solid var(--amber); border-radius: 12px; padding: 9px 12px; }
 .folder-note b { color: var(--amber); }
 
@@ -467,8 +468,9 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field.span-3 { grid-column: 1 / -1; }
   .cut-top { flex-wrap: wrap; gap: 12px 18px; }
-  .cut-top .field select { min-width: 0; }
   .cut-top .field:first-child { flex: 1 1 300px; }
+  .sets-col { position: static; max-height: none; }
+  .sets { max-height: 70cqh; }
 }
 /* Each file gets two lines: its name, then the rest. */
 @media (max-width: 980px) {

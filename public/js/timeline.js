@@ -45,7 +45,7 @@ function niceStep(span, px) {
 
 /**
  * Draws both timelines whenever asked. `state` is the page's state: segments,
- * selected, loudness, dings, showStart, showEnd, duration.
+ * selected, loudness, showStart, showEnd, duration.
  */
 export function createTimeline({ overview, detail, video, playhead, state: S, zoom, hidden }) {
   let colors = null; // the theme's; read once, because asking the page costs time
@@ -191,16 +191,6 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
           ctx.beginPath(); ctx.moveTo(ex, STRING - 4); ctx.lineTo(ex, bottom); ctx.stroke();
         }
       }
-    }
-
-    // dings: a white line with a bead at its foot = loud, a short line = quiet
-    for (const d of S.dings) {
-      if (d.t < from || d.t > to) continue;
-      const dx = Math.round(x(d.t)) + 0.5;
-      ctx.strokeStyle = d.loud ? colors.ink : colors['ink-faint'];
-      ctx.lineWidth = d.loud ? 2 : 1;
-      ctx.beginPath(); ctx.moveTo(dx, d.loud ? top : bottom - 12); ctx.lineTo(dx, bottom); ctx.stroke();
-      if (d.loud) { ctx.fillStyle = colors.ink; ctx.beginPath(); ctx.arc(dx, bottom, 4, 0, 7); ctx.fill(); }
     }
 
     // before the show and after it

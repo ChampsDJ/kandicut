@@ -287,17 +287,14 @@ try {
   await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
 
-  // Cut Sets: open Vol 51, let the app suggest the sets, name them.
+  // Cut Sets: open Vol 51, with its sets saved.
+  const cuts = [SHOW.start, ...SHOW.breaks.map((t) => t + 25), SHOW.end];
+  await srv.api('PUT', '/api/project', { source: 'Neon Picnic Day 1.mp4', event: 'Neon Picnic Day 1', segments: DJS.map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1] })) });
   await tab('files');
   await page.click('[data-open="Neon Picnic Day 1.mp4"]');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video' });
-  await page.waitFor(`!document.querySelector('#dings-box').hidden && !document.querySelector('#dings-suggest').disabled`, { timeout: 60000, what: 'the audio analysis' });
-  await page.click('#dings-suggest');
-  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the suggested sets' });
-  for (const [i, name] of DJS.entries()) {
-    await page.type(`#sets .set:nth-child(${i + 1}) input.name`, name);
-    await page.key('Enter');
-  }
+  await page.waitFor(`document.querySelector('#loud-status').textContent.includes('louder')`, { timeout: 60000, what: 'the audio analysis' });
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the sets' });
   await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 2050; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
   await page.click('#sets .set:nth-child(3) .num');
   await closeJobs();
@@ -313,7 +310,7 @@ try {
 
   await shot('cut-player', {
     title: 'Cut Sets: the player and timelines',
-    area: ['.cut-top', '.player-col'],
+    area: ['.player-col'],
     widthOf: '.player-col',
     callouts: [
       { sel: '#cut-source', label: 'Source Video', desc: 'Which recording to cut.' },
@@ -323,7 +320,7 @@ try {
       { sel: '.time-box', label: 'Time', pos: 'bottom', desc: 'Where you are. Type a time like `1:23:45` and press Enter to jump there.' },
       { sel: '#rate', label: 'Speed', pos: 'top', desc: '1× to 8×.' },
       { sel: '.volume', label: 'Volume', pos: 'top-right', desc: 'Preview volume (doesn\'t change the export).' },
-      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. White lines are suggested cuts. Click to jump.' },
+      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump.' },
       { sel: '#zoom', label: 'Zoom', pos: 'right', desc: 'How much the timeline below shows: 2, 10 or 30 minutes.' },
       { sel: '#tl-detail', label: 'Zoomed Timeline', pos: 'inside-br', pad: 3, desc: "Close up around the playhead. Drag a set's edge to move a cut." },
     ],
@@ -351,18 +348,11 @@ try {
     ],
   });
 
-  await shot('cut-suggest', {
-    title: 'Cut Sets: suggested cuts and exporting',
-    area: ['#dings-box', '.export'],
+  await shot('cut-export', {
+    title: 'Cut Sets: exporting',
+    area: ['.export'],
     margin: 50,
     callouts: [
-      { sel: '#dings-suggest', label: 'Suggest Sets', pos: 'top', desc: 'Makes all the sets at once from the likely cuts, the show start and the end screen.' },
-      { sel: '#dings-count', label: 'Found', pos: 'right', desc: 'How many likely spots and weaker guesses there are.' },
-      { sel: '#dings-quiet', label: 'Weaker Guesses', pos: 'right', desc: 'Also list the places where the sound drops less.' },
-      { sel: '#show-start', label: 'Show Start', pos: 'inside-center', desc: "Where the waiting-room music ends. Listen, or use it as the first set's start." },
-      { sel: '#show-end', label: 'Show End', pos: 'inside-center', desc: "Where the audio stops for the end screen. Listen, or use it as the last set's end." },
-      { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before.' },
-      { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set there (grayed out once one does).' },
       { sel: '.export-to', label: 'Saved To', pos: 'top-right', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },

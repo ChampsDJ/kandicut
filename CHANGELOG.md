@@ -29,7 +29,9 @@ tagged afterwards from the commit history, so `package.json` still says
 ### Changed
 
 - **The *MNL* preset** only has what it needs: one stream. Switching to it always brings back
-  its Twitch channel. The ding's settings are gone from Settings; it just works.
+  its Twitch channel.
+- **Cut Sets has much more room for the sets.** They take the whole height of the page, each one
+  is more compact with Start and End side by side, and **Export All Sets** stays in view under them.
 - **Episode Page:** Publish is next to the DJs, and everything is more compact. Six DJs fit
   in the app's window without scrolling, and with more of them Publish stays in view.
 - **The program's icon** is the full one, with the colored beads, in the taskbar and on the
@@ -39,6 +41,12 @@ tagged afterwards from the commit history, so `package.json` still says
   there's something in it.
 - **The Jobs bar** says when a capture is still waiting for its stream. The rainbow only
   flows once it records.
+
+### Removed
+
+- **Suggested Cuts and The Ding List,** with Suggest Sets and their white lines on the timeline.
+  Press **N** where each artist starts instead. The sound is still drawn on the timelines, and
+  the warnings about waiting-room music and the end screen are still there.
 
 ### Fixed
 

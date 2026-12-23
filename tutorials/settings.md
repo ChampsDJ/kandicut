@@ -35,7 +35,7 @@ accident. Everything else starts plain.
 
 Two come with the app. *Any Show* is the default: you start on it, it's always on top, and
 it can't be deleted. It names sets like `Artist - Event.mp4`. *MNL* is for EDC
-Discord Music Night LIVE: its [ding](cut-sets.md#the-ding-list-mnl-preset), its file names
+Discord Music Night LIVE: its file names
 and the [Episode Page](episode-page.md). It has one stream, and switching to it always
 brings back its Twitch channel.
 

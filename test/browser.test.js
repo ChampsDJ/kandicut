@@ -131,11 +131,6 @@ test('making sets: + New Set Here, the N key, typing names, Use Playhead and Mer
   assert.deepEqual(page.errors, []);
 });
 
-test('the ding list knows the sets by name', ready, async () => {
-  const names = await page.evaluate(`JSON.stringify([...document.querySelectorAll('#sets input.name')].map((e) => e.value))`).then(JSON.parse);
-  for (const used of await page.evaluate(`JSON.stringify([...document.querySelectorAll('#dings-list .used')].map((e) => e.textContent).filter(Boolean))`).then(JSON.parse)) assert.ok(names.includes(used.slice(2)), used);
-});
-
 test('dragging the cut between two sets on the timeline moves both', ready, async () => {
   const tl = await page.center('#tl-detail');
   const dur = await page.evaluate(`document.querySelector('#video').duration`);
@@ -346,39 +341,39 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
   assert.deepEqual(await at(['recording', 'waiting']), ['● Recording Show 0.ts · Waiting for the stream', true]);
 });
 
-test('dings are for MNL; any other show gets best guesses from the sound', ready, async () => {
-  const before = (await srv.state()).config.preset;
-  // Pretend the short clip is a long show with two breaks: only its analysis is looked at.
-  const dir = path.join(srv.dataDir, 'cache');
-  const loud = (secs, db) => Array.from({ length: secs }, (_, i) => db + (i % 5) * 0.4);
-  for (const f of fs.readdirSync(dir).filter((n) => n.startsWith('EDCMNL-99.mp4'))) {
-    const data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    fs.writeFileSync(path.join(dir, f), JSON.stringify({ ...data, levels: [...loud(2000, -15), ...loud(25, -60), ...loud(2000, -15), ...loud(25, -50), ...loud(2000, -15), ...loud(60, -90)], dings: [{ t: 700, dur: 0.5, level: -10, purity: -1, loud: true }] }));
+test('the sets get the height of the page, with Export always in view', ready, async () => {
+  const box = (sel) => page.evaluate(`JSON.stringify(document.querySelector(${q(sel)}).getBoundingClientRect())`).then(JSON.parse);
+  const source = 'EDCMNL-99.mp4';
+  await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
+  const { project } = (await srv.api('GET', `/api/project?source=${source}`)).json;
+  await srv.api('PUT', '/api/project', { source, event: '99', segments: Array.from({ length: 8 }, (_, i) => ({ name: `Artist ${i + 1}`, start: i * 5, end: i * 5 + 5 })) });
+  try {
+    await page.viewport(1500, 914);
+    await page.goto(`${srv.url}/?room=1#files`);
+    await page.waitFor(`document.querySelector('[data-open="${source}"]')`, { what: 'the recording' });
+    await page.click(`[data-open="${source}"]`);
+    await page.waitFor(`document.querySelectorAll('#sets .set').length === 8`, { what: 'the sets' });
+    for (const [w, h] of [[1500, 914], [1280, 800], [1920, 1040]]) {
+      await page.viewport(w, h);
+      await sleep(200);
+      const [view, sets, first, button, start, end] = await Promise.all(['#page', '#sets', row(1), '#export', `${row(1)} [data-f="start"]`, `${row(1)} [data-f="end"]`].map(box));
+      assert.ok(sets.height > 1.2 * first.height, `${w}: ${sets.height} px for sets of ${first.height} px`);
+      if (w >= 1500) assert.ok(button.bottom < view.bottom, `${w}: Export is in view`);
+      if (w >= 1500) assert.ok(sets.height > 2.3 * first.height && start.top === end.top, `${w}: ${sets.height} px for sets of ${first.height} px`);
+      assert.equal(await page.evaluate(`document.querySelector('#page').scrollWidth <= document.querySelector('#page').clientWidth && document.querySelector('#sets').scrollWidth <= document.querySelector('#sets').clientWidth`), true, `${w}: nothing sticks out sideways`);
+      if (w < 1500) continue; // a low window: the page scrolls to Export
+      await page.evaluate(`document.querySelector('#page').scrollTop = 9999`);
+      await sleep(100);
+      assert.ok((await box('#export')).bottom < view.bottom && (await box('#set-add')).top > view.top, `${w}: also after scrolling down to the timelines`);
+      await page.evaluate(`document.querySelector('#page').scrollTop = 0`);
+    }
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.viewport(1500, 1000);
+    await sleep(1200); // it saves by itself: put the sets back after that
+    await page.goto(`${srv.url}/?room=done`);
+    await srv.api('PUT', '/api/project', { source, event: '99', segments: project.segments });
   }
-  const open = async (preset) => {
-    await srv.api('POST', '/api/preset', { action: 'use', name: preset });
-    await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
-    await page.goto(`${srv.url}/?marks=${encodeURIComponent(preset)}#files`);
-    await page.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording' });
-    await page.click('[data-open="EDCMNL-99.mp4"]');
-    await page.waitFor(`document.querySelector('#dings-box').getClientRects().length && document.querySelectorAll('#dings-list .ding').length`, { what: 'the list' });
-    return { title: await text('#dings-title'), about: await text('#dings-about'), button: await text('#dings-suggest'), rows: await count('#dings-list .ding') };
-  };
-  const any = await open('Any Show');
-  assert.deepEqual([any.title, any.button, any.rows], ['Suggested Cuts', 'Suggest Sets', 2]);
-  assert.ok(!/ding/i.test(await text('#dings-box')), 'no word about dings');
-  assert.match(await text('#dings-list'), /00:33:.*Likely.*01:07:/s);
-  const saved = await srv.api('PUT', '/api/config', { dingOn: true });
-  assert.equal(saved.json.dingOn, false, 'and it can\'t be turned on');
-  const mnl = await open('MNL');
-  assert.deepEqual([mnl.title, mnl.button, mnl.rows], ['The Ding List', 'Suggest Sets From Dings', 1]);
-  assert.match(await text('#dings-list'), /00:11:40/);
-  assert.equal(await count('#settings-form [name^="ding"]'), 0, 'the sound is not a setting');
-  assert.equal((await srv.api('PUT', '/api/config', { dingOn: false })).json.dingOn, true, 'so it can\'t get lost either');
-  assert.deepEqual(page.errors, []);
-  await srv.api('POST', '/api/preset', { action: 'use', name: before });
-  await page.goto(`${srv.url}/?marks=done`);
-  await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(before)}`);
 });
 
 test('a preset keeps several streams', ready, async () => {

@@ -32,19 +32,6 @@ through ffmpeg, and the result is cached with your [settings](../tutorials/insta
 works out:
 
 - **Levels**: one loudness value per second, drawn on the timelines.
-- **Suggested cuts**: places where 20 seconds of sound sit at least 18 dB below the
-  middle of the 10 minutes around them, so the music has stopped. Smaller drops, from
-  12 dB, are the weaker guesses. Guesses are at least 10 minutes apart. Tried on five
-  MNL shows (four of them joined from their finished sets) with 22 set changes: 21 were
-  found, with 2 wrong ones. On the 10 changes that weren't looked at while choosing those
-  numbers, it found all 10 with none wrong. No festival has been tried yet, and sets mixed
-  into each other without a pause can't be found.
-- **Dings** (*MNL* preset): a Goertzel filter (a cheap single-frequency detector) listens
-  for a short, pure tone at the pitch in your settings that stands out from
-  the music around it. Each one is rated loud or quiet. On MNL's Vol 50 every set
-  change from the 2nd set on had a loud ding, and the suggested cuts landed
-  within 1.5 s of the hand-picked ones (one was 10 s off). There were also 5
-  loud dings that weren't set changes.
 - **Show start**: many streams open with a countdown over steady waiting-room
   music. The app learns that music's level from the first two minutes, then
   finds the first jump of 10 dB or more that stays loud. The show starts 2 s
@@ -66,7 +53,6 @@ server/
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   media.js       ffprobe, audio analysis, ffmpeg command builders
-  ding.js        finds the host's set-change ding
   site.js        episode pages for edcmnl-site (write, build, publish)
   presets.js     the presets that come with the app, and settings from version 2
   tools.js       finds working streamlink/yt-dlp/ffmpeg/ffprobe
@@ -84,7 +70,7 @@ public/
   js/app.js      capture, files, cutter
   js/episode.js  the Episode Page tab
   js/timeline.js the bead timelines
-  js/show.js     show start/end and set suggestions from the audio
+  js/show.js     show start and end from the audio
   js/themes.js   the colors (shared with the server)
   js/desktop.js  the bar and menu of the app window, About
   js/menu.js     drop-down menus

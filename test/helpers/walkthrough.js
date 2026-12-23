@@ -66,7 +66,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await until(async () => (await state()).config.foldersConfirmed, 'the folders to be saved');
   await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the question to go' });
   await tab('settings');
-  // A new install starts on Any Show. The Episode Page and the dings are in MNL's preset.
+  // A new install starts on Any Show. The Episode Page is in MNL's preset.
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');
   await until(async () => (await state()).config.preset === 'MNL', 'the MNL preset');
@@ -103,24 +103,29 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   assert.ok(Math.abs(length - SHOW.length) < 2, `the recording has the whole show: ${length} of ${SHOW.length} s`);
   say(`recorded and converted ${Math.round(length)} s`);
 
-  // Files → Cut Sets: let the dings suggest the sets, then name them.
+  // Files → Cut Sets: start a set where each DJ begins, and name them.
   await tab('files');
   await page.waitFor(`document.querySelector('[data-open="EDCMNL-51.mp4"]')`, { what: 'the recording in Files' });
   await page.click('[data-open="EDCMNL-51.mp4"]');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
-  await page.waitFor(`document.querySelector('#dings-suggest').getClientRects().length`, { what: 'the ding list', timeout: 60000 });
-  await page.click('#dings-suggest');
-  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${SHOW.sets.length}`, { what: 'the suggested sets' });
-  for (const [i, set] of SHOW.sets.entries()) await fill(`#sets .set:nth-child(${i + 1}) input.name`, set.name);
+  await page.waitFor(`document.querySelector('#loud-status').textContent.includes('louder')`, { what: 'the audio analysis', timeout: 60000 });
+  const cuts = [SHOW.start - 2, ...SHOW.changes.map((t) => t + 3), SHOW.end];
+  for (const [i, set] of SHOW.sets.entries()) {
+    await fill('#timecode', String(cuts[i]));
+    await page.click('#set-add');
+    await page.waitFor(`document.querySelectorAll('#sets .set').length === ${i + 1}`, { what: `set ${i + 1}` });
+    await fill(`#sets .set:nth-child(${i + 1}) input.name`, set.name);
+  }
+  await page.waitFor(`document.querySelector('#warnings').textContent.includes('past the end of the show')`, { what: 'the warning about the end screen' });
+  await fill('#sets .set:last-child [data-f="end"]', String(SHOW.end));
+  await page.waitFor(`!document.querySelector('#warnings').textContent`, { what: 'no more warnings' });
   await page.click('#export');
   await answer('Export 4 Sets?');
   const names = ['spectral_redshift', 'georgios', 'floorpocket', 'raain_b2b_hxadcbl'].map((s) => `${s}_mix_edc_discord_music_night_live_vol51.mp4`);
   const folder = SETS;
   await until(() => names.every((n) => fs.existsSync(path.join(folder, n))), `the exported sets (${fs.existsSync(folder) ? fs.readdirSync(folder) : 'no folder yet'})`);
   assert.deepEqual(fs.readdirSync(folder).sort(), [...names].sort(), 'only finished sets are in the folder');
-  // The show starts 2 s before its first sound, each set 2.5 s after the end of
-  // a ding (0.3-0.8 s long), and a cut may start up to 2 s early (a keyframe).
-  const cuts = [SHOW.start - 2, ...SHOW.dings.map((d) => d + 3), SHOW.end];
+  // A cut may start up to 2 s early (a keyframe).
   for (const [i, set] of SHOW.sets.entries()) {
     const file = path.join(folder, names[i]);
     const s = seconds(file);
