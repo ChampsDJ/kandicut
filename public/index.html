@@ -24,8 +24,7 @@
   <header class="topbar">
     <img class="brand" src="/logo.svg" alt="KandiCUT" width="330" height="42">
     <nav class="tabs" role="tablist">
-      <button role="tab" data-view="capture" aria-selected="true">Capture</button>
-      <button role="tab" data-view="video">Open Video</button>
+      <button role="tab" data-view="capture" aria-selected="true">Video</button>
       <button role="tab" data-view="files">Files</button>
       <button role="tab" data-view="cut">Cut Sets</button>
       <button role="tab" data-view="episode" hidden>Episode Page</button>
@@ -47,58 +46,89 @@
     <!-- CAPTURE -->
     <section id="view-capture" class="view">
       <div class="panel capture-panel">
-        <div class="panel-head">
-          <div>
-            <h2>Record a Live Stream</h2>
-            <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.<span data-many-streams> Several streams can record at once.</span></p>
-          </div>
+        <div class="ways" id="ways" role="tablist" aria-label="Where the video comes from">
+          <button type="button" role="tab" data-way="capture" aria-controls="way-capture" aria-selected="true">Capture</button>
+          <button type="button" role="tab" data-way="open" aria-controls="way-open" aria-selected="false">Open Video</button>
         </div>
-        <form id="capture-form" class="fields">
-          <label class="field span-3">
-            <span class="field-label">Event Name</span>
-            <input name="event" required maxlength="120" placeholder="Festival Day 1">
-          </label>
-          <label class="field">
-            <span class="field-label">Retry Every (Sec)</span>
-            <input name="retrySeconds" type="number" min="1">
-          </label>
-          <div class="field span-4">
-            <div class="spaces" id="streams">
-              <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
-                <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
-                <label class="quality">Quality <select name="streamQuality" title="The best there is, up to this size"></select></label>
-                <p class="hint">For live streams on most sites. You can start before the channel is live.</p>
-                <div class="streams"></div>
-                <div class="add" data-many-streams><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
-              </section>
-              <section class="space" data-many-streams data-tool="yt-dlp" aria-labelledby="space-ytdlp">
-                <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
-                <label class="quality">Quality <select name="videoQuality" title="The best there is, up to this size"></select></label>
-                <p class="hint">Live streams are recorded. Finished videos, also from many other sites, are downloaded.</p>
-                <p class="note" id="ytdlp-missing" hidden></p>
-                <div class="streams"></div>
-                <div class="add"><button type="button" class="small accent" id="video-add">+ Add a YouTube Link</button></div>
-              </section>
+        <div id="way-capture" role="tabpanel" aria-label="Capture">
+          <div class="panel-head">
+            <div>
+              <h2>Record a Live Stream</h2>
+              <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.<span data-many-streams> Several streams can record at once.</span></p>
             </div>
           </div>
-          <div class="field span-4">
-            <span class="field-label saves-label">Saves To <span id="capture-space" class="space-left"></span></span>
-            <div class="saves">
-              <div class="folder-row">
-                <code id="capture-path" class="folder-path">…</code>
-                <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
+          <form id="capture-form" class="fields">
+            <label class="field span-3">
+              <span class="field-label">Event Name</span>
+              <input name="event" required maxlength="120" placeholder="Festival Day 1">
+            </label>
+            <label class="field">
+              <span class="field-label">Retry Every (Sec)</span>
+              <input name="retrySeconds" type="number" min="1">
+            </label>
+            <div class="field span-4">
+              <div class="spaces" id="streams">
+                <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
+                  <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
+                  <label class="quality">Quality <select name="streamQuality" title="The best there is, up to this size"></select></label>
+                  <p class="hint">For live streams on most sites. You can start before the channel is live.</p>
+                  <div class="streams"></div>
+                  <div class="add" data-many-streams><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
+                </section>
+                <section class="space" data-many-streams data-tool="yt-dlp" aria-labelledby="space-ytdlp">
+                  <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
+                  <label class="quality">Quality <select name="videoQuality" title="The best there is, up to this size"></select></label>
+                  <p class="hint">Live streams are recorded. Finished videos, also from many other sites, are downloaded.</p>
+                  <p class="note" id="ytdlp-missing" hidden></p>
+                  <div class="streams"></div>
+                  <div class="add"><button type="button" class="small accent" id="video-add">+ Add a YouTube Link</button></div>
+                </section>
               </div>
-              <ul id="capture-files" class="save-files"></ul>
             </div>
-            <span class="field-hint"><span id="capture-named"></span> <b id="capture-when" class="when"></b></span>
+            <div class="field span-4">
+              <span class="field-label saves-label">Saves To <span id="capture-space" class="space-left"></span></span>
+              <div class="saves">
+                <div class="folder-row">
+                  <code id="capture-path" class="folder-path">…</code>
+                  <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
+                </div>
+                <ul id="capture-files" class="save-files"></ul>
+              </div>
+              <span class="field-hint"><span id="capture-named"></span> <b id="capture-when" class="when"></b></span>
+            </div>
+            <div class="actions span-4">
+              <button type="submit" class="primary" id="capture-start">● Start Capture</button>
+              <button type="button" class="danger" id="capture-stop" disabled>■ Stop Capture</button>
+              <label class="check"><input type="checkbox" name="autoRemux"> Convert to .mp4 when it ends</label>
+              <button type="button" class="small accent" id="schedule" title="Start and stop at set times">Schedule…</button>
+            </div>
+          </form>
+        </div>
+        <div id="way-open" role="tabpanel" aria-label="Open Video" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Cut a Video From Your Computer</h2>
+              <p class="section-sub">For a show you already have: from a camera, a screen recording or a download. It's only read, never changed.</p>
+            </div>
           </div>
-          <div class="actions span-4">
-            <button type="submit" class="primary" id="capture-start">● Start Capture</button>
-            <button type="button" class="danger" id="capture-stop" disabled>■ Stop Capture</button>
-            <label class="check"><input type="checkbox" name="autoRemux"> Convert to .mp4 when it ends</label>
-            <button type="button" class="small accent" id="schedule" title="Start and stop at set times">Schedule…</button>
-          </div>
-        </form>
+          <form id="video-form" class="fields">
+            <div class="field span-4">
+              <label class="field-label" for="video-path">Video</label>
+              <span class="input-with-button"><input id="video-path" name="path" autocomplete="off" spellcheck="false" placeholder="Choose a video, or paste its path"><button type="button" id="video-browse">Browse…</button></span>
+            </div>
+            <div class="video-found field span-4" id="video-found" hidden>
+              <b id="video-info"></b>
+              <label class="field" id="video-event">
+                <span class="field-label">Event Name</span>
+                <input name="event" maxlength="120">
+              </label>
+              <span id="video-name" class="hint"></span>
+              <span id="video-how" class="hint"></span>
+            </div>
+            <p class="bad-text span-4" id="video-problem" role="alert"></p>
+            <div class="actions span-4"><button type="submit" class="primary" id="video-open" disabled>Open in Cut Sets</button></div>
+          </form>
+        </div>
       </div>
       <div class="panel capture-status">
         <div id="captures" class="captures"></div>
@@ -108,35 +138,6 @@
           <ul id="watch-list"></ul>
           <form id="watch-form" class="input-with-button"><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a channel" aria-label="Link of a channel to watch"><button type="submit">Add Channel</button></form>
         </div>
-      </div>
-    </section>
-
-    <!-- OPEN VIDEO -->
-    <section id="view-video" class="view" hidden>
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Cut a Video From Your Computer</h2>
-            <p class="section-sub">For a show you already have: from a camera, a screen recording or a download. It's only read, never changed.</p>
-          </div>
-        </div>
-        <form id="video-form" class="fields">
-          <div class="field span-4">
-            <label class="field-label" for="video-path">Video</label>
-            <span class="input-with-button"><input id="video-path" name="path" autocomplete="off" spellcheck="false" placeholder="Choose a video, or paste its path"><button type="button" id="video-browse">Browse…</button></span>
-          </div>
-          <div class="video-found field span-4" id="video-found" hidden>
-            <b id="video-info"></b>
-            <label class="field" id="video-event">
-              <span class="field-label">Event Name</span>
-              <input name="event" maxlength="120">
-            </label>
-            <span id="video-name" class="hint"></span>
-            <span id="video-how" class="hint"></span>
-          </div>
-          <p class="bad-text span-4" id="video-problem" role="alert"></p>
-          <div class="actions span-4"><button type="submit" class="primary" id="video-open" disabled>Open in Cut Sets</button></div>
-        </form>
       </div>
     </section>
 

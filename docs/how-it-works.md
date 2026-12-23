@@ -111,10 +111,10 @@ public/
   js/export-extras.js  the windows for extras and the tracklist
   js/clip.js     the window to make a clip
   js/undo.js     undo and redo
-  js/watch-list.js  the watch list in the Capture tab
+  js/watch-list.js  the watch list in the Video tab
   js/tool-updates.js  updates in Settings
   js/lineup.js   reads set times and finds them in a recording
-  js/open-video.js  the Open Video tab
+  js/open-video.js  Open Video, in the Video tab
   js/set-times.js  the windows for pasted set times and for a schedule
   js/space.js    how many hours still fit on the disk
   js/show.js     show start and end from the audio

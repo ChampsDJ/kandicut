@@ -281,6 +281,7 @@ try {
       { sel: '#capture-space', label: 'Room Left', pos: 'left', desc: 'Free space on that disk, and about how many hours still fit. Turns amber when it gets tight.' },
       { sel: '#schedule', label: 'Schedule', pos: 'right', desc: 'Start and stop at set times, also overnight and in another time zone.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'bottom-right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
+      { sel: '#ways', label: 'Capture or Open Video', pos: 'inside-center', desc: 'Record a stream, or [open a video](open-video.md) from your computer.' },
       { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the streams, then records.' },
       { sel: '#capture-stop', label: 'Stop All', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
@@ -298,7 +299,7 @@ try {
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
 
   // Open Video. Only looked at, not opened.
-  await tab('video');
+  await page.click('[data-way="open"]');
   const own = path.join(REC, '..', 'My Phone Video.mkv');
   makeClip(own, { seconds: 95, size: '1920x1080', pix: 'yuv420p' });
   await page.type('#video-path', own);
@@ -306,7 +307,7 @@ try {
   await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
   await shot('open-video', {
     title: 'Open Video',
-    area: ['#view-video .panel'],
+    area: ['.capture-panel'],
     callouts: [
       { sel: '#video-path', label: 'Video', pos: 'top-right', desc: 'The file you want to cut. You can paste its path too.' },
       { sel: '#video-browse', label: 'Browse…', pos: 'bottom-right', desc: 'Pick it in a window.' },
@@ -316,6 +317,7 @@ try {
     ],
   });
   await page.evaluate(`document.querySelector('#video-form').reset()`);
+  await page.click('[data-way="capture"]');
 
   // Cut Sets: open Vol 51, with its sets saved.
   const cuts = [SHOW.start, ...SHOW.breaks.map((t) => t + 25), SHOW.end];

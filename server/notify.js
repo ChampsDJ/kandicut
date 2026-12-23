@@ -14,6 +14,6 @@ export function captureNews() {
     if (c.status !== 'idle') return null;
     before.delete(c.id);
     if (c.stopped === 'by hand') return null; // you did that yourself
-    return c.bytes ? { title: 'Recording Ended', body: `${what} · ${formatBytes(c.bytes)}` } : { title: 'Nothing Was Recorded', body: `${what}: the log in the Capture tab says why` };
+    return c.bytes ? { title: 'Recording Ended', body: `${what} · ${formatBytes(c.bytes)}` } : { title: 'Nothing Was Recorded', body: `${what}: the log in the Video tab says why` };
   };
 }

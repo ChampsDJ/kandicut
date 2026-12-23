@@ -114,7 +114,6 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs { display: flex; justify-content: center; gap: 10px; min-width: 0; }
 .tabs button:not(:first-child)::before { content: ""; position: absolute; left: -11px; width: 10px; top: calc(50% - 1px); height: 2px; background: var(--b); opacity: .8; }
 .tabs button { --b: #e87aa6; position: relative; background: var(--panel-2); border-color: var(--line); color: var(--ink-soft); font-size: 15px; font-weight: 600; flex: 0 1 124px; width: 124px; min-width: 0; padding: 8px 4px; white-space: nowrap; }
-.tabs [data-view="video"] { --b: #eda277; }
 .tabs [data-view="files"] { --b: #e9c15f; }
 .tabs [data-view="cut"] { --b: #78cb9f; }
 .tabs [data-view="episode"] { --b: #b3a3e4; }
@@ -177,8 +176,14 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 #view-capture { grid-template-columns: minmax(420px, 1fr) minmax(420px, 1fr); align-items: start; }
 .folder-row { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 6px 14px; }
 .folder-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); font-size: 15px; }
+/* Capture and Open Video: two tabs on the edge of the panel. */
+.capture-panel:has(.ways:not([hidden])) { padding-top: 0; }
+.ways { display: flex; gap: 26px; margin: 0 -24px 16px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.ways button { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px 2px 12px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--ink-soft); font-size: 16px; font-weight: 600; }
+.ways button:hover { background: none; color: var(--ink); }
+.ways button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ways[hidden], .ways:not([hidden]) ~ div .panel-head h2 { display: none; } /* the tab says it already */
 /* ---- open video ---- */
-#view-video { grid-template-columns: minmax(0, 820px); justify-content: center; }
 .video-found { gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow-wrap: anywhere; }
 #video-problem { grid-column: 1 / -1; margin: 0; }
 #video-problem:empty { display: none; }

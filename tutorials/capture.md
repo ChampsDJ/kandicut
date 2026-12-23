@@ -1,6 +1,9 @@
 # Record a Stream
 
-![Capture](../docs/images/capture.png)
+This is **Capture**, on the **Video** tab. For a file you already have, use
+[Open Video](open-video.md) next to it.
+
+![Video: Capture](../docs/images/capture.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -15,14 +18,15 @@
 | 9 | **Room Left** | Free space on that disk, and about how many hours still fit. Turns amber when it gets tight. |
 | 10 | **Schedule** | Start and stop at set times, also overnight and in another time zone. |
 | 11 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
-| 12 | **Start** | Starts waiting for the streams, then records. |
-| 13 | **Stop All** | Stops early. What was recorded is kept and converted. |
-| 14 | **Recording** | Shows on every tab while a capture is running. |
-| 15 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
-| 16 | **Time Recorded** | How long it has been recording. |
-| 17 | **Stop One** | Stops only this stream. |
-| 18 | **Watch List** | Channels that are recorded by themselves whenever they go live. |
-| 19 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
+| 12 | **Capture or Open Video** | Record a stream, or [open a video](open-video.md) from your computer. |
+| 13 | **Start** | Starts waiting for the streams, then records. |
+| 14 | **Stop All** | Stops early. What was recorded is kept and converted. |
+| 15 | **Recording** | Shows on every tab while a capture is running. |
+| 16 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
+| 17 | **Time Recorded** | How long it has been recording. |
+| 18 | **Stop One** | Stops only this stream. |
+| 19 | **Watch List** | Channels that are recorded by themselves whenever they go live. |
+| 20 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
 
 ## Start
 
@@ -98,7 +102,7 @@ don't work.
 ## When the Stream Drops
 
 The app looks for it every 5 seconds, for 3 minutes. When it's back, it records on into
-the same file. Only what aired while it was away is missing, and the Capture tab says
+the same file. Only what aired while it was away is missing, and the Video tab says
 when and for how long.
 
 ## When the Show Is Over

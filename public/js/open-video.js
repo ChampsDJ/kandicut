@@ -1,4 +1,4 @@
-// The Open Video tab: cut a video that's already on this computer.
+// Open Video, in the Video tab: cut a video that's already on this computer.
 import { $, api, esc, toast } from './ui.js';
 import { fileSafe, fillTemplate, formatBytes, formatTime } from './time.js';
 
@@ -89,7 +89,7 @@ export function openVideoTab({ S, open }) {
     const { file } = waiting;
     waiting = null;
     render();
-    if (job.status === 'done' && !$('#view-video').hidden) await open(file);
+    if (job.status === 'done' && $('#way-open').getClientRects().length) await open(file);
   }
 
   return { render, onJob };

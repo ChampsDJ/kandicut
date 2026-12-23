@@ -59,13 +59,24 @@ const history = createHistory();
 // tabs
 // ---------------------------------------------------------------------------
 
+/** The Video tab (`capture`) has two tabs of its own: Capture and Open Video (`open`). It stays on the one you used last. */
+function showWay(way) {
+  if (S.config?.oneStream) way = 'capture';
+  for (const b of $$('#ways button')) b.setAttribute('aria-selected', String(b.dataset.way === way));
+  $('#way-capture').hidden = way !== 'capture';
+  $('#way-open').hidden = way !== 'open';
+  if (!$('#view-capture').hidden) window.history.replaceState(null, '', `#${way}`);
+}
+for (const b of $$('#ways button')) b.addEventListener('click', () => showWay(b.dataset.way));
+
 function showView(name) {
-  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage) || (name === 'video' && S.config?.oneStream)) name = 'capture';
+  if (name === 'open') { showWay('open'); name = 'capture'; }
+  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
-  if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
+  if (name === 'capture') showWay($('#way-open').hidden ? 'capture' : 'open');
+  else if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
-  if (name === 'video') openVideo.render();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if (name === 'episode' && S.config) showEpisode();
 }
@@ -230,7 +241,7 @@ async function firstStart() {
   }
   firstStarting = false;
   await loadState();
-  toast('Your folders are set. Paste a stream\'s link on the Capture tab to start.', 'ok', 8000);
+  toast('Your folders are set. Paste a stream\'s link on the Video tab to start.', 'ok', 8000);
 }
 
 function gotoSettings() {
@@ -773,8 +784,8 @@ function renderPreset() {
   for (const el of $$('[data-episode-page], .tabs [data-view="episode"]')) el.hidden = !episodePage;
   if (!episodePage && !$('#view-episode').hidden) showView('capture');
   // One stream is all that preset is for.
-  $('.tabs [data-view="video"]').hidden = S.config.oneStream;
-  if (S.config.oneStream && !$('#view-video').hidden) showView('capture');
+  $('#ways').hidden = S.config.oneStream;
+  if (S.config.oneStream) showWay('capture');
   openVideo.render();
   watchList.render();
 }

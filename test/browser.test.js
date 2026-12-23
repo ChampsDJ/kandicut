@@ -537,8 +537,16 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   const { preset } = (await srv.state()).config;
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
-  await page.goto(`${srv.url}/?own=1#video`);
-  await page.waitFor(`!document.querySelector('#view-video').hidden && document.querySelector('#preset-name')`, { what: 'the tab' });
+  await page.goto(`${srv.url}/?own=1#open`);
+  await page.waitFor(`document.querySelector('#way-open').getClientRects().length && document.querySelector('#preset-name')`, { what: 'the tab' });
+  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent`), 'Video', 'one tab at the top for both');
+  assert.ok(await visible('.capture-status'), 'and what is being recorded stays in view');
+  await page.click('[data-way="capture"]');
+  assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [true, false]);
+  await page.click('[data-way="open"]');
+  await page.click('nav [data-view="files"]');
+  await page.click('nav [data-view="capture"]');
+  assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [false, true], 'it stays on the one you used');
   await page.type('#video-path', path.join(tmp, 'nothing.mp4'));
   await page.key('Enter');
   await page.waitFor(`document.querySelector('#video-problem').textContent.includes("isn't there")`, { what: 'the reason' });
@@ -553,9 +561,9 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
   assert.equal(await value('#cut-event'), 'Own Day');
   await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
-  await page.goto(`${srv.url}/?own=2#video`);
-  await page.waitFor(`!document.querySelector('#view-capture').hidden && document.querySelector('#preset-name')?.textContent === 'MNL'`, { what: 'Capture' });
-  assert.equal(await visible('.tabs [data-view="video"]'), false, 'MNL is one stream, nothing else');
+  await page.goto(`${srv.url}/?own=2#open`);
+  await page.waitFor(`document.querySelector('#way-capture').getClientRects().length && document.querySelector('#preset-name')?.textContent === 'MNL'`, { what: 'Capture' });
+  assert.equal(await visible('#ways'), false, 'MNL is one stream, nothing else');
   await srv.api('POST', '/api/preset', { action: 'use', name: preset });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
   fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
@@ -601,6 +609,10 @@ test('the smallest window, also with everything larger, never scrolls sideways',
         await page.click(`nav [data-view="${view}"]`);
         await sleep(80);
         assert.ok(await nothingSticksOut(), `${view} at ${width}${wide ? ', with wide letters' : ''}`);
+        if (view !== 'capture' || !await visible('#ways')) continue;
+        await page.click('[data-way="open"]');
+        assert.ok(await nothingSticksOut(), `Open Video at ${width}${wide ? ', with wide letters' : ''}`);
+        await page.click('[data-way="capture"]');
       }
     }
   } finally { await letters(false); await page.viewport(1500, 1000); }

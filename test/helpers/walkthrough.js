@@ -70,7 +70,8 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   // A video that's already on the computer goes straight to Cut Sets.
   const own = path.join(dir, 'My Own Show.mkv');
   execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', own]);
-  await tab('video');
+  await tab('capture');
+  await page.click('[data-way="open"]');
   await fill('#video-path', own);
   await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
   await page.click('#video-open');

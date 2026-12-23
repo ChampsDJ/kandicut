@@ -20,7 +20,7 @@ tagged afterwards from the commit history, so `package.json` still says
   the app is open. Nothing is ever replaced, and one that you stop stays stopped until its next stream.
 - **Notifications** when a recording starts, drops, comes back, ends or fails. You can turn them off in Settings.
 - **Schedule:** start and stop a capture at set times, also overnight and in another time zone.
-- **Room on the disk:** the Capture tab says how much is free and about how many hours still fit. It
+- **Room on the disk:** Capture says how much is free and about how many hours still fit. It
   warns you when it gets tight, and before an export that won't fit.
 - **Check for Updates** in Settings gets a newer streamlink or yt-dlp, so a fix for Twitch or YouTube doesn't have
   to wait for the next KandiCUT. It's checked and tried before it's used, and you can go back.
@@ -32,7 +32,8 @@ tagged afterwards from the commit history, so `package.json` still says
   when each recording started, and when its stream was away. It works past midnight, in any time
   zone, and with several stages at once.
 - **Make a Clip:** a short moment of 15 seconds to 10 minutes, as it is, square or upright for phones.
-- **Open Video:** a new tab to cut a video that's already on your computer. Your own file is only read.
+- **Open Video:** cut a video that's already on your computer. Your own file is only read. It's next to
+  Capture, on the first tab, which is now called **Video**.
 
 ### New: Exporting
 

@@ -1,4 +1,4 @@
-// The watch list in the Capture tab: channels that are recorded whenever they go live.
+// The watch list in the Video tab: channels that are recorded whenever they go live.
 import { channelName } from './time.js';
 import { $, api, esc, toast } from './ui.js';
 

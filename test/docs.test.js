@@ -51,7 +51,7 @@ test('the buttons and tabs the guide names are in the app', () => {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
     assert.ok(app.includes(n), `the app has ${n}`);
   }
-  for (const [, tab] of app.matchAll(/role="tab"[^>]*>([^<]+)</g)) assert.match(guide, new RegExp(`^!\\[${tab}`, 'm'), `the guide has a picture of ${tab}`);
+  for (const [, tab] of app.matchAll(/role="tab" data-view[^>]*>([^<]+)</g)) assert.match(guide, new RegExp(`^!\\[${tab}`, 'm'), `the guide has a picture of ${tab}`);
 });
 
 test('links inside the docs go somewhere', () => {

@@ -1,7 +1,7 @@
 # Open a Video You Already Have
 
 For a show that's already on your computer: from a camera, a screen recording, or a download.
-This is the **Open Video** tab.
+This is **Open Video**, on the **Video** tab, next to Capture.
 
 ![Open Video](../docs/images/open-video.png)
 
@@ -36,8 +36,8 @@ new name:
 The **Jobs** bar shows how far a copy is. It never replaces a recording: if the name is taken, type
 another **Event Name**.
 
-The *MNL* preset is for one stream, so it doesn't have this tab. Any other preset does.
+The *MNL* preset is for one stream, so it only has Capture. Any other preset does.
 
-Videos from the internet go on the [Capture tab](capture.md#youtube-and-finished-videos).
+Videos from the internet go in [Capture](capture.md#youtube-and-finished-videos).
 
 Next: [Cut and Export Sets](cut-sets.md)
