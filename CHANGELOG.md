@@ -10,8 +10,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.3] - 2026-12-23
 
-*Not released yet.*
-
 **The biggest one yet: more formats, tools for a whole weekend, clips, and a watch list.**
 
 ### New: Recording

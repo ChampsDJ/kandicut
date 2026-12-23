@@ -17,7 +17,7 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.2.1**
+**Current version: 3.3**
 
 ## What It Does
 
@@ -25,16 +25,16 @@ video per artist. Use it for a weekly show or for a festival with five stages at
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
 - **Takes YouTube too:** it records live streams, and downloads finished videos to cut.
-- **Cuts videos you already have** *(new in 3.3)***:** from a camera, a screen recording or a download.
+- **Cuts videos you already have:** from a camera, a screen recording or a download.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
-- **Exports in seconds,** in the quality that was streamed. *New in 3.3:* or as H.264, H.265, AV1,
+- **Exports in seconds,** in the quality that was streamed. Or as H.264, H.265, AV1,
   ProRes, DNxHR, MP3 and more.
-- **Makes clips** *(new in 3.3)***:** a good moment, also upright for phones.
-- **Finishes the job** *(new in 3.3)***:** a cover, fades, every set equally loud, one file with chapters, and a
+- **Makes clips:** a good moment, also upright for phones.
+- **Finishes the job:** a cover, fades, every set equally loud, one file with chapters, and a
   tracklist for the description.
-- **Watches your channels** *(new in 3.3)***:** it records them whenever they go live, and tells you.
-- **Made for festivals** *(new in 3.3)***:** paste the set times to get every cut, start and stop at
+- **Watches your channels:** it records them whenever they go live, and tells you.
+- **Made for festivals:** paste the set times to get every cut, start and stop at
   set times, and see how many hours still fit on the disk.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
@@ -60,7 +60,7 @@ also covers updating, and the version that runs in your browser.
 ## Your First Show
 
 1. **First start:** choose where recordings and finished sets go.
-2. **Capture:** type the event's name, paste the stream's link and press
+2. **Source:** type the event's name, paste the stream's link and press
    **Start Capture**.
 3. **Cut Sets:** open the recording, press **N** where each artist starts, and type
    their names.

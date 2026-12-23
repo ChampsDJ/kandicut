@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the app is going. Except for 3.3, nothing on this page exists yet: the
+Where the app is going. Nothing on this page exists yet: the
 [README](README.md) describes the app as it is today, and the
 [changelog](CHANGELOG.md) what each version changed. Plans can change.
 
@@ -8,16 +8,10 @@ Where the app is going. Except for 3.3, nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**What's next:** 3.3 finishes what the app can do. Once it's out and its bugs are fixed, 4.0 is about
-how it looks and feels.
+**What's next:** 3.3 finished what the app can do. Once its bugs are fixed, 4.0 is about how it
+looks and feels.
 
 Each version waits for feedback on the one before it.
-
-## 3.3: Everything It Should Do
-
-Built, and being tried before it's released: export formats, exact cuts, pasted set times, a schedule, a watch list,
-videos you already have, clips, covers, chapters, the same loudness, fades, tracklists, undo, notifications, and updates of the tools.
-The [changelog](CHANGELOG.md) has the details.
 
 ## 4.0: A Real App
 
