@@ -4,7 +4,7 @@ import { eventFromFile, isFolderOf, eventNumber, fillTemplate } from '../public/
 import { MNL } from '../server/presets.js';
 
 // Real set names from the website and the file names already uploaded to
-// MEGA (F:\MNLVODs, Vols 38-50). The MNL preset must keep producing
+// MEGA (Vols 38-50). The MNL preset must keep producing
 // exactly these, so new uploads sit alongside the old ones. (Sets that were
 // renamed by hand, like vonklaus for Admiral Von Klaus, aren't listed.)
 const TEMPLATE = '{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4';
@@ -102,7 +102,7 @@ test('the number of an event, and the event of a recording', () => {
 
 test('the folder of a Vol is told apart from others', () => {
   for (const [dir, event, ok] of [
-    ['F:\\MNLVODs\\Discord_Music_Night_LIVE_Vol_051', '51', true], ['/mega/Vol 51/', 'MNL 51', true], ['/mega/Discord_Music_Night_LIVE_Vol_050', '51', false],
-    ['F:\\MNLVODs', '51', false], ['F:\\2027\\MNLVODs', '27', false], ['/mega/Vol_051', '', false], ['/mega/Vol_151', '51', false],
+    ['D:\\Sets\\Discord_Music_Night_LIVE_Vol_051', '51', true], ['/mega/Vol 51/', 'MNL 51', true], ['/mega/Discord_Music_Night_LIVE_Vol_050', '51', false],
+    ['D:\\Sets', '51', false], ['D:\\2027\\Sets', '27', false], ['/mega/Vol_051', '', false], ['/mega/Vol_151', '51', false],
   ]) assert.equal(isFolderOf(dir, event), ok, `${dir} for ${event}`);
 });

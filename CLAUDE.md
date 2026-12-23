@@ -17,15 +17,15 @@ labeled screenshots.
 - Keep it dependency-free (Node built-ins only, plain browser JS, no build step).
   That includes tests: the headless-Chrome driver in `test/helpers/browser.js`
   uses Node's built-in WebSocket, not Puppeteer/Playwright.
-- The server must keep listening on `127.0.0.1` only, keep the Host-header
-  check and the JSON-only rule for state-changing requests, and only touch
+- The server must keep listening on `127.0.0.1` only, keep every check in
+  `server/guard.js` (Host, Origin, Sec-Fetch-Site, JSON only, the headers), and only touch
   bare file names (no `\`, `/`, `:`, leading `.`) inside the configured
   recordings and sets folders.
 - Never delete or overwrite the user's recordings or sets without an explicit
   confirmation in the UI.
 - The Episode Page only writes the episode's own files in the website folder
   and publishes only after a confirm. Never commit or push the website repo
-  (F:\websites\edcmnl-site) yourself unless the user says to publish; it has
+  yourself unless the user says to publish; it has
   its own CLAUDE.md.
 - LF line endings.
 - It has to work on Windows, macOS and Linux. Anything system-specific goes in
@@ -51,19 +51,13 @@ labeled screenshots.
 
 ## The user's real setup (don't touch it while developing)
 
-| What | Where |
-| --- | --- |
-| Settings | `data/config.json` (git-ignored) |
-| Recordings | `C:\streamlink-output` (real VODs, 16+ GB each) |
-| Sets / MEGA sync | `F:\MNLVODs\Discord_Music_Night_LIVE_Vol_NNN\` (MEGA uploads anything here) |
-| Website | `F:\websites\edcmnl-site` |
-| Full ffmpeg | `D:\ffmpeg\bin` (the first `ffmpeg` on PATH is a cut-down build without libx264) |
+Their folders are in `CLAUDE.local.md` (git-ignored: the repo is public, so nothing
+about this computer belongs in here). Read it first if it's there.
 
 - The user may have the app running on port 4545 from the desktop shortcut.
   Run your own server on another port (`PORT=4546`) and never stop theirs.
-- Anything written into `F:\MNLVODs` gets uploaded by MEGA. Exports write
-  `name.mp4.tmp` and rename when done for that reason (MEGA ignores `*.tmp`).
-  Keep that.
+- The Exports Folder is often synced by MEGA. Exports write `name.mp4.tmp` and
+  rename when done for that reason (MEGA ignores `*.tmp`). Keep that.
 - Never run a dev/test server against the real `data/` with real folders and
   then click Save/Export/Capture. Use `KANDI_DATA_DIR` (below).
 
@@ -106,7 +100,7 @@ npm run screenshots  # remake docs/images/*.png and the tables in tutorials/
   swapped paths through the Settings form and started the real streamlink
   against the real channel. Don't loosen these guards.
 - `test/names.test.js` pins file names to sets already uploaded in
-  `F:\MNLVODs`. If the slug rule changes, those must still match.
+  MEGA. If the slug rule changes, those must still match.
 - No automatic CI: the user turned that off. The only workflow, `check-release.yml`,
   is started by hand (approved 2026-12-22): it runs the tests and starts a
   published release on real Mac, Linux and Windows machines. Never give it a
@@ -126,9 +120,12 @@ npm run screenshots  # remake docs/images/*.png and the tables in tutorials/
   packaged app has other arguments there (that once stopped it from starting).
 - **The app's window** draws its own bar (`titleBarStyle: 'hidden'`): the menu is
   defined once in `desktop/main.mjs` and shown by `public/js/desktop.js`. The page only
-  gets `desktop/preload.cjs`. Esc, F11, the menu and a button must all leave full
-  screen: being stuck there upset the user. Simulated keys (DevTools) skip
-  `before-input-event`, so try Esc with real ones.
+  gets `desktop/preload.cjs`. No full screen, View menu, zoom keys, reload or developer
+  tools (user's decision, 2026-12-23): it should feel like an app, not a browser. Size is
+  in Settings, three steps. Only `.titlebar` may have `app-region: drag`: Windows
+  takes every click there, also on a menu hanging over it (that broke the first item of
+  every menu). Simulated clicks (DevTools) don't notice; ask the window with
+  `WM_NCHITTEST` or use a real mouse.
 - **Release downloads:** `scripts/package.mjs` bundles the newest Electron or Node
   LTS, ffmpeg and streamlink (checksums verified) for five targets, two downloads
   each.
@@ -152,6 +149,12 @@ npm run screenshots  # remake docs/images/*.png and the tables in tutorials/
 - Several captures: `Captures` in `server/capture.js` holds one `Capture` per stream;
   `/api/state` has `captures`. A preset's `streams` is the list, and `channelUrl` its first.
 - Only `#page` scrolls, not the window.
+- *Any Show* (`DEFAULT_PRESET`) is always there, on top, and can't be deleted; new users
+  start on it. MNL is to leave the app later and only stay on the user's own computer.
+- The first start asks for both folders and can't be skipped (`firstStart()` in `app.js`,
+  `foldersConfirmed`).
+- Set names nobody typed (`customFile: false`) are made again from the pattern in use
+  when a recording is opened.
 - Settings: the flat ones in `config.json` are in use; `presets` holds a copy per
   show (`PRESET_KEYS`), and saving updates the one in use. Settings without
   `presets` are from version 2 and become the MNL preset (`fromVersion2`). Tests that

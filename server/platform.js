@@ -117,7 +117,7 @@ export function findOnPath(name, { platform = process.platform, env = process.en
 /** Quote one argument for the terminal: Command Prompt on Windows, sh elsewhere. */
 export function quoteArg(arg, platform = process.platform) {
   const a = String(arg);
-  if (platform === 'win32') return a === '' || /[\s"&^|<>()]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a;
+  if (platform === 'win32') return a === '' || /[\s"&^|<>()]/.test(a) ? `"${a.replaceAll('"', '\\"').replace(/\\$/, '\\\\')}"` : a;
   return /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`;
 }
 

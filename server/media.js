@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE_DIR } from './config.js';
 import { formatTime } from '../public/js/time.js';
+import { saveJson } from './save.js';
 import { DingDetector } from './ding.js';
 import { pipeline } from 'node:stream';
 import { samePath } from './platform.js';
@@ -90,7 +91,7 @@ export function loudnessJob(ffmpeg, file, duration, dingHz) {
       if (code !== 0 || job._canceled) return;
       if (count > 0) levels.push(toDb(sumSq / count));
       const dings = detector.finish();
-      fs.writeFileSync(cachePath(file, st, dingHz), JSON.stringify({ rate: 1, levels, dingHz, dings }));
+      saveJson(cachePath(file, st, dingHz), { rate: 1, levels, dingHz, dings });
     },
   };
 }
@@ -173,7 +174,7 @@ export function sendFile(req, res, file) {
   const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range) {
-    let start = range[1] === '' ? st.size - Number(range[2]) : Number(range[1]);
+    let start = range[1] === '' ? Math.max(0, st.size - Number(range[2])) : Number(range[1]);
     let end = range[1] !== '' && range[2] !== '' ? Number(range[2]) : st.size - 1;
     end = Math.min(end, st.size - 1);
     if (start > end || start < 0) {

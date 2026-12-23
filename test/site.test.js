@@ -182,3 +182,12 @@ test('publish commits only the changes Write Files made', async () => {
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test('a pasted line break can\'t add settings to the page', () => {
+  const evil = 'Nice\nlayout: other.njk\r\npermalink: /';
+  const md = episodeMarkdown({ vol: 60, airDate: '2027-01-23', excerpt: evil, intro: 'y', djs: [{ name: evil, link: `https://a.test/${evil}`, vod: `https://mega.nz/file/x\n---\n<script>`, extras: [{ label: evil, url: evil }] }] });
+  const front = md.slice(4, md.indexOf('\n---', 4));
+  assert.equal(front.match(/^layout:/gm).length, 1);
+  assert.equal(front.match(/^permalink:/gm).length, 1);
+  assert.ok(front.includes('<script>'), 'all of the link stays on its own line');
+});

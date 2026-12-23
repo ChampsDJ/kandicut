@@ -1,7 +1,10 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
+import { SAFE_HEADERS, isJson, refuse } from './guard.js';
+import { saveJson } from './save.js';
 import { JobManager } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
@@ -97,9 +100,13 @@ function resolveIn(dir, name) {
   return path.join(dir, base);
 }
 
-/** Resolve a bare file name inside the recordings folder. */
+const isVideo = (name) => /\.(ts|mp4|mkv)$/i.test(name);
+
+/** Resolve a video's bare file name inside the recordings folder. Whatever else is in there is none of our business. */
 function resolveMedia(name) {
-  return resolveIn(outDir(), name);
+  const file = resolveIn(outDir(), name);
+  if (!isVideo(name)) throw new HttpError(400, `Not a video: ${name}`);
+  return file;
 }
 
 /** The same, for a file that has to be there (404 instead of an ffprobe error). */
@@ -129,15 +136,19 @@ function safeFileName(name, ext = '.mp4') {
 }
 
 async function readJson(req) {
-  if (!String(req.headers['content-type'] || '').includes('application/json')) {
-    throw new HttpError(415, 'Expected JSON');
-  }
-  let body = '';
+  if (!isJson(req.headers['content-type'])) throw new HttpError(415, 'Expected JSON');
+  const chunks = [];
+  let size = 0;
   for await (const chunk of req) {
-    body += chunk;
-    if (body.length > 2e6) throw new HttpError(413, 'Too large');
+    size += chunk.length;
+    if (size <= 2e6) chunks.push(chunk); // the rest is read but dropped, so the answer gets through
+    if (size > 5e7) break;
   }
-  try { return body ? JSON.parse(body) : {}; } catch { throw new HttpError(400, 'Invalid JSON'); }
+  if (size > 2e6) throw new HttpError(413, 'Too large');
+  let body;
+  try { body = size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw new HttpError(400, 'Invalid JSON'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Expected a JSON object');
+  return body;
 }
 
 function send(res, status, data) {
@@ -150,7 +161,7 @@ function listDir(dir) {
   try { names = fs.readdirSync(dir); } catch { return { exists: false, files: [] }; }
   const files = [];
   for (const name of names) {
-    if (!/\.(ts|mp4|mkv)$/i.test(name)) continue;
+    if (!isVideo(name)) continue;
     try {
       const st = fs.statSync(path.join(dir, name));
       if (st.isFile()) files.push({ name, size: st.size, mtime: st.mtimeMs, created: st.birthtimeMs || st.mtimeMs });
@@ -217,15 +228,23 @@ function viaTemp(final, overwrite) {
   };
 }
 
+/** Where a recording's sets are saved. Names that only differ in special characters ("Zoë", "Zoé") each get their own file. */
 function projectPath(source) {
-  return path.join(PROJECTS_DIR, path.basename(source).replace(/[^\w.-]/g, '_') + '.json');
+  const plain = source.replace(/[^\w.-]/g, '_');
+  const mark = plain === source ? '' : `-${crypto.createHash('sha256').update(source).digest('hex').slice(0, 8)}`;
+  return path.join(PROJECTS_DIR, `${plain}${mark}.json`);
 }
 
 function readProject(source) {
-  try {
-    const { episode, ...project } = JSON.parse(fs.readFileSync(projectPath(source), 'utf8'));
-    return { event: String(episode ?? ''), ...project }; // saved before 3.0: a Vol number
-  } catch { return null; }
+  // The second is the name it had before 3.0.
+  for (const file of [projectPath(source), path.join(PROJECTS_DIR, `${source.replace(/[^\w.-]/g, '_')}.json`)]) {
+    try {
+      const { episode, ...project } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (project.source !== undefined && project.source !== source) continue; // another recording's
+      return { event: String(episode ?? ''), ...project }; // saved before 3.0: a Vol number
+    } catch { /* not there, or not readable */ }
+  }
+  return null;
 }
 
 function validateSegments(segments, duration) {
@@ -265,7 +284,8 @@ const routes = {
   'POST /api/preset': async (req) => {
     const { action, name, ...own } = await readJson(req);
     if (captures.busy) throw new HttpError(409, 'Stop the capture before changing presets.');
-    const act = { use: usePreset, add: addPreset, delete: deletePreset }[action];
+    const acts = { use: usePreset, add: addPreset, delete: deletePreset };
+    const act = Object.hasOwn(acts, action) && acts[action];
     if (!act) throw new HttpError(400, 'Unknown action');
     if (action === 'add') {
       if ('outputDir' in own) checkFolder(own.outputDir, 'recordings folder');
@@ -307,7 +327,7 @@ const routes = {
     const vol = Number(ep.vol);
     if (!Number.isInteger(vol) || vol < 1) throw new HttpError(400, 'Bad Vol');
     fs.mkdirSync(path.dirname(draftPath(vol)), { recursive: true });
-    fs.writeFileSync(draftPath(vol), JSON.stringify({ ...ep, savedAt: Date.now() }, null, 2) + '\n');
+    saveJson(draftPath(vol), { ...ep, savedAt: Date.now() });
     return { ok: true };
   },
 
@@ -369,7 +389,7 @@ const routes = {
     if (confirm !== true) throw new HttpError(400, 'Deleting needs confirmation');
     const dir = folder === 'sets' ? setsDir() : outDir();
     const file = resolveIn(dir, name);
-    if (!/\.(ts|mp4|mkv)$/i.test(name)) throw new HttpError(400, 'Only video files can be deleted here');
+    if (!isVideo(name)) throw new HttpError(400, 'Only video files can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
     if (captures.busy && samePath(dir, outDir()) && captures.writing(name)) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
@@ -414,7 +434,7 @@ const routes = {
       stage,
       bin: cfg.streamlinkPath,
       url: link,
-      retrySeconds: body.retrySeconds || cfg.retrySeconds,
+      retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)),
       outPath,
       fileName,
       force: Boolean(body.overwrite),
@@ -463,8 +483,9 @@ const routes = {
   'PUT /api/project': async (req) => {
     const body = await readJson(req);
     resolveMedia(body.source);
-    const project = { source: body.source, event: body.event ?? '', segments: body.segments ?? [], savedAt: Date.now() };
-    fs.writeFileSync(projectPath(body.source), JSON.stringify(project, null, 2) + '\n');
+    if (body.segments !== undefined && !Array.isArray(body.segments)) throw new HttpError(400, 'The sets must be a list');
+    const project = { source: body.source, event: String(body.event ?? ''), segments: body.segments ?? [], savedAt: Date.now() };
+    saveJson(projectPath(body.source), project);
     return { ok: true, savedAt: project.savedAt };
   },
 
@@ -527,20 +548,10 @@ const routes = {
 };
 
 async function handle(req, res) {
-  // Only answer requests addressed to this machine by name: blocks DNS-rebinding
-  // tricks where a web page points its own hostname at 127.0.0.1.
-  const host = String(req.headers.host || '');
-  if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${PORT}$`).test(host)) {
-    res.writeHead(403).end('Forbidden');
-    return;
-  }
-  const url = new URL(req.url, `http://${host}`);
-
-  // Every state-changing request must be JSON. Browsers won't send that
-  // cross-origin without a CORS preflight, which this server never approves.
-  if (!['GET', 'HEAD'].includes(req.method) && !String(req.headers['content-type'] || '').includes('application/json')) {
-    return send(res, 415, { error: 'Expected JSON' });
-  }
+  for (const [name, value] of Object.entries(SAFE_HEADERS)) res.setHeader(name, value);
+  const no = refuse(req, PORT);
+  if (no) return send(res, no.status, { error: no.error });
+  const url = new URL(req.url, `http://localhost:${PORT}`);
 
   if (url.pathname === '/api/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

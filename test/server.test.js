@@ -3,7 +3,7 @@
 // over HTTP like the page does. Never touches the real settings or folders.
 //
 // The export tests need ffmpeg + ffprobe with libx264: set FFMPEG / FFPROBE,
-// or have them on PATH (or in D:\ffmpeg\bin). Without them those tests skip.
+// or have them on PATH. Without them those tests skip.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,7 +97,7 @@ test('presets: each show keeps its own settings', async () => {
   const preset = (action, name) => api('POST', '/api/preset', { action, name });
   const before = (await srv.state()).config;
   assert.equal(before.preset, 'MNL', 'settings from version 2 became the MNL preset');
-  assert.deepEqual(before.presets.map((p) => p.name), ['MNL', 'Any Show']);
+  assert.deepEqual(before.presets.map((p) => p.name), ['Any Show', 'MNL']);
   assert.equal((await preset('use', 'Any Show')).json.captureName, '{event}');
   assert.equal((await srv.state()).config.outputDir, REC, 'folders stay when a preset has none of its own');
   assert.equal((await preset('add', 'Festival')).json.preset, 'Festival');
@@ -118,11 +118,11 @@ test('presets: each show keeps its own settings', async () => {
   await preset('use', 'MNL');
   const again = (await preset('use', 'Desert')).json;
   assert.deepEqual([again.streams, again.channelUrl], [streams, 'https://example.com/1'], 'its streams come back');
-  assert.equal((await preset('delete', 'Desert')).json.preset, 'MNL');
+  assert.equal((await preset('delete', 'Desert')).json.preset, 'Any Show');
   await preset('use', 'Festival');
-  assert.equal((await preset('delete', 'Festival')).json.preset, 'MNL', 'deleting the one in use goes to another');
-  await preset('delete', 'Any Show');
-  assert.equal((await preset('delete', 'MNL')).status, 400, 'the last one stays');
+  assert.equal((await preset('delete', 'Festival')).json.preset, 'Any Show', 'deleting the one in use goes to the default');
+  assert.equal((await preset('delete', 'Any Show')).status, 400, 'which always stays');
+  await preset('use', 'MNL');
   const { presets, ...now } = (await srv.state()).config;
   const { presets: _, ...was } = before;
   assert.deepEqual(now, was, 'MNL is as it was');

@@ -68,7 +68,13 @@ export class Capture extends EventEmitter {
 
   /** Start streamlink. With `append` (an open file), it writes the stream there. */
   run(args, append = null) {
-    const proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'] });
+    let proc;
+    try {
+      proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'] });
+    } catch (err) {
+      pushLog(this.state.log, `Couldn't start streamlink: ${err.message}`);
+      return void setImmediate(() => this.finish(-1));
+    }
     this.proc = proc;
     const onOutput = (chunk) => {
       const text = chunk.toString();

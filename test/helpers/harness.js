@@ -8,14 +8,15 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findOnPath } from '../../server/platform.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** ffmpeg (with libx264) or ffprobe: $FFMPEG/$FFPROBE, PATH, or D:\ffmpeg\bin. null if none. */
+/** ffmpeg (with libx264) or ffprobe: $FFMPEG/$FFPROBE, or the first good one on PATH. null if none. */
 export function findTool(name) {
   const env = process.env[name.toUpperCase()];
-  const candidates = [env, name, process.platform === 'win32' ? `D:\\ffmpeg\\bin\\${name}.exe` : null].filter(Boolean);
+  const candidates = [env, ...findOnPath(name)].filter(Boolean);
   for (const c of candidates) {
     try {
       const out = execFileSync(c, name === 'ffmpeg' ? ['-hide_banner', '-encoders'] : ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -62,6 +63,8 @@ export async function startServer({ config, env = {} }) {
     ffprobePath: FFPROBE || 'ffprobe-missing',
     streamlinkPath: 'streamlink-missing',
     sitePath: '',
+    foldersConfirmed: true, // no first start
+    episodeFolder: '',
     ...config,
   }));
   const port = await freePort();

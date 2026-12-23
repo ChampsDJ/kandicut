@@ -5,11 +5,13 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempDir } from './helpers/harness.js';
+import { spawnSync } from 'node:child_process';
+import { ROOT, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('config-test');
 process.env.KANDI_DATA_DIR = path.join(tmp, 'data');
 const { DEFAULTS, fromSaved } = await import('../server/config.js');
+const { saveJson } = await import('../server/save.js');
 const { moveOldData } = await import('../server/platform.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
@@ -21,7 +23,7 @@ test('settings from 0.6.0 load, without the removed quality and encoding choices
 });
 
 test('folders that aren\'t full paths on this system are asked for again', () => {
-  const foreign = process.platform === 'win32' ? 'relative/Movies' : 'C:\\streamlink-output';
+  const foreign = process.platform === 'win32' ? 'relative/Movies' : 'C:\\Recordings';
   const cfg = fromSaved({ outputDir: foreign, setsDir: foreign, sitePath: tmp, foldersConfirmed: true });
   assert.deepEqual([cfg.outputDir, cfg.setsDir, cfg.sitePath], [DEFAULTS.outputDir, '', tmp]);
   assert.equal(cfg.foldersConfirmed, false);
@@ -40,9 +42,31 @@ test('settings from version 2 become the MNL preset, with the same file names', 
 
 test('only MNL keeps an Episode Page, and an unknown theme is the usual one', () => {
   const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp };
-  const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }] });
-  assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.presets.map((p) => p.settings.episodePage)], [false, '', 'dark', [false, true]]);
+  const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }], size: 'huge' });
+  assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.size, cfg.presets.map((p) => [p.name, p.settings.episodePage])], [false, '', 'dark', 'normal', [['Any Show', false], ['Coachella', false], ['MNL', true]]]);
   assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test' }], 'the link of before is its first stream');
+});
+
+test('the default preset is always there, on top, and keeps its own settings', () => {
+  const names = (presets, preset = 'MNL') => { const c = fromSaved({ preset, presets }); return [c.preset, ...c.presets.map((p) => p.name)]; };
+  const p = (name) => ({ name, settings: { channelUrl: `https://${name.length}.test` } });
+  assert.deepEqual(names([p('MNL'), p('Any Show')]), ['MNL', 'Any Show', 'MNL'], 'the one in use stays in use');
+  assert.deepEqual(names([p('MNL')]), ['MNL', 'Any Show', 'MNL']);
+  assert.equal(fromSaved({ preset: 'MNL', presets: [p('MNL'), p('Any Show')] }).presets[0].settings.channelUrl, 'https://8.test');
+});
+
+test('settings are never half saved, and a broken file is kept', () => {
+  const file = path.join(tmp, 'x.json');
+  saveJson(file, { a: 1 });
+  saveJson(file, { a: 2 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 2 });
+  assert.equal(fs.existsSync(`${file}.tmp`), false);
+  const data = path.join(tmp, 'broken');
+  fs.mkdirSync(data);
+  fs.writeFileSync(path.join(data, 'config.json'), '{"outputDir": "D:');
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', "const { getConfig, updateConfig } = await import('./server/config.js'); updateConfig({ dingHz: 500 }); console.log(getConfig().preset)"], { cwd: ROOT, env: { ...process.env, KANDI_DATA_DIR: data }, encoding: 'utf8' });
+  assert.equal(run.stdout.trim(), 'Any Show', run.stderr);
+  assert.equal(fs.readFileSync(path.join(data, 'config.json.broken'), 'utf8'), '{"outputDir": "D:');
 });
 
 test('a new install knows no show', () => {

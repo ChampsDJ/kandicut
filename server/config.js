@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
-import { builtInPresets, fromVersion2, FRESH, hasEpisodePage, PRESET_KEYS } from './presets.js';
+import { builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, hasEpisodePage, PRESET_KEYS } from './presets.js';
+import { saveJson } from './save.js';
 import { THEMES } from '../public/js/themes.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,11 +30,12 @@ export const DEFAULTS = {
   episodePage: false, // the Episode Page tab
   sitePath: '',
   theme: THEMES[0].id,
+  size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
   ffmpegPath: 'ffmpeg',
   ffprobePath: 'ffprobe',
   foldersConfirmed: false, // true once the folders have been saved in Settings
-  preset: 'Any Show', // the one in use; saving the settings saves them in it
+  preset: DEFAULT_PRESET, // the one in use; saving the settings saves them in it
   presets: builtInPresets(), // [{ name, settings }]
 };
 
@@ -45,9 +47,12 @@ const FOLDERS = ['outputDir', 'setsDir', 'sitePath'];
 let current = load();
 
 function load() {
-  try {
-    return fromSaved(JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')));
-  } catch {
+  let text;
+  try { text = fs.readFileSync(CONFIG_FILE, 'utf8'); } catch { return structuredClone(DEFAULTS); } // a new install
+  try { return fromSaved(JSON.parse(text)); } catch (err) {
+    // Keep a file we can't read: the next change would write over it.
+    console.error(`Couldn't read the settings (${err.message}). Starting with new ones; the old file is ${CONFIG_FILE}.broken`);
+    try { fs.copyFileSync(CONFIG_FILE, `${CONFIG_FILE}.broken`); } catch { /* nothing more to do */ }
     return structuredClone(DEFAULTS);
   }
 }
@@ -61,13 +66,16 @@ export function fromSaved(saved) {
   const cfg = structuredClone(DEFAULTS);
   for (const key of Object.keys(DEFAULTS)) if (key in saved) cfg[key] = saved[key];
   cfg.presets = cfg.presets.filter((p) => p?.name && p.settings);
-  if (!cfg.presets.some((p) => p.name === cfg.preset)) cfg.presets.unshift({ name: cfg.preset, settings: pick(cfg) });
+  if (!cfg.presets.some((p) => p.name === cfg.preset)) cfg.presets.push({ name: cfg.preset, settings: pick(cfg) });
+  // The default one is always there, on top.
+  const [any] = builtInPresets();
+  cfg.presets = [cfg.presets.find((p) => p.name === any.name) || any, ...cfg.presets.filter((p) => p.name !== any.name)];
   // Until 3.0's first test build, a new preset copied MNL's Episode Page along.
   const show = (name, s) => { if (s.episodePage && !hasEpisodePage(name)) Object.assign(s, { episodePage: false, sitePath: '' }); };
   show(cfg.preset, cfg);
   for (const p of cfg.presets) show(p.name, p.settings);
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
-  if (!THEMES.some((t) => t.id === cfg.theme)) cfg.theme = DEFAULTS.theme;
+  for (const key of ['theme', 'size']) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -92,17 +100,18 @@ function cleanStreams(list, channelUrl = '') {
 function clean(key, value) {
   if (key === 'streams') return cleanStreams(value);
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
+  if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.max(1, Number(value) || DEFAULTS.retrySeconds);
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
   if (key === 'dingHz') return Math.min(3900, Math.max(200, Number(value) || DEFAULTS.dingHz));
   if (key === 'dingOffset') return Number.isFinite(Number(value)) ? Number(value) : DEFAULTS.dingOffset;
-  if (FOLDERS.includes(key) || key.endsWith('Path')) return expandHome(value);
+  if (FOLDERS.includes(key) || key.endsWith('Path')) return expandHome(value) || (FOLDERS.includes(key) ? '' : DEFAULTS[key]);
   return String(value ?? '').trim();
 }
 
 function save(next) {
   current = next;
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(current, null, 2) + '\n');
+  saveJson(CONFIG_FILE, current);
   return current;
 }
 
@@ -147,7 +156,7 @@ export function addPreset(name, { channelUrl = '', outputDir = current.outputDir
 
 export function deletePreset(name) {
   find(name);
-  if (current.presets.length === 1) fail('That\'s the only preset. Make another one first.');
+  if (name === DEFAULT_PRESET) fail(`${name} is the default preset. It can't be deleted.`);
   const presets = current.presets.filter((p) => p.name !== name);
   save({ ...current, presets });
   return name === current.preset ? usePreset(presets[0].name) : current;

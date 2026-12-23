@@ -22,9 +22,12 @@ export const FRESH = { channelUrl: '', streams: [], captureName: '{event}', setT
 /** The Episode Page writes one website's pages, so only that show has it. */
 export const hasEpisodePage = (name) => name === MNL.name;
 
-/** What a new install starts with. The first is in use. */
+/** New installs start with this one. It's always on top and can't be deleted. */
+export const DEFAULT_PRESET = 'Any Show';
+
+/** What a new install has. */
 export const builtInPresets = () => structuredClone([
-  { name: 'Any Show', settings: { channelUrl: '', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false } },
+  { name: DEFAULT_PRESET, settings: { channelUrl: '', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false } },
   MNL,
 ]);
 
@@ -42,5 +45,5 @@ export function fromVersion2(saved) {
   if (episodeFolder !== '' && cfg.setsDir) cfg.foldersConfirmed = false;
   const [any] = builtInPresets();
   const settings = Object.fromEntries(PRESET_KEYS.filter((k) => k in cfg).map((k) => [k, cfg[k]]));
-  return { ...cfg, preset: MNL.name, presets: [{ name: MNL.name, settings }, any] };
+  return { ...cfg, preset: MNL.name, presets: [any, { name: MNL.name, settings }] };
 }

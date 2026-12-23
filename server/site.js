@@ -69,7 +69,7 @@ export async function siteInfo(sitePath) {
 /** name (lowercase) -> newest { name, link, vol } across all episodes. */
 function artistIndex(episodes) {
   const sorted = [...episodes].sort((a, b) => b.date.localeCompare(a.date));
-  const index = {};
+  const index = Object.create(null); // no built-in names: an artist may be called "constructor"
   for (const ep of sorted) {
     for (const dj of ep.djs) {
       const people = dj.artists?.length ? dj.artists : [{ name: dj.name, link: dj.link }];
@@ -86,10 +86,12 @@ function artistIndex(episodes) {
 
 // ---- generating the page -----------------------------------------------------
 
-const quote1 = (s) => `'${String(s).replaceAll("'", "''")}'`;
-const quote2 = (s) => `"${String(s).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+// One line each: a line break in a pasted text would end the value, and the rest would become the page's settings.
+const oneLine = (s) => String(s ?? '').replace(/[\s\x00-\x1f\x7f\u2028\u2029]+/g, ' ').trim();
+const quote1 = (s) => `'${oneLine(s).replaceAll("'", "''")}'`;
+const quote2 = (s) => `"${oneLine(s).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 /** DJ names stay plain when YAML allows it, like the existing episodes. */
-const yamlName = (s) => (/^[A-Za-z][\w .-]*$/.test(s) && !/ b2b /i.test(s) && !/^(true|false|null|yes|no|on|off)$/i.test(s) ? s : quote1(s));
+const yamlName = (s) => (/^[A-Za-z][\w .-]*$/.test(s = oneLine(s)) && !/ b2b /i.test(s) && !/^(true|false|null|yes|no|on|off)$/i.test(s) ? s : quote1(s));
 
 export function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -148,7 +150,7 @@ function djYaml(dj) {
   if (dj.vod?.trim() || !extras.some((x) => /\bVOD\b/.test(x.label))) {
     lines.push('      - label: VOD');
     lines.push('        url: >-');
-    lines.push(`          ${String(dj.vod || 'MEGA_LINK_PLACEHOLDER').trim()}`);
+    lines.push(`          ${oneLine(dj.vod) || 'MEGA_LINK_PLACEHOLDER'}`);
   }
   for (const item of extras) {
     lines.push(`      - label: ${yamlName(item.label.trim())}`);

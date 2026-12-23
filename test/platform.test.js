@@ -82,7 +82,7 @@ test('copied commands are quoted for the system\'s own terminal', () => {
   assert.equal(quoteArg('/home/dj/KandiCUT/$(x) `y` "z".mp4', 'linux'), '\'/home/dj/KandiCUT/$(x) `y` "z".mp4\'');
   assert.equal(quoteArg("DJ's.mp4", 'darwin'), "'DJ'\\''s.mp4'");
   assert.equal(quoteArg('', 'linux'), "''");
-  assert.equal(makeFolderCommand('F:\\My Sets\\Vol_1', 'win32'), 'mkdir "F:\\My Sets\\Vol_1"');
+  assert.equal(makeFolderCommand('D:\\My Sets\\Vol_1', 'win32'), 'mkdir "D:\\My Sets\\Vol_1"');
   assert.equal(makeFolderCommand('/home/dj/My Sets', 'linux'), "mkdir -p '/home/dj/My Sets'");
   assert.equal(joinCommands(['a', 'b'], 'win32'), 'a && ^\nb');
   assert.equal(joinCommands(['a', 'b'], 'linux'), 'a && \\\nb');
@@ -155,8 +155,8 @@ test('Linux uses whichever picker is installed, the desktop\'s own first', () =>
 
 test('picker answers: a path, Cancel, or a real error', () => {
   assert.equal(pickerResult(0, '/Users/dj/KandiCUT/\n', ''), '/Users/dj/KandiCUT');
-  assert.equal(pickerResult(0, 'F:\\MNLVODs\r\n', ''), 'F:\\MNLVODs');
-  assert.equal(pickerResult(0, 'F:\\\r\n', ''), 'F:\\', 'a drive keeps its slash');
+  assert.equal(pickerResult(0, 'D:\\Sets\r\n', ''), 'D:\\Sets');
+  assert.equal(pickerResult(0, 'D:\\\r\n', ''), 'D:\\', 'a drive keeps its slash');
   assert.equal(pickerResult(0, '/\n', ''), '/');
   assert.equal(pickerResult(0, '\n', ''), null, 'macOS and Windows: cancelled');
   assert.equal(pickerResult(1, '', 'Gtk-WARNING: Error loading theme', 1), null, 'Linux: cancelled');
