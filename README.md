@@ -405,7 +405,7 @@ the **Website Folder** in Settings.
 | 9 | **Load From Cut Sets** | The DJ names, in set order, from Cut Sets. |
 | 10 | **Add DJ** | Add one by hand. |
 | 11 | **Profile Link** | Filled in from the newest past episode the DJ played. |
-| 12 | **SETS Link** | Paste the set's SETS link. |
+| 12 | **MEGA Link** | Paste the set's MEGA link. |
 | 13 | **More Links** | SoundCloud, Mixcloud or YouTube. |
 | 14 | **Group · Move · Remove** | 👥 lists a group's artists; ↑ ↓ reorder; ✕ removes. |
 | 15 | **Preview Files** | Every file it will write or change, before it does. |
@@ -582,7 +582,7 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 ## Troubleshooting
 
 - **"Another program is using port 4545":** something else on your computer has
-  the app's address. Close it, or start the app with the `PORT` environment
+  the app's address, maybe the old MNL VODs. Close it, or start the app with the `PORT` environment
   variable set to another number.
 - **The page doesn't open (browser version):** make sure the KandiCUT console or terminal window
   is open (from the Windows shortcut it starts minimized). Closing it stops the
@@ -645,6 +645,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | this README against the app: screenshot tables, button names, links and versions |
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
+| `already-running.test.js` | starting the app twice, or while the old MNL VODs is open |
 | `config.test.js` | loading settings from an older version or another system |
 | `time.test.js`, `ding.test.js` | the smaller pieces |
 

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
 import { isOwnPage, isWebLink, quitQuestion, savedBounds, statusOf } from './logic.mjs';
@@ -66,13 +67,12 @@ function startServer() {
 /** Something already uses our port: fine if it's KandiCUT (the browser version), so show that one. */
 async function checkRunning() {
   const state = await otherState();
-  if (!state) throw new Error(`Another program is using port ${PORT}, which KandiCUT needs. Close it and try again.`);
+  if (!state) throw new Error(portTaken(PORT));
   setStatus(statusOf(state));
   watchOther();
 }
 
-const otherState = () => fetch(`${PAGE}api/state`, { signal: AbortSignal.timeout(5000) })
-  .then((r) => r.json()).then((s) => (s?.config?.streamlinkPath ? s : null)).catch(() => null);
+const otherState = () => runningState(PORT);
 
 /** Follow a server we didn't start. When it's closed, start our own and carry on. */
 async function watchOther() {

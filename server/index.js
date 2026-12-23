@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { JobManager } from './jobs.js';
+import { portTaken, runningState } from './already-running.js';
 import { Capture } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
@@ -573,9 +574,15 @@ function openBrowser(link) {
   openPath(link, (err) => console.log(`${err.message}. Open ${link} in your browser.`));
 }
 
-server.on('error', (err) => {
+server.on('error', async (err) => {
   if (err.code === 'EADDRINUSE') {
     if (inDesktop) return process.send({ type: 'port-in-use' }, () => process.exit(0));
+    if (!await runningState(PORT)) {
+      console.error(portTaken(PORT));
+      process.exitCode = 1;
+      setTimeout(() => process.exit(), 300);
+      return;
+    }
     // Started again (e.g. from the desktop shortcut) while already running:
     // just bring the page up.
     console.log(`KandiCUT is already running at http://localhost:${PORT}`);

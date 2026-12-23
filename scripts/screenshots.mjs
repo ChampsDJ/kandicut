@@ -441,7 +441,7 @@ try {
         { sel: '#ep-from-sets', label: 'Load From Cut Sets', pos: 'top', desc: 'The DJ names, in set order, from Cut Sets.' },
         { sel: '#ep-add-dj', label: 'Add DJ', pos: 'top-right', desc: 'Add one by hand.' },
         { sel: '#ep-djs .ep-dj:first-child .found', label: 'Profile Link', pos: 'top-right', desc: 'Filled in from the newest past episode the DJ played.' },
-        { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'SETS Link', pos: 'bottom-right', desc: "Paste the set's SETS link." },
+        { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'MEGA Link', pos: 'bottom-right', desc: "Paste the set's MEGA link." },
         { sel: '#ep-djs .ep-dj:first-child .add-link', label: 'More Links', pos: 'bottom', desc: 'SoundCloud, Mixcloud or YouTube.' },
         { sel: '#ep-djs .ep-dj:first-child .ep-dj-head .ic', all: true, label: 'Group · Move · Remove', pos: 'top-right', desc: '👥 lists a group\'s artists; ↑ ↓ reorder; ✕ removes.' },
         { sel: '#ep-preview', label: 'Preview Files', pos: 'left', desc: 'Every file it will write or change, before it does.' },
