@@ -1,4 +1,6 @@
-<p align="center"><img src="assets/logo.svg" alt="KandiCUT" width="640"></p>
+<p align="center"><img src="assets/icon-256.png" alt="A kandi bracelet around a play button, with KANDI and CUT on its beads" width="200"></p>
+
+<p align="center"><img src="assets/logo.svg" alt="KandiCUT" width="560"></p>
 
 <p align="center"><b>Record live streams. Cut them into sets.</b></p>
 
@@ -49,7 +51,7 @@ also covers updating, and the version that runs in your browser.
 
 ## Your first show
 
-1. **Settings:** choose your folders and press **Save Settings**.
+1. **First start:** choose where recordings and finished sets go.
 2. **Capture:** type the event's name, paste the stream's link and press
    **Start Capture**.
 3. **Cut Sets:** open the recording, press **N** where each artist starts, and type
@@ -71,7 +73,7 @@ also covers updating, and the version that runs in your browser.
 ## Good to know
 
 - **Your recordings stay on your computer.** The app has no account and uploads
-  nothing. Its server only answers your own computer.
+  nothing. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**
 - It uses two free tools, [streamlink](https://streamlink.github.io) and
   [ffmpeg](https://ffmpeg.org), which come with it. Twitch is the site that's tested;

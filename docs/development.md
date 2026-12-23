@@ -19,10 +19,11 @@ folders, so your real settings, recordings and sets are never touched:
 | File | What it checks |
 | --- | --- |
 | `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut by the dings, exported and published to a throwaway website |
+| `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, the app window's limits, and private things in the repo or the downloads |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, cancelling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `show.test.js` | a generated 7-minute show: the ding list, show start/end and Suggest Sets From Dings, through the real analysis |
-| `browser.test.js` | the page in headless Chrome: saving folders, making sets with the mouse, keys and timeline drag, export, reload, delete |
+| `browser.test.js` | the page in headless Chrome: the first start, presets, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete |
 | `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
 | `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
@@ -32,11 +33,11 @@ folders, so your real settings, recordings and sets are never touched:
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
 | `already-running.test.js` | starting the app twice, or while the old MNL VODs is open |
 | `themes.test.js` | every color theme is readable |
-| `config.test.js` | loading settings from an older version or another system |
+| `config.test.js` | loading settings from an older version or another system, or a broken file |
 | `time.test.js`, `ding.test.js` | the smaller pieces |
 
 The media tests make short test videos, so they need an ffmpeg build with
-libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
+libx264 (on PATH, or set `FFMPEG` / `FFPROBE`). The page
 tests need Chrome, Edge or Chromium (or set `CHROME`), and the whole show needs
 streamlink (or set `STREAMLINK`). Without them those
 tests are skipped. Nothing runs on its own when you push, so run them
@@ -68,6 +69,30 @@ system.
 
 The icon and logo are drawn by `node scripts/brand.mjs`, bead by bead.
 `node scripts/build-icon.mjs` makes `assets/kandicut.ico` from them.
+
+## How we test
+
+Five layers, from quick to real. A change belongs in the lowest one that can catch it breaking.
+
+1. **Rules on their own:** times, file names, dings, quoting, who may ask the server what.
+   Written as functions without side effects, so every system is checked from any system.
+2. **The real server** with throwaway settings and folders, spoken to over HTTP: every refusal
+   (bad names, other websites, double clicks) and that nothing is left behind.
+3. **The page in a real browser,** with real clicks and keys.
+4. **A whole show,** through every tab, with the real streamlink and ffmpeg.
+5. **The finished downloads,** started with nothing else on PATH, doing a whole show each
+   (`scripts/try-release.mjs`), on five kinds of machines before the release counts as checked.
+
+Rules that keep it honest:
+
+- A bug gets a test that fails without the fix, at the layer where it was missed.
+- Anything new that reads a request, a file name or a text someone else wrote gets a case in
+  `security.test.js`.
+- Tests never touch real settings, recordings or websites, and check that they didn't.
+- Simulated clicks can't see what the system does with the window (dragging, its own buttons).
+  Changes to the app's bar or menu are tried by hand in the real window.
+- By hand before a release: two live channels at once, an ad break or a dropped stream, and one
+  export that you watch.
 
 ## Make a release
 

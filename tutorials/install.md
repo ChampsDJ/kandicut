@@ -44,9 +44,17 @@
    | macOS | **KandiCUT** in Applications | drag it to the Dock |
    | Linux | `./kandicut` in the `kandicut-app` folder | **File → Make Desktop Shortcut** (also adds it to your app menu) |
 
-5. Go to **Settings**, choose your folders ([how](settings.md#folders)), and press
-   **Save Settings**. Until you do, a yellow *Make sure you set your folders!*
-   banner shows on every tab.
+5. The first time, it asks for two folders before you can go on. Keep what it
+   suggests or press **Browse…**, then **Save Folders**. You can change them in
+   [Settings](settings.md#folders) any time.
+
+![The first start](../docs/images/first-start.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Recordings Folder** | Where whole streams are saved. Pick a drive with room: a few GB per hour. |
+| 2 | **Exports Folder** | Where the sets you cut go. |
+| 3 | **Save Folders** | And you're in. |
 
 ## Update
 
@@ -75,12 +83,9 @@ The menu is in the bar at the top. **Alt** opens it too.
 
 | Key | Does |
 | --- | --- |
-| F11 (Mac: Ctrl+Cmd+F) | Full screen on and off |
-| Esc | Leaves full screen |
-| Ctrl and + / − / 0 (Mac: Cmd) | Zoom in, out, and back to normal |
 | Ctrl+Q (Mac: Cmd+Q) | Quit. It asks first when something is still running |
 
-In full screen there's also an **Exit Full Screen** button at the top right.
+Text too small or too big? **Settings → Colors → Size of Everything** has three sizes.
 
 ## App or browser version?
 

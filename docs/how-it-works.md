@@ -50,6 +50,7 @@ the files it wrote.
 
 ```
 server/
+  guard.js       who may talk to the server
   index.js       routes, file serving (with Range support for video seeking)
   capture.js     streamlink capture (start, stop, progress)
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
@@ -61,9 +62,10 @@ server/
   platform.js    everything that differs between Windows, macOS and Linux
   pick-folder.js the system's own folder and image pickers
   config.js      settings, and where they are saved
+  save.js        writes settings, sets and drafts without ever leaving half a file
   desktop.js     talks to the app window (only when that started it)
 desktop/
-  main.mjs       the app window: its bar and menu, full screen, Browse…, quitting
+  main.mjs       the app window: its bar and menu, sizes, Browse…, quitting
   preload.cjs    the few things the page may ask of the window
   logic.mjs      its decisions, kept apart so the tests can check them
 public/
@@ -87,17 +89,21 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 
 ## Safety
 
-- The server listens only on `127.0.0.1` and rejects requests that use another
+- The server listens only on `127.0.0.1`, and rejects requests that use another
   host name, which blocks DNS-rebinding attacks.
-- Every request that changes something must be JSON. Browsers won't send JSON
-  from another site without asking first, so other websites can't start
-  captures, exports or deletes.
+- It only answers its own page. Browsers say which website a request comes from, and
+  everything from another one is refused, also just reading your settings or videos.
+- Every request that changes something must be JSON, which other websites can't
+  send without asking first. The answer to that is always no.
+- The page may only load and run its own files (a Content Security Policy), so a
+  name or title with code in it stays text.
+- Only videos are served from your folders, whatever else is in them.
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page.
 - It never overwrites a recording or a set without asking. A cancelled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can
-  only ask the window for what's in `desktop/preload.cjs`, like leaving full screen.
-  Links open in your browser.
+  only ask the window for what's in `desktop/preload.cjs`, like the size of
+  everything. It has no developer tools. Links open in your browser.
 - On the website it touches only the episode's own files, and pushes only
   after you confirm.

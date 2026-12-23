@@ -19,8 +19,11 @@ tagged afterwards from the commit history, so `package.json` still says
   waiting or recording.
 - **Colors.** Dark, light, and six more in Settings: Ocean, Forest, Cocoa, Berry, Sky
   and Peach.
+- **The first start** opens Settings and asks where recordings and finished sets go, so
+  nothing ends up in the wrong place.
+- **Three sizes** for everything in the app's window, next to the colors.
 - **Presets** keep a show's streams, folders, file names and set-change sound together.
-  Switch between shows with one menu. A new preset asks for its own folders, and warns
+  Switch between shows with one menu. *Any Show* is the default and always there. A new preset asks for its own folders, and warns
   you when they're the same as another show's.
 - **Several streams at once.** Press **+ Add a Stream** for every stage. Each records
   into its own file and can be stopped on its own.
@@ -46,20 +49,33 @@ tagged afterwards from the commit history, so `package.json` still says
 - In file names, `{slug}` is now `{artist_slug}` and `{ep}` is `{number}`. Yours are
   changed for you.
 - New installs save recordings in `Videos\KandiCUT` on Windows.
+- The app has no full screen, free zoom, reload or developer tools any more. The window
+  still maximizes.
 - The guide moved from the README into [tutorials](tutorials/README.md).
 
 ### Fixed
 
-- **Full screen had no way out.** Esc and F11 leave it, and there's an **Exit Full
-  Screen** button.
 - With another Capture File Name in Settings, parts of the app still looked for
   `EDCMNL-`.
+- Two recordings whose names only differed in special characters shared one list of sets.
+- A crash or a full disk while saving could lose your settings. Now the old file stays until
+  the new one is complete, and a file that can't be read is kept next to it.
+- With the streamlink box in Settings empty, a capture could hang and block the next one.
+
+### Security
+
+- **Another website open in your browser could give the app orders while it ran,** like
+  deleting a recording whose file name it knew, or starting a capture or a job (all
+  versions up to 2.1.0). It couldn't read your files or change your settings. The server
+  now refuses everything that doesn't come from its own page.
+- The page can only load and run its own files, only videos are served from your folders,
+  and the app's window has no developer tools.
 
 ### Upgrade notes
 
 - Your settings, saved sets and drafts are copied the first time KandiCUT starts, and
   your settings become the *MNL* preset. The old `mnl-vods` settings folder stays.
-- The app asks you to check your folders once, because sets now go exactly in the
+- The app asks you for your folders once, because sets now go exactly in the
   Exports Folder.
 - **Before you export the next Vol,** choose its folder with **Change Exports Folder**
   next to the Export button. You can make a new folder in the window that opens.

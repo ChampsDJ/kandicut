@@ -24,9 +24,8 @@
 - **The video doesn't play in the cutter (browser version):** the browser has no H.264 support,
   as in some Linux Chromium builds. Use the app or Chrome, or install your system's
   media codecs. Exporting works either way.
-- **I'm stuck in full screen:** press **Esc** or **F11**, or use **Exit Full Screen** at the
-  top right.
-- **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that at the top.
+- **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that under
+  **Presets** at the top right.
 - **"Already exists" when exporting:** the set is already in the Exports
   Folder. Export again and choose **Export and Replace**, or delete it on
   the Files tab.

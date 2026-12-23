@@ -4,13 +4,12 @@
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **Reminder** | Shows on every tab until you save your folders. |
-| 2 | **Recordings Folder** | Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here. |
-| 3 | **Exports Folder** | Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own. |
-| 4 | **Preset** | Which show you work on. Switches all its settings at once. |
-| 5 | **Presets** | Every show you have settings for. **Use** switches to it, ✕ deletes it. |
-| 6 | **New Preset** | Asks for a name, a stream and folders, and starts a new one. |
-| 7 | **Browse…** | Pick a folder instead of typing it. |
+| 1 | **Recordings Folder** | Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here. |
+| 2 | **Exports Folder** | Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own. |
+| 3 | **Preset in Use** | Which show you work on. Switches all its settings at once. |
+| 4 | **Presets** | Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* is the default and always stays. |
+| 5 | **New Preset** | Asks for a name, a stream and folders, and starts a new one. |
+| 6 | **Browse…** | Pick a folder instead of typing it. |
 
 Press **Save Settings** at the bottom when you're done.
 
@@ -22,19 +21,20 @@ Press **Save Settings** at the bottom when you're done.
 - **Browse…** picks a folder. You can also type a full path, like `D:\Recordings` or
   `~/Movies/KandiCUT`.
 
-Until you save your folders once, *Make sure you set your folders!* shows on every tab.
+The app asks for both the first time you start it.
 
 ## Presets
 
 A preset is everything that belongs to one show: its streams, folders, file names and
-set-change sound. Switch shows with the menu at the top right. **Save Settings** saves
+set-change sound. Switch shows with the **Presets** menu at the top right. **Save Settings** saves
 in the preset you're using.
 
 **+ New Preset** asks for a name, the stream's link and the folders. It starts with the
 folders you use now and warns you about that, so two shows don't end up together by
 accident. Everything else starts plain.
 
-Two come with the app. *Any Show* names sets like `Artist - Event.mp4`. *MNL* is for EDC
+Two come with the app. *Any Show* is the default: you start on it, it's always on top, and
+it can't be deleted. It names sets like `Artist - Event.mp4`. *MNL* is for EDC
 Discord Music Night LIVE: its channel, set-change sound, file names and the
 [Episode Page](episode-page.md).
 
@@ -45,7 +45,12 @@ Discord Music Night LIVE: its channel, set-change sound, file names and the
 Dark and light, and six more: Ocean, Forest, Cocoa, Berry, Sky and Peach. Click one and
 the whole app changes right away. It's the same for every preset.
 
+In the app, **Size of Everything** below them makes it all a step smaller or larger. In the
+browser version, use your browser's own zoom.
+
 ## File names
+
+A set's name follows the pattern of the preset you're using, unless you typed one yourself.
 
 | Write | Get |
 | --- | --- |
@@ -66,9 +71,10 @@ the whole app changes right away. It's the same for every preset.
 | Set File Name | `{artist} - {event}.mp4` |
 | Set-Change Sound | off (pitch 1000 Hz, cut 2.5 s after it) |
 | Colors | Dark |
+| Size of Everything | Normal |
 | Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
-All but the tools and colors belong to the preset you're using.
+All but the tools, colors and size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 
