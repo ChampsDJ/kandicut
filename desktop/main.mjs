@@ -17,7 +17,7 @@ const PORT = Number(process.env.PORT) || 4545;
 const PAGE = `http://localhost:${PORT}/`;
 const MAC = process.platform === 'darwin';
 const BAR = 36; // the height of the bar at the top; .titlebar in app.css
-const REPO = 'https://github.com/ChampsDJ/mnl-vods';
+const REPO = 'https://github.com/ChampsDJ/kandicut';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
 const WINDOW_DIR = path.join(DATA, 'window'); // Chromium's own files, and the window's size
 const BOUNDS = path.join(WINDOW_DIR, 'bounds.json');

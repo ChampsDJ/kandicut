@@ -38,14 +38,14 @@ it can't be deleted. It names sets like `Artist - Event.mp4`. *MNL* is for EDC
 Discord Music Night LIVE: its channel, set-change sound, file names and the
 [Episode Page](episode-page.md).
 
-## Colors
+## Colors & Layout
 
 ![Colors](../docs/images/colors.png)
 
 Dark and light, and six more: Ocean, Forest, Cocoa, Berry, Sky and Peach. Click one and
 the whole app changes right away. It's the same for every preset.
 
-In the app, **Size of Everything** below them makes it all a step smaller or larger. In the
+In the app, **Display Size** below them makes everything a step smaller or larger. In the
 browser version, use your browser's own zoom.
 
 ## File names
@@ -71,10 +71,10 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Set File Name | `{artist} - {event}.mp4` |
 | Set-Change Sound | off (pitch 1000 Hz, cut 2.5 s after it) |
 | Colors | Dark |
-| Size of Everything | Normal |
+| Display Size | Normal |
 | Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
-All but the tools, colors and size belong to the preset you're using.
+All but the tools, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

@@ -482,7 +482,8 @@ function fileRow(f, folder, names) {
     }
     actions.push(`<button class="small danger" data-delete="${esc(f.name)}" data-folder="${folder}" title="Delete this file">Delete</button>`);
   }
-  return `<tr><td><span class="ext ${ext}">${ext}</span>${esc(f.name)}${recording ? ' <span class="badge rec">Recording</span>' : ''}</td>
+  const pick = recording ? '' : `<input type="checkbox" data-pick="${folder}" value="${esc(f.name)}" aria-label="Select ${esc(f.name)}">`;
+  return `<tr><td class="pick">${pick}</td><td><span class="ext ${ext}">${ext}</span>${esc(f.name)}${recording ? ' <span class="badge rec">Recording</span>' : ''}</td>
     <td>${formatBytes(f.size)}</td><td>${new Date(f.mtime).toLocaleString()}</td><td><span class="row-actions">${actions.join('')}</span></td></tr>`;
 }
 
@@ -490,13 +491,15 @@ function renderFiles() {
   $('#files-dir').textContent = S.dir;
   const names = new Set(S.files.map((f) => f.name.toLowerCase()));
   $('#files-body').innerHTML = S.files.map((f) => fileRow(f, 'recordings', names)).join('')
-    || `<tr><td colspan="4" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
+    || `<tr><td colspan="5" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
   $('#sets-panel').hidden = !S.setsSeparate;
   if (S.setsSeparate) {
     $('#sets-dir').textContent = S.setsDir;
     $('#sets-body').innerHTML = S.setFiles.map((f) => fileRow(f, 'sets', names)).join('')
-      || `<tr><td colspan="4" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
+      || `<tr><td colspan="5" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
+    renderPicked('sets');
   }
+  renderPicked('recordings');
 }
 
 async function onFileClick(e) {
@@ -517,28 +520,71 @@ async function onFileClick(e) {
     selectSource(open.dataset.open);
     showView('cut');
   }
-  if (del) {
-    const name = del.dataset.delete;
-    const folder = del.dataset.folder;
-    const list = folder === 'sets' ? S.setFiles : S.files;
-    const size = list.find((f) => f.name === name)?.size;
-    const ok = await dialog({
-      title: 'Delete This File?',
-      html: `<p><code>${esc(name)}</code>${size ? ` (${formatBytes(size)})` : ''} will be deleted for good. It doesn't go to the ${esc(S.platform.trash)}.</p>`,
-      ok: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
-    // Let the player drop the file first, so Windows doesn't see it as in use.
-    if (folder === 'recordings' && name === S.source) closeSource();
+  if (del) deleteFiles(del.dataset.folder, [del.dataset.delete]);
+}
+
+/** Deletes files after one question that names them all. Whatever can't go stays, and says why. */
+async function deleteFiles(folder, names) {
+  const list = (folder === 'sets' ? S.setFiles : S.files).filter((f) => names.includes(f.name));
+  if (!list.length) return;
+  const many = list.length > 1;
+  const row = (f) => `<code>${esc(f.name)}</code> (${formatBytes(f.size)})`;
+  const trash = `will be deleted for good. ${many ? "They don't" : "It doesn't"} go to the ${esc(S.platform.trash)}.`;
+  const ok = await dialog({
+    title: many ? `Delete These ${list.length} Files?` : 'Delete This File?',
+    html: many ? `<ul class="to-delete">${list.map((f) => `<li>${row(f)}</li>`).join('')}</ul><p>All ${list.length} (${formatBytes(list.reduce((sum, f) => sum + f.size, 0))}) ${trash}</p>` : `<p>${row(list[0])} ${trash}</p>`,
+    ok: many ? `Delete ${list.length} Files` : 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  // Let the player drop the file first, so Windows doesn't see it as in use.
+  if (folder === 'recordings' && names.includes(S.source)) closeSource();
+  let gone = 0;
+  for (const { name } of list) {
     try {
       await api('POST', '/api/files/delete', { folder, name, confirm: true });
-      toast(`Deleted ${name}`, 'ok');
-      await refreshFiles();
+      picked[folder].delete(name);
+      gone++;
     } catch (err) {
       toast(err.message, 'error', 8000);
     }
   }
+  if (gone) toast(many ? `Deleted ${gone} of ${list.length} files` : `Deleted ${list[0].name}`, 'ok');
+  await refreshFiles();
+}
+
+/** The ticked files of each table, by name. */
+const picked = { recordings: new Set(), sets: new Set() };
+const pickedIn = {};
+const pickBoxes = (folder) => $$(`[data-pick="${folder}"]`);
+function renderPicked(folder) {
+  const boxes = pickBoxes(folder);
+  // Another folder can have files with the same names: never carry ticks over.
+  const dir = folder === 'sets' ? S.setsDir : S.dir;
+  if (pickedIn[folder] !== dir) picked[folder].clear();
+  pickedIn[folder] = dir;
+  const there = new Set(boxes.map((b) => b.value));
+  for (const name of picked[folder]) if (!there.has(name)) picked[folder].delete(name); // gone, or being recorded
+  const count = picked[folder].size;
+  for (const b of boxes) {
+    b.checked = picked[folder].has(b.value);
+    b.closest('tr').classList.toggle('picked', b.checked);
+  }
+  const all = $(`#${folder === 'sets' ? 'sets' : 'files'}-body`).closest('table').querySelector('[data-pick-all]');
+  all.checked = count > 0 && count === boxes.length;
+  all.indeterminate = count > 0 && count < boxes.length;
+  all.disabled = !boxes.length;
+  const button = $(`[data-delete-selected="${folder}"]`);
+  button.hidden = !count;
+  button.textContent = `Delete Selected (${count})`;
+}
+for (const folder of Object.keys(picked)) {
+  $(`#${folder === 'sets' ? 'sets' : 'files'}-body`).closest('table').addEventListener('change', (e) => {
+    const boxes = e.target.matches('[data-pick-all]') ? pickBoxes(folder) : [e.target];
+    for (const b of boxes) picked[folder][e.target.checked ? 'add' : 'delete'](b.value);
+    renderPicked(folder);
+  });
+  $(`[data-delete-selected="${folder}"]`).addEventListener('click', () => deleteFiles(folder, [...picked[folder]]));
 }
 $('#files-body').addEventListener('click', onFileClick);
 $('#sets-body').addEventListener('click', onFileClick);

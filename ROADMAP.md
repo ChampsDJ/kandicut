@@ -77,7 +77,7 @@ nobody, so the common ones get explanations and *Custom* reaches the rest.
 - The same loudness for every set.
 
 Want one of these, or something else?
-[Open an issue](https://github.com/ChampsDJ/mnl-vods/issues).
+[Open an issue](https://github.com/ChampsDJ/kandicut/issues).
 
 Only record what you're allowed to: the sites have their own rules, and the music
 and video belong to the people who made them.

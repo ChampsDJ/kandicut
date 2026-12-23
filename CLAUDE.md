@@ -1,4 +1,4 @@
-# CLAUDE.md — KandiCUT (repo mnl-vods)
+# CLAUDE.md — KandiCUT (repo kandicut, was mnl-vods)
 
 Desktop app and browser version from one codebase (Node, no dependencies;
 Windows, macOS and Linux) that records any live stream with streamlink, converts
@@ -151,6 +151,8 @@ npm run screenshots  # remake docs/images/*.png and the tables in tutorials/
 - Only `#page` scrolls, not the window.
 - *Any Show* (`DEFAULT_PRESET`) is always there, on top, and can't be deleted; new users
   start on it. MNL is to leave the app later and only stay on the user's own computer.
+- The icon is the logo in two rows, KANDI over CUT. The user couldn't read the letters
+  on an earlier one: look at it at 16-48 px after any change. No play button.
 - The first start asks for both folders and can't be skipped (`firstStart()` in `app.js`,
   `foldersConfirmed`).
 - Set names nobody typed (`customFile: false`) are made again from the pattern in use

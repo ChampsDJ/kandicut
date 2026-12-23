@@ -207,6 +207,67 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')), 'the recording is untouched');
 });
 
+test('Files: several files go at once, after one question that names them all', ready, async () => {
+  const names = ['Batch A.mp4', 'Batch B.mp4', 'Batch C.mp4'];
+  for (const n of names) fs.writeFileSync(path.join(MEGA, n), 'x');
+  fs.writeFileSync(path.join(REC, names[0]), 'another file with the same name');
+  const box = (n) => `#sets-body [data-pick][value="${n}"]`;
+  const button = '[data-delete-selected="sets"]';
+  const all = '#sets-panel [data-pick-all]';
+  const shown = () => page.waitFor(`document.querySelector(${q(box(names[2]))})`, { what: 'the files' });
+  await page.goto(`${srv.url}/?batch=1#files`);
+  await shown();
+  assert.equal(await visible(button), false, 'nothing ticked, no button');
+  await page.click(box(names[0]));
+  await page.click(box(names[1]));
+  assert.equal(await text(button), 'Delete Selected (2)');
+  assert.ok(await page.evaluate(`document.querySelector(${q(all)}).indeterminate`));
+  await page.click('#files-refresh');
+  await sleep(300);
+  assert.equal(await text(button), 'Delete Selected (2)', 'ticks stay when the list is read again');
+
+  await page.click(button);
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  assert.match(await text('#dlg-title'), /Delete These 2 Files/);
+  assert.deepEqual(names.map((n) => fs.existsSync(path.join(MEGA, n))), [true, true, true]);
+  const body = await text('#dlg-body');
+  assert.deepEqual(names.map((n) => body.includes(n)), [true, true, false]);
+  await page.click('#dlg-cancel');
+  await sleep(200);
+  assert.ok(fs.existsSync(path.join(MEGA, names[0])), 'Cancel keeps them');
+
+  // One is already gone: the other still goes, and the page says so.
+  await page.click(button);
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  fs.rmSync(path.join(MEGA, names[1]));
+  await page.click('#dlg-ok');
+  await srv.waitFor(() => !fs.existsSync(path.join(MEGA, names[0])), { what: 'the file to go' });
+  await page.waitFor(`document.querySelector('#toasts').textContent.includes('Deleted 1 of 2 files')`, { what: 'the result' });
+  assert.ok(fs.existsSync(path.join(MEGA, names[2])), 'what wasn\'t ticked stays');
+  assert.ok(fs.existsSync(path.join(REC, names[0])), 'and so does the same name in the other folder');
+
+  // Select all, and off again.
+  await page.waitFor(`!document.querySelector(${q(box(names[0]))})`);
+  assert.equal(await visible(button), false);
+  const count = await page.evaluate(`document.querySelectorAll('#sets-body [data-pick]').length`);
+  await page.click(all);
+  assert.equal(await text(button), `Delete Selected (${count})`);
+  await page.click(all);
+  assert.equal(await visible(button), false);
+
+  // Ticks never move to another folder, even if it has a file with that name.
+  await page.click(box(names[2]));
+  const other = path.join(tmp, 'other-exports');
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, names[2]), 'x');
+  await srv.api('PUT', '/api/config', { setsDir: other });
+  await page.waitFor(`document.querySelector('#sets-dir').textContent === ${q(other)}`, { what: 'the other folder' }).catch(async () => { await page.click('#files-refresh'); await sleep(300); });
+  assert.equal(await text('#sets-dir'), other);
+  assert.equal(await visible(button), false);
+  await srv.api('PUT', '/api/config', { setsDir: MEGA });
+  for (const f of [path.join(MEGA, names[2]), path.join(REC, names[0])]) fs.rmSync(f);
+});
+
 test('there is nothing to choose about quality', ready, async () => {
   for (const sel of ['#quality', '#quality-refresh', '#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
   assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');

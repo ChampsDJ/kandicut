@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each version of KandiCUT (MNL VODs before 3.0), newest first. The same notes are on
-the [Releases page](https://github.com/ChampsDJ/mnl-vods/releases).
+the [Releases page](https://github.com/ChampsDJ/kandicut/releases).
 
 Versions are `MAJOR.MINOR.PATCH`: a minor version adds features, a patch only
 fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
@@ -22,12 +22,14 @@ tagged afterwards from the commit history, so `package.json` still says
 - Every tab fits the smallest window without scrolling sideways.
 - **The first start** opens Settings and asks where recordings and finished sets go, so
   nothing ends up in the wrong place.
-- **Three sizes** for everything in the app's window, next to the colors.
+- **Display Size:** three sizes for everything in the app's window, next to the colors.
 - **Presets** keep a show's streams, folders, file names and set-change sound together.
-  Switch between shows with one menu. *Any Show* is the default and always there. A new preset asks for its own folders, and warns
-  you when they're the same as another show's.
+  Switch between shows with one menu. *Any Show* is the default and always there. A new preset asks for its
+  own folders, and warns you when they're the same as another show's.
 - **Several streams at once.** Press **+ Add a Stream** for every stage. Each records
   into its own file and can be stopped on its own.
+- **Delete several files at once** on the Files tab: tick them, and one question names
+  them all.
 - **Event names** can be any text, like *Festival Day 2*. File names can use
   `{artist}`, `{event}` and `{number}`.
 - **Change Exports Folder** is right next to the Export button. The *MNL* preset warns
@@ -128,7 +130,7 @@ tagged afterwards from the commit history, so `package.json` still says
   - The cutter plays recordings on every system, whatever your browser supports.
   - **File → Make Desktop Shortcut** on Windows and Linux.
 - **Open source:** the code is public under the MIT license. Bugs and ideas are
-  welcome as [issues](https://github.com/ChampsDJ/mnl-vods/issues).
+  welcome as [issues](https://github.com/ChampsDJ/kandicut/issues).
 
 ### Changed
 
@@ -452,13 +454,13 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
-[3.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v2.1.0...v3.0.0
-[2.1.0]: https://github.com/ChampsDJ/mnl-vods/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v1.0.0...v2.0.0
-[1.0.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.6.0...v1.0.0
-[0.6.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/ChampsDJ/mnl-vods/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/ChampsDJ/mnl-vods/tree/v0.1.0
+[3.0.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
+[2.1.0]: https://github.com/ChampsDJ/kandicut/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/ChampsDJ/kandicut/compare/v1.0.0...v2.0.0
+[1.0.0]: https://github.com/ChampsDJ/kandicut/compare/v0.6.0...v1.0.0
+[0.6.0]: https://github.com/ChampsDJ/kandicut/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/ChampsDJ/kandicut/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/ChampsDJ/kandicut/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/ChampsDJ/kandicut/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/ChampsDJ/kandicut/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/ChampsDJ/kandicut/tree/v0.1.0

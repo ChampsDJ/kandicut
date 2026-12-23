@@ -3,7 +3,7 @@
 ## Install
 
 1. Download the app for your computer from the
-   [latest release](https://github.com/ChampsDJ/mnl-vods/releases/latest).
+   [latest release](https://github.com/ChampsDJ/kandicut/releases/latest).
    streamlink and ffmpeg are inside, so there's nothing else to install.
 
    | Computer | File ends in |
@@ -85,7 +85,7 @@ The menu is in the bar at the top. **Alt** opens it too.
 | --- | --- |
 | Ctrl+Q (Mac: Cmd+Q) | Quit. It asks first when something is still running |
 
-Text too small or too big? **Settings → Colors → Size of Everything** has three sizes.
+Text too small or too big? **Settings → Colors & Layout → Display Size** has three sizes.
 
 ## App or browser version?
 
@@ -123,8 +123,8 @@ libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
 `pipx install streamlink`). Then:
 
 ```bash
-git clone https://github.com/ChampsDJ/mnl-vods.git
-cd mnl-vods
+git clone https://github.com/ChampsDJ/kandicut.git
+cd kandicut
 npm run shortcut   # desktop shortcut
 npm start          # or start it from here
 ```

@@ -35,4 +35,4 @@
   form. If you edited the site's README or the previous episode yourself,
   commit those first.
 
-Still stuck? [Open an issue](https://github.com/ChampsDJ/mnl-vods/issues).
+Still stuck? [Open an issue](https://github.com/ChampsDJ/kandicut/issues).

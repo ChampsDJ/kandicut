@@ -1,11 +1,11 @@
-<p align="center"><img src="assets/icon-256.png" alt="A kandi bracelet around a play button, with KANDI and CUT on its beads" width="200"></p>
+<p align="center"><img src="assets/icon-256.png" alt="KANDI and CUT in two rows of letter beads" width="200"></p>
 
 <p align="center"><img src="assets/logo.svg" alt="KandiCUT" width="560"></p>
 
 <p align="center"><b>Record live streams. Cut them into sets.</b></p>
 
 <p align="center">
-<a href="https://github.com/ChampsDJ/mnl-vods/releases/latest">Download</a> ·
+<a href="https://github.com/ChampsDJ/kandicut/releases/latest">Download</a> ·
 <a href="tutorials/README.md">Tutorials</a> ·
 <a href="CHANGELOG.md">What's new</a> ·
 <a href="ROADMAP.md">Roadmap</a>
@@ -34,7 +34,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 ## Get it
 
 Download the file for your computer from the
-[latest release](https://github.com/ChampsDJ/mnl-vods/releases/latest). Everything it
+[latest release](https://github.com/ChampsDJ/kandicut/releases/latest). Everything it
 needs is inside.
 
 | Computer | File ends in |
@@ -86,7 +86,7 @@ one of its presets.
 
 ## Help, ideas and code
 
-- Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/mnl-vods/issues).
+- Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/kandicut/issues).
   Say which system you're on, and copy the **Command & Log** text if a job failed.
 - [How it works](docs/how-it-works.md) explains the inside, and
   [Development](docs/development.md) how to run, test and release it.

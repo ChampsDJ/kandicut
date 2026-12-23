@@ -45,7 +45,7 @@ test('no picture is left over', () => {
 });
 
 test('the buttons and tabs the guide names are in the app', () => {
-  const names = ['Start Capture', 'Stop Capture', 'Suggest Sets From Dings', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Size of Everything', 'Convert to .mp4 automatically', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Ocean'];
+  const names = ['Start Capture', 'Stop Capture', 'Suggest Sets From Dings', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 automatically', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Ocean'];
   for (const n of names) {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
     assert.ok(app.includes(n), `the app has ${n}`);
@@ -72,7 +72,7 @@ test('the version is the same everywhere', () => {
   const v = version.replaceAll('.', '\\.');
   assert.match(readme, new RegExp(`\\*\\*Current version: ${v}\\*\\*`));
   assert.equal(/^## \[([\d.]+)\] - \d{4}-\d\d-\d\d$/m.exec(changelog)?.[1], version, 'the newest changelog section');
-  assert.match(changelog, new RegExp(`^\\[${v}\\]: https://github.com/ChampsDJ/mnl-vods/compare/`, 'm'));
+  assert.match(changelog, new RegExp(`^\\[${v}\\]: https://github.com/ChampsDJ/kandicut/compare/`, 'm'));
 });
 
 test('every test file and command is described', () => {

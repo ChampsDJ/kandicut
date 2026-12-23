@@ -1,4 +1,4 @@
-// Draws the KandiCUT icon and logo as SVG: a kandi bracelet. Every bead comes
+// Draws the KandiCUT icon and logo as SVG, in kandi beads. Every bead comes
 // from the same few lines, so the icon, the logo and the app always match.
 // Usage: node scripts/brand.mjs [folder]     (then: node scripts/build-icon.mjs)
 import fs from 'node:fs';
@@ -27,39 +27,51 @@ function pony(cx, cy, w, h, fill, turn = 0) {
     + `<rect x="${n(-w * 0.26)}" y="${n(h * 0.31)}" width="${n(w * 0.52)}" height="${n(h * 0.07)}" rx="${n(h * 0.035)}" fill="#fff" opacity=".22"/></g>`;
 }
 
-/** A letter as strokes, in the middle of a bead. A dark edge keeps it readable on every color. */
-const letterOn = (letter, scale) => ['stroke="#25104d" stroke-width="17"', 'stroke="#fff" stroke-width="8.5"']
-  .map((s) => `<path transform="scale(${scale}) translate(-20 -24)" d="${LETTERS[letter]}" fill="none" ${s} stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+const WHITE = '<linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f6eeff"/><stop offset="1" stop-color="#c9b4ea"/></linearGradient>';
+const CUT = '<linearGradient id="cut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7cc0"/><stop offset=".45" stop-color="#ff2f92"/><stop offset="1" stop-color="#a3127f"/></linearGradient>';
 
-// Bead by bead, starting at the top: KANDI on the top five, CUT on the bottom three.
-const ON_BEADS = ['N', 'D', 'I', null, 'T', 'U', 'C', null, 'K', 'A'];
+/** A letter's path at another width and height, so its strokes stay equally thick. */
+function stretched(d, sx, sy) {
+  let command = '', i = 0;
+  return d.replace(/[A-Z]|[\d.]+/g, (t) => {
+    if (/[A-Z]/.test(t)) { command = t; i = 0; return t; }
+    const across = command === 'H' || (command !== 'V' && i++ % 2 === 0);
+    return n(across ? (t - 20) * sx : (t - 24) * sy);
+  });
+}
 
-/** The bracelet as a ring, its light side always up. */
-function icon({ beads, radius, w, h, play, small }) {
-  const colors = beads === COLORS.length ? COLORS : COLORS.filter((c, i) => i !== 1 && i !== 5);
-  const ring = colors.map((_, i) => {
-    const a = (i / beads) * 360 - 90;
-    const rad = (a * Math.PI) / 180;
-    // Tangent to the ring; the lower half is turned over so its shine stays on top.
-    let turn = a + 90;
-    if (Math.sin(rad) > 0.01) turn += 180;
-    const [x, y] = [128 + radius * Math.cos(rad), 128 + radius * Math.sin(rad)];
-    const letter = beads === ON_BEADS.length && ON_BEADS[i];
-    return pony(x, y, w, h, `b${i}`, turn) + (letter ? `<g transform="translate(${n(x)} ${n(y + 2)}) rotate(${n(turn > 180 ? turn - 360 : turn)})">${letterOn(letter, 0.6)}</g>` : '');
-  }).join('\n  ');
-  const glow = small ? '' : `<circle cx="128" cy="128" r="${radius}" fill="none" stroke="url(#halo)" stroke-width="${h * 1.15}" opacity=".75" filter="url(#blur)"/>\n  `;
+/**
+ * The icon: the logo in two lines, KANDI above CUT, as big as they go.
+ * `small` (up to 64 pixels) leaves out everything but the letters, so they stay readable.
+ */
+function icon({ small = false } = {}) {
+  const bead = (cx, cy, w, h, letter, lit) => {
+    const [sx, sy] = [(w - (small ? 13 : 19)) / 40, (h - (small ? 26 : 38)) / 48]; // the letter fills its bead
+    return `<g transform="translate(${n(cx)} ${n(cy)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${small ? 10 : 15}" fill="url(#${lit ? 'cut' : 'white'})"/>`
+      + (small ? '' : `<rect x="${n(-w / 2 + 11)}" y="${n(-h / 2 + 5)}" width="${n(w - 22)}" height="6" rx="3" fill="#fff" opacity="${lit ? 0.6 : 0.95}"/>`)
+      + `<path transform="translate(0 ${small ? 0 : 3})" d="${stretched(LETTERS[letter], sx, sy)}" fill="none" stroke="${lit ? '#fff' : '#25104d'}" stroke-width="${lit ? (small ? 16 : 11.5) : small ? 11 : 9.5}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  };
+  const [edge, gap] = small ? [6, 5] : [13, 4];
+  const wide = (256 - 2 * edge - 4 * gap) / 5;
+  const top = [...'KANDI'].map((l, i) => bead(edge + wide / 2 + i * (wide + gap), small ? 65 : 72, wide, small ? 120 : 104, l, false));
+  const pw = small ? 0 : 17, cw = (256 - 2 * edge - 4 * pw - (small ? 2 : 6) * gap) / 3;
+  const bottom = [];
+  let x = edge;
+  [...'CUT'].forEach((l, i) => {
+    if (pw) { bottom.push(pony(x + pw / 2, 184, pw, 74, `b${[0, 2, 4][i]}`)); x += pw + gap; }
+    bottom.push(bead(x + cw / 2, small ? 191 : 184, cw, small ? 120 : 104, l, true));
+    x += cw + gap;
+  });
+  if (pw) bottom.push(pony(x + pw / 2, 184, pw, 74, 'b6'));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
     <radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#4a1c86"/><stop offset=".6" stop-color="#26104f"/><stop offset="1" stop-color="#140a2e"/></radialGradient>
-    <linearGradient id="halo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3b8d"/><stop offset=".5" stop-color="#8f5bff"/><stop offset="1" stop-color="#2fd8ff"/></linearGradient>
-    <linearGradient id="play" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd3ec"/></linearGradient>
-    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13"/></filter>
-    ${colors.map((c, i) => gradient(`b${i}`, c)).join('\n    ')}
+    ${WHITE}
+    ${CUT}
+    ${pw ? [0, 2, 4, 6].map((i) => gradient(`b${i}`, COLORS[i])).join('\n    ') : ''}
   </defs>
-  <rect x="${small ? 0 : 6}" y="${small ? 0 : 6}" width="${small ? 256 : 244}" height="${small ? 256 : 244}" rx="60" fill="url(#bg)"/>
-  ${glow}<circle cx="128" cy="128" r="${radius}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5"/>
-  ${ring}
-  <path d="M${128 - play * 0.62} ${128 - play}L${128 + play} 128L${128 - play * 0.62} ${128 + play}Z" fill="url(#play)" stroke="url(#play)" stroke-width="${play * 0.42}" stroke-linejoin="round"/>
+  <rect width="256" height="256" rx="${small ? 34 : 48}" fill="url(#bg)"/>
+  ${[...top, ...bottom].join('\n  ')}
 </svg>
 `;
 }
@@ -92,8 +104,8 @@ function logo() {
   const string = `M0 ${n(sag(0) - 4)}Q${width / 2} ${n(cy + 26)} ${n(width)} ${n(sag(width) - 4)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 34 ${n(width)} 118" width="${n(width)}" height="118" role="img" aria-label="KandiCUT">
   <defs>
-    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f6eeff"/><stop offset="1" stop-color="#c9b4ea"/></linearGradient>
-    <linearGradient id="cut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7cc0"/><stop offset=".45" stop-color="#ff2f92"/><stop offset="1" stop-color="#a3127f"/></linearGradient>
+    ${WHITE}
+    ${CUT}
     <linearGradient id="string" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff3b8d"/><stop offset=".5" stop-color="#8f5bff"/><stop offset="1" stop-color="#2fd8ff"/></linearGradient>
     ${COLORS.map((c, i) => gradient(`b${i}`, c)).join('\n    ')}
   </defs>
@@ -104,8 +116,8 @@ function logo() {
 }
 
 export const drawings = () => ({
-  'icon.svg': icon({ beads: 10, radius: 82, w: 47, h: 50, play: 27 }),
-  'icon-small.svg': icon({ beads: 8, radius: 88, w: 61, h: 66, play: 30, small: true }),
+  'icon.svg': icon(),
+  'icon-small.svg': icon({ small: true }),
   'logo.svg': logo(),
 });
 

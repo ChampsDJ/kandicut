@@ -233,7 +233,7 @@ try {
   await sleep(600);
 
   // The colors, on their own.
-  await shot('colors', { title: 'Colors', area: ['.panel:has(#themes)'], callouts: [], margin: 12 });
+  await shot('colors', { title: 'Colors & Layout', area: ['.panel:has(#themes)'], callouts: [], margin: 12 });
 
   // Settings → Presets and Folders.
   await shot('settings-folders', {
@@ -389,6 +389,7 @@ try {
   await tab('files');
   await page.waitFor(`document.querySelectorAll('#sets-body [data-delete]').length === ${DJS.length}`, { what: 'the exported sets' });
   await closeJobs();
+  for (const i of [2, 3]) await page.click(`#sets-body tr:nth-child(${i}) [data-pick]`);
   await shot('files', {
     title: 'Files',
     area: ['#view-files'],
@@ -398,6 +399,8 @@ try {
       { sel: '[data-open-folder="recordings"]', label: 'Open Folder', pos: 'top-right', desc: "Opens it in your computer's file manager." },
       { sel: '#files-body [data-remux]', label: 'Convert', pos: 'left', desc: '`.ts` → `.mp4`, without re-encoding. (Convert Again if there\'s already an `.mp4`.)' },
       { sel: '#files-body [data-open]', label: 'Open in Cutter', pos: 'left', desc: 'Opens the recording in Cut Sets.' },
+      { sel: '#sets-panel [data-pick-all]', label: 'Select', pos: 'bottom', desc: 'Tick files to delete several at once. The box on top ticks them all.' },
+      { sel: '[data-delete-selected="sets"]', label: 'Delete Selected', pos: 'top', desc: 'Deletes the ticked files, after one question that names them all.' },
       { sel: '#files-body [data-delete]', label: 'Delete', pos: 'top-right', desc: 'Deletes the file for good, after you confirm.' },
       { sel: '#sets-dir', label: 'Exports Folder', desc: 'The sets in it, newest first.' },
       { sel: '#sets-body tr:first-child', label: 'An Exported Set', pos: 'top-right', desc: 'With its size, date and Delete button.' },

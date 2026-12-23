@@ -204,9 +204,13 @@ main { padding: 22px 24px; max-width: 2300px; margin: 0 auto; }
 /* ---- tables ---- */
 table.files { width: 100%; border-collapse: collapse; font-size: 15px; }
 .files th { text-align: left; color: var(--ink-faint); font-weight: 600; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.files td:first-child { overflow-wrap: anywhere; }
+.files td:nth-child(2) { overflow-wrap: anywhere; }
 .files td { padding: 11px 10px; border-bottom: 1px solid var(--line); }
 .files td:last-child { text-align: right; }
+.files .pick { width: 38px; padding-right: 0; }
+.files .pick input { width: 18px; height: 18px; display: block; cursor: pointer; accent-color: var(--accent); }
+.files tr.picked td { background: color-mix(in srgb, var(--link) 9%, transparent); }
+.to-delete { margin: 12px 0; padding: 0 0 0 20px; max-height: 40vh; overflow-y: auto; overflow-wrap: anywhere; }
 .row-actions { display: inline-flex; gap: 8px; }
 .files .ext { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px; margin-right: 10px; background: var(--panel-2); color: var(--ink-faint); text-transform: uppercase; }
 .files .ext.mp4 { color: var(--link); }
@@ -338,7 +342,9 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .tool-table td:nth-child(2) { width: 46%; }
 .tool-table td:nth-child(2) input { width: 100%; font-family: var(--mono); font-size: 14px; }
 .tool-table td:last-child { font-size: 14px; }
-.size { margin-top: 20px; display: grid; gap: 8px; }
+.size { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.size h3 { margin: 0; font-size: 18px; }
+.size .segments { margin-top: 12px; }
 .segments { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; opacity: 0; }
@@ -423,10 +429,17 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
 /* Each file gets two lines: its name, then the rest. */
 @media (max-width: 980px) {
   table.files, .files tbody { display: block; }
-  .files thead { display: none; }
-  .files tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .files thead { display: block; }
+  .files th:not(.pick) { display: none; }
+  .files thead tr { padding-block: 4px 10px; }
+  .files thead .pick { width: auto; padding: 0; border: 0; }
+  .files tr { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
   .files td { padding: 0; border: 0; font-size: 14px; color: var(--ink-soft); }
-  .files td:first-child { grid-column: 1 / -1; font-size: 15px; color: var(--ink); }
+  .files td:nth-child(2) { grid-column: 2 / -1; font-size: 15px; color: var(--ink); }
+  .files td:nth-child(3) { grid-column: 2; }
+  .files td[colspan] { grid-column: 1 / -1; }
+  .files tr.picked { background: color-mix(in srgb, var(--link) 9%, transparent); }
+  .files tr.picked td { background: none; }
 }
 
 /* ---- episode page ---- */

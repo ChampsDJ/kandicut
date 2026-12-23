@@ -11,9 +11,11 @@
 | 3 | **Open Folder** | Opens it in your computer's file manager. |
 | 4 | **Convert** | `.ts` → `.mp4`, without re-encoding. (Convert Again if there's already an `.mp4`.) |
 | 5 | **Open in Cutter** | Opens the recording in Cut Sets. |
-| 6 | **Delete** | Deletes the file for good, after you confirm. |
-| 7 | **Exports Folder** | The sets in it, newest first. |
-| 8 | **An Exported Set** | With its size, date and Delete button. |
+| 6 | **Select** | Tick files to delete several at once. The box on top ticks them all. |
+| 7 | **Delete Selected** | Deletes the ticked files, after one question that names them all. |
+| 8 | **Delete** | Deletes the file for good, after you confirm. |
+| 9 | **Exports Folder** | The sets in it, newest first. |
+| 10 | **An Exported Set** | With its size, date and Delete button. |
 
 - **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
   +faststart`). It takes a few minutes and doesn't re-encode. This happens
@@ -21,6 +23,8 @@
   automatically when the capture ends** on the Capture tab.
 - **Delete** removes a file for good, not to the Recycle Bin or Trash. It
   always asks first, and it refuses while the file is being recorded or used by a job.
+- **Several at once:** tick the files, or the box on top for all of them, and press
+  **Delete Selected**. One question names every file first.
 - **Convert Again** replaces the `.mp4` only once the new one is finished.
 
 ## The Jobs bar

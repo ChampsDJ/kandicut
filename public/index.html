@@ -97,11 +97,12 @@
           </div>
           <div class="actions">
             <button id="files-refresh">Refresh</button>
+            <button class="danger" data-delete-selected="recordings" hidden></button>
             <button data-open-folder="recordings">Open Folder</button>
           </div>
         </div>
         <table class="files">
-          <thead><tr><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+          <thead><tr><th class="pick"><input type="checkbox" data-pick-all aria-label="Select all"></th><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
           <tbody id="files-body"></tbody>
         </table>
       </div>
@@ -112,11 +113,12 @@
             <p class="section-sub" id="sets-dir"></p>
           </div>
           <div class="actions">
+            <button class="danger" data-delete-selected="sets" hidden></button>
             <button data-open-folder="sets">Open Folder</button>
           </div>
         </div>
         <table class="files">
-          <thead><tr><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+          <thead><tr><th class="pick"><input type="checkbox" data-pick-all aria-label="Select all"></th><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
           <tbody id="sets-body"></tbody>
         </table>
       </div>
@@ -367,28 +369,7 @@
           </div>
         </div>
 
-        </div>
-        <div>
-        <div class="panel" id="themes-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Colors</h2>
-              <p class="section-sub">How KandiCUT looks, for every preset. Changes right away.</p>
-            </div>
-          </div>
-          <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
-          <!-- Only in the app: a browser has its own zoom. -->
-          <div id="size" class="size" hidden>
-            <span class="field-label" id="size-label">Size of Everything</span>
-            <div class="segments" role="radiogroup" aria-labelledby="size-label">
-              <label><input type="radio" name="size" value="small"><span>Smaller</span></label>
-              <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
-              <label><input type="radio" name="size" value="large"><span>Larger</span></label>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
+        <div class="panel" id="names-panel">
           <div class="panel-head">
             <div>
               <h2>File Names</h2>
@@ -406,6 +387,28 @@
               <input name="setTemplate" required>
               <span class="field-hint"><code>{artist}</code>, <code>{event}</code> and <code>{number}</code>. For small letters with underscores: <code>{artist_slug}</code>, <code>{event_slug}</code>.</span>
             </label>
+          </div>
+        </div>
+
+        </div>
+        <div>
+        <div class="panel" id="themes-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Colors &amp; Layout</h2>
+              <p class="section-sub">How KandiCUT looks, for every preset. Changes right away.</p>
+            </div>
+          </div>
+          <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
+          <!-- Only in the app: a browser has its own zoom. -->
+          <div id="size" class="size" hidden>
+            <h3 id="size-label">Display Size</h3>
+            <p class="section-sub">Text, buttons and everything else, a step smaller or larger.</p>
+            <div class="segments" role="radiogroup" aria-labelledby="size-label">
+              <label><input type="radio" name="size" value="small"><span>Smaller</span></label>
+              <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
+              <label><input type="radio" name="size" value="large"><span>Larger</span></label>
+            </div>
           </div>
         </div>
 

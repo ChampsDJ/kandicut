@@ -20,7 +20,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Usage: node scripts/try-r
 const [id] = Object.entries(TARGETS).find(([, t]) => t.os === process.platform && t.cpu === process.arch) || [];
 if (!id) throw new Error(`There is no download for ${process.platform}-${process.arch}`);
 
-const BASE = `https://github.com/ChampsDJ/mnl-vods/releases/download/v${version}`;
+const BASE = `https://github.com/ChampsDJ/kandicut/releases/download/v${version}`;
 const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
 const ext = process.platform === 'win32' ? 'zip' : 'tar.gz';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi release ')); // with spaces, as folders often have

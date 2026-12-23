@@ -37,11 +37,14 @@ jobs:
               # From our own download: Homebrew can take over 20 minutes on Intel.
               name="kandicut-$VERSION-browser-version-macos-$(uname -m | sed s/x86_64/x64/).tar.gz"
               cd "$RUNNER_TEMP"
-              curl -fsSLO "https://github.com/ChampsDJ/mnl-vods/releases/download/v$VERSION/$name"
-              curl -fsSL "https://github.com/ChampsDJ/mnl-vods/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
+              curl -fsSLO "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/$name"
+              curl -fsSL "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
               tar -xzf "$name"
               echo "$RUNNER_TEMP/kandicut-browser-version/tools/ffmpeg" >> "$GITHUB_PATH" ;;
-            Linux) sudo apt-get update -q && sudo apt-get install -yq ffmpeg xvfb ;;
+            Linux)
+              sudo apt-get update -q && sudo apt-get install -yq ffmpeg xvfb
+              # Google makes no Chrome for this one, so the browser version is tried in Chromium.
+              command -v google-chrome || sudo snap install chromium ;;
             Windows) choco install ffmpeg -y --no-progress ;;
           esac
       - name: Tests
