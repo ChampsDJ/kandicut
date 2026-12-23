@@ -540,7 +540,7 @@ folders, so your real settings, recordings and sets are never touched:
 The media tests make short test videos, so they need an ffmpeg build with
 libx264 (on PATH, in `D:\ffmpeg\bin`, or set `FFMPEG` / `FFPROBE`). The page
 test needs Chrome, Edge or Chromium (or set `CHROME`). Without them those
-tests are skipped. GitHub Actions runs everything on each push.
+tests are skipped. Tests only run on your PC, so run them before you push.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
 `$MNL_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
@@ -579,7 +579,7 @@ To make a new release:
    bottom.
 2. Set the same version in `package.json`, at the top of this README and in
    the table above.
-3. Run `npm test`, commit, push, and wait for GitHub Actions to pass.
+3. Run `npm test`. When everything passes, commit and push.
 4. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
    the changelog section as its notes.
 

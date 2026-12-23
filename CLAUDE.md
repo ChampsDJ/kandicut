@@ -64,8 +64,8 @@ npm run screenshots  # remake docs/images/*.png for the README
   runs with Node (`toolCommand()` in `server/jobs.js`), which is how tests use it.
 - **Demo show:** `test/fixtures/demo-show.js` generates a show with waiting
   room, dings at known times and a silent end screen. Give generated videos
-  an explicit length: CI's older ffmpeg encodes an endless lavfi source
-  forever even with `-shortest` (that hung CI once).
+  an explicit length: older ffmpeg builds encode an endless lavfi source
+  forever even with `-shortest` (that hung a test run once).
 - **Screenshots script:** it shows temp paths as the real folder names only
   for the instant of each shot, then restores them, and aborts if the demo
   server's settings ever point at real folders. An earlier version saved the
@@ -73,9 +73,9 @@ npm run screenshots  # remake docs/images/*.png for the README
   against the real channel. Don't loosen these guards.
 - `test/names.test.js` pins file names to sets already uploaded in
   `F:\MNLVODs`. If the slug rule changes, those must still match.
-- CI (GitHub Actions, Ubuntu) installs ffmpeg and uses the preinstalled
-  Chrome, so the media and browser tests run there too; they skip locally
-  only if the tools are missing.
+- No CI: the user turned off GitHub Actions to save minutes. Run `npm test`
+  locally before every push. The media and browser tests skip themselves if
+  ffmpeg or Chrome is missing, so check that nothing was skipped.
 
 ## Code notes
 

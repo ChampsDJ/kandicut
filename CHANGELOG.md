@@ -12,6 +12,10 @@ tagged afterwards from the commit history, so `package.json` still says
 
 The next release will be **1.0.0**. Add its changes here as they're made.
 
+### Under the hood
+
+- Tests run only on your PC now. The GitHub Actions run on every push is gone.
+
 ## [0.6.0] - 2026-12-22
 
 **Tested from capture to page, with a labeled guide to every tab.** This
