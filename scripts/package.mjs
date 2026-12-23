@@ -326,6 +326,13 @@ export function bareEnv(home, extra) {
   return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|kandi_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
 }
 
+/** Does a link really reach the yt-dlp inside? This one leads nowhere, and yt-dlp has to be the one to say so. */
+async function checkYtdlp(port) {
+  const res = await fetch(`http://127.0.0.1:${port}/api/capture/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'Try', tool: 'yt-dlp', channelUrl: 'http://127.0.0.1:1/video' }) });
+  const { error } = await res.json();
+  if (!/^yt-dlp can't use that link: /.test(error)) throw new Error(`The packed app doesn't use its yt-dlp: ${error}`);
+}
+
 function checkTools(tools, expected, log) {
   for (const name of ['ffmpeg', 'ffprobe', 'streamlink', 'ytdlp']) if (!tools?.[name]?.ok) throw new Error(`The packed app can't run its ${name}: ${JSON.stringify(tools?.[name])}\n${log}`);
   if (!tools.ffmpeg.version.includes(expected.ffVersion) || !expected.slVersion.startsWith(tools.streamlink.version) || tools.ytdlp.version.replace(/\b0+(?=\d)/g, '') !== expected.ytVersion.replace(/\b0+(?=\d)/g, '')) throw new Error(`The packed app uses other tools than its own: ${JSON.stringify(tools)}`);
@@ -352,6 +359,7 @@ export async function tryDesktop(program, expected) {
   try {
     const state = await until(async () => { const s = await fetch(`http://127.0.0.1:${port}/api/state`).then((r) => r.json()); return s.tools && s; }, 'its server', () => log);
     checkTools(state.tools, expected, log);
+    await checkYtdlp(port);
     const page = await until(async () => (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find((p) => p.type === 'page' && p.url.startsWith(`http://localhost:${port}/`)), 'its window', () => log);
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
@@ -393,6 +401,7 @@ export async function tryOut(app, expected) {
   try {
     const { tools } = await until(async () => { const s = await fetch(`http://127.0.0.1:${port}/api/state`).then((r) => r.json()); return s.tools && s; }, 'its server', () => log);
     checkTools(tools, expected, log);
+    await checkYtdlp(port);
     if (fs.existsSync(path.join(app, 'data'))) throw new Error('The packed app wrote its settings into its own folder');
   } finally {
     const gone = new Promise((r) => (proc.exitCode === null ? proc.once('exit', r) : r()));

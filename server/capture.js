@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
-import { liveArgs, liveLink, notLiveYet, withoutAddresses, YTDLP_ENV } from './ytdlp.js';
+import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime } from '../public/js/time.js';
 
 const TS_PACKET = 188; // a .ts file is a row of these
@@ -72,7 +72,7 @@ export class Capture extends EventEmitter {
   run(args, append = null) {
     let proc;
     try {
-      proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'], env: this.state.tool === 'yt-dlp' ? YTDLP_ENV : undefined });
+      proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'], env: this.state.tool === 'yt-dlp' ? ytdlpEnv() : undefined });
     } catch (err) {
       pushLog(this.state.log, `Couldn't start ${this.state.tool}: ${err.message}`);
       return void setImmediate(() => this.finish(-1));

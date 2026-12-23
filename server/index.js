@@ -12,7 +12,7 @@ import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, send
 import { parseTime, fillTemplate, fileSafe } from '../public/js/time.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools } from './tools.js';
-import { downloadArgs, downloadProgress, lookUp, YTDLP_ENV } from './ytdlp.js';
+import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
@@ -245,7 +245,7 @@ function queueDownload(cfg, { link, title, event, stage, overwrite }) {
     bin: cfg.ytdlpPath,
     args: downloadArgs(cfg, link),
     cwd: work,
-    env: YTDLP_ENV,
+    env: ytdlpEnv(),
     beside: true,
     target,
     onStdout: downloadProgress((line, job) => pushLog(job.log, line)),

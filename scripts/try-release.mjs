@@ -35,7 +35,7 @@ async function get(name) {
 /** What the download says is inside, to compare with what it really runs. */
 function versions(root) {
   const text = fs.readFileSync(path.join(root, 'tools', 'THIRD-PARTY.txt'), 'utf8');
-  return { ffVersion: /^ffmpeg (\S+)/m.exec(text)[1], slVersion: /^streamlink (\S+)/m.exec(text)[1] };
+  return { ffVersion: /^ffmpeg (\S+)/m.exec(text)[1], slVersion: /^streamlink (\S+)/m.exec(text)[1], ytVersion: /^yt-dlp (\S+)/m.exec(text)?.[1] };
 }
 
 /** A whole show in the downloaded app (its window) or browser version (in Chrome). */

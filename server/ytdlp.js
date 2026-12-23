@@ -3,8 +3,11 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { toolCommand } from './jobs.js';
 
-/** yt-dlp needs Node.js for YouTube. This is one: also inside the app, when Electron is told to be just that. */
-export const YTDLP_ENV = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+/**
+ * yt-dlp needs Node.js for YouTube. This is one: also inside the app, when Electron is told to be just that.
+ * Read each time: the app adds the folders of its own tools to PATH after this file is loaded.
+ */
+export const ytdlpEnv = () => ({ ...process.env, ELECTRON_RUN_AS_NODE: '1' });
 
 const common = ({ ffmpegPath }) => ['--ignore-config', '--no-playlist', '--encoding', 'utf-8', '--color', 'never', '--no-js-runtimes', '--js-runtimes', `node:${process.execPath}`,
   ...(path.isAbsolute(ffmpegPath || '') && !/\.[cm]?js$/i.test(ffmpegPath) ? ['--ffmpeg-location', ffmpegPath] : [])];
@@ -30,7 +33,7 @@ export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', '-S
 export function lookUp(cfg, url) {
   const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type})j', '--', liveLink(url)];
   return new Promise((resolve, reject) => {
-    execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 60000, maxBuffer: 8 << 20, env: YTDLP_ENV }, (err, stdout, stderr) => {
+    execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 60000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
       const found = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
       const [first] = found;
       if (found.length > 1 || first?._type === 'url') return reject(new Error('That link is a list of videos. Open one of them and paste its link.'));

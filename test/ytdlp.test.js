@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, makeClip, needsMedia, FFMPEG, ROOT, tempDir } from './helpers/harness.js';
-import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses } from '../server/ytdlp.js';
+import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from '../server/ytdlp.js';
 
 const tmp = tempDir('ytdlp-test');
 const REC = path.join(tmp, 'rec');
@@ -32,6 +32,14 @@ test('a link can never be taken for an option, and other settings on the compute
     assert.ok(args.includes('--ignore-config'));
   }
   assert.ok(liveArgs({}, 'x').join(' ').includes('live_status=is_live'), 'a live that ended is not downloaded into the recording');
+});
+
+test('it finds the tools inside the app, whose folders join PATH after the start', () => {
+  const before = process.env.PATH;
+  try {
+    process.env.PATH = `/tools/yt-dlp${path.delimiter}${before}`;
+    assert.ok(ytdlpEnv().PATH.startsWith('/tools/yt-dlp'));
+  } finally { process.env.PATH = before; }
 });
 
 test("a channel's own page means what it streams now", () => {
