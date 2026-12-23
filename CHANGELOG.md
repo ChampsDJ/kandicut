@@ -8,6 +8,23 @@ fixes things, and a major version is a big step. Versions 0.1.0 to 0.5.0 were
 tagged afterwards from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.1.0] - 2026-12-23
+
+**Suggested cuts for any show, and dings only where there are dings.**
+
+### New
+
+- **Suggested Cuts.** For every show, the app now marks its best guesses at where one set
+  ends and the next begins: the places where the music drops out. The clearest ones say
+  *Likely*, weaker ones are a tick away, and **Suggest Sets** makes all the sets at once.
+  Recordings you've already opened don't have to be analyzed again.
+
+### Changed
+
+- **The Ding List** and its settings are only in the *MNL* preset, the one show with a ding.
+  Presets that listened for a sound in 3.0 get suggested cuts instead.
+- The text above the list says what it shows and what to do with it.
+
 ## [3.0.0] - 2026-12-23
 
 **MNL VODs is now KandiCUT, an app for any show.**
@@ -454,6 +471,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.1.0]: https://github.com/ChampsDJ/kandicut/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/ChampsDJ/kandicut/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/ChampsDJ/kandicut/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ChampsDJ/kandicut/compare/v1.0.0...v2.0.0

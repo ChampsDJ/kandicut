@@ -29,7 +29,7 @@
 - **"Already exists" when exporting:** the set is already in the Exports
   Folder. Export again and choose **Export and Replace**, or delete it on
   the Files tab.
-- **A suggested cut is wrong:** listen to it from The Ding List, then use
+- **A suggested cut is wrong:** listen to it from the list under the sets, then use
   **⤒ Merge Up** or drag the edge.
 - **Publish refuses:** press **Write Files** again so the files match the
   form. If you edited the site's README or the previous episode yourself,

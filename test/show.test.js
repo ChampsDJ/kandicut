@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { findShowStart, findShowEnd, suggestBounds } from '../public/js/show.js';
+import { findShowStart, findShowEnd, guessSetChanges, suggestBounds } from '../public/js/show.js';
 import { startServer, needsMedia, FFMPEG, tempDir } from './helpers/harness.js';
 import { writeShowWav, makeShowVideo } from './fixtures/demo-show.js';
 
@@ -41,6 +41,26 @@ test('suggested sets: show start → each loud ding + offset → show end', () =
   assert.deepEqual(suggestBounds(dings, { showStart: 30, showEnd: 3000, duration: 3600, offset: 2.5 }), [30, 1003.1, 2003.2, 3000]);
   assert.deepEqual(suggestBounds(dings.slice(1, 3), { duration: 3600, offset: 0 }), [0, 1000.6, 2000.7, 3600], 'no start/end found');
   assert.deepEqual(suggestBounds([], { showStart: 30, showEnd: 3000, duration: 3600 }), [30, 3000]);
+});
+
+test('guessed set changes: where the music drops out between sets', () => {
+  const show = levels([600, -38], [3000, -15], [20, -45], [3000, -12], [25, -60], [3000, -18], [60, -90]);
+  const shape = { showStart: 598, showEnd: 9645 };
+  const found = guessSetChanges(show, shape);
+  assert.deepEqual(found.map((g) => g.loud), [true, true], JSON.stringify(found));
+  [3600, 6620].forEach((at, i) => assert.ok(found[i].t >= at && found[i].t <= at + 25, `${found[i].t} is in the break at ${at}`));
+  assert.deepEqual(suggestBounds(found.map((g) => ({ ...g, dur: 0 })), { ...shape, duration: 9705, offset: 0 }), [598, found[0].t, found[1].t, 9645]);
+});
+
+test('guessed set changes: quieter tracks, short stops and the edges of a show are not one', () => {
+  assert.deepEqual(guessSetChanges(levels([3000, -15], [120, -22], [3000, -15])), [], 'a calm part');
+  assert.deepEqual(guessSetChanges(levels([3000, -15], [3, -60], [3000, -15])), [], 'a drop in the music');
+  assert.deepEqual(guessSetChanges(levels([100, -15], [25, -60], [3000, -15], [25, -60], [100, -15])), [], 'right at the start and end');
+  assert.deepEqual(guessSetChanges(levels([3000, -15], [20, -29], [3000, -15])).map((g) => g.loud), [false], 'a smaller drop is a weaker guess');
+  const twice = guessSetChanges(levels([3000, -15], [25, -50], [200, -15], [25, -70], [3000, -15]));
+  assert.equal(twice.length, 1, 'two drops in one break are one change');
+  assert.ok(twice[0].t >= 3225, 'the deeper one');
+  for (const none of [null, [], levels([300, -15])]) assert.deepEqual(guessSetChanges(none), []);
 });
 
 // ---- the whole path, on a generated show ---------------------------------------

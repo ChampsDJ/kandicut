@@ -299,6 +299,43 @@ test('the default preset is on top, says so, and can\'t be deleted', ready, asyn
   assert.match(await text('#preset-menu button:first-child'), /Any Show\s+Default/);
 });
 
+test('dings are for MNL; any other show gets best guesses from the sound', ready, async () => {
+  const before = (await srv.state()).config.preset;
+  // Pretend the short clip is a long show with two breaks: only its analysis is looked at.
+  const dir = path.join(srv.dataDir, 'cache');
+  const loud = (secs, db) => Array.from({ length: secs }, (_, i) => db + (i % 5) * 0.4);
+  for (const f of fs.readdirSync(dir).filter((n) => n.startsWith('EDCMNL-99.mp4'))) {
+    const data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    fs.writeFileSync(path.join(dir, f), JSON.stringify({ ...data, levels: [...loud(2000, -15), ...loud(25, -60), ...loud(2000, -15), ...loud(25, -50), ...loud(2000, -15), ...loud(60, -90)], dings: [{ t: 700, dur: 0.5, level: -10, purity: -1, loud: true }] }));
+  }
+  const open = async (preset) => {
+    await srv.api('POST', '/api/preset', { action: 'use', name: preset });
+    await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
+    await page.goto(`${srv.url}/?marks=${encodeURIComponent(preset)}#files`);
+    await page.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording' });
+    await page.click('[data-open="EDCMNL-99.mp4"]');
+    await page.waitFor(`document.querySelector('#dings-box').getClientRects().length && document.querySelectorAll('#dings-list .ding').length`, { what: 'the list' });
+    return { title: await text('#dings-title'), about: await text('#dings-about'), button: await text('#dings-suggest'), rows: await count('#dings-list .ding') };
+  };
+  const any = await open('Any Show');
+  assert.deepEqual([any.title, any.button, any.rows], ['Suggested Cuts', 'Suggest Sets', 2]);
+  assert.ok(!/ding/i.test(await text('#dings-box')), 'no word about dings');
+  assert.match(await text('#dings-list'), /00:33:.*Likely.*01:07:/s);
+  await page.click('nav [data-view="settings"]');
+  assert.equal(await visible('#ding-panel'), false, 'nor in Settings');
+  const saved = await srv.api('PUT', '/api/config', { dingOn: true });
+  assert.equal(saved.json.dingOn, false, 'and it can\'t be turned on');
+  const mnl = await open('MNL');
+  assert.deepEqual([mnl.title, mnl.button, mnl.rows], ['The Ding List', 'Suggest Sets From Dings', 1]);
+  assert.match(await text('#dings-list'), /00:11:40/);
+  await page.click('nav [data-view="settings"]');
+  assert.ok(await visible('#ding-panel'));
+  assert.deepEqual(page.errors, []);
+  await srv.api('POST', '/api/preset', { action: 'use', name: before });
+  await page.goto(`${srv.url}/?marks=done`);
+  await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(before)}`);
+});
+
 test('a preset keeps several streams', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('.stream [name="channelUrl"]', 'https://example.com/main');

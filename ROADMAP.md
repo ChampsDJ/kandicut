@@ -7,11 +7,11 @@ Where the app is going. Nothing on this page exists yet: the
 **The goal:** one app that records a live stream, or downloads a video, and
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. Version 3.0 was the first step: any show, presets, several
-streams at once and the new name.
+streams at once and the new name. Version 3.1 guesses the cuts for any show.
 
 Each version waits for feedback on the one before it.
 
-## 3.1: YouTube and downloads
+## 3.2: YouTube and downloads
 
 - **yt-dlp** joins streamlink and ffmpeg inside the app.
 - **Record a YouTube live**, from now or from the start of the stream. yt-dlp
@@ -35,7 +35,7 @@ Being on a list doesn't mean it works today: both projects say sites break. The
 plan is to test Twitch and YouTube for every release, and let you try any other
 link. Not planned: streams with copy protection (DRM).
 
-## 3.2: export formats
+## 3.3: export formats
 
 Exporting without re-encoding stays the default: it's fast and keeps the
 original quality. For everything else, the export page gets choices that each say
@@ -59,10 +59,10 @@ what they're for, how big the file gets and how long it takes:
 The bundled ffmpeg has more than 200 encoders. A list of all of them would help
 nobody, so the common ones get explanations and *Custom* reaches the rest.
 
-## 3.3: festivals
+## 3.4: festivals
 
 - **Paste the set times** and get the cuts. The app knows when the recording
-  started, so no set-change sound is needed.
+  started, so it doesn't have to guess from the sound.
 - **Start and stop at set times**, for overnight and other time zones.
 - **A warning before the disk is full**, with how many hours still fit.
 

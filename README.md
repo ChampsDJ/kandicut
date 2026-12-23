@@ -17,7 +17,7 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in its original quality, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.0.0**
+**Current version: 3.1.0**
 
 ## What it does
 
@@ -26,7 +26,8 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Records several streams at once,** each stage in its own file.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
-- **Finds the cuts for you** when the host plays a sound at every set change.
+- **Suggests the cuts.** It listens for where the music stops between sets, and makes
+  all the sets with one click. You check them and type the names.
 - **Exports in seconds,** in the quality that was streamed.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
@@ -54,8 +55,8 @@ also covers updating, and the version that runs in your browser.
 1. **First start:** choose where recordings and finished sets go.
 2. **Capture:** type the event's name, paste the stream's link and press
    **Start Capture**.
-3. **Cut Sets:** open the recording, press **N** where each artist starts, and type
-   their names.
+3. **Cut Sets:** open the recording, press **Suggest Sets**, check each cut and type the
+   artists' names. Or press **N** where each artist starts.
 4. Press **Export All Sets**.
 
 ## Tutorials
@@ -64,7 +65,7 @@ also covers updating, and the version that runs in your browser.
 | --- | --- |
 | [Install and update](tutorials/install.md) | every system, step by step |
 | [Record a stream](tutorials/capture.md) | one stream or several, and what happens when it drops |
-| [Cut and export sets](tutorials/cut-sets.md) | the player, the timelines, set-change sounds |
+| [Cut and export sets](tutorials/cut-sets.md) | the player, the timelines, suggested cuts |
 | [Files and jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, presets and colors](tutorials/settings.md) | folders, file names, a preset per show |
 | [The Episode Page](tutorials/episode-page.md) | only for EDC Discord Music Night LIVE |

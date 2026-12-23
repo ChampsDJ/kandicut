@@ -26,10 +26,17 @@ the cut, at most a couple of seconds early.
 
 **The audio analysis** decodes the recording's audio once to 8 kHz mono
 through ffmpeg, and the result is cached with your [settings](../tutorials/install.md#update). From it, the app
-works out four things:
+works out:
 
 - **Levels**: one loudness value per second, drawn on the timelines.
-- **Dings**: a Goertzel filter (a cheap single-frequency detector) listens
+- **Suggested cuts**: places where 20 seconds of sound sit at least 18 dB below the
+  middle of the 10 minutes around them, so the music has stopped. Smaller drops, from
+  12 dB, are the weaker guesses. Guesses are at least 10 minutes apart. Tried on five
+  MNL shows (four of them joined from their finished sets) with 22 set changes: 21 were
+  found, with 2 wrong ones. On the 10 changes that weren't looked at while choosing those
+  numbers, it found all 10 with none wrong. No festival has been tried yet, and sets mixed
+  into each other without a pause can't be found.
+- **Dings** (*MNL* preset): a Goertzel filter (a cheap single-frequency detector) listens
   for a short, pure tone at the pitch in your settings that stands out from
   the music around it. Each one is rated loud or quiet. On MNL's Vol 50 every set
   change from the 2nd set on had a loud ding, and the suggested cuts landed

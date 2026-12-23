@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
-import { builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, hasEpisodePage, PRESET_KEYS } from './presets.js';
+import { builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, ownParts, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
 import { THEMES } from '../public/js/themes.js';
 
@@ -70,10 +70,9 @@ export function fromSaved(saved) {
   // The default one is always there, on top.
   const [any] = builtInPresets();
   cfg.presets = [cfg.presets.find((p) => p.name === any.name) || any, ...cfg.presets.filter((p) => p.name !== any.name)];
-  // Until 3.0's first test build, a new preset copied MNL's Episode Page along.
-  const show = (name, s) => { if (s.episodePage && !hasEpisodePage(name)) Object.assign(s, { episodePage: false, sitePath: '' }); };
-  show(cfg.preset, cfg);
-  for (const p of cfg.presets) show(p.name, p.settings);
+  // The Episode Page and the dings are MNL's. In 3.0 any preset could listen for a sound.
+  Object.assign(cfg, ownParts(cfg.preset));
+  for (const p of cfg.presets) Object.assign(p.settings, ownParts(p.name));
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   for (const key of ['theme', 'size']) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
@@ -121,7 +120,7 @@ export function updateConfig(patch) {
   for (const key of EDITABLE) if (key in patch) next[key] = clean(key, patch[key]);
   if ('streams' in patch) next.channelUrl = next.streams[0].url;
   else if ('channelUrl' in patch) next.streams = [{ stage: '', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
-  if (!hasEpisodePage(next.preset)) next.episodePage = false;
+  Object.assign(next, ownParts(next.preset));
   next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: pick(next) } : p));
   return save(next);
 }

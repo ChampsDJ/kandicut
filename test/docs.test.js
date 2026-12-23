@@ -45,7 +45,7 @@ test('no picture is left over', () => {
 });
 
 test('the buttons and tabs the guide names are in the app', () => {
-  const names = ['Start Capture', 'Stop Capture', 'Suggest Sets From Dings', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 automatically', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Ocean'];
+  const names = ['Start Capture', 'Stop Capture', 'Suggest Sets', 'Suggest Sets From Dings', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 automatically', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Ocean'];
   for (const n of names) {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
     assert.ok(app.includes(n), `the app has ${n}`);

@@ -205,9 +205,9 @@
           <div id="warnings" class="warnings"></div>
 
           <details class="dings" id="dings-box" open hidden>
-            <summary><span id="dings-title">The Ding List</span> <span id="dings-count" class="hint"></span></summary>
-            <p class="hint" data-ding>The host's ding marks set changes (white lines on the timeline). Some loud dings are other alerts, so listen before you cut.</p>
-            <div class="actions" data-ding><button id="dings-suggest" class="accent">Suggest Sets From Dings</button><label class="check"><input type="checkbox" id="dings-quiet"> Show quiet dings</label></div>
+            <summary><span id="dings-title">Suggested Cuts</span> <span id="dings-count" class="hint"></span></summary>
+            <p class="hint" id="dings-about"></p>
+            <div class="actions"><button id="dings-suggest" class="accent">Suggest Sets</button><label class="check"><input type="checkbox" id="dings-quiet"> <span id="dings-quiet-label"></span></label></div>
             <div id="show-start" class="show-end"></div>
             <div id="show-end" class="show-end"></div>
             <ol id="dings-list"></ol>
@@ -335,7 +335,7 @@
           <div class="panel-head">
             <div>
               <h2>Presets</h2>
-              <p class="section-sub">Each show keeps its own link, folders, file names and set-change sound. Save Settings saves them in <b id="preset-name"></b>.</p>
+              <p class="section-sub">Each show keeps its own link, folders and file names. Save Settings saves them in <b id="preset-name"></b>.</p>
             </div>
           </div>
           <ul id="preset-list" class="preset-list"></ul>
@@ -412,15 +412,15 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="ding-panel" data-episode-page>
           <div class="panel-head">
             <div>
-              <h2>Set-Change Sound</h2>
-              <p class="section-sub">For shows where the host plays the same sound at every set change. The app finds it and suggests the cuts.</p>
+              <h2>The Ding</h2>
+              <p class="section-sub">The sound the host plays at every set change. Cut Sets lists each one and cuts right after it.</p>
             </div>
           </div>
           <div class="fields">
-            <label class="check span-4"><input type="checkbox" name="dingOn"> Listen for a set-change sound</label>
+            <label class="check span-4"><input type="checkbox" name="dingOn"> Find the dings</label>
             <label class="field span-2">
               <span class="field-label">Sound's Pitch (Hz)</span>
               <input name="dingHz" type="number" min="200" max="3900">

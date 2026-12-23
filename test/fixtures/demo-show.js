@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 /**
- * show: { length, start, end, dings: [s], quietDings: [s], beeps: [s] } (seconds)
+ * show: { length, start, end, dings: [s], quietDings: [s], beeps: [s], breaks: [s] } (seconds)
+ * A break is 25 s of somebody talking quietly between two sets.
  * Writes 8 kHz mono 16-bit WAV.
  */
 export function writeShowWav(file, show, rate = 8000) {
@@ -29,6 +30,7 @@ export function writeShowWav(file, show, rate = 8000) {
       const swell = 0.75 + 0.25 * Math.sin((2 * Math.PI * t) / 47);
       v = swell * (0.12 * rnd() + 0.2 * Math.sin(2 * Math.PI * 110 * t) + 0.08 * Math.sin(2 * Math.PI * 440 * t));
     }
+    if (show.breaks?.some((at) => t >= at && t < at + 25)) v = t % 1 < 0.6 ? 0.01 * rnd() : 0;
     for (const b of bursts) {
       if (t >= b.at && t < b.at + 0.8) v = 0.002 * rnd() + b.amp * Math.sin(2 * Math.PI * b.freq * t) * Math.exp(-(t - b.at) * 2);
     }

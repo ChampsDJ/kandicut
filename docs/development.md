@@ -22,7 +22,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, the app window's limits, and private things in the repo or the downloads |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, cancelling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
-| `show.test.js` | a generated 7-minute show: the ding list, show start/end and Suggest Sets From Dings, through the real analysis |
+| `show.test.js` | a generated 7-minute show: show start/end, guessed set changes, the ding list and Suggest Sets From Dings, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: the first start, presets, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete |
 | `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
 | `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
@@ -74,7 +74,7 @@ The icon and logo are drawn by `node scripts/brand.mjs`, bead by bead.
 
 Five layers, from quick to real. A change belongs in the lowest one that can catch it breaking.
 
-1. **Rules on their own:** times, file names, dings, quoting, who may ask the server what.
+1. **Rules on their own:** times, file names, dings and guessed cuts, quoting, who may ask the server what.
    Written as functions without side effects, so every system is checked from any system.
 2. **The real server** with throwaway settings and folders, spoken to over HTTP: every refusal
    (bad names, other websites, double clicks) and that nothing is left behind.

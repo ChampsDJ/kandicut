@@ -19,8 +19,8 @@ export const MNL = {
 /** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
 export const FRESH = { channelUrl: '', streams: [], captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: false, episodePage: false, sitePath: '' };
 
-/** The Episode Page writes one website's pages, so only that show has it. */
-export const hasEpisodePage = (name) => name === MNL.name;
+/** The Episode Page writes one website's pages, and only that show's host plays a sound at set changes. */
+export const ownParts = (name) => (name === MNL.name ? {} : { episodePage: false, sitePath: '', dingOn: false });
 
 /** New installs start with this one. It's always on top and can't be deleted. */
 export const DEFAULT_PRESET = 'Any Show';

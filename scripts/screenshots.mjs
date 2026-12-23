@@ -2,7 +2,7 @@
 //
 //   npm run screenshots
 //
-// Builds a demo in throwaway folders (a made-up show with dings, a
+// Builds a demo in throwaway folders (a made-up show with breaks between sets, a
 // capture in progress from the fake streamlink, exported sets), drives the
 // real app in headless Chrome, draws numbered labels on each tab and saves
 // the pictures. Then it writes each picture's table into its tutorial.
@@ -35,10 +35,10 @@ const SITE = (() => {
 const tmp = tempDir('screenshots');
 const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
-const SHOW = { length: 900, start: 120, end: 840, dings: [230, 350, 470, 590, 710], quietDings: [300, 640], beeps: [520] };
+const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 2960, 3680] };
 const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
 const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic' }, { stage: 'Forest Stage', url: 'https://www.twitch.tv/neonpicnic_forest' }];
-const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: true, dingHz: 3150 };
+const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4' };
 const legends = [];
 
 // ---- the demo -------------------------------------------------------------------
@@ -283,7 +283,7 @@ try {
   await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
 
-  // Cut Sets: open Vol 51, suggest sets from the dings, name them.
+  // Cut Sets: open Vol 51, let the app suggest the sets, name them.
   await tab('files');
   await page.click('[data-open="Neon Picnic Day 1.mp4"]');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video' });
@@ -294,7 +294,7 @@ try {
     await page.type(`#sets .set:nth-child(${i + 1}) input.name`, name);
     await page.key('Enter');
   }
-  await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 420; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
+  await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 2050; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
   await page.click('#sets .set:nth-child(3) .num');
   await closeJobs();
   await sleep(800);
@@ -319,7 +319,7 @@ try {
       { sel: '.time-box', label: 'Time', pos: 'bottom', desc: 'Where you are. Type a time like `1:23:45` and press Enter to jump there.' },
       { sel: '#rate', label: 'Speed', pos: 'top', desc: '1× to 8×.' },
       { sel: '.volume', label: 'Volume', pos: 'top-right', desc: 'Preview volume (doesn\'t change the export).' },
-      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. White lines are dings. Click to jump.' },
+      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. White lines are suggested cuts. Click to jump.' },
       { sel: '#zoom', label: 'Zoom', pos: 'right', desc: 'How much the timeline below shows: 2, 10 or 30 minutes.' },
       { sel: '#tl-detail', label: 'Zoomed Timeline', pos: 'inside-br', pad: 3, desc: "Close up around the playhead. Drag a set's edge to move a cut." },
     ],
@@ -347,18 +347,18 @@ try {
     ],
   });
 
-  await shot('cut-dings', {
-    title: 'Cut Sets: The Ding List and exporting',
+  await shot('cut-suggest', {
+    title: 'Cut Sets: suggested cuts and exporting',
     area: ['#dings-box', '.export'],
     margin: 50,
     callouts: [
-      { sel: '#dings-suggest', label: 'Suggest Sets From Dings', pos: 'top', desc: 'Makes all the sets at once from the loud dings, the show start and the end screen.' },
-      { sel: '#dings-count', label: 'Found', pos: 'right', desc: 'How many loud and quiet dings the analysis found.' },
-      { sel: '#dings-quiet', label: 'Quiet Dings', pos: 'right', desc: 'Also list the quiet dings.' },
+      { sel: '#dings-suggest', label: 'Suggest Sets', pos: 'top', desc: 'Makes all the sets at once from the likely cuts, the show start and the end screen.' },
+      { sel: '#dings-count', label: 'Found', pos: 'right', desc: 'How many likely spots and weaker guesses there are.' },
+      { sel: '#dings-quiet', label: 'Weaker Guesses', pos: 'right', desc: 'Also list the places where the sound drops less.' },
       { sel: '#show-start', label: 'Show Start', pos: 'inside-center', desc: "Where the waiting-room music ends. Listen, or use it as the first set's start." },
       { sel: '#show-end', label: 'Show End', pos: 'inside-center', desc: "Where the audio stops for the end screen. Listen, or use it as the last set's end." },
-      { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before the ding.' },
-      { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set just after the ding (greyed out once a set starts there).' },
+      { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before.' },
+      { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set there (greyed out once one does).' },
       { sel: '.export-to', label: 'Saved To', pos: 'top-right', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },

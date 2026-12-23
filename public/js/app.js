@@ -1,7 +1,7 @@
 import { parseTime, formatTime, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
-import { findShowStart, findShowEnd, suggestBounds } from './show.js';
+import { findShowStart, findShowEnd, guessSetChanges, suggestBounds } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
@@ -853,9 +853,10 @@ async function loadLoudness(startIfMissing = false) {
   const { data } = await api('GET', `/api/loudness?file=${encodeURIComponent(name)}`).catch(() => ({}));
   if (S.source !== name) return;
   S.loudness = data?.levels || null;
-  S.dings = (S.config.dingOn && data?.dings) || [];
   S.showEnd = findShowEnd(S.loudness);
   S.showStart = findShowStart(S.loudness);
+  // Where sets change: the host's dings, or a best guess from the sound.
+  S.dings = S.config.dingOn ? data?.dings || [] : S.loudness ? guessSetChanges(S.loudness, S).map((g) => ({ ...g, dur: 0 })) : [];
   renderDings();
   renderWarnings();
   if (!S.loudness && startIfMissing && !loudJob()) {
@@ -1090,11 +1091,28 @@ function renderWarnings() {
   $('#warnings').innerHTML = w.map((t) => `<div>⚠ ${esc(t)}</div>`).join('');
 }
 
-// ---- dings (the host's set-change sound) ----
+// ---- where sets change: the host's dings (MNL), or guesses from the sound ----
 
+const MARKS = {
+  ding: {
+    title: 'The Ding List',
+    about: 'The host plays a ding at every set change, shown as white lines on the timeline. A few dings mean something else, so listen first. <b>+ Cut Here</b> starts a set right after the ding.',
+    suggest: 'Suggest Sets From Dings', more: 'Show quiet dings', none: 'No dings to show.',
+    count: (a, b) => `${a} loud · ${b} quiet`,
+    from: (n) => `${n} loud ding${n === 1 ? '' : 's'}`, wrong: 'Not every loud ding is a set change.',
+  },
+  guess: {
+    title: 'Suggested Cuts',
+    about: 'Best guesses at where one set ends and the next begins: places where the music drops out, shown as white lines on the timeline. Listen before you trust one. <b>+ Cut Here</b> starts a set there.',
+    suggest: 'Suggest Sets', more: 'Show weaker guesses', none: 'Nothing here sounds like a set change.',
+    count: (a, b) => `${a} likely · ${b} weaker`,
+    from: (n) => `${n} likely spot${n === 1 ? '' : 's'}`, wrong: 'These are guesses from the sound, so some can be wrong or missing.',
+  },
+};
+const marks = () => MARKS[S.config.dingOn ? 'ding' : 'guess'];
 
 function dingOffset() {
-  return Number(S.config?.dingOffset ?? 2.5);
+  return S.config.dingOn ? Number(S.config.dingOffset) : 0;
 }
 
 /** The set (if any) that starts close after this ding, i.e. a cut already made for it. */
@@ -1107,14 +1125,14 @@ function renderDings() {
   if (!S.loudness) { box.hidden = true; return; }
   box.hidden = false;
   const on = S.config.dingOn;
-  $('#dings-title').textContent = on ? 'The Ding List' : 'Start and End';
-  for (const el of $$('[data-ding]', box)) el.hidden = !on;
-  $('#dings-list').hidden = !on;
+  const m = marks();
+  $('#dings-title').textContent = m.title;
+  $('#dings-about').innerHTML = m.about;
+  $('#dings-suggest').textContent = m.suggest;
+  $('#dings-quiet-label').textContent = m.more;
   const showQuiet = $('#dings-quiet').checked;
   const loud = S.dings.filter((d) => d.loud);
-  $('#dings-count').textContent = !on ? '' : S.dings.length
-    ? `${loud.length} loud · ${S.dings.length - loud.length} quiet`
-    : 'None found';
+  $('#dings-count').textContent = S.dings.length ? m.count(loud.length, S.dings.length - loud.length) : 'None found';
   $('#dings-suggest').disabled = !loud.length;
   const list = S.dings.filter((d) => d.loud || showQuiet);
   const end = S.showEnd;
@@ -1134,14 +1152,14 @@ function renderDings() {
   $('#dings-list').innerHTML = list.map((d) => {
     const used = setForDing(d);
     return `<li class="ding ${d.loud ? 'loud' : 'quiet'}">
-      <span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>
+      ${on ? `<span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>` : ''}
       <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
-      <span class="hint">${d.level.toFixed(0)} dB</span>
+      <span class="hint" ${on ? '' : `title="The sound drops ${d.drop} dB here"`}>${on ? `${d.level.toFixed(0)} dB` : d.loud ? 'Likely' : 'Maybe'}</span>
       <span class="used" data-set="${used?.id ?? ''}" title="${used ? `This set starts here, at ${formatTime(used.start)}` : ''}">${used ? `✓ ${esc(used.name || 'Set')}` : ''}</span>
-      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▶ Listen</button>
-      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()} seconds after the ding">+ Cut Here</button>
+      <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before">▶ Listen</button>
+      <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="${on ? `Start a new set ${dingOffset()} seconds after the ding` : 'Start a new set here'}">+ Cut Here</button>
     </li>`;
-  }).join('') || '<li class="hint">No dings to show.</li>';
+  }).join('') || `<li class="hint">${m.none}</li>`;
 }
 
 $('#dings-quiet').addEventListener('change', renderDings);
@@ -1165,8 +1183,8 @@ $('#dings-suggest').addEventListener('click', async () => {
   if (S.segments.length) {
     const ok = await dialog({
       title: 'Replace Your Sets?',
-      html: `<p>This replaces the ${S.segments.length} set${S.segments.length > 1 ? 's' : ''} you have with ${loud.length + 1} suggested ones, cut ${dingOffset()}s after each loud ding.</p>
-        <p class="hint">Not every loud ding is a set change. Listen to each one and use ⤒ Merge Up on a set to undo a wrong cut.</p>`,
+      html: `<p>This replaces the ${S.segments.length} set${S.segments.length > 1 ? 's' : ''} you have with ${loud.length + 1} suggested ones, cut at ${marks().from(loud.length)}.</p>
+        <p class="hint">${marks().wrong} Listen to each one and use ⤒ Merge Up on a set to undo a wrong cut.</p>`,
       ok: 'Replace',
     });
     if (!ok) return;
@@ -1189,7 +1207,7 @@ $('#dings-suggest').addEventListener('click', async () => {
   for (const s of S.segments) s.filename = autoName(s);
   S.selected = S.segments[0]?.id ?? null;
   changed();
-  toast(`Made ${S.segments.length} sets from ${loud.length} loud dings. ${S.showStart === null ? "Set the first set's start (I) and check each cut." : 'Check each cut.'}`, 'ok', 8000);
+  toast(`Made ${S.segments.length} sets from ${marks().from(loud.length)}. ${S.showStart === null ? "Set the first set's start (I) and check each cut." : 'Check each cut.'}`, 'ok', 8000);
 });
 
 // ---- saving ----

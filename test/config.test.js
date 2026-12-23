@@ -40,10 +40,11 @@ test('settings from version 2 become the MNL preset, with the same file names', 
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
 });
 
-test('only MNL keeps an Episode Page, and an unknown theme is the usual one', () => {
-  const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp };
+test('only MNL keeps an Episode Page and dings, and an unknown theme is the usual one', () => {
+  const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp, dingOn: true };
   const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }], size: 'huge' });
   assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.size, cfg.presets.map((p) => [p.name, p.settings.episodePage])], [false, '', 'dark', 'normal', [['Any Show', false], ['Coachella', false], ['MNL', true]]]);
+  assert.deepEqual([cfg.dingOn, ...cfg.presets.map((p) => p.settings.dingOn)], [false, false, false, true], 'dings are MNL\'s');
   assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test' }], 'the link of before is its first stream');
 });
 

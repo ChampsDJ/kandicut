@@ -25,8 +25,7 @@ The app asks for both the first time you start it.
 
 ## Presets
 
-A preset is everything that belongs to one show: its streams, folders, file names and
-set-change sound. Switch shows with the **Presets** menu at the top right. **Save Settings** saves
+A preset is everything that belongs to one show: its streams, folders and file names. Switch shows with the **Presets** menu at the top right. **Save Settings** saves
 in the preset you're using.
 
 **+ New Preset** asks for a name, the stream's link and the folders. It starts with the
@@ -35,7 +34,7 @@ accident. Everything else starts plain.
 
 Two come with the app. *Any Show* is the default: you start on it, it's always on top, and
 it can't be deleted. It names sets like `Artist - Event.mp4`. *MNL* is for EDC
-Discord Music Night LIVE: its channel, set-change sound, file names and the
+Discord Music Night LIVE: its channel, its [ding](cut-sets.md#the-ding-list-mnl-preset), file names and the
 [Episode Page](episode-page.md).
 
 ## Colors & Layout
@@ -69,7 +68,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Convert to .mp4 automatically | on |
 | Capture File Name | `{event}` (`.ts` is added) |
 | Set File Name | `{artist} - {event}.mp4` |
-| Set-Change Sound | off (pitch 1000 Hz, cut 2.5 s after it) |
+| The Ding (*MNL* preset) | on (pitch 3150 Hz, cut 2.5 s after it) |
 | Colors | Dark |
 | Display Size | Normal |
 | Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
