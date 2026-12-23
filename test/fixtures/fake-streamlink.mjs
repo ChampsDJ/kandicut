@@ -50,7 +50,8 @@ let data = fs.readFileSync(process.env.FAKE_STREAM_TS);
 const half = Math.floor(data.length / 2 / 188) * 188;
 if (mode.startsWith('drops')) data = again ? data.subarray(half) : data.subarray(0, half);
 const fd = again ? 1 : fs.openSync(out, 'w');
-const chunk = 188 * 200; // whole TS packets
+// Whole TS packets. A slow one always takes 15 s, however small this ffmpeg made the clip.
+const chunk = mode === 'slow' ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
 const pause = mode === 'slow' ? 150 : 5;
 for (let i = 0; i < data.length; i += chunk) {
   fs.writeSync(fd, data.subarray(i, i + chunk));

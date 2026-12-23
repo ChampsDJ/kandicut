@@ -152,8 +152,10 @@ async function drive(wsUrl, { width, height, end }) {
   }
 
   async function goto(url) {
+    // The old page can still answer for a moment on a slow computer, and it's "complete" too.
+    await evaluate('window.leaving = true');
     await send('Page.navigate', { url });
-    await waitFor('document.readyState === "complete"', { what: `${url} to load` });
+    await waitFor('!window.leaving && document.readyState === "complete"', { what: `${url} to load` });
   }
 
   /** Run a script in every page opened from now on, before the page's own. */
@@ -183,7 +185,7 @@ export async function openBrowser({ width = 1600, height = 1200 } = {}) {
   const bin = findChrome();
   const profile = tempDir('chrome');
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
+    '--disable-gpu', '--disable-features=BackForwardCache', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank'];
   if (process.env.CI || process.getuid?.() === 0) args.unshift('--no-sandbox');
   // Own process group on Linux/macOS, so close() can stop Chrome's helper
   // processes too. Left running, they keep writing to the profile and keep
