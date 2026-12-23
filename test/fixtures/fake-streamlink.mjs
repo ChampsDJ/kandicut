@@ -8,6 +8,8 @@
 //   /drops             live, stops halfway; back after 2 checks with the rest
 //   /drops-for-good    live, stops halfway and never comes back
 //   /no-streams        fails: the channel doesn't offer the quality asked for
+// With --json it only says whether that channel is live, as for the watch list:
+//   /by-file/<name>    live while there is a file $FAKE_LIVE_DIR/<name>
 // $FAKE_MODE overrides the URL. The "stream" is the file in $FAKE_STREAM_TS.
 
 import fs from 'node:fs';
@@ -19,6 +21,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const QUALITIES = ['audio_only', '160p', '360p', '720p60', '1080p60'];
 
 if (args[0] === '--version') { say('streamlink 7.0.0-fake'); process.exit(0); }
+
+if (args[0] === '--json') {
+  const [, how, name] = new URL(args[1]).pathname.split('/');
+  if (how === 'broken') { console.log(JSON.stringify({ error: 'Unable to open URL: timed out' })); process.exit(1); }
+  const live = how === 'by-file' ? fs.existsSync(`${process.env.FAKE_LIVE_DIR}/${name}`) : how !== 'offline';
+  console.log(JSON.stringify(live ? { plugin: 'fake', metadata: { title: 'A Title' }, streams: { best: { type: 'hls' } } } : { error: `No playable streams found on this URL: ${args[1]}` }, null, 2));
+  process.exit(live ? 0 : 1);
+}
 
 const url = args.at(-2);
 const mode = process.env.FAKE_MODE || new URL(url).pathname.replace(/^\/+/, ''); // FAKE_MODE: use with a real-looking URL
@@ -51,8 +61,8 @@ const half = Math.floor(data.length / 2 / 188) * 188;
 if (mode.startsWith('drops')) data = again ? data.subarray(half) : data.subarray(0, half);
 const fd = again ? 1 : fs.openSync(out, 'w');
 // Whole TS packets. A slow one always takes 15 s, however small this ffmpeg made the clip.
-const chunk = mode === 'slow' ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
-const pause = mode === 'slow' ? 150 : 5;
+const chunk = mode === 'slow' || mode.startsWith('by-file') ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
+const pause = mode === 'slow' || mode.startsWith('by-file') ? 150 : 5;
 for (let i = 0; i < data.length; i += chunk) {
   fs.writeSync(fd, data.subarray(i, i + chunk));
   await sleep(pause);

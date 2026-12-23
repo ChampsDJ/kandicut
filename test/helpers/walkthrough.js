@@ -178,6 +178,51 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   }
   say(`exported in ${formats.length} more formats, with ${(await state()).tools.gpu?.name || 'no'} graphics card`);
 
+  // Extras: everything in one file with chapters, equally loud, with a cover and a fade.
+  await sleep(1000);
+  await page.click('#sets .set:nth-child(2) [data-act="merge"]');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 3`, { what: 'one set less' });
+  await page.click('#undo');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 4`, { what: 'the set to be back' });
+  const { cover: art } = await send('POST', '/api/cover', { path: cover });
+  await send('PUT', '/api/config', { extras: { cover: art, fadeOut: 2 } });
+  await page.evaluate('location.reload()');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 4 && document.querySelector('#format-now').textContent.includes('cover')`, { what: 'the sets after reloading' });
+  await page.click('#extras-change');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#extra-cover-img').naturalWidth`, { what: 'the extras, with the cover' });
+  await page.click('[name="oneFile"]');
+  await page.click('[name="level"]');
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#format-now').textContent.includes('one file with chapters')`, { what: 'the extras to be saved' });
+  await page.click('#export');
+  await answer('Export One File With All Sets?');
+  const whole = path.join(folder, 'EDCMNL-51 - Full Show.mp4');
+  await jobsDone('cut', names.length + formats.length + 1);
+  const { chapters, streams: inside } = JSON.parse(execFileSync(ffprobe, ['-v', 'error', '-show_chapters', '-show_entries', 'stream=codec_name:stream_disposition=attached_pic', '-of', 'json', whole], { encoding: 'utf8' }));
+  assert.deepEqual(chapters.map((c) => c.tags.title), SHOW.sets.map((s) => s.name));
+  assert.ok(Math.abs(chapters[1].start_time - (cuts[1] - cuts[0])) < 2.5, `the second chapter is at ${chapters[1].start_time}`);
+  assert.equal(inside.filter((s) => s.disposition.attached_pic).length, 1, 'the cover is in it');
+  fs.rmSync(whole);
+  await send('PUT', '/api/config', { extras: {} });
+  say('exported one file with chapters, a cover and the same loudness');
+
+  // A clip for a phone.
+  await page.click('#clip');
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#clip-canvas')`, { what: 'Make a Clip' });
+  await fill('#clip-start', String(cuts[2] + 6));
+  await page.click('label:has([name="length"][value="15"])');
+  await page.click('label:has([name="shape"][value="upright"])');
+  await page.click('#clip-whole');
+  await fill('#clip-name', 'phone');
+  await page.click('#dlg-ok');
+  await jobsDone('clip', 1);
+  const phone = path.join(folder, 'phone.mp4');
+  assert.ok(Math.abs(seconds(phone) - 15) < 0.3, `the clip is ${seconds(phone)} s`);
+  const rgb = colorAt(phone, 5);
+  assert.ok(rgb.every((v, k) => Math.abs(v - SHOW.sets[2].rgb[k]) < 70), `the clip shows ${rgb}`);
+  fs.rmSync(phone);
+  say('made a clip');
+
   // Episode Page: the DJs from the sets, links, write, build, publish.
   await sleep(1000); // the sets save themselves
   await tab('episode');

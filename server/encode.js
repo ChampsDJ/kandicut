@@ -91,17 +91,19 @@ export function customArgs(text) {
 
 /**
  * What to put before the input, and between the input and the output, to export a set as `x` (cleanExport).
- * `info` is what ffprobe says about the recording, `gpu` the card that works here.
+ * `info` is what ffprobe says about the recording, `gpu` the card that works here. Filters: `sound`, `picture` (fades), and
+ * `first`, which gives the picture another shape.
  */
-export function encodeArgs(x, { info = {}, seconds = 0, gpu = null } = {}) {
+export function encodeArgs(x, { info = {}, seconds = 0, gpu = null, sound: soundFilters = [], picture = [], first = [] } = {}) {
   const { kind } = formatOf(x.format);
   const ext = extOf(x);
   const web = ['mp4', 'm4a', 'mov'].includes(ext) && kind !== 'edit' ? ['-movflags', '+faststart'] : [];
   if (kind === 'custom') return { before: [], args: [...(AUDIO_EXTS.includes(ext) ? ['-map', '0:a:0'] : ['-map', '0:v:0?', '-map', '0:a:0?']), ...web, ...customArgs(x.options)] };
+  const af = soundFilters.length ? ['-af', soundFilters.join(',')] : [];
   if (kind === 'audio') {
-    const sound = ['-map', '0:a:0', '-vn'];
+    const sound = ['-map', '0:a:0', '-vn', ...af];
     // What Twitch and YouTube stream is AAC already: copied, nothing is lost.
-    if (x.format === 'aac') return { before: [], args: [...sound, ...(!info.audio || info.audio.codec === 'aac' ? ['-c:a', 'copy', '-copypriorss', '0'] : ['-c:a', 'aac', '-b:a', '256k']), ...web] };
+    if (x.format === 'aac') return { before: [], args: [...sound, ...(!af.length && (!info.audio || info.audio.codec === 'aac') ? ['-c:a', 'copy', '-copypriorss', '0'] : ['-c:a', 'aac', '-b:a', '256k']), ...web] };
     if (x.format === 'flac') return { before: [], args: [...sound, '-c:a', 'flac', '-sample_fmt', 's16'] };
     if (x.format === 'wav') return { before: [], args: [...sound, '-c:a', 'pcm_s16le', '-rf64', 'auto'] };
     return { before: [], args: [...sound, '-c:a', x.format === 'mp3' ? 'libmp3lame' : 'libopus', '-b:a', `${SOUND[x.format][x.quality] || SOUND[x.format].normal}k`] };
@@ -110,8 +112,10 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null } = {}) {
   const result = resultOf(x, video);
   const filters = [];
   if (result.slower) filters.push(`fps=${Math.abs(video.fps * 1.001 - Math.round(video.fps)) < 0.01 && [24, 30, 60].includes(result.fps) ? `${result.fps * 1000}/1001` : result.fps}`);
-  if (video?.width % 2 || video?.height % 2) filters.push('crop=trunc(iw/2)*2:trunc(ih/2)*2'); // a screen recording can be odd, and most encoders refuse that
-  if (result.smaller) filters.push(`scale=-2:${result.height}`);
+  filters.push(...first);
+  if (!first.length && (video?.width % 2 || video?.height % 2)) filters.push('crop=trunc(iw/2)*2:trunc(ih/2)*2'); // a screen recording can be odd, and most encoders refuse that
+  if (result.smaller && !first.length) filters.push(`scale=-2:${result.height}`);
+  filters.push(...picture);
   const map = ['-map', '0:v:0', '-map', '0:a:0?'];
   const level = x.quality === 'size' ? 'normal' : x.quality;
   if (kind === 'edit') {
@@ -119,7 +123,7 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null } = {}) {
       : [['dnxhd', '-profile:v', { high: 'dnxhr_hq', normal: 'dnxhr_sq', small: 'dnxhr_lb' }[level]], 'yuv422p'];
     if (x.format === 'dnxhr' && (result.width < 256 || result.height < 120)) throw new Error(`DNxHR needs a picture of at least 256×120, and this one would be ${result.width}×${result.height}. ProRes can do it.`);
     filters.push(`format=${pix}`);
-    return { before: [], args: [...map, '-vf', filters.join(','), '-c:v', ...codec, '-c:a', 'pcm_s16le'] };
+    return { before: [], args: [...map, '-vf', filters.join(','), '-c:v', ...codec, ...af, '-c:a', 'pcm_s16le'] };
   }
   const encoder = (x.gpu && gpu?.encoders[x.format]) || CPU[x.format];
   let bits = null;
@@ -129,5 +133,5 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null } = {}) {
   }
   filters.push('format=yuv420p', ...pixels(encoder));
   const usual = bitrate({ ...x, quality: level }, { video }) - VIDEO_SOUND * 1000;
-  return { before: isVaapi(encoder) ? VAAPI : [], args: [...map, '-vf', filters.join(','), ...videoArgs(encoder, x.format, { level, bits, usual }), '-c:a', 'aac', '-b:a', `${VIDEO_SOUND}k`, ...web] };
+  return { before: isVaapi(encoder) ? VAAPI : [], args: [...map, '-vf', filters.join(','), ...videoArgs(encoder, x.format, { level, bits, usual }), ...af, '-c:a', 'aac', '-b:a', `${VIDEO_SOUND}k`, ...web] };
 }

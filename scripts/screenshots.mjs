@@ -41,7 +41,8 @@ const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 29
 const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
 const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Forest Stage', url: 'https://www.youtube.com/live', tool: 'yt-dlp' }];
 const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
-const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4' };
+const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4',
+  watch: { on: true, list: [{ name: 'forestradio', url: 'https://www.twitch.tv/offline', tool: 'streamlink' }] } };
 const LINEUP = `8:00 PM - 8:15 PM  ${DJS[0]}\n8:15 PM - 8:27 PM  ${DJS[1]}\n8:27 PM - 8:38 PM  ${DJS[2]}\n8:38 PM  ${DJS[3]}\n8:50 PM  ${DJS[4]}\n9:01 PM - 9:10 PM  ${DJS[5]}`;
 const legends = [];
 
@@ -286,7 +287,8 @@ try {
       { sel: '.capture:first-child .cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
       { sel: '.capture:first-child .cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
       { sel: '.capture:last-child [data-stop]', label: 'Stop One', pos: 'top-right', desc: 'Stops only this stream.' },
-      { sel: '.capture:last-child summary', label: 'Log', pos: 'bottom', desc: 'Exactly what streamlink or yt-dlp is doing, starting with the command it was given.' },
+      { sel: '#watch', label: 'Watch List', pos: 'inside-center', pad: 2, desc: 'Channels that are recorded by themselves whenever they go live.' },
+      { sel: '.capture:last-child summary', label: 'Log', pos: 'inside-center', pad: 2, desc: 'Exactly what streamlink or yt-dlp is doing, starting with the command it was given.' },
     ],
   });
   await page.click('#capture-stop');
@@ -350,6 +352,7 @@ try {
       { sel: '.volume', label: 'Volume', pos: 'top-right', desc: 'Preview volume (doesn\'t change the export).' },
       { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump.' },
       { sel: '#zoom', label: 'Zoom', pos: 'right', desc: 'How much the timeline below shows: 2, 10 or 30 minutes.' },
+      { sel: '#clip', label: 'Make a Clip', pos: 'top-right', desc: 'A short clip of this moment, also upright for phones (C).' },
       { sel: '#tl-detail', label: 'Zoomed Timeline', pos: 'inside-br', pad: 3, desc: "Close up around the playhead. Drag a set's edge to move a cut." },
     ],
   });
@@ -365,6 +368,7 @@ try {
     callouts: [
       { sel: '#set-add', label: 'New Set Here', desc: 'New set at the playhead (N). The set before it ends there.' },
       { sel: '#lineup', label: 'Paste Set Times', desc: 'Makes all the sets from a lineup with times.' },
+      { sel: '.history', label: 'Undo and Redo', desc: 'Takes back your last change to the sets, and the ones before it (Ctrl+Z, Ctrl+Y).' },
       { sel: '#sets .set:nth-child(2) input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },
       { sel: '#sets .set:nth-child(2) .include', label: 'Export', desc: 'Untick to leave this set out of the export.' },
       { sel: '#sets .set:nth-child(2) [data-act="merge"]', label: 'Merge Up', desc: 'Removes this cut: the set joins the one above.' },
@@ -382,9 +386,11 @@ try {
     area: ['.export'],
     margin: 50,
     callouts: [
-      { sel: '.format-now', label: 'Change Format', pos: 'top-right', desc: 'What the sets are exported as. *Original* keeps the quality of the stream.' },
+      { sel: '#format-change', label: 'Change Format', pos: 'top-right', desc: 'What the sets are exported as. *Original* keeps the quality of the stream.' },
+      { sel: '#extras-change', label: 'Extras', pos: 'left', desc: 'A cover, the same loudness, fades, or one file with chapters.' },
       { sel: '.export-to:not(.format-now)', label: 'Saved To', pos: 'inside-center', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
+      { sel: '#copy-tracklist', label: 'Copy Tracklist', pos: 'top', desc: 'When each set starts, for the description of a video.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
     ],
   });
@@ -407,6 +413,49 @@ try {
       { sel: '[data-for="quality"]', label: 'Quality', desc: 'Good is fine for nearly everything. *Fit a File Size…* aims at a number of MB per set.' },
       ...(await page.evaluate(`!document.querySelector('[data-for="gpu"]').hidden`) ? [{ sel: '[data-for="gpu"]', label: 'Graphics Card', desc: 'Much faster. Only there when yours can do the format.' }] : []),
       { sel: '#dlg-ok', label: 'Use This Format', desc: 'Saves it with the preset. The file names get the right ending.' },
+    ],
+  });
+  await page.click('#dlg-cancel');
+  await sleep(300);
+
+  await page.click('#extras-change');
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  await page.evaluate('document.activeElement.blur()');
+  await shot('extras', {
+    title: 'Extras',
+    area: ['#dlg'],
+    compact: true,
+    callouts: [
+      { sel: '.extra:has([name="oneFile"])', label: 'One File With Chapters', desc: 'The whole show in one file, instead of a file per set. Players jump from set to set.' },
+      { sel: '.extra:has([name="level"])', label: 'Same Loudness', desc: 'Every set equally loud, at the level YouTube and Spotify use.' },
+      { sel: '.extra-fades', label: 'Fades', desc: 'At the start and end of each file.' },
+      { sel: '.extra:has([name="details"])', label: 'Artist and Event', desc: "Saved inside the file, so they're there even if it's renamed." },
+      { sel: '.extra-cover', label: 'Cover Picture', desc: 'For .mp4, .m4a, .mp3 and .flac files.' },
+      { sel: '#dlg-ok', label: 'Use These', desc: 'Saves them with the preset.' },
+    ],
+  });
+  await page.click('#dlg-cancel');
+  await sleep(300);
+
+  await page.click('#clip');
+  await page.waitFor(`document.querySelector('#dlg').open`);
+  await page.click('label:has([name="shape"][value="upright"])');
+  await page.click('#clip-whole');
+  await page.evaluate('document.activeElement.blur()');
+  await sleep(500);
+  await shot('clip', {
+    title: 'Make a Clip',
+    area: ['#dlg'],
+    compact: true,
+    callouts: [
+      { sel: '#clip-canvas', label: 'The Picture', desc: 'What the clip shows, in its shape.' },
+      { sel: '#clip-play', label: 'Play the Clip', desc: 'From its start to its end.' },
+      { sel: '.clip-start', label: 'Start', desc: 'Where you were in the video. Move it, or type a time.' },
+      { sel: '.clip-length', label: 'Length', desc: '15, 30, 60 or 90 seconds, or up to 10 minutes.' },
+      { sel: '.segments:has([name="shape"])', label: 'Shape', desc: '*Upright* is for TikTok, Reels and Shorts.' },
+      { sel: '#clip-part', label: 'Part of the Picture', desc: 'Which side to keep, or all of it on a blurred background.' },
+      { sel: '#clip-name', label: 'File Name', desc: 'From the artist and the event, with a number.' },
+      { sel: '#dlg-ok', label: 'Make the Clip', desc: 'It goes in the Exports Folder. Jobs shows how far it is.' },
     ],
   });
   await page.click('#dlg-cancel');

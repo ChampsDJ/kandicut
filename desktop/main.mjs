@@ -1,7 +1,7 @@
 // The KandiCUT app: the same page as the browser version, in its own window.
 // It starts server/index.js, shows its page, and stops it again on quit.
 // Runs in Electron, which scripts/package.mjs puts around it.
-import { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, Menu, Notification, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fork } from 'node:child_process';
@@ -54,6 +54,7 @@ function startServer() {
       if (m.type === 'ready') { server = proc; resolve(); }
       if (m.type === 'port-in-use') resolve(checkRunning());
       if (m.type === 'status') setStatus(m);
+      if (m.type === 'notify') notify(m);
       if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, ...await pick(m) });
     });
     proc.on('error', reject);
@@ -93,10 +94,22 @@ async function watchOther() {
   } catch (err) { fail(err); }
 }
 
-function setStatus({ capturing = false, working = false, publishing = false }) {
+const shown = new Set(); // or they're gone before anyone clicks them
+/** A message from the system, also when the window is behind others. */
+function notify({ title, body }) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title, body, icon: path.join(ROOT, 'assets', 'icon-256.png') });
+  shown.add(n);
+  n.on('click', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+  for (const e of ['click', 'close', 'failed']) n.on(e, () => shown.delete(n));
+  if (shown.size > 20) shown.delete([...shown][0]);
+  n.show();
+}
+
+function setStatus({ capturing = false, working = false, publishing = false, watching = false }) {
   status = { capturing, working, publishing };
   // Don't let the computer go to sleep in the middle of a show.
-  const busy = capturing || working;
+  const busy = capturing || working || watching;
   if (busy && awake === null) awake = powerSaveBlocker.start('prevent-app-suspension');
   if (!busy && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
 }
@@ -247,7 +260,7 @@ const MENU = [
     ...(MAC ? [] : [{ label: 'Make Desktop Shortcut', click: ask('shortcut') }, LINE, quit]),
   ] },
   MAC ? { role: 'editMenu' } : { label: 'Edit', submenu: [
-    edit('Undo', 'Ctrl+Z', (p) => p.undo()), edit('Redo', 'Ctrl+Y', (p) => p.redo()), LINE,
+    edit('Undo', 'Ctrl+Z', (p) => p.send('ask', { what: 'undo' })), edit('Redo', 'Ctrl+Y', (p) => p.send('ask', { what: 'redo' })), LINE, // the sets', or a text box's own
     edit('Cut', 'Ctrl+X', (p) => p.cut()), edit('Copy', 'Ctrl+C', (p) => p.copy()), edit('Paste', 'Ctrl+V', (p) => p.paste()), edit('Select All', 'Ctrl+A', (p) => p.selectAll()),
   ] },
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [

@@ -21,7 +21,8 @@
 | 15 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
 | 16 | **Time Recorded** | How long it has been recording. |
 | 17 | **Stop One** | Stops only this stream. |
-| 18 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
+| 18 | **Watch List** | Channels that are recorded by themselves whenever they go live. |
+| 19 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
 
 ## Start
 
@@ -45,6 +46,21 @@ for a channel that's live all weekend when you only want one evening.
 - Leave the app open. It keeps the computer from falling asleep, but a laptop with its lid closed
   sleeps anyway. In the browser version, keep the computer awake yourself.
 - A schedule is for one capture. The time zone is saved in the preset.
+
+## The Watch List
+
+For channels you never want to miss. Paste a channel's link under **Watch List** and press **Add Channel**. The app looks
+at each one every minute, and records it whenever it goes live, without you doing anything.
+
+- It works as long as KandiCUT is open, and goes on by itself the next time you start it. The app keeps the
+  computer awake for it. In the browser version, do that yourself.
+- The files are named after the channel and the day, like `forestradio 2026-07-04.ts`. A second stream on the
+  same day gets a 2, so nothing is ever replaced.
+- If you stop one of these recordings, it stays stopped until the channel's next stream.
+- **On** turns the whole list off and on again. ✕ takes a channel off. Neither stops a recording that's running.
+- It takes Twitch, Kick, YouTube and most other channels, up to 20. The quality is the one you chose for that space.
+- It doesn't start when less than 2 GB is free on the disk.
+- The list belongs to the [preset](settings.md#presets), and only the one in use is watched. The *MNL* preset has none.
 
 ## Several Streams at Once
 
@@ -97,6 +113,11 @@ and converted.
 page. While it records, it goes by what they really take. Converting to `.mp4` needs room for a
 second copy, so that's counted too. It turns amber under 3 hours, or when a schedule is longer than
 what fits, and warns you once more in the last hour.
+
+## Notifications
+
+Your computer tells you when a recording starts, when the stream drops or comes back, and when it ends or fails. You can
+turn that off in [Settings](settings.md#notifications).
 
 ## Good to Know
 

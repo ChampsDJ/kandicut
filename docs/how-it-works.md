@@ -31,6 +31,18 @@ the cut, at most a couple of seconds early.
 lists every graphics card encoder it was built with, so the app tries each one on a moment of black
 video and only offers those that work.
 
+**Extras** (`extras.js`): the details, the cover and the chapters go in next to what's copied. For the same loudness, ffmpeg first listens to
+each set (`ebur128`), and then turns it up or down to −14 LUFS as a whole, so quiet and loud parts keep their difference. A limiter holds back
+what would go over. That makes the sound anew, but not the picture. A copied picture begins at a keyframe, so the app looks up that
+keyframe first and starts the sound and the chapters there too.
+
+**The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
+that's live gets a normal capture.
+
+**Updates of the tools** (`updates.js`) go in the settings folder, and that folder goes first on PATH. On Windows they're the
+makers' own ready-made folders. On macOS and Linux they're the packages from PyPI, run by the Python inside the app. When a new KandiCUT
+comes with the same version or a newer one, it uses its own again.
+
 **Set times:** when a capture starts, and when its stream comes back after a drop, the server writes
 that down in `recordings.json`. A pasted lineup is read into minutes on a clock, put in order past
 midnight, and moved to the day on which most of it is in the recording. The time the stream was away
@@ -69,7 +81,11 @@ server/
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   encode.js      the ffmpeg options of every export format, graphics cards, your own options
+  extras.js      details, covers, loudness, fades, chapters and clips
   open-video.js  a video that's already on this computer
+  watch.js       the watch list
+  notify.js      what's worth a notification
+  updates.js     newer versions of streamlink and yt-dlp
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   site.js        episode pages for edcmnl-site (write, build, publish)
@@ -91,6 +107,12 @@ public/
   js/timeline.js the bead timelines
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
+  js/extras.js   what can be added to a set, the tracklist, clip shapes (shared with the server)
+  js/export-extras.js  the windows for extras and the tracklist
+  js/clip.js     the window to make a clip
+  js/undo.js     undo and redo
+  js/watch-list.js  the watch list in the Capture tab
+  js/tool-updates.js  updates in Settings
   js/lineup.js   reads set times and finds them in a recording
   js/open-video.js  the Open Video tab
   js/set-times.js  the windows for pasted set times and for a schedule
@@ -131,6 +153,9 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page. The exceptions are a cover
   image and a video you choose yourself: those are only read.
+- It goes online for what you ask: recording and downloading, looking at the channels on your watch list, and publishing. It asks
+  github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
+  used if it matches its published checksum, and nothing about you is sent along.
 - It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can

@@ -13,11 +13,11 @@ how it looks and feels.
 
 Each version waits for feedback on the one before it.
 
-## 3.3: Exports and Festivals
+## 3.3: Everything It Should Do
 
-Built, and being tried before it's released: export formats, exact cuts, pasted set times, starting
-and stopping at set times, cutting a video you already have, and a warning before the disk is full. The [changelog](CHANGELOG.md) has
-the details.
+Built, and being tried before it's released: export formats, exact cuts, pasted set times, a schedule, a watch list,
+videos you already have, clips, covers, chapters, the same loudness, fades, tracklists, undo, notifications, and updates of the tools.
+The [changelog](CHANGELOG.md) has the details.
 
 ## 4.0: A Real App
 
@@ -54,9 +54,8 @@ are made with web technology too. The difference is in the design.
 **It acts like an app**
 
 - Right-click menus, double-click to open, dragging a video in, selecting several with Shift and Ctrl.
-- Undo for everything you do to a set.
 - A normal arrow over buttons, no text that gets selected by accident, and resizing without jumps.
-- Notifications from your system when a recording starts, stops or fails, and progress on the taskbar.
+- Progress on the taskbar.
 - It opens where you left off, with the window as you had it.
 
 **Personality**
@@ -76,12 +75,7 @@ are made with web technology too. The difference is in the design.
 ## Ideas, Not Planned Yet
 
 - Record a live stream from its start. yt-dlp calls that experimental.
-- Update streamlink and yt-dlp from the app, so a fix doesn't have to wait for a new version.
-- Artist, event and cover image saved inside the exported files.
-- A watch list: record these channels whenever they go live.
-- Short clips, also upright for phones.
-- One file with chapters, instead of a file per set.
-- The same loudness for every set.
+- The artist's name on the picture of a clip.
 
 Not planned: streams with copy protection (DRM).
 

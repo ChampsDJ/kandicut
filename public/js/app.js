@@ -1,7 +1,13 @@
 import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf } from './time.js';
 import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
 import { describe, extOf, sizeOf, withExt } from './formats.js';
+import { asOneFile, describeExtras, fullShowName } from './extras.js';
 import { askFormat, sourceRate } from './export-format.js';
+import { askExtras, showTracklist } from './export-extras.js';
+import { askClip } from './clip.js';
+import { createHistory } from './undo.js';
+import { watchPanel } from './watch-list.js';
+import { toolUpdates } from './tool-updates.js';
 import { askLineup, askSchedule, shortWhen } from './set-times.js';
 import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
@@ -23,6 +29,8 @@ const S = {
   version: '',
   captures: [], // running now, or ended since the last time nothing ran
   streams: [], // the rows of the capture form: { stage, url, tool, spare }. A spare one is an empty box, ready for a link
+  watching: [], // the watch list, and what's up with each channel
+  updates: {}, // which tools the app can update: { mine, builtIn, version, downloaded }
   jobs: new Map(),
   files: [],
   dir: '',
@@ -45,6 +53,7 @@ const S = {
 };
 
 let segSeq = 0;
+const history = createHistory();
 
 // ---------------------------------------------------------------------------
 // tabs
@@ -54,7 +63,7 @@ function showView(name) {
   if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage) || (name === 'video' && S.config?.oneStream)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
-  if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+  if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
   if (name === 'video') openVideo.render();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
@@ -87,6 +96,9 @@ function connect() {
     for (const n of S.tools.notes) toast(n, 'info', 10000);
     if (S.tools.notes.length) loadState(); else renderTools();
   });
+  es.addEventListener('watch', (e) => { S.watching = JSON.parse(e.data); watchList.render(); });
+  es.addEventListener('update', (e) => updates.progress(JSON.parse(e.data)));
+  es.addEventListener('notify', (e) => notify(JSON.parse(e.data)));
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
     $('#conn').textContent = 'Offline: is the app running?';
@@ -101,6 +113,8 @@ async function loadState() {
   renderPlatform();
   S.tools = st.tools;
   S.captures = st.captures;
+  S.watching = st.watching;
+  S.updates = st.updates;
   S.version = st.version;
   S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
   takeFiles(st);
@@ -112,7 +126,8 @@ async function loadState() {
   renderFiles();
   renderJobs();
   renderSourceSelect();
-  renderTools();
+  updates.render();
+  renderNotify();
   renderFolders();
   if (!$('#view-episode').hidden) showEpisode();
   loadSpace();
@@ -127,6 +142,7 @@ function renderPlatform() {
   }
   if (S.platform.os === 'darwin') {
     $('#alt-key').textContent = 'Option';
+    for (const el of $$('.ctrl-key')) el.textContent = '⌘';
     for (const el of $$('[title*="Alt+"]')) el.title = el.title.replace('Alt+', 'Option+');
   }
 }
@@ -142,7 +158,7 @@ function takeFiles(st) {
 
 /** The format and "Sets are saved to …" above Export. */
 function renderSetsTarget() {
-  if (S.config) $('#format-now').textContent = describe(S.config.exportAs);
+  if (S.config) $('#format-now').textContent = [describe(S.config.exportAs), describeExtras(S.config.extras, S.config.exportAs)].filter(Boolean).join(' · ');
   $('#export-dir').textContent = S.setsDir || '…';
   const note = folderNote();
   $('#folder-note').hidden = !note;
@@ -760,6 +776,7 @@ function renderPreset() {
   $('.tabs [data-view="video"]').hidden = S.config.oneStream;
   if (S.config.oneStream && !$('#view-video').hidden) showView('capture');
   openVideo.render();
+  watchList.render();
 }
 
 async function changePreset(action, name, own = {}) {
@@ -879,8 +896,8 @@ function renderTools() {
   const status = (info, extra = '') => (info.ok
     ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
     : `<span class="bad-text">✗ ${/ENOENT/.test(info.error) ? 'Not found on this computer' : `Not working: ${esc(info.error || '')}`}</span>`);
-  $('#tool-streamlink').innerHTML = status(t.streamlink);
-  $('#tool-ytdlp').innerHTML = status(t.ytdlp);
+  $('#tool-streamlink').innerHTML = status(t.streamlink, updates.row('streamlink'));
+  $('#tool-ytdlp').innerHTML = status(t.ytdlp, updates.row('yt-dlp'));
   $('#ytdlp-missing').hidden = t.ytdlp.ok;
   $('#ytdlp-missing').textContent = "yt-dlp isn't working on this computer. Tools, in Settings, says where the app looks for it.";
   $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok && !t.ffmpeg.libx264 ? ' · <span class="hint">cut-down build; a full one is safer</span>' : '');
@@ -894,6 +911,32 @@ function renderTools() {
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open Settings</button>' : '');
 }
+const updates = toolUpdates({ S, renderTools });
+const watchList = watchPanel({ S });
+
+// ---- notifications: the app shows them itself; in a browser this page does, once you allow it ----
+function notify({ id, title, body }) {
+  if (window.kandi || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = new Notification(title, { body, icon: '/favicon.svg', tag: `kandicut-${id}` });
+  n.onclick = () => { window.focus(); n.close(); };
+}
+function renderNotify() {
+  $('#notify-on').checked = S.config.notify;
+  $('#notify-try').hidden = !S.config.notify;
+  const blocked = !window.kandi && S.config.notify && window.Notification?.permission !== 'granted';
+  $('#notify-about').textContent = blocked ? 'When a recording starts, drops, ends or fails. Your browser asks you to allow them: click Try One.' : 'When a recording starts, drops, ends or fails.';
+}
+$('#notify-on').addEventListener('change', async (e) => {
+  try { S.config = await api('PUT', '/api/config', { notify: e.target.checked }); } catch (err) { toast(err.message, 'error'); }
+  if (S.config.notify && !window.kandi) await window.Notification?.requestPermission();
+  renderNotify();
+});
+$('#notify-try').addEventListener('click', async () => {
+  if (!window.kandi && await window.Notification?.requestPermission() !== 'granted') toast("Your browser doesn't let this page show them. Allow notifications for it in the browser's settings.", 'error', 9000);
+  else api('POST', '/api/notify/try').catch((err) => toast(err.message, 'error'));
+  renderNotify();
+});
+
 $('#tools-check').addEventListener('click', () => api('POST', '/api/tools/check', { autoFix: true }).catch((err) => toast(err.message, 'error')));
 
 // ---------------------------------------------------------------------------
@@ -952,6 +995,8 @@ function closeSource() {
   S.showStart = null;
   S.segments = [];
   S.selected = null;
+  history.reset();
+  renderHistory();
   video.removeAttribute('src');
   video.load();
   $('#src-info').textContent = '';
@@ -972,6 +1017,8 @@ async function selectSource(name) {
   S.showStart = null;
   S.segments = [];
   S.selected = null;
+  history.reset();
+  renderHistory();
   wanted = null;
   video.src = `/media/${encodeURIComponent(name)}`;
   $('#src-info').textContent = 'Loading…';
@@ -991,6 +1038,7 @@ async function selectSource(name) {
   // Names nobody typed follow the pattern in use now, not the one of when they were saved.
   S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq, filename: s.customFile ? withExt(s.filename, setExt()) : autoName(s) }));
   S.selected = S.segments[0]?.id ?? null;
+  history.reset(snapshot());
   $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
   renderSets();
   requestDraw();
@@ -1250,9 +1298,9 @@ function renderWarnings() {
     if (S.showEnd !== null && i === on.length - 1 && s.end > S.showEnd + 5) w.push(`${label} runs ${formatTime(s.end - S.showEnd)} past the end of the show (the audio stops at ${formatTime(S.showEnd)}).`);
     if (S.duration && s.end > S.duration + 0.5) w.push(`${label} ends after the video does (${formatTime(S.duration)}). It will stop at the end of the video.`);
     const key = s.filename.trim().toLowerCase();
-    if (!s.name.trim()) { /* already warned; its file name is a placeholder */ } else if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
+    if (!s.name.trim() || S.config?.extras.oneFile) { /* already warned (its file name is a placeholder), or the names aren't used */ } else if (seen.has(key)) w.push(`${label} and ${seen.get(key)} both export to ${s.filename}. The second would overwrite the first.`);
     else seen.set(key, label);
-    if (!S.setsSeparate && key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
+    if (!S.setsSeparate && !S.config?.extras.oneFile && key === S.source.toLowerCase()) w.push(`${label} would overwrite the source video.`);
     const next = on[i + 1];
     if (next) {
       const nextLabel = next.name || `Set ${S.segments.indexOf(next) + 1}`;
@@ -1263,10 +1311,36 @@ function renderWarnings() {
   $('#warnings').innerHTML = w.map((t) => `<div>⚠ ${esc(t)}</div>`).join('');
 }
 
+// ---- undo and redo ----
+/** The sets as text. Automatic file names aren't in it: they follow from the rest. */
+const snapshot = () => JSON.stringify({ event: S.event, segments: S.segments.map(({ color, filename, ...s }) => (s.customFile ? { ...s, filename } : s)) });
+function renderHistory() {
+  $('#undo').disabled = !history.canUndo;
+  $('#redo').disabled = !history.canRedo;
+}
+function goBack(state) {
+  if (!state || S.loading) return;
+  const { event, segments } = JSON.parse(state);
+  S.event = event;
+  $('#cut-event').value = event;
+  S.segments = segments.map((s) => ({ ...s, filename: s.customFile ? withExt(s.filename, setExt()) : autoName(s) }));
+  if (!selectedSeg()) S.selected = null;
+  renderSetsTarget();
+  changed();
+}
+const undo = () => goBack(history.undo());
+const redo = () => goBack(history.redo());
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
+const isText = (el) => el?.matches?.('textarea, input:not([type="checkbox"], [type="radio"], [type="range"])');
+
 // ---- saving ----
 let saveTimer = null;
 function scheduleSave() {
   if (S.loading) return;
+  const field = document.activeElement?.closest?.('.set') && isText(document.activeElement) ? `${document.activeElement.closest('.set').dataset.id}:${document.activeElement.dataset.f}` : null;
+  history.record(snapshot(), field);
+  renderHistory();
   clearTimeout(saveTimer);
   $('#cut-saved').textContent = 'Unsaved changes…';
   saveTimer = setTimeout(flushSave, 700);
@@ -1284,6 +1358,44 @@ window.addEventListener('beforeunload', flushSave);
 $('#cut-event').addEventListener('change', scheduleSave);
 
 // ---- export ----
+$('#extras-change').addEventListener('click', async () => {
+  const extras = await askExtras({ now: S.config.extras, exportAs: S.config.exportAs, preset: S.config.preset });
+  if (!extras) return;
+  try { S.config = await api('PUT', '/api/config', { extras }); } catch (err) { return toast(err.message, 'error'); }
+  renderSetsTarget();
+  renderSets();
+});
+
+$('#copy-tracklist').addEventListener('click', () => {
+  const sets = exportable();
+  if (!sets.length) return toast('Add at least one set first', 'error');
+  showTracklist({ sets, oneFile: S.config.extras.oneFile });
+});
+
+// ---- clips ----
+async function makeClip() {
+  if (!S.source || !S.duration) return toast('Open a video first', 'info');
+  const [source, event] = [S.source, S.event];
+  video.pause();
+  await refreshFiles().catch(() => {});
+  const artistAt = (t) => S.segments.find((s) => s.start <= t && s.end > t)?.name.trim() || '';
+  const taken = (name) => S.setFiles.some((f) => f.name.toLowerCase() === name.toLowerCase()) || [...S.jobs.values()].some((j) => ['queued', 'running'].includes(j.status) && j.target?.toLowerCase().endsWith(name.toLowerCase()));
+  const nameFor = (t) => {
+    const base = fileSafe([artistAt(t), event].filter(Boolean).join(' - ')) || 'Clip';
+    for (let i = 1; ; i++) if (!taken(`${base} - Clip ${i}.mp4`)) return `${base} - Clip ${i}`;
+  };
+  const clip = await askClip({ video, start: playhead(), duration: S.duration, seek, nameFor });
+  if (!clip) return;
+  const file = withExt(clip.name, 'mp4');
+  const overwrite = taken(file) && await dialog({ title: 'Replace That File?', html: `<p><b>${esc(file)}</b> is already in the Exports Folder.</p>`, ok: 'Replace', danger: true, slim: true });
+  if (taken(file) && !overwrite) return;
+  try {
+    await api('POST', '/api/clip', { ...clip, source, event, artist: artistAt(clip.start), overwrite });
+    toast(`Making ${file}. Jobs shows when it's done.`, 'ok');
+  } catch (err) { toast(err.message, 'error', 9000); }
+}
+$('#clip').addEventListener('click', makeClip);
+
 $('#format-change').addEventListener('click', async () => {
   let [now, problem] = [S.config.exportAs, ''];
   for (;;) {
@@ -1307,23 +1419,27 @@ function exportable() {
 $('#export').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
+  const { extras, exportAs } = S.config;
+  const files = extras.oneFile ? [asOneFile(segments, withExt(fullShowName(S.config.captureName, S.event), setExt()))] : segments;
   flushSave();
   await Promise.all([refreshFiles().catch(() => {}), loadSpace()]); // look at the folder right now, so "replaces" is accurate
   const existing = new Set(S.setFiles.map((f) => f.name.toLowerCase()));
-  const rows = segments.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono nowrap">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
+  const rows = files.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name || '(no name)')}</td><td class="mono nowrap">${formatTime(s.start)} → ${formatTime(s.end)}</td><td class="mono">${esc(s.filename)}${existing.has(s.filename.toLowerCase()) ? ' <b style="color:var(--amber)">(replaces the existing file)</b>' : ''}</td></tr>`).join('');
   const warn = $('#warnings').children.length ? '<p style="color:var(--amber)">There are warnings in the sets list. Check them first.</p>' : '';
-  const anyExisting = segments.some((s) => existing.has(s.filename.toLowerCase()));
+  const anyExisting = files.some((s) => existing.has(s.filename.toLowerCase()));
   const note = folderNote();
-  const size = sizeOf(S.config.exportAs, segments, recordingInfo());
+  const size = sizeOf(exportAs, files, recordingInfo());
+  const more = describeExtras(extras, exportAs);
+  const chapters = extras.oneFile ? `<p>With ${segments.length} chapter${segments.length > 1 ? 's' : ''}: ${segments.map((s, i) => esc(s.name || `Set ${i + 1}`)).join(', ')}.</p>` : '';
   const full = size !== null && S.space.sets !== null && size > S.space.sets ? `<p style="color:var(--amber)">This needs about ${formatBytes(size)}, and only ${formatBytes(S.space.sets)} is free there.</p>` : '';
   const ok = await dialog({
-    title: `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table><p class="hint">Format: ${esc(describe(S.config.exportAs))}. Saving to ${esc(S.setsDir)}. Runs one ffmpeg job per set, one at a time. Progress shows in the Jobs bar at the bottom.</p>`,
+    title: extras.oneFile ? 'Export One File With All Sets?' : `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
+    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table>${chapters}<p class="hint">Format: ${esc(describe(exportAs))}${more ? `, with ${esc(more)}` : ''}. Saving to ${esc(S.setsDir)}. ${extras.oneFile ? '' : 'Runs one ffmpeg job per set, one at a time. '}Progress shows in the Jobs bar at the bottom.</p>`,
     ok: `${anyExisting ? 'Export and Replace' : 'Export'}${note ? ' Here Anyway' : ''}`,
   });
   if (!ok) return;
   try {
-    await api('POST', '/api/export', { source: S.source, segments, overwrite: anyExisting });
+    await api('POST', '/api/export', { source: S.source, event: S.event, segments, overwrite: anyExisting });
     $('#jobs').classList.add('open');
   } catch (err) {
     toast(err.message, 'error', 9000);
@@ -1345,7 +1461,8 @@ $('#copy-cmds').addEventListener('click', async () => {
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
-    const { script } = await api('POST', '/api/export/preview', { source: S.source, segments });
+    const { script, left } = await api('POST', '/api/export/preview', { source: S.source, event: S.event, segments });
+    if (left.length) toast(`These commands leave out ${left.join(' and ')}. The Export button does that.`, 'info', 9000);
     copyText(`ffmpeg Commands${S.platform.terminal ? ` (for ${S.platform.terminal})` : ''}`, script);
   } catch (err) {
     toast(err.message, 'error');
@@ -1436,9 +1553,15 @@ document.addEventListener('keydown', (e) => {
   if ($('#view-cut').hidden || dlg.open) return;
   if (e.target.matches('input, select, textarea')) {
     if (e.key === 'Escape') e.target.blur();
+    if (isText(e.target) || !(e.ctrlKey || e.metaKey)) return; // a text box has its own undo
+  }
+  if (e.ctrlKey || e.metaKey) {
+    const key = e.key.toLowerCase();
+    if (e.altKey || !['z', 'y'].includes(key)) return;
+    e.preventDefault();
+    if (key === 'y' || e.shiftKey) redo(); else undo();
     return;
   }
-  if (e.ctrlKey || e.metaKey) return;
   const step = e.shiftKey ? 10 : e.altKey ? 1 : 5;
   const keys = {
     ' ': togglePlay,
@@ -1449,6 +1572,7 @@ document.addEventListener('keydown', (e) => {
     i: () => setEdge(selectedSeg(), 'start', playhead()),
     o: () => setEdge(selectedSeg(), 'end', playhead()),
     n: addSetAtPlayhead,
+    c: makeClip,
   };
   const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (fn) { e.preventDefault(); fn(); }
@@ -1620,6 +1744,10 @@ setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')
 // ---------------------------------------------------------------------------
 
 initEpisode({ getState: () => S, recordingOf });
-initDesktop({ getState: () => S });
+initDesktop({
+  getState: () => S,
+  /** Undo and Redo in the Edit menu: a text box has its own, everything else is about the sets. */
+  edit: (what) => { if (isText(document.activeElement) || $('#view-cut').hidden || dlg.open) document.execCommand(what); else (what === 'undo' ? undo : redo)(); },
+});
 connect();
 showView(location.hash.slice(1) || 'capture');

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
 import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, MNL_STREAMS, oneStream, ownParts, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
+import { cleanExtras } from '../public/js/extras.js';
 import { cleanExport } from '../public/js/formats.js';
 import { QUALITY_KEYS, qualityOr } from '../public/js/quality.js';
 import { THEMES } from '../public/js/themes.js';
@@ -22,7 +23,7 @@ export const DEFAULTS = {
   setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: '', // the first of the streams
   streams: [], // [{ stage, url, tool }]: a festival has several at once
-  ...BEST, // the most to record in, for streamlink and for yt-dlp; exportAs: what sets are exported as; timeZone: of set times, '' = this computer's
+  ...BEST, // the most to record in, for streamlink and for yt-dlp; exportAs: what sets are exported as; extras: what's added to them; watch: channels to record whenever they go live; timeZone: of set times, '' = this computer's
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
@@ -31,6 +32,7 @@ export const DEFAULTS = {
   sitePath: '',
   oneStream: false, // this show only has one channel: no second stream, no YouTube
   theme: THEMES[0].id,
+  notify: true, // say when a recording starts, drops, ends or fails
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
   ytdlpPath: 'yt-dlp',
@@ -77,7 +79,7 @@ export function fromSaved(saved) {
   for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => PRESET_KEYS.includes(k))), ...ownParts(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   if (cfg.oneStream) setOneStream(cfg);
-  for (const key of ['theme', 'size', 'exportAs', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
+  for (const key of ['theme', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -104,6 +106,15 @@ function cleanStreams(list, channelUrl = '') {
   return rows.length ? rows : [{ stage: '', url: channelUrl, tool: 'streamlink' }];
 }
 
+/** Channels to watch: { on, list: [{ name, url, tool }] }. */
+function cleanWatch(value) {
+  const seen = new Set();
+  const list = (Array.isArray(value?.list) ? value.list : []).slice(0, 20)
+    .map((w) => ({ name: String(w?.name ?? '').trim().slice(0, 60), url: String(w?.url ?? '').trim().slice(0, 2000), tool: w?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink' }))
+    .filter((w) => /^https?:\/\/\S+$/i.test(w.url) && !seen.has(w.url.toLowerCase()) && seen.add(w.url.toLowerCase()));
+  return { on: value?.on === true && list.length > 0, list };
+}
+
 function isZone(value) {
   if (typeof value !== 'string' || !value) return false;
   try { return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: value })); } catch { return false; }
@@ -112,6 +123,8 @@ function isZone(value) {
 function clean(key, value) {
   if (key === 'streams') return cleanStreams(value);
   if (key === 'exportAs') return cleanExport(value);
+  if (key === 'extras') return cleanExtras(value);
+  if (key === 'watch') return cleanWatch(value);
   if (key === 'timeZone') return isZone(value) ? value : '';
   for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;

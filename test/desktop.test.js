@@ -127,6 +127,21 @@ test('Browse… opens the window\'s own picker, one at a time', async () => {
   }
 });
 
+test('notifications go through the window, and a watch list keeps the computer awake', async () => {
+  const d = await asDesktop({ config: { preset: 'Any Show', presets: [{ name: 'Any Show', settings: {} }], watch: { on: true, list: [{ name: 'a', url: 'http://127.0.0.1:1/a' }] } } });
+  try {
+    await d.message((m) => m.type === 'ready', 'ready');
+    await d.api('/api/notify/try', {});
+    const said = await d.message((m) => m.type === 'notify', 'the notification');
+    assert.equal(said.title, 'Recording Started');
+    const status = await d.message((m) => m.type === 'status' && m.watching, 'the watch list');
+    assert.equal(status.capturing, false, 'quitting asks nothing for it');
+  } finally {
+    d.proc.send({ type: 'quit' });
+    assert.equal(await d.exited, 0);
+  }
+});
+
 test('quitting during a capture keeps the recording, on every system', needsMedia, async () => {
   const stream = path.join(tmp, 'stream.ts');
   makeClip(stream, { seconds: 60, format: 'mpegts' });

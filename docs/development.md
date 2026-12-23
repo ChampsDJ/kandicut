@@ -23,6 +23,9 @@ folders, so your real settings, recordings and sets are never touched:
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
+| `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades, chapters. Also clips and the tracklist |
+| `tools.test.js` | the page in headless Chrome: undo, extras, the tracklist, clips, the watch list and notifications |
+| `watch.test.js` | the watch list with a fake streamlink, what notifications say, and updates of the tools from a pretend website |
 | `open-video.test.js` | a video from your computer: opened at once, copied or made anew, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
 | `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |

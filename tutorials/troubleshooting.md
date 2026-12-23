@@ -12,8 +12,11 @@
 - **The stream was away for more than 3 minutes:** the capture has ended. Start a
   new one with another name, like `Neon Picnic Day 2b`, so the first part isn't replaced.
 - **Captures stop working after Twitch or YouTube changes something:** you may need a newer
-  streamlink or yt-dlp than the one in your download. Get the latest release of this app,
-  or install the newest one and put its full path in **Settings → Tools**.
+  streamlink or yt-dlp. Press **Check for Updates** in **Settings → Tools**.
+- **No notifications:** press **Try One** in Settings. If nothing appears, your system hides them: look at its
+  notification settings, and at Do Not Disturb or Focus.
+- **The watch list says something else than "Not live":** that's what streamlink or yt-dlp answered. The app
+  keeps trying every minute.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
   address for a while. Try later. The app can't sign in.
 - **A tool is "Not found on this computer":** check **Settings → Tools**

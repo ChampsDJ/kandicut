@@ -21,7 +21,7 @@ export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
     execFile(
       ffprobe,
-      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,pix_fmt', '-of', 'json', file],
+      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration,start_time,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,pix_fmt', '-of', 'json', file],
       { windowsHide: true, timeout: 120000, maxBuffer: 1 << 20 },
       (err, stdout, stderr) => {
         if (err) {
@@ -35,6 +35,7 @@ export function probe(ffprobe, file) {
           const audio = info.streams?.find((s) => s.codec_type === 'audio');
           resolve({
             duration: Number(info.format?.duration) || 0,
+            start: Number(info.format?.start_time) || 0,
             container: info.format?.format_name || '',
             video: video ? { codec: video.codec_name, width: video.width, height: video.height, fps: rate(video.avg_frame_rate), pix: video.pix_fmt || '' } : null,
             audio: audio ? { codec: audio.codec_name } : null,
@@ -120,11 +121,13 @@ export function remuxArgs(input, output, overwrite) {
  * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
  * instead of decoding everything before it. Without `encode` the video and audio
  * are copied, so nothing is lost; the cut snaps to the keyframe at or before the
- * start (Twitch: one every 2 s). With it (encodeArgs), the cut is exact.
+ * start (Twitch: one every 2 s). With it (exportArgs), the cut is exact.
  */
 export function cutArgs({ input, output, start, end, overwrite, forDisplay = false, format = null, encode = null }) {
-  const args = ['-hide_banner', overwrite ? '-y' : '-n', ...(encode?.before || []), '-ss', formatTime(start, true), '-to', formatTime(end, true), ...(forDisplay ? [] : ONLY_VIDEO), '-i', input,
+  const args = ['-hide_banner', overwrite ? '-y' : '-n', ...(encode?.before || []), '-ss', formatTime(start, true), '-to', formatTime(end, true), ...(forDisplay ? [] : ONLY_VIDEO), '-i', input, ...(encode?.inputs || []),
     ...(encode ? encode.args : ['-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart'])];
+  // From a .ts, ffmpeg would copy a bit of sound from before the picture too.
+  if (/\.ts$/i.test(input) && /(^| )-c copy /.test(args.join(' '))) args.push('-copypriorss:a', '0');
   if (!forDisplay) args.push('-progress', 'pipe:1', '-nostats');
   if (format) args.push('-f', format); // needed when writing to a .tmp name
   args.push(output);

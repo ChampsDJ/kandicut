@@ -130,3 +130,6 @@ export function djArtists(name, typed) {
   const list = String(typed ?? '').split(',').map((a) => a.trim()).filter(Boolean);
   return list.length ? list : b2bArtists(name);
 }
+
+/** "https://www.twitch.tv/crux_live" → "crux_live" */
+export const channelName = (url) => { try { const u = new URL(url); return decodeURIComponent(u.pathname.split('/').filter((p) => p && !/^(live|channel|c|user)$/i.test(p))[0] || u.hostname).replace(/^@/, ''); } catch { return ''; } };

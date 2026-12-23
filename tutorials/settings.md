@@ -49,6 +49,26 @@ the whole app changes right away. It's the same for every preset.
 In the app, **Display Size** below them makes everything a step smaller or larger. In the
 browser version, use your browser's own zoom.
 
+## Notifications
+
+A message on your screen when a recording starts, drops, ends or fails, also while you do something else.
+**Try One** shows you what it looks like. If nothing appears, look at your system's own notification settings:
+Do Not Disturb or Focus hides them.
+
+In the browser version your browser asks first whether it may show them, and the page has to stay open.
+
+## Tools
+
+streamlink and yt-dlp often need a new version when Twitch or YouTube changes something. **Check for Updates** looks
+for one, and **Update** gets it. You don't have to wait for the next KandiCUT.
+
+- It comes from the makers' own pages (github.com or pypi.org), is compared with its published checksum, and has to start on your
+  computer before it's used. If anything is wrong, the old one stays.
+- It's kept with your settings. **Use the Built-In…** goes back to the one that came with the app.
+- The app only looks when you click.
+- The button is there for the tools that came with your download. If you run your own streamlink or yt-dlp, update
+  it where you got it.
+
 ## File Names
 
 A set's name follows the pattern of the preset you're using, unless you typed one yourself.
@@ -71,11 +91,14 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Convert to .mp4 when it ends | on |
 | Capture File Name | `{event}` (`.ts` is added) |
 | Set File Name | `{artist} - {event}.mp4` |
+| Extras | Artist and Event |
+| Watch List | empty |
+| Notifications | on |
 | Colors | Dark |
 | Display Size | Normal |
 | Tools | `streamlink`, `yt-dlp`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
-All but the tools, colors and display size belong to the preset you're using.
+All but the tools, notifications, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

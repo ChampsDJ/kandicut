@@ -60,3 +60,20 @@ test('tidying up always happens, also for a job that never started, and a proble
   assert.deepEqual(jobs.list().map((j) => j.status), ['done', 'canceled', 'done']);
   assert.match(jobs.list()[0].log.join(), /Couldn't tidy up: no/);
 });
+
+test('a job can find something out first: it gets other options, fails, or is canceled there', async () => {
+  const jobs = new JobManager();
+  const file = path.join(tmp, 'prepared');
+  jobs.add(node('process.exit(3)', { prepare: async (run) => ['-e', `require('fs').writeFileSync(${JSON.stringify(file)}, ${JSON.stringify((await run(process.execPath, ['-e', 'console.log(42)'])).trim())})`] }));
+  jobs.add(node('', { prepare: (run) => run(process.execPath, ['-e', 'console.error("no sound"); process.exit(1)']) }));
+  const tidied = [];
+  const slow = jobs.add(node('', { prepare: (run) => run(process.execPath, ['-e', 'setInterval(() => {}, 1000)']), cleanup: () => tidied.push('slow') }));
+  for (let i = 0; jobs.list().find((j) => j.id === slow.id).status !== 'running' && i < 400; i++) await sleep(25);
+  await sleep(200);
+  jobs.cancel(slow.id);
+  await idle(jobs);
+  assert.equal(fs.readFileSync(file, 'utf8'), '42');
+  assert.deepEqual(jobs.list().map((j) => j.status), ['done', 'failed', 'canceled']);
+  assert.match(jobs.list()[1].error, /no sound/);
+  assert.deepEqual(tidied, ['slow']);
+});

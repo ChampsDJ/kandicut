@@ -12,9 +12,29 @@ tagged afterwards from the commit history, so `package.json` still says
 
 *Not released yet.*
 
-**Exports and festivals: more formats, and tools for a whole weekend.**
+**The biggest one yet: more formats, tools for a whole weekend, clips, and a watch list.**
 
-### New
+### New: Recording
+
+- **Watch List:** add channels, and they're recorded by themselves whenever they go live, as long as
+  the app is open. Nothing is ever replaced, and one that you stop stays stopped until its next stream.
+- **Notifications** when a recording starts, drops, comes back, ends or fails. You can turn them off in Settings.
+- **Schedule:** start and stop a capture at set times, also overnight and in another time zone.
+- **Room on the disk:** the Capture tab says how much is free and about how many hours still fit. It
+  warns you when it gets tight, and before an export that won't fit.
+- **Check for Updates** in Settings gets a newer streamlink or yt-dlp, so a fix for Twitch or YouTube doesn't have
+  to wait for the next KandiCUT. It's checked and tried before it's used, and you can go back.
+
+### New: Cutting
+
+- **Undo and redo** for everything you do to the sets.
+- **Paste Set Times:** paste a lineup and get all the sets, with the artists' names. The app remembers
+  when each recording started, and when its stream was away. It works past midnight, in any time
+  zone, and with several stages at once.
+- **Make a Clip:** a short moment of 15 seconds to 10 minutes, as it is, square or upright for phones.
+- **Open Video:** a new tab to cut a video that's already on your computer. Your own file is only read.
+
+### New: Exporting
 
 - **Export formats.** *Original* stays the default: the same quality, in seconds. **Change Format**
   on Cut Sets has the others, each with what it's for, about how large it gets and how long it takes:
@@ -24,18 +44,22 @@ tagged afterwards from the commit history, so `package.json` still says
   - *Custom*, with your own ffmpeg options
 - **Your graphics card** (NVIDIA, AMD, Intel or Apple) does the work when it can, which is much faster.
 - **Exact cuts** in every format that's made anew.
-- **Paste Set Times:** paste a lineup and get all the sets, with the artists' names. The app remembers
-  when each recording started, and when its stream was away. It works past midnight, in any time
-  zone, and with several stages at once.
-- **Schedule:** start and stop a capture at set times, also overnight and in another time zone.
-- **Open Video:** a new tab to cut a video that's already on your computer. Your own file is only read.
-- **Room on the disk:** the Capture tab says how much is free and about how many hours still fit. It
-  warns you when it gets tight, and before an export that won't fit.
-- A preset keeps its own format and time zone.
+- **Extras**, next to the format:
+  - the artist and event saved inside each file (on from the start), and a **cover picture**
+  - **Same Loudness:** every set equally loud
+  - **fades** in and out
+  - **One File With Chapters**, instead of a file per set
+- **Copy Tracklist:** when each set starts, for the description of a YouTube video.
+- A preset keeps its own format, extras, watch list and time zone.
 
 ### Changed
 
 - Exported sound is listed with the sets on the Files tab.
+
+### Fixed
+
+- Sets cut straight from a `.ts` recording could begin with a second or two of sound without a picture. They
+  now start right. Converted `.mp4` recordings never had this.
 
 ## [3.2.1] - 2026-12-23
 

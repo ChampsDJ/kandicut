@@ -24,6 +24,8 @@ export function pushLog(log, text) {
 /**
  * Runs ffmpeg-style jobs one at a time.
  * spec: { type, label, bin, args, duration, output, overwrite, onStdout(chunk, job), onClose(job, code),
+ *         prepare(run, job): runs first, may resolve with other args; run(bin, args, { duration, from, to }) runs a program as a
+ *         part of the job and resolves with what it said (`share`: how much of the progress bar that is),
  *         finalize(): runs after success, before the job counts as done; throwing fails the job,
  *         cleanup(): runs last, however it ended,
  *         beside: true starts it at once, next to the others (a download waits for the internet, not the computer) }
@@ -124,7 +126,49 @@ export class JobManager extends EventEmitter {
     job.status = 'running';
     job.startedAt = Date.now();
     this.changed(job);
+    if (!spec.prepare) return this.main(job);
+    const share = spec.share ?? 0.3;
+    // The main part only gets the rest of the bar.
+    job._from = share;
+    spec.prepare((bin, args, part) => this.part(job, bin, args, { ...part, share }), job).then((args) => {
+      if (job._canceled) return this.finish(job, -1);
+      if (args) {
+        spec.args = args;
+        job.command = [spec.bin, ...args].map((a) => quoteArg(a)).join(' ');
+      }
+      job.progress = share;
+      this.main(job);
+    }).catch((err) => this.finish(job, -1, err.message));
+  }
 
+  /** Run a program that finds something out for a job. Resolves with everything it said. */
+  part(job, bin, args, { duration = 0, from = 0, to = 1, share }) {
+    return new Promise((resolve, reject) => {
+      if (job._canceled) return reject(new Error('Canceled'));
+      const proc = spawn(...toolCommand(bin, args), { windowsHide: true });
+      job._proc = proc;
+      let out = '';
+      let shown = 0;
+      const read = (chunk) => {
+        out = (out + chunk).slice(-200000);
+        const at = Number(/.*^out_time_us=(\d+)/ms.exec(String(chunk))?.[1]) / 1e6;
+        if (!(duration > 0) || !Number.isFinite(at)) return;
+        job.progress = share * (from + (to - from) * Math.min(1, at / duration));
+        if (Date.now() - shown > 400) { shown = Date.now(); this.changed(job); }
+      };
+      proc.stdout.on('data', read);
+      proc.stderr.on('data', read);
+      proc.on('error', (err) => reject(new Error(`${err.message} (is "${bin}" installed and on PATH?)`)));
+      proc.on('close', (code) => {
+        if (code === 0) return resolve(out);
+        pushLog(job.log, out);
+        reject(new Error(`${job.log.slice(-2).join(' | ') || `exit code ${code}`}`));
+      });
+    });
+  }
+
+  main(job) {
+    const spec = job._spec;
     let proc;
     try {
       proc = spawn(...toolCommand(spec.bin, spec.args), { windowsHide: true, cwd: spec.cwd, env: spec.env });
@@ -148,7 +192,7 @@ export class JobManager extends EventEmitter {
       stdoutBuf = lines.pop();
       for (const line of lines) {
         const m = /^out_time_us=(\d+)/.exec(line.trim());
-        if (m && spec.duration > 0) job.progress = Math.min(1, Number(m[1]) / 1e6 / spec.duration);
+        if (m && spec.duration > 0) job.progress = (job._from || 0) + (1 - (job._from || 0)) * Math.min(1, Number(m[1]) / 1e6 / spec.duration);
       }
       throttled();
     });
@@ -187,6 +231,6 @@ export class JobManager extends EventEmitter {
 }
 
 function publicJob(job) {
-  const { _spec, _proc, _canceled, _finishing, ...rest } = job;
+  const { _spec, _proc, _canceled, _finishing, _from, ...rest } = job;
   return { ...rest, log: job.log.slice(-60) };
 }

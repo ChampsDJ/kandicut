@@ -102,6 +102,12 @@
       </div>
       <div class="panel capture-status">
         <div id="captures" class="captures"></div>
+        <div id="watch" class="watch" hidden>
+          <div class="watch-head"><h3>Watch List</h3><label class="check"><input type="checkbox" id="watch-on"> On</label></div>
+          <p class="hint">Records these channels by itself whenever they go live, as long as KandiCUT is open.</p>
+          <ul id="watch-list"></ul>
+          <form id="watch-form" class="input-with-button"><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a channel" aria-label="Link of a channel to watch"><button type="submit">Add Channel</button></form>
+        </div>
       </div>
     </section>
 
@@ -223,7 +229,8 @@
             <canvas id="tl-overview" height="92"></canvas>
             <div class="tl-label">
               <span>Zoom <select id="zoom"><option value="120">2 min</option><option value="600" selected>10 min</option><option value="1800">30 min</option></select></span>
-              <span class="hint">Click to seek. Drag a set's edge to move it. Quiet stretches are often talk or breaks.</span>
+              <span class="hint">Click to seek. Drag a set's edge to move it.</span>
+              <button id="clip" class="small" title="A short clip of this moment (C)">Make a Clip</button>
             </div>
             <canvas id="tl-detail" height="150"></canvas>
           </div>
@@ -234,7 +241,8 @@
               <li><kbd>Space</kbd> play/pause</li>
               <li><kbd>←</kbd>/<kbd>→</kbd> 5 seconds · <kbd>Shift</kbd> 10 seconds · <kbd id="alt-key">Alt</kbd> 1 second · <kbd>↑</kbd>/<kbd>↓</kbd> 1 minute</li>
               <li><kbd>I</kbd> set the selected set's start · <kbd>O</kbd> set its end</li>
-              <li><kbd>N</kbd> new set at the playhead (if you&rsquo;re inside a set, that set ends here)</li>
+              <li><kbd>N</kbd> new set at the playhead (if you&rsquo;re inside a set, that set ends here) · <kbd>C</kbd> make a clip</li>
+              <li><kbd class="ctrl-key">Ctrl</kbd> <kbd>Z</kbd> undo · <kbd class="ctrl-key">Ctrl</kbd> <kbd>Y</kbd> redo</li>
             </ul>
           </details>
         </div>
@@ -242,6 +250,7 @@
         <div class="sets-col panel">
           <div class="panel-head">
             <h2>Sets</h2>
+            <div class="history"><button id="undo" class="ic" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button><button id="redo" class="ic" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>↷</button></div>
             <div class="actions">
               <button id="lineup" title="Make the sets from a lineup with times">Paste Set Times</button>
               <button id="set-add" class="accent" title="New set starting at the playhead (N)">+ New Set Here</button>
@@ -252,10 +261,11 @@
 
           <div class="export">
             <div id="folder-note" class="folder-note" hidden></div>
-            <div class="export-to format-now"><span>Format: <b id="format-now"></b></span><button class="link" id="format-change">Change Format</button></div>
+            <div class="export-to format-now"><span>Format: <b id="format-now"></b></span><span class="links"><button class="link" id="extras-change" title="Cover, artist, same loudness, fades, or one file with chapters">Extras</button><button class="link" id="format-change">Change Format</button></span></div>
             <div class="export-to"><span>Sets are saved to</span><code id="export-dir">…</code><button class="link" id="export-browse">Change Exports Folder</button></div>
             <div class="actions">
               <button id="export" class="primary big">Export All Sets</button>
+              <button id="copy-tracklist">Copy Tracklist</button>
               <button id="copy-cmds">Copy ffmpeg Commands</button>
               <button id="copy-yaml" data-episode-page>Copy Site YAML</button>
             </div>
@@ -447,13 +457,23 @@
           </div>
         </div>
 
+        <div class="panel" id="notify-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Notifications</h2>
+              <p class="section-sub" id="notify-about">When a recording starts, drops, ends or fails.</p>
+            </div>
+            <div class="actions"><button type="button" id="notify-try">Try One</button><label class="check"><input type="checkbox" id="notify-on"> On</label></div>
+          </div>
+        </div>
+
         <div class="panel">
           <div class="panel-head">
             <div>
               <h2>Tools</h2>
               <p class="section-sub">The programs KandiCUT runs. Leave the plain names to use whatever is on PATH.</p>
             </div>
-            <button type="button" id="tools-check">Check Again</button>
+            <div class="actions"><button type="button" id="tools-update" hidden>Check for Updates</button><button type="button" id="tools-check">Check Again</button></div>
           </div>
           <table class="tool-table">
             <tbody>

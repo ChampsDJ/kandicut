@@ -163,8 +163,10 @@ export class Capture extends EventEmitter {
     }
   }
 
-  stop() {
+  /** `byHand`: someone clicked Stop, so it isn't news to them. */
+  stop(byHand = false) {
     if (!this.active) return false;
+    this.state.stopped = byHand ? 'by hand' : 'on time';
     this.state.status = 'stopping';
     pushLog(this.state.log, 'Stopping capture...');
     this.emitState();
@@ -279,7 +281,7 @@ export class Captures extends EventEmitter {
 
   /** Stop one, or all of them. */
   stop(id) {
-    return this.active.filter((c) => id === undefined || c.state.id === id).map((c) => c.stop()).some(Boolean);
+    return this.active.filter((c) => id === undefined || c.state.id === id).map((c) => c.stop(true)).some(Boolean);
   }
 }
 

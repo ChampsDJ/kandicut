@@ -1,0 +1,50 @@
+// The watch list in the Capture tab: channels that are recorded whenever they go live.
+import { channelName } from './time.js';
+import { $, api, esc, toast } from './ui.js';
+
+const toolFor = (url) => (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(url) ? 'yt-dlp' : 'streamlink');
+
+function words({ status, note, checkedAt }) {
+  const when = checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+  return { off: 'Off', new: 'Checking…', offline: `Not live. ${when}`, recording: '● Recording', done: 'Live, but you stopped it. The next stream is recorded again', problem: note }[status] || '';
+}
+
+export function watchPanel({ S }) {
+  const save = async (watch) => {
+    try { S.config = await api('PUT', '/api/config', { watch }); } catch (err) { toast(err.message, 'error'); }
+    render();
+  };
+
+  function render() {
+    if (!S.config) return;
+    const { on, list } = S.config.watch;
+    $('#watch').hidden = S.config.oneStream;
+    $('#watch-on').checked = on;
+    $('#watch-on').disabled = !list.length;
+    $('#watch-list').innerHTML = list.map((c, i) => {
+      const s = S.watching.find((w) => w.url === c.url) || { status: on ? 'new' : 'off' };
+      return `<li class="${on ? s.status : 'off'}"><span class="dot" aria-hidden="true"></span><span class="who"><b>${esc(c.name || channelName(c.url))}</b><span class="hint">${esc(on ? words(s) : 'Off')}</span></span>
+        <button type="button" class="small" data-unwatch="${i}" title="Take ${esc(c.name || c.url)} off the list" aria-label="Remove">✕</button></li>`;
+    }).join('');
+  }
+
+  $('#watch-on').addEventListener('change', (e) => save({ ...S.config.watch, on: e.target.checked }));
+  $('#watch-list').addEventListener('click', (e) => {
+    const i = e.target.closest('[data-unwatch]')?.dataset.unwatch;
+    if (i !== undefined) save({ ...S.config.watch, list: S.config.watch.list.filter((_, n) => n !== Number(i)) });
+  });
+  $('#watch-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const box = $('#watch-url');
+    let url = box.value.trim();
+    if (/^[\w-]+(\.[\w-]+)+\//.test(url)) url = `https://${url}`;
+    if (!/^https?:\/\/[^\s/]+\/\S+/i.test(url)) return toast('Paste the link of a channel, like https://www.twitch.tv/name', 'error');
+    const { on, list } = S.config.watch;
+    if (list.some((c) => c.url.toLowerCase() === url.toLowerCase())) return toast("That channel is on the list already.", 'info');
+    if (list.length >= 20) return toast('The list is full: 20 channels at most.', 'error');
+    box.value = '';
+    // The first one turns it on: that's what it was added for.
+    await save({ on: on || !list.length, list: [...list, { name: channelName(url), url, tool: toolFor(url) }] });
+  });
+  return { render };
+}

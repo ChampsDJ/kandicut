@@ -1,0 +1,186 @@
+// The watch list with a fake streamlink, the messages about captures, and updates of the tools from a pretend website.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { Watch } from '../server/watch.js';
+import { captureNews } from '../server/notify.js';
+import { builtIn, downloaded, install, launcher, newer, newest, updatedDirs, useBuiltIn } from '../server/updates.js';
+import { builtInPresets } from '../server/presets.js';
+import { startServer, makeClip, needsMedia as media, ROOT, sleep, tempDir } from './helpers/harness.js';
+
+const tmp = tempDir('watch-test');
+const [REC, LIVE] = [path.join(tmp, 'rec'), path.join(tmp, 'live')];
+let srv;
+
+before(async () => {
+  for (const d of [REC, LIVE]) fs.mkdirSync(d);
+  if (media.skip) return;
+  makeClip(path.join(tmp, 'stream.ts'), { seconds: 20, format: 'mpegts' });
+  srv = await startServer({
+    config: { outputDir: REC, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: false, preset: 'Any Show', presets: builtInPresets() },
+    env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_LIVE_DIR: LIVE, KANDI_RECONNECT_SECONDS: '0', KANDI_WATCH_SECONDS: '1' },
+  });
+});
+after(async () => {
+  await srv?.stop();
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+const url = 'https://example.com/by-file/crux';
+const set = (watch) => srv.api('PUT', '/api/config', { watch });
+const statusOf = async () => (await srv.state()).watching[0]?.status;
+
+test('a channel on the watch list is recorded when it goes live, and not again after Stop', media, async () => {
+  const names = () => fs.readdirSync(REC).filter((f) => f.endsWith('.ts')).sort();
+  const day = new Date().toLocaleDateString('sv');
+  fs.writeFileSync(path.join(REC, `Crux ${day}.mp4`), 'an older recording');
+  await set({ on: true, list: [{ name: 'Crux', url, tool: 'streamlink' }] });
+  await srv.waitFor(async () => (await statusOf()) === 'offline', { what: 'the first look' });
+  assert.deepEqual(names(), []);
+
+  fs.writeFileSync(path.join(LIVE, 'crux'), '');
+  const c = await srv.waitFor(async () => (await srv.state()).captures.find((x) => x.status === 'recording'), { what: 'the recording' });
+  assert.equal(c.file, `Crux ${day} 2.ts`, 'never over another recording');
+  await srv.waitFor(async () => (await statusOf()) === 'recording', { what: 'the list to say so' });
+
+  await srv.api('POST', '/api/capture/stop', { id: c.id });
+  await srv.waitFor(async () => (await statusOf()) === 'done', { what: 'the stop' });
+  await sleep(2500);
+  assert.equal((await srv.state()).captures.some((x) => x.status !== 'idle'), false, 'it was stopped by hand, so it stays stopped');
+
+  fs.rmSync(path.join(LIVE, 'crux'));
+  await srv.waitFor(async () => (await statusOf()) === 'offline', { what: 'the end of the stream' });
+  fs.writeFileSync(path.join(LIVE, 'crux'), '');
+  await srv.waitFor(async () => (await srv.state()).captures.some((x) => x.status === 'recording'), { what: 'the next stream' });
+  assert.deepEqual(names(), [`Crux ${day} 2.ts`, `Crux ${day} 3.ts`]);
+
+  await set({ on: false, list: [{ name: 'Crux', url, tool: 'streamlink' }] });
+  assert.equal((await srv.state()).captures.some((x) => x.status === 'recording'), true, 'turning it off leaves what is being recorded alone');
+  await srv.api('POST', '/api/capture/stop', {});
+  await srv.waitFor(async () => (await srv.state()).captures.every((x) => x.status === 'idle'), { what: 'the stop' });
+});
+
+test('a channel nobody can check says why, and MNL watches nothing', media, async () => {
+  await set({ on: true, list: [{ name: 'B', url: 'https://example.com/broken/x' }, { name: 'B', url: 'https://example.com/broken/x' }, { url: 'file:///etc' }] });
+  await srv.waitFor(async () => (await statusOf()) === 'problem', { what: 'the problem' });
+  const { watching, config } = await srv.state();
+  assert.match(watching[0].note, /timed out/);
+  assert.equal(config.watch.list.length, 1, 'no doubles, only links');
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
+  assert.deepEqual((await srv.state()).watching, []);
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+  assert.equal((await srv.state()).config.watch.on, true, 'it belongs to the preset');
+  await set({ on: false, list: [] });
+});
+
+test('a recording that comes to nothing is tried again later, not every minute', async () => {
+  let starts = 0;
+  const channel = { url: 'https://x.tv/a', tool: 'streamlink' };
+  const w = new Watch({ get: () => ({ on: true, list: [channel] }), check: async () => ({ live: true, title: '' }), recording: () => false, start: async () => { starts += 1; }, every: 999 });
+  await w.look(channel);
+  w.ended({ url: 'https://X.tv/a/', bytes: 0 });
+  await w.look(channel);
+  assert.equal(starts, 1);
+  w.ended({ url: channel.url, bytes: 5 });
+  w.of(channel.url).notBefore = 0;
+  await w.look(channel);
+  assert.equal(starts, 2, 'a stream that ended and came back is a new recording');
+  w.close();
+});
+
+test('messages: when a recording starts, drops, comes back, ends or fails', () => {
+  const news = captureNews();
+  const c = { id: 1, file: 'a.ts', bytes: 0 };
+  const say = (status, more) => news({ ...c, status, ...more })?.title;
+  assert.deepEqual([say('waiting'), say('recording'), say('recording'), say('reconnecting'), say('recording'), say('idle', { bytes: 5e6 })],
+    [undefined, 'Recording Started', undefined, 'The Stream Dropped', 'The Stream Is Back', 'Recording Ended']);
+  say('waiting');
+  assert.equal(say('idle'), 'Nothing Was Recorded');
+  say('recording');
+  assert.equal(say('idle', { bytes: 5, stopped: 'by hand' }), undefined);
+});
+
+// ---- updates --------------------------------------------------------------------
+
+test('which version is newer', () => {
+  assert.ok(newer('8.7.0-1', '8.6.3-1') && newer('8.6.3-2', '8.6.3-1') && newer('2026.12.12', '2026.9.30') && newer('10.0', '9.9'));
+  assert.ok(!newer('8.6.3-1', '8.6.3-1') && !newer('8.6.3', '8.6.3-1') && !newer('2026.12.12', '2026.12.12'));
+});
+
+test('an update is checked, tried and only then used', { skip: process.platform !== 'win32' && 'uses a Windows program' }, async () => {
+  const root = path.join(tmp, 'app');
+  const home = path.join(tmp, 'tools');
+  fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
+  const own = (v) => fs.writeFileSync(path.join(root, 'tools', 'THIRD-PARTY.txt'), `Has:\n\nstreamlink ${v} (BSD)\nyt-dlp 2026.1.1 (The Unlicense)\n`);
+  own('8.0.0-1');
+  assert.equal(builtIn('streamlink', root), '8.0.0-1');
+  assert.equal(builtIn('streamlink', tmp), null);
+
+  // A "streamlink" that starts: Windows' own whoami, in the same folders as the real one.
+  const pack = path.join(tmp, 'pack', 'streamlink-9.0.0-1');
+  for (const d of ['bin', 'ffmpeg']) fs.mkdirSync(path.join(pack, d), { recursive: true });
+  const put = (program) => { fs.copyFileSync(path.join(process.env.SystemRoot, 'System32', program), path.join(pack, 'bin', 'streamlink.exe')); execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', path.join(tmp, 'sl.zip'), '-C', path.join(tmp, 'pack'), 'streamlink-9.0.0-1']); };
+  fs.writeFileSync(path.join(pack, 'ffmpeg', 'ffmpeg.exe'), 'not needed');
+  put('where.exe'); // fails with --version
+  let digest = null;
+  const web = http.createServer((req, res) => {
+    if (req.url === '/sl.zip') return res.end(fs.readFileSync(path.join(tmp, 'sl.zip')));
+    const sum = digest || crypto.createHash('sha256').update(fs.readFileSync(path.join(tmp, 'sl.zip'))).digest('hex');
+    res.end(JSON.stringify({ tag_name: '9.0.0-1', assets: [{ name: 'streamlink-9.0.0-1-py315-x86_64.zip', digest: `sha256:${sum}`, size: 1000, browser_download_url: `http://localhost:${web.address().port}/sl.zip` }] }));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  const sites = { github: `http://localhost:${web.address().port}` };
+  const get = async () => install('streamlink', await newest('streamlink', { sites }), { root, home });
+  try {
+    digest = 'a'.repeat(64);
+    await assert.rejects(get(), /doesn't match its checksum/);
+    digest = null;
+    await assert.rejects(get(), /doesn't start here, so the old one stays/);
+    assert.equal(downloaded('streamlink', root, home), null);
+    assert.deepEqual(fs.readdirSync(path.join(home, 'streamlink')), [], 'nothing is left behind');
+    // Now one that works: tar.exe knows --version.
+    put('tar.exe');
+    assert.equal(await get(), '9.0.0-1');
+  } finally { web.close(); }
+  const dir = path.join(home, 'streamlink', '9.0.0-1');
+  assert.deepEqual(updatedDirs(root, { home }), [path.join(dir, 'bin')]);
+  assert.equal(fs.existsSync(path.join(dir, 'ffmpeg')), false);
+  own('9.0.0-1');
+  assert.deepEqual(updatedDirs(root, { home }), [], 'a new KandiCUT with the same version uses its own');
+  own('8.0.0-1');
+  useBuiltIn('streamlink', home);
+  assert.deepEqual(updatedDirs(root, { home, tidy: true }), []);
+  assert.equal(fs.existsSync(dir), false, 'and the old folder is tidied up');
+});
+
+test('on a Mac and Linux it is the package from PyPI, with the parts it asks for', async () => {
+  const sum = 'b'.repeat(64);
+  const wheel = (name) => [{ filename: `${name}-py3-none-any.whl`, url: 'http://localhost/x', size: 5, digests: { sha256: sum } }];
+  const asked = [];
+  const web = http.createServer((req, res) => {
+    asked.push(req.url);
+    res.end(JSON.stringify(req.url.includes('ejs') ? { info: { version: '0.9.0' }, urls: wheel('ejs') } : { info: { version: '2027.1.1', requires_dist: ['yt-dlp-ejs==0.9.0; extra == "default"'] }, urls: wheel('yt') }));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  try {
+    const found = await newest('yt-dlp', { platform: 'linux', sites: { pypi: `http://localhost:${web.address().port}` } });
+    assert.equal(found.version, '2027.1.1');
+    assert.deepEqual(found.files.map((f) => f.name), ['yt-py3-none-any.whl', 'ejs-py3-none-any.whl']);
+    assert.deepEqual(asked, ['/pypi/yt-dlp/json', '/pypi/yt-dlp-ejs/0.9.0/json']);
+  } finally { web.close(); }
+  const text = launcher("/Users/o'neil/python3.13", '/a b/site', 'yt_dlp');
+  assert.match(text, /^#!\/bin\/sh\nexec '\/Users\/o'\\''neil\/python3\.13' -I -c '/);
+});
+
+test('tools that did not come with the app are left alone', media, async () => {
+  const { updates } = await srv.state();
+  assert.deepEqual([updates.streamlink.mine, updates['yt-dlp'].mine], [false, false]);
+  assert.equal((await srv.api('POST', '/api/tools/update', { name: 'streamlink' })).status, 400);
+  assert.equal((await srv.api('POST', '/api/tools/update', { name: '__proto__' })).status, 400);
+  assert.deepEqual((await srv.api('POST', '/api/tools/newest', {})).json, {});
+});

@@ -44,7 +44,7 @@ async function makeShortcut() {
   }
 }
 
-export async function initDesktop({ getState }) {
+export async function initDesktop({ getState, edit }) {
   if (!kandi) return;
   document.documentElement.classList.add('app');
   const { mac, menus } = await kandi.start();
@@ -94,6 +94,7 @@ export async function initDesktop({ getState }) {
 
   kandi.onAsk(async ({ what, id, ...m }) => {
     if (what === 'about') { if (!dlg.open) about(getState()); return; }
+    if (what === 'undo' || what === 'redo') return edit(what);
     if (what === 'shortcut') return makeShortcut();
     if (what !== 'quit') return;
     const answer = dialog({ first: true, title: m.message, html: `<p>${esc(m.detail)}</p>`, ok: 'Quit Anyway', cancel: 'Keep Running', danger: true, slim: true });

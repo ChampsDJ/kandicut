@@ -9,12 +9,17 @@ import { JobManager, pushLog } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
-import { encodeArgs, muxerOf } from './encode.js';
+import { muxerOf } from './encode.js';
+import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters } from './extras.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
-import { parseTime, fillTemplate, fileSafe, formatBytes, shortVersion } from '../public/js/time.js';
-import { cleanExport, extOf, withExt } from '../public/js/formats.js';
+import { channelName, parseTime, fillTemplate, fileSafe, formatBytes, shortVersion } from '../public/js/time.js';
+import { asOneFile, CLIP_MAX, cleanExtras, fullShowName, shapeOf } from '../public/js/extras.js';
+import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/formats.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
+import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useBuiltIn } from './updates.js';
+import { isLive, Watch } from './watch.js';
+import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
@@ -28,7 +33,10 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const PLATFORM = platformInfo();
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 Object.assign(process.env, onlyFromPath());
-process.env.PATH = [...bundledDirs(ROOT), extendedPath(process.env.PATH)].join(path.delimiter);
+const systemPath = extendedPath(process.env.PATH);
+/** The tools: a downloaded update first, then what came with the app, then the computer's own. */
+const setPath = (opts) => { process.env.PATH = [...updatedDirs(ROOT, opts), ...bundledDirs(ROOT), systemPath].join(path.delimiter); };
+setPath();
 
 const jobs = new JobManager();
 const captures = new Captures();
@@ -51,11 +59,30 @@ let publishing = false;
 let lastStatus = '';
 function tellStatus() {
   const working = jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
-  const s = { type: 'status', capturing: captures.busy, working, publishing };
+  const s = { type: 'status', capturing: captures.busy, working, publishing, watching: watch.active };
   if (JSON.stringify(s) !== lastStatus) tellDesktop(s);
   lastStatus = JSON.stringify(s);
 }
 if (inDesktop) for (const [from, event] of [[jobs, 'job'], [jobs, 'jobs'], [captures, 'state']]) from.on(event, () => setImmediate(tellStatus));
+
+const newsOf = captureNews();
+captures.on('state', (state) => {
+  const news = newsOf(state);
+  if (news && getConfig().notify && !closing) notify({ ...news, id: state.id });
+});
+/** A message on the screen: from the app window, or from the page in a browser. */
+function notify(news) {
+  if (inDesktop) tellDesktop({ type: 'notify', ...news }); else broadcast('notify', news);
+}
+
+const watch = new Watch({
+  get: () => (getConfig().oneStream ? { on: false, list: [] } : getConfig().watch),
+  check: (channel) => isLive(getConfig(), channel),
+  recording: (url) => captures.recording(url),
+  start: startWatched,
+  every: Number(process.env.KANDI_WATCH_SECONDS) || undefined,
+});
+watch.on('change', (list) => { broadcast('watch', list); tellStatus(); });
 
 let tools = null;
 async function refreshTools(opts) {
@@ -330,10 +357,23 @@ function validateSegments(segments, duration, ext = 'mp4') {
   });
 }
 
-/** The options for one set in the format in use, or null to copy it as it is. */
-function encodeSet(cfg, info, seconds) {
-  if (cfg.exportAs.format === 'original') return null;
-  try { return encodeArgs(cfg.exportAs, { info, seconds, gpu: tools?.gpu }); } catch (err) { throw new HttpError(400, err.message); }
+/** The options for one set in the format in use, with everything that's added to it. `more`: what prepareSet found out. */
+function encodeSet(cfg, info, set, tags, more = {}) {
+  try { return exportArgs({ exportAs: cfg.exportAs, extras: cfg.extras, info, length: set.end - (more.start ?? set.start), gpu: tools?.gpu, tags, ...more }); } catch (err) { throw new HttpError(400, err.message); }
+}
+
+/** What to export: a file per set, or one with all of them. */
+function setsToExport(cfg, body, duration) {
+  const ext = extOf(cfg.exportAs);
+  const sets = validateSegments(body.segments, duration, ext).map((s) => ({ ...s, end: Math.min(s.end, duration || s.end) }));
+  if (!cfg.extras.oneFile) return sets;
+  return [asOneFile(sets, setFileName(fullShowName(cfg.captureName, String(body.event ?? '').slice(0, 200)), ext))];
+}
+
+/** The details that go in a file. */
+function tagsFor(set, i, all, event, startedAt) {
+  const artist = set.chapters ? '' : set.name;
+  return { title: [artist, event].filter(Boolean).join(' - '), artist: artist || event, album: event, ...(all.length > 1 ? { track: `${i + 1}/${all.length}` } : {}), ...(startedAt ? { date: new Date(startedAt).toLocaleDateString('sv') } : {}) };
 }
 
 /** Free room on the disk of a folder, or of the nearest one that's there. null if the system won't say. */
@@ -343,6 +383,67 @@ async function freeSpace(dir) {
     return Number(bavail) * Number(bsize);
   } catch { return null; }
 }
+
+/** Which of the files a capture would make are there already. Converting afterwards writes the .mp4 too, so an old one counts as well. */
+const wouldReplace = (cfg, fileName) => [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
+
+function beginCapture(cfg, { stage = '', tool, link, fileName, retrySeconds = cfg.retrySeconds, overwrite = false, startAt = null, stopAt = null }) {
+  return captures.start({
+    stage,
+    tool,
+    quality: tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality,
+    bin: tool === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath,
+    ffmpegPath: cfg.ffmpegPath,
+    url: link,
+    retrySeconds,
+    outPath: resolveMedia(fileName),
+    fileName,
+    force: overwrite,
+    reconnectSeconds: RECONNECT_SECONDS,
+    startAt,
+    stopAt,
+    onRecording: (state) => {
+      try { rememberStart(state.path, { startedAt: state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds }) => ({ at, seconds })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
+    },
+    onEnd: (state) => {
+      watch.ended(state);
+      if (closing || !state.bytes || !getConfig().autoRemux) return;
+      queueRemux(state.file, overwrite).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
+    },
+  });
+}
+
+const LITTLE = 2e9; // bytes: not worth starting a recording by itself
+
+/** A channel on the watch list went live. It gets a name of its own: nothing is ever replaced here. */
+async function startWatched(channel, title) {
+  const free = await freeSpace(outDir());
+  if (free !== null && free < LITTLE) throw new Error(`It's live, but the disk is nearly full (${formatBytes(free)} free)`);
+  if (closing) throw new Error('The app is closing');
+  if (captures.recording(channel.url)) return; // you were faster
+  const cfg = getConfig();
+  const name = fileSafe(channel.name || channelName(channel.url) || title || 'Live').slice(0, 80);
+  const day = new Date().toLocaleDateString('sv'); // 2026-07-04, here
+  const base = fillTemplate(cfg.captureName, { event: `${name} ${day}`, artist: '' });
+  fs.mkdirSync(outDir(), { recursive: true });
+  for (let i = 1; i < 100; i++) {
+    const fileName = safeFileName(i > 1 ? `${base} ${i}` : base, '.ts');
+    if (wouldReplace({ autoRemux: true }, fileName).length || captures.writing(fileName) || jobs.writing(resolveMedia(fileName.replace(/\.ts$/i, '.mp4')))) continue;
+    return beginCapture(cfg, { tool: channel.tool, link: channel.url, fileName });
+  }
+  throw new Error(`There are too many recordings called ${base}`);
+}
+
+/** Can the app update this tool? Only one that came with it. */
+function toolUpdate(name) {
+  const cfg = getConfig();
+  const own = builtIn(name, ROOT);
+  const mine = own && (name === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath) === name;
+  return { mine: Boolean(mine), builtIn: own, version: downloaded(name, ROOT)?.version || own, downloaded: Boolean(downloaded(name, ROOT)) };
+}
+const toolUpdates = () => Object.fromEntries(Object.keys(UPDATES).map((n) => [n, toolUpdate(n)]));
+const whichTool = (name) => { if (!Object.hasOwn(UPDATES, name)) throw new HttpError(400, 'Unknown tool'); if (!toolUpdate(name).mine) throw new HttpError(400, `This ${name} didn't come with KandiCUT. Update it where you got it.`); return name; };
+let updating = false;
 
 /** A moment for the schedule: a time in ms, or null. */
 function moment(value, label) {
@@ -355,9 +456,44 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), jobs: jobs.list(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), jobs: jobs.list(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
+
+  'POST /api/notify/try': () => { notify({ id: 'try', title: 'Recording Started', body: 'This is how KandiCUT tells you.' }); return { ok: true }; },
+
+  /** Is there a newer streamlink or yt-dlp? Asks github.com or pypi.org, only when you click. */
+  'POST /api/tools/newest': async () => {
+    const names = Object.keys(UPDATES).filter((n) => toolUpdate(n).mine);
+    const found = await Promise.all(names.map(async (n) => {
+      try { const { version } = await newest(n); return [n, { newest: version, newer: newer(version, toolUpdate(n).version) }]; } catch (err) { return [n, { error: err.message }]; }
+    }));
+    return Object.fromEntries(found);
+  },
+
+  'POST /api/tools/update': async (req) => {
+    const name = whichTool((await readJson(req)).name);
+    if (updating) throw new HttpError(409, 'An update is already on its way.');
+    updating = true;
+    try {
+      const version = await newest(name);
+      if (!newer(version.version, toolUpdate(name).version)) return { updates: toolUpdates() };
+      let shown = -1;
+      await install(name, version, { root: ROOT, onProgress: (p) => { const now = Math.round(p * 100); if (now !== shown) broadcast('update', { name, progress: shown = now }); } });
+      setPath();
+      await refreshTools({ autoFix: false });
+    } catch (err) { throw new HttpError(502, err.message); } finally { updating = false; }
+    return { updates: toolUpdates() };
+  },
+
+  'POST /api/tools/builtin': async (req) => {
+    const name = whichTool((await readJson(req)).name);
+    if (updating) throw new HttpError(409, 'An update is on its way. Wait for it first.');
+    useBuiltIn(name);
+    setPath();
+    await refreshTools({ autoFix: false });
+    return { updates: toolUpdates() };
+  },
 
   'PUT /api/config': async (req) => {
     const patch = await readJson(req);
@@ -369,8 +505,10 @@ const routes = {
     if ('sitePath' in patch && expandHome(patch.sitePath) && !path.isAbsolute(expandHome(patch.sitePath))) {
       throw new HttpError(400, `The website folder must be a full path, like ${PLATFORM.examples.site}`);
     }
-    if (patch.exportAs?.format === 'custom') encodeSet({ exportAs: cleanExport(patch.exportAs) }, {}, 0); // says what's wrong with the options
-    return updateConfig(patch);
+    if (patch.exportAs?.format === 'custom') encodeSet({ exportAs: cleanExport(patch.exportAs), extras: cleanExtras({}) }, {}, { start: 0, end: 0 }, {}); // says what's wrong with the options
+    const cfg = updateConfig(patch);
+    if ('watch' in patch) watch.refresh();
+    return cfg;
   },
 
   /** Presets: use one, make a new one (with its own link and folders), or delete one. */
@@ -384,7 +522,9 @@ const routes = {
       if ('outputDir' in own) checkFolder(own.outputDir, 'recordings folder');
       if ('setsDir' in own) checkFolder(own.setsDir, 'exports folder', { optional: true });
     }
-    return act(name, own);
+    const cfg = act(name, own);
+    watch.refresh();
+    return cfg;
   },
 
   'POST /api/pick-folder': async (req) => {
@@ -397,6 +537,22 @@ const routes = {
     const picked = await (inDesktop ? pickInDesktop('image', nearestFolder(body.start || '')) : pickImage(body.start || ''));
     if (picked) pickedImages.add(pathKey(picked));
     return { path: picked };
+  },
+
+  /** Keep a picture as the cover of this preset's sets. */
+  'POST /api/cover': async (req) => {
+    const file = expandHome(String((await readJson(req)).path || '').trim().replace(/^"(.*)"$/, '$1'));
+    if (!path.isAbsolute(file) || !isImagePath(file)) throw new HttpError(400, 'Choose a picture: .jpg, .png or .webp');
+    if (!fs.existsSync(file)) throw new HttpError(404, "That picture isn't there.");
+    const cover = await keepCover(getConfig().ffmpegPath, file).catch((err) => { throw new HttpError(400, err.message); });
+    return { cover };
+  },
+
+  'GET /api/cover': (req, url, res) => {
+    const { cover } = cleanExtras({ cover: url.searchParams.get('name') });
+    if (!cover) throw new HttpError(400, 'Not a cover');
+    sendFile(req, res, coverPath(cover));
+    return SENT;
   },
 
   'POST /api/pick-video': async (req) => {
@@ -583,35 +739,12 @@ const routes = {
     const base = fillTemplate(cfg.captureName, { event, artist: '' });
     const fileName = safeFileName(stage ? `${base} - ${stage}` : base, '.ts');
     if (captures.writing(fileName)) throw new HttpError(409, `${fileName} is being recorded right now. Give this stream a stage name of its own.`);
-    const outPath = resolveMedia(fileName);
     const using = jobs.list().find((j) => ['queued', 'running'].includes(j.status) && j.file === fileName);
     if (using) throw new HttpError(409, `${fileName} is in use by a job (${using.label}). Wait for it or cancel it first.`);
     fs.mkdirSync(outDir(), { recursive: true });
-    // Converting afterwards writes the .mp4 too, so an old one counts as well.
-    const wouldReplace = [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
-    if (wouldReplace.length && !body.overwrite) throw new HttpError(409, `${wouldReplace.join(' and ')} already exist${wouldReplace.length > 1 ? '' : 's'}`);
-    return captures.start({
-      stage,
-      tool,
-      quality: tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality,
-      bin: tool === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath,
-      ffmpegPath: cfg.ffmpegPath,
-      url: link,
-      retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)),
-      outPath,
-      fileName,
-      force: Boolean(body.overwrite),
-      reconnectSeconds: RECONNECT_SECONDS,
-      startAt,
-      stopAt,
-      onRecording: (state) => {
-        try { rememberStart(state.path, { startedAt: state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds }) => ({ at, seconds })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
-      },
-      onEnd: (state) => {
-        if (closing || !state.bytes || !getConfig().autoRemux) return;
-        queueRemux(state.file, Boolean(body.overwrite)).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
-      },
-    });
+    const old = wouldReplace(cfg, fileName);
+    if (old.length && !body.overwrite) throw new HttpError(409, `${old.join(' and ')} already exist${old.length > 1 ? '' : 's'}`);
+    return beginCapture(cfg, { stage, tool, link, fileName, retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)), overwrite: Boolean(body.overwrite), startAt, stopAt });
   },
 
   /** Stop one capture, or without an id all of them. */
@@ -662,14 +795,17 @@ const routes = {
     const body = await readJson(req);
     const cfg = getConfig();
     const input = resolveMedia(body.source);
-    const segs = validateSegments(body.segments, 0, extOf(cfg.exportAs));
-    const info = cfg.exportAs.format === 'original' ? {} : await probe(cfg.ffprobePath, input).catch(() => ({}));
+    const info = await probe(cfg.ffprobePath, input).catch(() => ({}));
+    const segs = setsToExport(cfg, body, 0);
     const dir = setsDir();
-    const lines = segs.map((s) =>
-      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true, encode: encodeSet(cfg, info, s.end - s.start) })]
+    const event = String(body.event ?? '');
+    const lines = segs.map((s, i) =>
+      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true, encode: encodeSet(cfg, info, s, tagsFor(s, i, segs, event)) })]
         .map((a) => quoteArg(a)).join(' '));
     if (!fs.existsSync(dir)) lines.unshift(makeFolderCommand(dir)); // ffmpeg won't make it
-    return { script: joinCommands(lines) };
+    // These need a look at the recording first, which a line to paste can't do.
+    const left = [cfg.extras.level && 'the same loudness', cfg.extras.oneFile && 'chapters'].filter(Boolean);
+    return { script: joinCommands(lines), left };
   },
 
   'POST /api/export': async (req) => {
@@ -679,7 +815,7 @@ const routes = {
     if (!fs.existsSync(input)) throw new HttpError(404, `${body.source} not found`);
     const info = await probe(cfg.ffprobePath, input);
     const ext = extOf(cfg.exportAs);
-    const segs = validateSegments(body.segments, info.duration, ext);
+    const segs = setsToExport(cfg, body, info.duration);
     if (cfg.exportAs.format !== 'original' && !info.video && ['h264', 'h265', 'av1', 'prores', 'dnxhr'].includes(cfg.exportAs.format)) throw new HttpError(400, `${body.source} has no picture. Choose a format for sound.`);
     const names = new Set();
     for (const s of segs) {
@@ -701,20 +837,63 @@ const routes = {
     const existing = segs.filter((s) => fs.existsSync(path.join(target, s.filename))).map((s) => s.filename);
     if (existing.length && !body.overwrite) throw new HttpError(409, `Already exists: ${existing.join(', ')}`);
     // All of them first: options that don't work stop the export before anything runs.
-    const ready = segs.map((s) => { const end = Math.min(s.end, info.duration || s.end); return { ...s, end, encode: encodeSet(cfg, info, end - s.start) }; });
+    const event = fileSafe(body.event).slice(0, 200);
+    const { startedAt } = startOf(input);
+    const ready = segs.map((s, i) => { const tags = tagsFor(s, i, segs, event, startedAt); return { ...s, tags, encode: encodeSet(cfg, info, s, tags) }; });
     return ready.map((s) => {
       const temp = viaTemp(path.join(target, s.filename), Boolean(body.overwrite));
-      const { end } = s;
+      const cut = (start, encode) => cutArgs({ input, output: temp.output, start, end: s.end, overwrite: true, format: muxerOf(ext), encode });
+      let chaptersFile = null;
       return jobs.add({
         type: 'cut',
         label: `${s.name} → ${s.filename}`,
         file: body.source,
         bin: cfg.ffmpegPath,
-        args: cutArgs({ input, output: temp.output, start: s.start, end, overwrite: true, format: muxerOf(ext), encode: s.encode }),
-        duration: end - s.start,
+        args: cut(s.start, s.encode),
+        duration: s.end - s.start,
+        ...(needsPreparing(cfg.exportAs, cfg.extras, s, input) ? {
+          share: !cfg.extras.level ? 0.02 : ['original', 'aac'].includes(cfg.exportAs.format) || !info.video ? 0.4 : 0.1,
+          prepare: async (run) => {
+            const more = await prepareSet({ run, cfg, input, set: s, exportAs: cfg.exportAs, extras: cfg.extras, info });
+            chaptersFile = more.chaptersFile;
+            return cut(more.start, encodeSet(cfg, info, s, s.tags, more));
+          },
+          cleanup: () => { if (chaptersFile) fs.rmSync(chaptersFile, { force: true }); },
+        } : {}),
         ...temp,
       });
     });
+  },
+
+  /** A short clip of a moment, in the shape you want. Always H.264: it plays everywhere, and is cut exactly. */
+  'POST /api/clip': async (req) => {
+    const body = await readJson(req);
+    const cfg = getConfig();
+    const input = existingMedia(body.source);
+    const info = await probe(cfg.ffprobePath, input);
+    if (!info.video) throw new HttpError(400, `${body.source} has no picture to make a clip of.`);
+    const start = parseTime(body.start);
+    const length = Number(body.length);
+    if (!Number.isFinite(start) || start < 0 || start >= info.duration) throw new HttpError(400, "That start isn't in the recording");
+    if (!(length >= 1 && length <= CLIP_MAX)) throw new HttpError(400, `A clip can be 1 second to ${CLIP_MAX / 60} minutes long`);
+    const end = Math.min(start + length, info.duration);
+    const name = setFileName(body.name, 'mp4');
+    const target = path.join(setsDir(), name);
+    if (samePath(target, input)) throw new HttpError(400, 'That name is the recording itself. Type another one.');
+    if (jobs.writing(target)) throw new HttpError(409, `${name} is being made right now.`);
+    if (fs.existsSync(target) && !body.overwrite) throw new HttpError(409, `${name} already exists`);
+    fs.mkdirSync(setsDir(), { recursive: true });
+    const shape = shapeOf(body.shape);
+    const at = Number(body.at);
+    const event = fileSafe(body.event).slice(0, 200);
+    const artist = String(body.artist ?? '').trim().slice(0, 200);
+    const encode = exportArgs({
+      exportAs: { ...DEFAULT_EXPORT, format: 'h264', quality: 'high' }, extras: cleanExtras({ details: cfg.extras.details }), info, length: end - start, gpu: tools?.gpu,
+      tags: { title: [artist, event].filter(Boolean).join(' - '), artist },
+      first: shapeFilters(shape.id, info.video, { at: Number.isFinite(at) ? Math.min(1, Math.max(0, at)) : 0.5, whole: body.whole === true }),
+    });
+    const temp = viaTemp(target, Boolean(body.overwrite));
+    return jobs.add({ type: 'clip', label: `Clip → ${name}`, file: body.source, bin: cfg.ffmpegPath, args: cutArgs({ input, output: temp.output, start, end, overwrite: true, format: 'mp4', encode }), duration: end - start, ...temp });
   },
 
   'POST /api/jobs/clear': () => { jobs.clearFinished(); return { ok: true }; },
@@ -804,6 +983,8 @@ server.on('error', async (err) => {
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`KandiCUT running at ${link}  (Ctrl+C to quit)`);
+  setPath({ tidy: true });
+  watch.refresh();
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });
@@ -820,6 +1001,7 @@ function shutdown(signal) {
   }
   closing = true;
   closingSince = Date.now();
+  watch.close();
   captures.stop();
   jobs.close();
   const waitMs = process.platform === 'win32' ? 4000 : 10000;

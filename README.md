@@ -30,6 +30,10 @@ video per artist. Use it for a weekly show or for a festival with five stages at
   lights up below it, so you can see where one set ends and the next begins.
 - **Exports in seconds,** in the quality that was streamed. *New in 3.3:* or as H.264, H.265, AV1,
   ProRes, DNxHR, MP3 and more.
+- **Makes clips** *(new in 3.3)***:** a good moment, also upright for phones.
+- **Finishes the job** *(new in 3.3)***:** a cover, fades, every set equally loud, one file with chapters, and a
+  tracklist for the description.
+- **Watches your channels** *(new in 3.3)***:** it records them whenever they go live, and tells you.
 - **Made for festivals** *(new in 3.3)***:** paste the set times to get every cut, start and stop at
   set times, and see how many hours still fit on the disk.
 - **Keeps each show's settings in a preset:** its links, folders and file names.

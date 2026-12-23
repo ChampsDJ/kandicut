@@ -31,7 +31,7 @@
 
 ## The Jobs Bar
 
-Converting, exporting, the audio analysis, downloading a video and building the site are
+Converting, exporting, making clips, the audio analysis, downloading a video and building the site are
 jobs. They run one at a time, in order; only downloads run next to the others. The bar
 sits at the bottom of every tab and says what's going on, captures included: whether one is
 still waiting for the stream or recording. Its rainbow line only moves while something
