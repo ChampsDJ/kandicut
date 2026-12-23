@@ -102,13 +102,15 @@ function setStatus({ capturing = false, working = false, publishing = false }) {
 }
 
 /** Browse…: the system's own window, on top of ours. */
-async function pick({ kind, start }) {
+async function pick({ kind, start, exts }) {
   try {
     const r = await dialog.showOpenDialog(win, {
       defaultPath: start || undefined,
       ...(kind === 'folder'
         ? { title: 'Choose a Folder', properties: ['openDirectory', 'createDirectory'] }
-        : { title: 'Choose the Cover Image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }),
+        : kind === 'video'
+          ? { title: 'Choose a Video to Cut', properties: ['openFile'], filters: [{ name: 'Videos', extensions: exts }] }
+          : { title: 'Choose the Cover Image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }),
     });
     return { path: r.canceled ? null : r.filePaths[0] };
   } catch (err) {

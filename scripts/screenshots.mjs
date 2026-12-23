@@ -82,7 +82,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg']];
+  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [path.join(REC, '..', 'My Phone Video.mkv'), 'D:\\Camera\\My Phone Video.mkv']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -294,6 +294,26 @@ try {
   await page.click('#dlg-ok');
   await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
+
+  // Open Video. Only looked at, not opened.
+  await tab('video');
+  const own = path.join(REC, '..', 'My Phone Video.mkv');
+  makeClip(own, { seconds: 95, size: '1920x1080', pix: 'yuv420p' });
+  await page.type('#video-path', own);
+  await page.evaluate('document.activeElement.blur()');
+  await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
+  await shot('open-video', {
+    title: 'Open Video',
+    area: ['#view-video .panel'],
+    callouts: [
+      { sel: '#video-path', label: 'Video', pos: 'top-right', desc: 'The file you want to cut. You can paste its path too.' },
+      { sel: '#video-browse', label: 'Browse…', pos: 'bottom-right', desc: 'Pick it in a window.' },
+      { sel: '#video-event input', label: 'Event Name', pos: 'top-right', desc: "Filled in from the file. It's in the sets' file names." },
+      { sel: '#video-how', label: 'What Happens', pos: 'bottom-right', desc: 'Whether it opens right away, or a copy is made first.' },
+      { sel: '#video-open', label: 'Open in Cut Sets', pos: 'right', desc: 'Goes on to Cut Sets as soon as the video is ready.' },
+    ],
+  });
+  await page.evaluate(`document.querySelector('#video-form').reset()`);
 
   // Cut Sets: open Vol 51, with its sets saved.
   const cuts = [SHOW.start, ...SHOW.breaks.map((t) => t + 25), SHOW.end];

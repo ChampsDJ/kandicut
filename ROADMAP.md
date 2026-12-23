@@ -16,7 +16,7 @@ Each version waits for feedback on the one before it.
 ## 3.3: Exports and Festivals
 
 Built, and being tried before it's released: export formats, exact cuts, pasted set times, starting
-and stopping at set times, and a warning before the disk is full. The [changelog](CHANGELOG.md) has
+and stopping at set times, cutting a video you already have, and a warning before the disk is full. The [changelog](CHANGELOG.md) has
 the details.
 
 ## 4.0: A Real App
@@ -77,7 +77,6 @@ are made with web technology too. The difference is in the design.
 
 - Record a live stream from its start. yt-dlp calls that experimental.
 - Update streamlink and yt-dlp from the app, so a fix doesn't have to wait for a new version.
-- Cut a video that's already on your computer.
 - Artist, event and cover image saved inside the exported files.
 - A watch list: record these channels whenever they go live.
 - Short clips, also upright for phones.

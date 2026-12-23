@@ -25,6 +25,7 @@
     <img class="brand" src="/logo.svg" alt="KandiCUT" width="330" height="42">
     <nav class="tabs" role="tablist">
       <button role="tab" data-view="capture" aria-selected="true">Capture</button>
+      <button role="tab" data-view="video">Open Video</button>
       <button role="tab" data-view="files">Files</button>
       <button role="tab" data-view="cut">Cut Sets</button>
       <button role="tab" data-view="episode" hidden>Episode Page</button>
@@ -104,6 +105,35 @@
       </div>
     </section>
 
+    <!-- OPEN VIDEO -->
+    <section id="view-video" class="view" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Cut a Video From Your Computer</h2>
+            <p class="section-sub">For a show you already have: from a camera, a screen recording or a download. It's only read, never changed.</p>
+          </div>
+        </div>
+        <form id="video-form" class="fields">
+          <div class="field span-4">
+            <label class="field-label" for="video-path">Video</label>
+            <span class="input-with-button"><input id="video-path" name="path" autocomplete="off" spellcheck="false" placeholder="Choose a video, or paste its path"><button type="button" id="video-browse">Browse…</button></span>
+          </div>
+          <div class="video-found field span-4" id="video-found" hidden>
+            <b id="video-info"></b>
+            <label class="field" id="video-event">
+              <span class="field-label">Event Name</span>
+              <input name="event" maxlength="120">
+            </label>
+            <span id="video-name" class="hint"></span>
+            <span id="video-how" class="hint"></span>
+          </div>
+          <p class="bad-text span-4" id="video-problem" role="alert"></p>
+          <div class="actions span-4"><button type="submit" class="primary" id="video-open" disabled>Open in Cut Sets</button></div>
+        </form>
+      </div>
+    </section>
+
     <!-- FILES -->
     <section id="view-files" class="view" hidden>
       <div class="panel">
@@ -144,7 +174,7 @@
     <!-- CUT -->
     <section id="view-cut" class="view" hidden>
       <div id="cut-empty" class="panel empty" hidden>
-        No .mp4 recordings yet. Capture a stream, or convert a .ts on the Files tab.
+        Nothing to cut yet. Capture a stream, open a video you already have, or convert a .ts on the Files tab.
       </div>
 
       <div id="cut-main" class="cut-grid">

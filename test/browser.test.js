@@ -7,6 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { parseTime } from '../public/js/time.js';
 import { platformInfo } from '../server/platform.js';
 import { startServer, makeClip, mediaDuration, FFMPEG, FFPROBE, tempDir, sleep, realConfigStamp } from './helpers/harness.js';
@@ -528,6 +529,36 @@ test('YouTube links have a space of their own', ready, async () => {
   await page.goto(`${srv.url}/?spaces=done`);
   await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(before)}`);
   assert.deepEqual(page.errors, []);
+});
+
+test('Open Video: a video from this computer, straight into Cut Sets', ready, async () => {
+  const own = path.join(tmp, 'My Own Show.mkv');
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', path.join(REC, 'EDCMNL-99.mp4'), '-c', 'copy', own]);
+  const { preset } = (await srv.state()).config;
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+  await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
+  await page.goto(`${srv.url}/?own=1#video`);
+  await page.waitFor(`!document.querySelector('#view-video').hidden && document.querySelector('#preset-name')`, { what: 'the tab' });
+  await page.type('#video-path', path.join(tmp, 'nothing.mp4'));
+  await page.key('Enter');
+  await page.waitFor(`document.querySelector('#video-problem').textContent.includes("isn't there")`, { what: 'the reason' });
+  assert.ok(await page.evaluate(`document.querySelector('#video-open').disabled`));
+  await page.type('#video-path', own);
+  await page.evaluate('document.activeElement.blur()');
+  await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'what it is' });
+  assert.equal(await value('#video-form [name="event"]'), 'My Own Show');
+  assert.match(await text('#video-name'), /My Own Show\.mp4/);
+  await page.type('#video-form [name="event"]', 'Own Day');
+  await page.click('#video-open');
+  await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
+  assert.equal(await value('#cut-event'), 'Own Day');
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
+  await page.goto(`${srv.url}/?own=2#video`);
+  await page.waitFor(`!document.querySelector('#view-capture').hidden && document.querySelector('#preset-name')?.textContent === 'MNL'`, { what: 'Capture' });
+  assert.equal(await visible('.tabs [data-view="video"]'), false, 'MNL is one stream, nothing else');
+  await srv.api('POST', '/api/preset', { action: 'use', name: preset });
+  await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
+  fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
 });
 
 test('the tabs are all one size, in the middle of the bar', ready, async () => {

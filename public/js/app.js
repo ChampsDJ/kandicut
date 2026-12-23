@@ -10,6 +10,7 @@ import { findShowStart, findShowEnd } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
+import { openVideoTab } from './open-video.js';
 import { initEpisode, showEpisode, siteJob } from './episode.js';
 
 // ---------------------------------------------------------------------------
@@ -50,11 +51,12 @@ let segSeq = 0;
 // ---------------------------------------------------------------------------
 
 function showView(name) {
-  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage)) name = 'capture';
+  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage) || (name === 'video' && S.config?.oneStream)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
+  if (name === 'video') openVideo.render();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if (name === 'episode' && S.config) showEpisode();
 }
@@ -236,6 +238,7 @@ function onJob(job) {
     if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
   }
   if (job.type === 'loudness' && job.file === S.source) renderLoudStatus();
+  if (job.type === 'open') openVideo.onJob(job);
   renderJobs();
 }
 
@@ -753,6 +756,10 @@ function renderPreset() {
     <button type="button" class="small" data-preset-delete="${esc(p.name)}" ${p === presets[0] ? 'disabled title="The default preset always stays"' : 'title="Delete this preset"'}>✕</button></li>`).join('');
   for (const el of $$('[data-episode-page], .tabs [data-view="episode"]')) el.hidden = !episodePage;
   if (!episodePage && !$('#view-episode').hidden) showView('capture');
+  // One stream is all that preset is for.
+  $('.tabs [data-view="video"]').hidden = S.config.oneStream;
+  if (S.config.oneStream && !$('#view-video').hidden) showView('capture');
+  openVideo.render();
 }
 
 async function changePreset(action, name, own = {}) {
@@ -894,6 +901,17 @@ $('#tools-check').addEventListener('click', () => api('POST', '/api/tools/check'
 // ---------------------------------------------------------------------------
 
 const video = $('#video');
+
+const openVideo = openVideoTab({
+  S,
+  open: async (file) => {
+    if (file === S.source) closeSource(); // there was another one by that name
+    await refreshFiles();
+    const loaded = selectSource(file);
+    showView('cut');
+    await loaded;
+  },
+});
 
 function sourceFiles() {
   return S.files.filter((f) => /\.(mp4|mkv)$/i.test(f.name));

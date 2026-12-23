@@ -25,6 +25,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
   the show is over. If the stream drops, it picks up again in the same file.
 - **Records several streams at once,** each stage in its own file.
 - **Takes YouTube too:** it records live streams, and downloads finished videos to cut.
+- **Cuts videos you already have** *(new in 3.3)***:** from a camera, a screen recording or a download.
 - **Shows the whole night as beads.** Every set is a bead on a string, and the sound
   lights up below it, so you can see where one set ends and the next begins.
 - **Exports in seconds,** in the quality that was streamed. *New in 3.3:* or as H.264, H.265, AV1,
@@ -67,6 +68,7 @@ also covers updating, and the version that runs in your browser.
 | --- | --- |
 | [Install and Update](tutorials/install.md) | every system, step by step |
 | [Record a Stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
+| [Open a Video You Already Have](tutorials/open-video.md) | cutting a file from your own computer |
 | [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, exporting |
 | [Files and Jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](tutorials/settings.md) | folders, file names, a preset per show |

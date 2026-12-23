@@ -23,6 +23,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
+| `open-video.test.js` | a video from your computer: opened at once, copied or made anew, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
 | `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |
 | `show.test.js` | a generated 7-minute show: show start and end, through the real analysis |

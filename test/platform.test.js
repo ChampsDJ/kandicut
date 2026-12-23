@@ -130,7 +130,7 @@ test('Windows and macOS pickers get the start folder as data, never inside the s
   assert.equal(win.bin, 'powershell.exe');
   assert.equal(win.env.KANDI_START_DIR, nasty);
   assert.ok(!win.stdin.includes(nasty));
-  for (const [kind, verb] of [['folder', 'choose folder'], ['image', 'choose file']]) {
+  for (const [kind, verb] of [['folder', 'choose folder'], ['image', 'choose file'], ['video', 'choose file']]) {
     const mac = pickerCommand(kind, nasty, { platform: 'darwin' });
     assert.equal(mac.bin, 'osascript');
     assert.equal(mac.args.at(-1), nasty);
@@ -148,6 +148,7 @@ test('Linux uses whichever picker is installed, the desktop\'s own first', () =>
   const kd = linux('image', { tools: ['kdialog'] });
   assert.deepEqual([kd.bin, ...kd.args.slice(2, 4)], ['kdialog', '--getopenfilename', '/home/dj']);
   assert.match(linux('image').args.join(' '), /\*\.webp/);
+  assert.match(linux('video').args.join(' '), /Videos \| .*\*\.MKV/);
   assert.throws(() => linux('folder', { tools: [] }), /zenity or kdialog/);
   assert.throws(() => linux('folder', { env: { DISPLAY: '' } }), /No desktop/);
   assert.equal(linux('folder', { env: { DISPLAY: '', WAYLAND_DISPLAY: 'wayland-0' } }).bin, 'zenity');
@@ -185,7 +186,7 @@ test('pickers start in the nearest folder that exists', () => {
 });
 
 test('the Windows picker scripts are valid PowerShell', { skip: !WIN && 'Windows only' }, () => {
-  for (const kind of ['folder', 'image']) {
+  for (const kind of ['folder', 'image', 'video']) {
     const script = pickerCommand(kind, '', { platform: 'win32' }).stdin;
     execFileSync('powershell.exe', ['-NoProfile', '-Command', '[void][scriptblock]::Create($env:KANDI_SCRIPT)'], { env: { ...process.env, KANDI_SCRIPT: script }, stdio: 'pipe' });
   }

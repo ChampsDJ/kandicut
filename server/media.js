@@ -9,7 +9,7 @@ import { samePath } from './platform.js';
 
 // Only real videos are opened. ffmpeg also reads playlists and lists of files, whatever their name ends in, and
 // those can pull any other file on this computer into a recording.
-const ONLY_VIDEO = ['-format_whitelist', 'mpegts,mov,matroska,flv,ogg,aac,mp3'];
+export const ONLY_VIDEO = ['-format_whitelist', 'mpegts,mov,matroska,flv,ogg,aac,mp3,avi,asf,mpeg'];
 
 /** "60000/1001" as a number. */
 function rate(text) {
@@ -21,7 +21,7 @@ export function probe(ffprobe, file) {
   return new Promise((resolve, reject) => {
     execFile(
       ffprobe,
-      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate', '-of', 'json', file],
+      ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,pix_fmt', '-of', 'json', file],
       { windowsHide: true, timeout: 120000, maxBuffer: 1 << 20 },
       (err, stdout, stderr) => {
         if (err) {
@@ -35,7 +35,8 @@ export function probe(ffprobe, file) {
           const audio = info.streams?.find((s) => s.codec_type === 'audio');
           resolve({
             duration: Number(info.format?.duration) || 0,
-            video: video ? { codec: video.codec_name, width: video.width, height: video.height, fps: rate(video.avg_frame_rate) } : null,
+            container: info.format?.format_name || '',
+            video: video ? { codec: video.codec_name, width: video.width, height: video.height, fps: rate(video.avg_frame_rate), pix: video.pix_fmt || '' } : null,
             audio: audio ? { codec: audio.codec_name } : null,
           });
         } catch (e) {

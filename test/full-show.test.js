@@ -11,6 +11,7 @@ import { startServer, FFMPEG, FFPROBE, tempDir, realConfigStamp } from './helper
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { startChannel } from './helpers/live-channel.js';
 import { GIT_ENV, makeSite } from './helpers/fake-site.js';
+import { builtInPresets } from '../server/presets.js';
 import { walkthrough } from './helpers/walkthrough.js';
 
 const STREAMLINK = [process.env.STREAMLINK, 'streamlink'].filter(Boolean).find((bin) => {
@@ -26,7 +27,7 @@ test('a whole show: waiting, recording, converting, cutting, exporting and publi
   let srv;
   let page;
   try {
-    srv = await startServer({ config: { outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { ...GIT_ENV, KANDI_RECONNECT_SECONDS: '8' } });
+    srv = await startServer({ config: { presets: builtInPresets(), outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { ...GIT_ENV, KANDI_RECONNECT_SECONDS: '8' } });
     page = await openBrowser();
     await page.goto(`${srv.url}/`);
     await walkthrough({ page, url: srv.url, channel, site, dir, ffmpeg: FFMPEG, ffprobe: FFPROBE, say: (m) => t.diagnostic(m) });

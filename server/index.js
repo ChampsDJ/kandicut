@@ -11,12 +11,13 @@ import { Captures } from './capture.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { encodeArgs, muxerOf } from './encode.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
-import { parseTime, fillTemplate, fileSafe, shortVersion } from '../public/js/time.js';
+import { parseTime, fillTemplate, fileSafe, formatBytes, shortVersion } from '../public/js/time.js';
 import { cleanExport, extOf, withExt } from '../public/js/formats.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
-import { nearestFolder, pickFolder, pickImage } from './pick-folder.js';
+import { nearestFolder, pickFolder, pickImage, pickVideo } from './pick-folder.js';
+import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
@@ -281,6 +282,21 @@ function queueDownload(cfg, { link, title, wentLive, event, stage, overwrite }) 
   });
 }
 
+/** A video anywhere on this computer that you chose: { file, st, info, plan, recording }. `recording` is its name if it can be cut right away. */
+async function lookAtVideo(body) {
+  const file = expandHome(String(body.path || '').trim().replace(/^"(.*)"$/, '$1')); // Windows' Copy as Path puts quotes around it
+  if (!path.isAbsolute(file)) throw new HttpError(400, 'Type the full path of the video, or use Browse…');
+  let st;
+  try { st = fs.statSync(file); } catch { throw new HttpError(404, "That file isn't there. Check the path, or use Browse…"); }
+  if (!st.isFile() || !isVideoFile(file)) throw new HttpError(400, `That isn't a video the app can open. It takes ${VIDEO_EXTS.map((e) => `.${e}`).join(', ')}.`);
+  const info = await probe(getConfig().ffprobePath, file).catch((err) => { throw new HttpError(400, err.message); });
+  if (!info.video || !info.duration) throw new HttpError(400, 'There is no picture in that file, or it has no length.');
+  const plan = planFor(info, { hevc: body.hevc === true });
+  // In the recordings folder, or opened from here before under another name.
+  const recording = plan.asIs ? listDir(outDir()).files.find((f) => /\.mp4$/i.test(f.name) && f.size === st.size && sameFile(path.join(outDir(), f.name), file))?.name : undefined;
+  return { file, st, info, plan, recording };
+}
+
 /** Where a recording's sets are saved. Names that only differ in special characters ("Zoë", "Zoé") each get their own file. */
 function projectPath(source) {
   const plain = source.replace(/[^\w.-]/g, '_');
@@ -381,6 +397,56 @@ const routes = {
     const picked = await (inDesktop ? pickInDesktop('image', nearestFolder(body.start || '')) : pickImage(body.start || ''));
     if (picked) pickedImages.add(pathKey(picked));
     return { path: picked };
+  },
+
+  'POST /api/pick-video': async (req) => {
+    const { start } = await readJson(req);
+    const from = nearestFolder(start || '');
+    return { path: await (inDesktop ? pickInDesktop('video', from, { exts: VIDEO_EXTS }) : pickVideo(from)) };
+  },
+
+  /** What a video on this computer is, and what opening it takes. */
+  'POST /api/video/look': async (req) => {
+    const { file, st, info, plan, recording } = await lookAtVideo(await readJson(req));
+    const sameDisk = () => { try { return fs.statSync(nearestFolder(outDir())).dev === st.dev; } catch { return false; } };
+    return { name: path.basename(file), size: st.size, info, recording: recording || '', how: plan.video === 'make' ? 'make' : plan.asIs && sameDisk() ? 'link' : 'copy' };
+  },
+
+  /** Make it a recording. { file } when that's done at once, or { file, job } to wait for. */
+  'POST /api/video/open': async (req) => {
+    const body = await readJson(req);
+    const { file, st, info, plan, recording } = await lookAtVideo(body);
+    if (recording) return { file: recording };
+    const cfg = getConfig();
+    const event = fileSafe(body.event);
+    if (!event) throw new HttpError(400, 'Enter an event name');
+    if (event.length > 120) throw new HttpError(400, 'That event name is too long');
+    const name = safeFileName(fillTemplate(cfg.captureName, { event, artist: '' }), '.mp4');
+    const target = resolveMedia(name);
+    const ts = name.replace(/\.mp4$/i, '.ts');
+    fs.mkdirSync(outDir(), { recursive: true });
+    const free = await freeSpace(outDir());
+    // Never over a recording: that one may be the only copy there is.
+    const taken = [name, ts].find((n) => fs.existsSync(resolveMedia(n)));
+    if (taken) throw new HttpError(409, `There's already a recording called ${taken}. Type another event name.`);
+    if (jobs.writing(target) || captures.writing(ts)) throw new HttpError(409, `${name} is being made right now. Type another event name.`);
+    if (plan.asIs) {
+      let linked;
+      try { linked = linkTo(file, target); } catch { throw new HttpError(409, `There's already a recording called ${name}. Type another event name.`); }
+      if (linked) { forgetStart(target); return { file: name }; }
+    }
+    if (plan.video === 'copy' && free !== null && free < st.size) throw new HttpError(400, `Copying it needs ${formatBytes(st.size)}, and only ${formatBytes(free)} is free on the disk of the Recordings Folder.`);
+    const job = jobs.add({
+      type: 'open',
+      label: `Get ${path.basename(file)} ready to cut`,
+      file: name,
+      bin: cfg.ffmpegPath,
+      args: openArgs({ input: file, output: `${target}.tmp`, info, plan, gpu: tools?.gpu }),
+      duration: info.duration,
+      ...viaTemp(target, false),
+    });
+    forgetStart(target);
+    return { file: name, job: job.id };
   },
 
   // ---- episode page for the website ----

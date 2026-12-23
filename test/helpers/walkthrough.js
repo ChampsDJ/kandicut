@@ -67,6 +67,18 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await until(async () => (await state()).config.foldersConfirmed, 'the folders to be saved');
   await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the question to go' });
   await tab('settings');
+  // A video that's already on the computer goes straight to Cut Sets.
+  const own = path.join(dir, 'My Own Show.mkv');
+  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', own]);
+  await tab('video');
+  await fill('#video-path', own);
+  await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
+  await page.click('#video-open');
+  await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'My Own Show.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
+  assert.ok(fs.existsSync(own), 'the file itself stays where it is');
+  say('opened a video from the computer');
+  await tab('settings');
+
   // A new install starts on Any Show. The Episode Page is in MNL's preset.
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="MNL"]');

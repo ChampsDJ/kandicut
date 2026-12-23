@@ -9,6 +9,7 @@ New here? Do these in order:
 
 Then, when you need them:
 
+- [Open a Video You Already Have](open-video.md)
 - [Files and Jobs](files-and-jobs.md)
 - [The Episode Page](episode-page.md), only for EDC Discord Music Night LIVE
 - [Troubleshooting](troubleshooting.md)

@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { VIDEO_EXTS } from './open-video.js';
 import { findOnPath } from './platform.js';
 
-// Shows the system's own "choose a folder" (or image) window and resolves with
+// Shows the system's own "choose a folder" (or image, or video) window and resolves with
 // the chosen path, or null if it was canceled. A web page can't learn real
 // folder paths on its own, so the local server opens the window for it.
 //
@@ -13,8 +14,14 @@ import { findOnPath } from './platform.js';
 // The starting folder is passed as an argument or environment variable, never
 // pasted into a script, so no path can inject code.
 
-const TITLES = { folder: 'Choose a Folder for KandiCUT', image: 'Choose the Cover Image (the Main Lineup Flyer)' };
-const IMAGES = ['jpg', 'jpeg', 'png', 'webp'];
+const TITLES = { folder: 'Choose a Folder for KandiCUT', image: 'Choose the Cover Image (the Main Lineup Flyer)', video: 'Choose a Video to Cut' };
+const FILES = { image: { name: 'Images', exts: ['jpg', 'jpeg', 'png', 'webp'] }, video: { name: 'Videos', exts: VIDEO_EXTS } };
+
+const windowsFile = (kind) => `$d = New-Object Windows.Forms.OpenFileDialog
+$d.Title = '${TITLES[kind]}'
+$d.Filter = '${FILES[kind].name}|${FILES[kind].exts.map((e) => `*.${e}`).join(';')}'
+if ($env:KANDI_START_DIR) { $d.InitialDirectory = $env:KANDI_START_DIR }
+if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }`;
 
 const WINDOWS_DIALOG = {
   folder: `$d = New-Object Windows.Forms.FolderBrowserDialog
@@ -22,11 +29,8 @@ $d.Description = '${TITLES.folder}'
 $d.ShowNewFolderButton = $true
 if ($env:KANDI_START_DIR) { $d.SelectedPath = $env:KANDI_START_DIR }
 if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }`,
-  image: `$d = New-Object Windows.Forms.OpenFileDialog
-$d.Title = '${TITLES.image}'
-$d.Filter = 'Images|${IMAGES.map((e) => `*.${e}`).join(';')}'
-if ($env:KANDI_START_DIR) { $d.InitialDirectory = $env:KANDI_START_DIR }
-if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }`,
+  image: windowsFile('image'),
+  video: windowsFile('video'),
 };
 
 const windowsScript = (kind) => `
@@ -49,7 +53,7 @@ $owner.Close()
 const macScript = (kind) => {
   const choose = kind === 'folder'
     ? `choose folder with prompt "${TITLES.folder}"`
-    : `choose file with prompt "${TITLES.image}" of type {"public.jpeg", "public.png", "org.webmproject.webp"}`;
+    : `choose file with prompt "${TITLES[kind]}" of type {${(kind === 'image' ? ['public.jpeg', 'public.png', 'org.webmproject.webp'] : ['public.movie', ...VIDEO_EXTS]).map((t) => `"${t}"`).join(', ')}}`;
   return `on run argv
   set startDir to item 1 of argv
   try
@@ -90,12 +94,13 @@ export function pickerCommand(kind, start, { platform = process.platform, env = 
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) throw new Error('No desktop to show a window on. Type the path instead.');
   const kde = /KDE/i.test(env.XDG_CURRENT_DESKTOP || '');
   const tool = (kde ? ['kdialog', 'zenity'] : ['zenity', 'kdialog']).find(has);
-  const patterns = IMAGES.flatMap((e) => [`*.${e}`, `*.${e.toUpperCase()}`]).join(' ');
+  const { name, exts } = FILES[kind] || { exts: [] };
+  const patterns = exts.flatMap((e) => [`*.${e}`, `*.${e.toUpperCase()}`]).join(' ');
   if (tool === 'zenity') {
-    return { bin: tool, cancelCode: 1, args: ['--file-selection', `--title=${TITLES[kind]}`, ...(kind === 'folder' ? ['--directory'] : [`--file-filter=Images | ${patterns}`]), ...(start ? [`--filename=${start.replace(/\/*$/, '/')}`] : [])] };
+    return { bin: tool, cancelCode: 1, args: ['--file-selection', `--title=${TITLES[kind]}`, ...(kind === 'folder' ? ['--directory'] : [`--file-filter=${name} | ${patterns}`]), ...(start ? [`--filename=${start.replace(/\/*$/, '/')}`] : [])] };
   }
   if (tool === 'kdialog') {
-    return { bin: tool, cancelCode: 1, args: ['--title', TITLES[kind], ...(kind === 'folder' ? ['--getexistingdirectory', start || '/'] : ['--getopenfilename', start || '/', `Images (${patterns})`])] };
+    return { bin: tool, cancelCode: 1, args: ['--title', TITLES[kind], ...(kind === 'folder' ? ['--getexistingdirectory', start || '/'] : ['--getopenfilename', start || '/', `${name} (${patterns})`])] };
   }
   throw new Error('Browse… needs zenity or kdialog. Install one of them, or type the path instead.');
 }
@@ -131,4 +136,5 @@ export function runPicker(cmd) {
 }
 
 export const pickFolder = async (start) => runPicker(pickerCommand('folder', nearestFolder(start)));
+export const pickVideo = async (start) => runPicker(pickerCommand('video', nearestFolder(start)));
 export const pickImage = async (start) => runPicker(pickerCommand('image', nearestFolder(start)));

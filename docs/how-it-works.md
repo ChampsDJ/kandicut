@@ -36,6 +36,10 @@ that down in `recordings.json`. A pasted lineup is read into minutes on a clock,
 midnight, and moved to the day on which most of it is in the recording. The time the stream was away
 is taken off.
 
+**Open Video** gives your file a second name in the recordings folder (a hard link), which takes no time
+and no room. On another disk that isn't possible, and some files don't play in the page: then ffmpeg
+makes an `.mp4`, copying the video and the sound if they can stay as they are.
+
 **A schedule** is a capture that waits for its time before it starts streamlink or yt-dlp. It only
 exists while the app runs.
 
@@ -65,6 +69,7 @@ server/
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   encode.js      the ffmpeg options of every export format, graphics cards, your own options
+  open-video.js  a video that's already on this computer
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   site.js        episode pages for edcmnl-site (write, build, publish)
@@ -87,6 +92,7 @@ public/
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
   js/lineup.js   reads set times and finds them in a recording
+  js/open-video.js  the Open Video tab
   js/set-times.js  the windows for pasted set times and for a schedule
   js/space.js    how many hours still fit on the disk
   js/show.js     show start and end from the audio
@@ -123,7 +129,8 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - Your own ffmpeg options are checked against a list. None of them can open another file, or write
   anywhere but the set.
 - It reads, writes and deletes only plain file names inside your recordings
-  and exports folders, and deletes only after you confirm in the page.
+  and exports folders, and deletes only after you confirm in the page. The exceptions are a cover
+  image and a video you choose yourself: those are only read.
 - It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can

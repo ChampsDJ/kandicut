@@ -28,6 +28,7 @@ tagged afterwards from the commit history, so `package.json` still says
   when each recording started, and when its stream was away. It works past midnight, in any time
   zone, and with several stages at once.
 - **Schedule:** start and stop a capture at set times, also overnight and in another time zone.
+- **Open Video:** a new tab to cut a video that's already on your computer. Your own file is only read.
 - **Room on the disk:** the Capture tab says how much is free and about how many hours still fit. It
   warns you when it gets tight, and before an export that won't fit.
 - A preset keeps its own format and time zone.

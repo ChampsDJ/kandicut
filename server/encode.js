@@ -110,6 +110,7 @@ export function encodeArgs(x, { info = {}, seconds = 0, gpu = null } = {}) {
   const result = resultOf(x, video);
   const filters = [];
   if (result.slower) filters.push(`fps=${Math.abs(video.fps * 1.001 - Math.round(video.fps)) < 0.01 && [24, 30, 60].includes(result.fps) ? `${result.fps * 1000}/1001` : result.fps}`);
+  if (video?.width % 2 || video?.height % 2) filters.push('crop=trunc(iw/2)*2:trunc(ih/2)*2'); // a screen recording can be odd, and most encoders refuse that
   if (result.smaller) filters.push(`scale=-2:${result.height}`);
   const map = ['-map', '0:v:0', '-map', '0:a:0?'];
   const level = x.quality === 'size' ? 'normal' : x.quality;
