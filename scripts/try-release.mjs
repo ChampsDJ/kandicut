@@ -2,7 +2,7 @@
 // does a whole show in each: a test stream recorded with the streamlink inside,
 // cut, exported and published to a throwaway website (test/helpers/walkthrough.js).
 // Used by the "Check a release" workflow on real Mac, Linux and Windows machines.
-// Usage: node scripts/try-release.mjs 2.0.0 [folder]   (a folder: the downloads in there, like dist/, before they're published)
+// Usage: node scripts/try-release.mjs 2.0.0 [folder]   [app|browser]   (a folder: the downloads in there, like dist/, before they're published)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -82,7 +82,7 @@ async function wholeShow({ command, args = [], cwd, tools, desktop }) {
 
 const sums = (await get('SHA256SUMS.txt')).toString();
 let failed = false;
-for (const kind of ['browser-version-', '']) {
+for (const kind of { app: [''], browser: ['browser-version-'] }[process.argv[4]] || ['browser-version-', '']) {
   const name = `kandicut-${version}-${kind}${id}.${ext}`;
   try {
     const data = await get(name);
@@ -103,7 +103,7 @@ for (const kind of ['browser-version-', '']) {
         linux: ['kandicut-app/kandicut', 'kandicut-app/resources/app'],
       }[process.platform].map((p) => path.join(dir, p));
       if (process.platform === 'darwin') {
-        // Marked as downloaded, then trusted with the command from the README.
+        // Marked as downloaded, then trusted with the command from the tutorial.
         const bundle = path.join(dir, 'KandiCUT.app');
         execFileSync('xattr', ['-w', 'com.apple.quarantine', '0081;00000000;Safari;', bundle]);
         execFileSync('xattr', ['-dr', 'com.apple.quarantine', bundle]);
