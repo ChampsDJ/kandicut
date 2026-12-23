@@ -23,6 +23,8 @@ It's made for the MNL crew, but it's open source and most of it isn't tied to
 MNL: the channel, folders, file names and ding pitch are all settings. Only the
 Episode Page tab is specific to the
 [MNL website](https://github.com/ChampsDJ/edcmnl-site), and you can ignore it.
+The [roadmap](ROADMAP.md) has what's next: any show and not just MNL, YouTube,
+export formats, and tools for festivals.
 
 ```
  1 · Capture  ──►  2 · Convert (.ts → .mp4)  ──►  3 · Cut Sets  ──►  MEGA sync  ──►  4 · Episode Page
@@ -698,6 +700,7 @@ To make a new release:
 
 ## Questions and ideas
 
+What's planned is in the [roadmap](ROADMAP.md).
 Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/mnl-vods/issues).
 Say which system you're on, and copy the **Command & Log** text if a job failed.
 

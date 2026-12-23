@@ -31,9 +31,16 @@ labeled screenshots.
   `server/platform.js` as a function that takes the platform as an argument,
   with a test in `test/platform.test.js` for all three. No Windows paths,
   `explorer`, or "Recycle Bin" anywhere else.
-- No quality or encoding choices: captures record `best`, sets are cut with
-  `-c copy`. The user removed those options on purpose, and doesn't want the
-  keyframe caveat repeated around the app and docs.
+- Captures record `best` and sets are cut with `-c copy`, with no choices, in
+  every 2.x version. The user removed those options on purpose, then decided on
+  2026-12-22 to bring them back as `ROADMAP.md` describes (3.1 and 3.2). *Best*
+  and *Original* stay the defaults. The user doesn't want the keyframe caveat
+  repeated around the app and docs.
+- **Where it's going: `ROADMAP.md`.** MNL becomes a preset. Don't add new
+  MNL-only names, defaults or patterns to the code. The Episode Page stays, behind
+  the MNL preset (user's decision). The new name isn't chosen yet: don't rename
+  anything until the user picks one. Keep the roadmap current when plans change
+  or a part ships.
 
 ## The user's real setup (don't touch it while developing)
 
