@@ -116,6 +116,11 @@ test('making sets: + New Set Here, the N key, typing names, Use Playhead and Mer
   assert.deepEqual(page.errors, []);
 });
 
+test('the ding list knows the sets by name', ready, async () => {
+  const names = await page.evaluate(`JSON.stringify([...document.querySelectorAll('#sets input.name')].map((e) => e.value))`).then(JSON.parse);
+  for (const used of await page.evaluate(`JSON.stringify([...document.querySelectorAll('#dings-list .used')].map((e) => e.textContent).filter(Boolean))`).then(JSON.parse)) assert.ok(names.includes(used.slice(2)), used);
+});
+
 test('dragging the cut between two sets on the timeline moves both', ready, async () => {
   const tl = await page.center('#tl-detail');
   const dur = await page.evaluate(`document.querySelector('#video').duration`);

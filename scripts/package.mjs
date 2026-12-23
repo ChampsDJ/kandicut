@@ -132,7 +132,7 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 1
 exec "$here/../../python/bin/python${PY}" -I -m streamlink "$@"
 `;
 
-export const APP_FILES = /^(server\/|public\/|assets\/|docs\/images\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
+export const APP_FILES = /^(server\/|public\/|assets\/|docs\/|tutorials\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
 
 /** Files that must be runnable in the macOS and Linux downloads. */
 export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|python\/bin\/python[\d.]+)$/.test(name);

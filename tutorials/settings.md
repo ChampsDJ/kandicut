@@ -1,0 +1,75 @@
+# Settings, presets and colors
+
+![Settings → Presets and Folders](../docs/images/settings-folders.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Reminder** | Shows on every tab until you save your folders. |
+| 2 | **Recordings Folder** | Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here. |
+| 3 | **Exports Folder** | Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own. |
+| 4 | **Preset** | Which show you work on. Switches all its settings at once. |
+| 5 | **Presets** | Every show you have settings for. **Use** switches to it, ✕ deletes it. |
+| 6 | **New Preset** | Asks for a name, a stream and folders, and starts a new one. |
+| 7 | **Browse…** | Pick a folder instead of typing it. |
+
+Press **Save Settings** at the bottom when you're done.
+
+## Folders
+
+- **Recordings Folder:** where captures are saved. Files and Cut Sets read from it.
+- **Exports Folder:** where finished sets go, exactly. Leave it empty to keep them with
+  the recordings. In a folder that MEGA or Dropbox syncs, they upload on their own.
+- **Browse…** picks a folder. You can also type a full path, like `D:\Recordings` or
+  `~/Movies/KandiCUT`.
+
+Until you save your folders once, *Make sure you set your folders!* shows on every tab.
+
+## Presets
+
+A preset is everything that belongs to one show: its streams, folders, file names and
+set-change sound. Switch shows with the menu at the top right. **Save Settings** saves
+in the preset you're using.
+
+**+ New Preset** asks for a name, the stream's link and the folders. It starts with the
+folders you use now and warns you about that, so two shows don't end up together by
+accident. Everything else starts plain.
+
+Two come with the app. *Any Show* names sets like `Artist - Event.mp4`. *MNL* is for EDC
+Discord Music Night LIVE: its channel, set-change sound, file names and the
+[Episode Page](episode-page.md).
+
+## Colors
+
+![Colors](../docs/images/colors.png)
+
+Dark and light, and six more: Ocean, Forest, Cocoa, Berry, Sky and Peach. Click one and
+the whole app changes right away. It's the same for every preset.
+
+## File names
+
+| Write | Get |
+| --- | --- |
+| `{artist}`, `{event}` | the names as you typed them |
+| `{artist_slug}`, `{event_slug}` | in small letters with underscores: `Georgio's` gives `georgios`, `J.A.R.` gives `jar` |
+| `{number}` | only the event's number: `51` for `Vol 51` |
+
+## All settings
+
+| Setting | Default |
+| --- | --- |
+| Recordings Folder | Windows: `Videos\KandiCUT`, macOS: `~/Movies/KandiCUT`, Linux: `~/Videos/KandiCUT` |
+| Exports Folder | empty (sets go with the recordings) |
+| Stream Link | empty |
+| Retry Every | 30 s |
+| Convert to .mp4 automatically | on |
+| Capture File Name | `{event}` (`.ts` is added) |
+| Set File Name | `{artist} - {event}.mp4` |
+| Set-Change Sound | off (pitch 1000 Hz, cut 2.5 s after it) |
+| Colors | Dark |
+| Tools | `streamlink`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
+
+All but the tools and colors belong to the preset you're using.
+
+They're saved in `config.json` ([where](install.md#update)).
+
+Next: [Record a stream](capture.md)

@@ -1,0 +1,40 @@
+# Files and jobs
+
+## Files
+
+![Files](../docs/images/files.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Recordings Folder** | Everything in it, newest first. |
+| 2 | **Refresh** | Read the folder again. |
+| 3 | **Open Folder** | Opens it in your computer's file manager. |
+| 4 | **Convert** | `.ts` → `.mp4`, without re-encoding. (Convert Again if there's already an `.mp4`.) |
+| 5 | **Open in Cutter** | Opens the recording in Cut Sets. |
+| 6 | **Delete** | Deletes the file for good, after you confirm. |
+| 7 | **Exports Folder** | The sets in it, newest first. |
+| 8 | **An Exported Set** | With its size, date and Delete button. |
+
+- **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
+  +faststart`). It takes a few minutes and doesn't re-encode. This happens
+  automatically after each capture, unless you untick **Convert to .mp4
+  automatically when the capture ends** on the Capture tab.
+- **Delete** removes a file for good, not to the Recycle Bin or Trash. It
+  always asks first, and it refuses while the file is being recorded or used by a job.
+- **Convert Again** replaces the `.mp4` only once the new one is finished.
+
+## The Jobs bar
+
+Every ffmpeg task (convert, export, audio analysis, site build) is a job, and
+jobs run one at a time, in order. The bar sits at the bottom of every tab.
+
+![The Jobs bar](../docs/images/jobs.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Jobs** | What is running and what is done. Click to open or close. |
+| 2 | **Status** | Queued, running, done, failed or canceled. |
+| 3 | **Progress** | With the time left. |
+| 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |
+| 5 | **Command & Log** | The exact ffmpeg command and its output. |
+| 6 | **Clear Finished** | Tidies the list. |

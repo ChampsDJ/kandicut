@@ -936,6 +936,7 @@ setsEl.addEventListener('input', (e) => {
       seg.filename = autoName(seg);
       $('[data-f="filename"]', li).value = seg.filename;
     }
+    for (const el of $$('#dings-list .used')) if (el.dataset.set === String(seg.id)) el.textContent = `✓ ${seg.name || 'Set'}`;
     renderWarnings();
     requestDraw();
     scheduleSave();
@@ -1038,7 +1039,7 @@ function renderDings() {
       <span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>
       <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
       <span class="hint">${d.level.toFixed(0)} dB</span>
-      <span class="used" title="${used ? `This set starts here, at ${formatTime(used.start)}` : ''}">${used ? `✓ ${esc(used.name || 'Set')}` : ''}</span>
+      <span class="used" data-set="${used?.id ?? ''}" title="${used ? `This set starts here, at ${formatTime(used.start)}` : ''}">${used ? `✓ ${esc(used.name || 'Set')}` : ''}</span>
       <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▶ Listen</button>
       <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()} seconds after the ding">+ Cut Here</button>
     </li>`;

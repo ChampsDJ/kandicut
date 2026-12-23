@@ -6,7 +6,8 @@ Where the app is going. Nothing on this page exists yet: the
 
 **The goal:** one app that records a live stream, or downloads a video, and
 chops it into sets. It should work as well for a festival weekend as for a
-monthly show. Version 3.0 was the first step: any show, presets and the new name.
+monthly show. Version 3.0 was the first step: any show, presets, several
+streams at once and the new name.
 
 Each version waits for feedback on the one before it.
 
@@ -62,7 +63,6 @@ nobody, so the common ones get explanations and *Custom* reaches the rest.
 
 - **Paste the set times** and get the cuts. The app knows when the recording
   started, so no set-change sound is needed.
-- **Record several stages at once.**
 - **Start and stop at set times**, for overnight and other time zones.
 - **A warning before the disk is full**, with how many hours still fit.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each version of MNL VODs, newest first. The same notes are on
+What changed in each version of KandiCUT (MNL VODs before 3.0), newest first. The same notes are on
 the [Releases page](https://github.com/ChampsDJ/mnl-vods/releases).
 
 Versions are `MAJOR.MINOR.PATCH`: a minor version adds features, a patch only
@@ -17,11 +17,19 @@ tagged afterwards from the commit history, so `package.json` still says
 - **A new name, icon, logo and look.** Every set is a bead on a string, and the sound
   is a loom of beads that light up in its color. A bracelet shows whether the app is
   waiting or recording.
-- **Presets** keep a show's link, folders, file names and set-change sound together.
-  Switch between shows with one menu.
+- **Colors.** Dark, light, and six more in Settings: Ocean, Forest, Cocoa, Berry, Sky
+  and Peach.
+- **Presets** keep a show's streams, folders, file names and set-change sound together.
+  Switch between shows with one menu. A new preset asks for its own folders, and warns
+  you when they're the same as another show's.
+- **Several streams at once.** Press **+ Add a Stream** for every stage. Each records
+  into its own file and can be stopped on its own.
 - **Event names** can be any text, like *Festival Day 2*. File names can use
   `{artist}`, `{event}` and `{number}`.
-- **Change the Exports Folder** right next to the Export button.
+- **Change Exports Folder** is right next to the Export button. The *MNL* preset warns
+  you when that folder doesn't look like the Vol's own.
+- **The menu is part of the app's window,** and About, the shortcut and quitting ask in
+  the app's own style. **Alt** opens the menu.
 
 ### Changed
 
@@ -29,13 +37,21 @@ tagged afterwards from the commit history, so `package.json` still says
   longer finds or makes a folder per Vol.
 - The set-change sound is off unless a preset uses it. Without it you still see where
   the show starts and ends.
-- The **Episode Page** only shows with the *MNL* preset.
+- The **Episode Page** and the Website Folder only show with the *MNL* preset. The page
+  is laid out anew: details and the three publishing steps on the left, DJs on the
+  right, and a count of the MEGA links still missing.
+- The timelines take about a sixth of the work to draw while a video plays.
+- The volume is next to the other player controls, with an upright slider.
+- The app fills wide windows and stays centered.
 - In file names, `{slug}` is now `{artist_slug}` and `{ep}` is `{number}`. Yours are
   changed for you.
 - New installs save recordings in `Videos\KandiCUT` on Windows.
+- The guide moved from the README into [tutorials](tutorials/README.md).
 
 ### Fixed
 
+- **Full screen had no way out.** Esc and F11 leave it, and there's an **Exit Full
+  Screen** button.
 - With another Capture File Name in Settings, parts of the app still looked for
   `EDCMNL-`.
 
@@ -45,8 +61,8 @@ tagged afterwards from the commit history, so `package.json` still says
   your settings become the *MNL* preset. The old `mnl-vods` settings folder stays.
 - The app asks you to check your folders once, because sets now go exactly in the
   Exports Folder.
-- **Before you export the next Vol,** choose its folder with **Change** next to the
-  Export button. You can make a new folder in the window that opens.
+- **Before you export the next Vol,** choose its folder with **Change Exports Folder**
+  next to the Export button. You can make a new folder in the window that opens.
 - The program is called something else now, so make the desktop shortcut again
   (**File → Make Desktop Shortcut**) and delete the old one.
 

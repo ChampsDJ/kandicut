@@ -46,7 +46,7 @@ test('recognises what system a program is for', () => {
 });
 
 test('the app\'s files go in; tests, settings and developer files don\'t', () => {
-  for (const f of ['server/index.js', 'public/js/app.js', 'start.cmd', 'start.sh', 'README.md', 'LICENSE', 'package.json', 'scripts/install-shortcut.ps1', 'docs/images/capture.png']) assert.match(f, APP_FILES);
+  for (const f of ['server/index.js', 'public/js/app.js', 'start.cmd', 'start.sh', 'README.md', 'LICENSE', 'package.json', 'scripts/install-shortcut.ps1', 'docs/images/capture.png', 'docs/how-it-works.md', 'tutorials/install.md']) assert.match(f, APP_FILES);
   for (const f of ['data/config.json', 'test/server.test.js', 'CLAUDE.md', 'scripts/package.mjs', '.gitignore', 'dist/x.zip']) assert.doesNotMatch(f, APP_FILES);
   assert.equal(Object.keys(TARGETS).length, 5);
 });

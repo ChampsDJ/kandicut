@@ -51,7 +51,7 @@ export function makeShowVideo(ffmpeg, wav, out, { image = null, size = '160x120'
   const video = image
     ? ['-loop', '1', '-framerate', String(fps), '-i', image]
     : ['-f', 'lavfi', '-i', `color=c=black:s=${size}:r=${fps}:d=${seconds}`];
-  const filter = image ? ['-vf', `scale=-2:${Math.round(h * 0.6)},pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x14121f,format=yuv420p`] : [];
+  const filter = image ? ['-filter_complex', `color=c=0x1b1c21:s=${size}:r=${fps}:d=${seconds}[back];[0:v]scale=-2:${Math.round(h * 0.6)}[front];[back][front]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]`, '-map', '[v]', '-map', '1:a'] : [];
   execFileSync(ffmpeg, ['-v', 'error', '-y', ...video, '-i', wav, ...filter,
     '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-t', String(seconds), '-shortest', out]);
 }

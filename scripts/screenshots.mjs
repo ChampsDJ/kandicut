@@ -1,11 +1,11 @@
-// Makes the labeled screenshots in docs/images/ for the README.
+// Makes the labeled screenshots in docs/images/, and the tables under them in tutorials/.
 //
 //   npm run screenshots
 //
 // Builds a demo in throwaway folders (a made-up show with dings, a
 // capture in progress from the fake streamlink, exported sets), drives the
 // real app in headless Chrome, draws numbered labels on each tab and saves
-// the pictures. Prints each picture's legend as a Markdown table.
+// the pictures. Then it writes each picture's table into its tutorial.
 //
 // Needs ffmpeg and Chrome/Edge. The Episode Page shot reads your Website
 // Folder (from your settings) but never writes to it. Your settings, folders
@@ -37,7 +37,8 @@ const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
 const SHOW = { length: 900, start: 120, end: 840, dings: [230, 350, 470, 590, 710], quietDings: [300, 640], beeps: [520] };
 const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
-const SHOWN = { preset: 'Neon Picnic', channelUrl: 'https://www.twitch.tv/neonpicnic', captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: true, dingHz: 3150 };
+const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic' }, { stage: 'Forest Stage', url: 'https://www.twitch.tv/neonpicnic_forest' }];
+const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', dingOn: true, dingHz: 3150 };
 const legends = [];
 
 // ---- the demo -------------------------------------------------------------------
@@ -170,8 +171,9 @@ async function shot(name, { area, callouts, title, compact = false, margin = 24,
   await page.evaluate(`document.querySelector('#toasts').style.visibility = 'hidden'`);
   // Bring the area into the window: only what's on screen can be captured.
   await page.evaluate(`(() => {
-    const tops = ${q(area)}.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top + scrollY);
-    scrollTo(0, Math.max(0, Math.min(...tops) - ${margin} - 10));
+    const els = ${q(area)}.flatMap((s) => [...document.querySelectorAll('#page ' + s)]).filter((e) => e.getClientRects().length);
+    const pg = document.querySelector('#page');
+    if (els.length) pg.scrollTop += Math.min(...els.map((e) => e.getBoundingClientRect().top)) - pg.getBoundingClientRect().top - ${margin} - 10;
   })()`);
   await sleep(200);
   // The page may update in between and bring the real paths back: then once more.
@@ -198,7 +200,7 @@ async function shot(name, { area, callouts, title, compact = false, margin = 24,
 async function tab(view) {
   await page.click(`nav [data-view="${view}"]`);
   await page.waitFor(`!document.querySelector('#view-${view}').hidden`);
-  await page.evaluate('scrollTo(0, 0)');
+  await page.evaluate(`document.querySelector('#page').scrollTop = 0`);
   await sleep(400);
 }
 
@@ -214,6 +216,9 @@ try {
   await page.goto(`${srv.url}/?demo=1#settings`);
   await sleep(1200);
 
+  // The colors, on their own.
+  await shot('colors', { title: 'Colors', area: ['.panel:has(#themes)'], callouts: [], margin: 12 });
+
   // Settings → Folders, with the reminder banner still up.
   await shot('settings-folders', {
     title: 'Settings → Presets and Folders',
@@ -222,10 +227,10 @@ try {
       { sel: '#folder-warn', label: 'Reminder', pos: 'bottom-right', desc: 'Shows on every tab until you save your folders.' },
       { sel: '[name="outputDir"]', label: 'Recordings Folder', desc: 'Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here.' },
       { sel: '[name="setsDir"]', label: 'Exports Folder', desc: 'Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own.' },
-      { sel: '#preset', label: 'Preset', pos: 'bottom', desc: 'Which show you work on. Switches all its settings at once.' },
+      { sel: '#preset', label: 'Preset', pos: 'left', desc: 'Which show you work on. Switches all its settings at once.' },
       { sel: '#preset-list', label: 'Presets', pos: 'inside-center', pad: 3, desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it.' },
-      { sel: '.preset-new', label: 'New Preset', pos: 'bottom', desc: 'Starts a new one with the settings you see now.' },
-      { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'right', desc: 'Pick a folder instead of typing it.' },
+      { sel: '#preset-add', label: 'New Preset', pos: 'right', desc: 'Asks for a name, a stream and folders, and starts a new one.' },
+      { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'top-right', desc: 'Pick a folder instead of typing it.' },
     ],
   });
   await page.click('#settings-form button[type="submit"]');
@@ -237,29 +242,31 @@ try {
   await page.type('[name="event"]', 'Neon Picnic Day 2');
   await checkDemoSettings();
   await page.click('#capture-start');
-  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'recording' });
+  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording') && document.querySelectorAll('.capture').length === 2`, { what: 'recording' });
   await sleep(4500);
   await shot('capture', {
     title: 'Capture',
     area: ['header', '#view-capture'],
     callouts: [
-      { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The file is named after it: `Neon Picnic Day 2.ts`.' },
-      { sel: '[name="channelUrl"]', label: 'Stream Link', desc: 'The page of the live stream, like a Twitch channel.' },
+      { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The files are named after it.' },
+      { sel: '#streams', label: 'Streams', pos: 'top', desc: 'The link of each live stream, like a Twitch channel. With more than one, each has a stage name.' },
+      { sel: '#stream-add', label: 'Add a Stream', pos: 'right', desc: 'Record another one at the same time.' },
       { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
       { sel: '#capture-path', label: 'Saves To', desc: 'The Recordings Folder. Change it in Settings.' },
       { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
-      { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the stream, then records.' },
-      { sel: '#capture-stop', label: 'Stop', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
+      { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the streams, then records.' },
+      { sel: '#capture-stop', label: 'Stop All', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
       { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
-      { sel: '.cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
-      { sel: '.cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
-      { sel: '.capture .log', label: "streamlink's Log", pos: 'inside-br', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
+      { sel: '.capture:first-child .cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
+      { sel: '.capture:first-child .cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
+      { sel: '.capture:last-child [data-stop]', label: 'Stop One', pos: 'top-right', desc: 'Stops only this stream.' },
+      { sel: '.capture:last-child summary', label: "streamlink's Log", pos: 'bottom', desc: 'Exactly what streamlink is doing, starting with the command it was given.' },
     ],
   });
   await page.click('#capture-stop');
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the stop dialog' });
   await page.click('#dlg-ok');
-  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Idle')`, { what: 'the capture to stop' });
+  await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
 
   // Cut Sets: open Vol 51, suggest sets from the dings, name them.
@@ -274,9 +281,17 @@ try {
     await page.key('Enter');
   }
   await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 420; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
-  await page.click('#sets .set:nth-child(3) .set-row');
+  await page.click('#sets .set:nth-child(3) .num');
   await closeJobs();
   await sleep(800);
+
+  // The README's picture, as you'd see it.
+  await page.viewport(1600, 1000);
+  await page.evaluate(`document.activeElement.blur(); document.querySelector('#page').scrollTop = 0; document.querySelector('#sets').scrollTop = 0`);
+  await sleep(500);
+  await shot('overview', { title: 'Cut Sets in KandiCUT', area: ['body'], callouts: [], margin: 0 });
+  await page.viewport(1600, 2400);
+  await sleep(300);
 
   await shot('cut-player', {
     title: 'Cut Sets: the player and timelines',
@@ -330,7 +345,7 @@ try {
       { sel: '#show-end', label: 'Show End', pos: 'inside-center', desc: "Where the audio stops for the end screen. Listen, or use it as the last set's end." },
       { sel: '#dings-list li:first-child [data-ding-listen]', label: 'Listen', pos: 'top', desc: 'Plays from 8 s before the ding.' },
       { sel: '#dings-list li:first-child [data-ding-cut]', label: '+ Cut Here', pos: 'top-right', desc: 'Starts a set just after the ding (greyed out once a set starts there).' },
-      { sel: '.export-to', label: 'Saved To', pos: 'bottom-right', desc: 'The Exports Folder. **Change** picks another one.' },
+      { sel: '.export-to', label: 'Saved To', pos: 'top-right', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
     ],
@@ -423,6 +438,7 @@ try {
       await page.evaluate(`(() => { const el = document.querySelector('#ep-cover'); el.value = ${q(cover)}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
       await page.waitFor(`document.querySelector('#ep-cover-img').complete && document.querySelector('#ep-cover-img').naturalWidth > 0`, { what: 'the cover' });
     }
+    await closeJobs();
     await page.type('#ep-djs .ep-dj:first-child [data-f="vod"]', 'https://mega.nz/file/…');
     await page.evaluate(`document.activeElement.blur()`);
     await sleep(600);
@@ -443,7 +459,7 @@ try {
         { sel: '#ep-djs .ep-dj:first-child .found', label: 'Profile Link', pos: 'top-right', desc: 'Filled in from the newest past episode the DJ played.' },
         { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'MEGA Link', pos: 'bottom-right', desc: "Paste the set's MEGA link." },
         { sel: '#ep-djs .ep-dj:first-child .add-link', label: 'More Links', pos: 'bottom', desc: 'SoundCloud, Mixcloud or YouTube.' },
-        { sel: '#ep-djs .ep-dj:first-child .ep-dj-head .ic', all: true, label: 'Group · Move · Remove', pos: 'top-right', desc: '👥 lists a group\'s artists; ↑ ↓ reorder; ✕ removes.' },
+        { sel: '#ep-djs .ep-dj:first-child .ep-dj-head .ic', all: true, label: 'Group · Move · Remove', pos: 'top-right', desc: '**Group** lists a group\'s artists; ↑ ↓ reorder; ✕ removes.' },
         { sel: '#ep-preview', label: 'Preview Files', pos: 'left', desc: 'Every file it will write or change, before it does.' },
         { sel: '#ep-write', label: 'Write Files', pos: 'top', desc: 'Writes the page and cover, links the previous episode, updates the README.' },
         { sel: '#ep-build', label: 'Build & Check Links', pos: 'top', desc: 'Runs the site build and its link checker.' },
@@ -467,9 +483,16 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
-// ---- legends for the README -------------------------------------------------------
+// ---- the tables in the tutorials --------------------------------------------------
 
-for (const { name, title, rows } of legends) {
-  console.log(`\n<!-- ${name} -->\n**${title}**\n\n![${title}](docs/images/${name}.png)\n\n| # | Control | What it does |\n| --- | --- | --- |`);
-  for (const [n, label, desc] of rows) console.log(`| ${n} | **${label}** | ${desc} |`);
+const DOCS = path.join(ROOT, 'tutorials');
+for (const file of fs.readdirSync(DOCS)) {
+  let text = fs.readFileSync(path.join(DOCS, file), 'utf8');
+  for (const { name, rows } of legends.filter((l) => l.rows.length)) {
+    const at = text.indexOf(`](../docs/images/${name}.png)\n`);
+    if (at < 0) continue;
+    const table = ['| # | Control | What it does |', '| --- | --- | --- |', ...rows.map(([n, label, desc]) => `| ${n} | **${label}** | ${desc} |`)].join('\n');
+    text = text.slice(0, at) + text.slice(at).replace(/\n\n\|(.*\n)(\|.*\n)*/, () => `\n\n${table}\n`);
+  }
+  fs.writeFileSync(path.join(DOCS, file), text);
 }

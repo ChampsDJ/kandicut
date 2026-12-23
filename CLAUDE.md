@@ -4,7 +4,8 @@ Desktop app and browser version from one codebase (Node, no dependencies;
 Windows, macOS and Linux) that records any live stream with streamlink, converts
 it to .mp4 and cuts it into a video per set with ffmpeg. It was called MNL VODs
 until 2.1.0; the MNL preset still writes and publishes the episode page for
-edcmnl-site. Read `README.md` first: it documents every tab, with
+edcmnl-site. Read `tutorials/` first (`README.md` is only the front page;
+`docs/how-it-works.md` has the inside): they document every tab, with
 labeled screenshots.
 
 ## Hard rules
@@ -42,7 +43,9 @@ labeled screenshots.
   plans change or a part ships.
 - **Pause at every release.** Hand the user a build to try, and only publish it, or
   start the next version, after their feedback (user's decision, 2026-12-23).
-- **The look is kandi:** pony beads, rainbow, neon on deep purple. Beads come from
+- **The look is kandi:** pony beads and rainbow accents on a calm background. The user
+  doesn't want purple as the main color, nor neon or hard-to-read colors. Themes are in
+  `public/js/themes.js` (contrast is tested); CSS only uses their variables. Beads come from
   `scripts/brand.mjs` (icon, logo), `public/js/timeline.js` and `.bead` in the CSS.
   Don't use EDC's, Insomniac's or a festival's names or logos in the app's own brand.
 
@@ -72,7 +75,7 @@ npm test             # every test/*.test.js, ~30 s, needs Node 22+
 npm run test:real    # cut accuracy on the newest real recording (read-only, opt-in)
 npm run shortcut     # desktop shortcut (Windows, macOS, Linux)
 npm run package      # release downloads for all systems, into dist/ (git-ignored)
-npm run screenshots  # remake docs/images/*.png for the README
+npm run screenshots  # remake docs/images/*.png and the tables in tutorials/
 ```
 
 - **`KANDI_DATA_DIR`** points the server at throwaway settings. All end-to-end
@@ -121,6 +124,11 @@ npm run screenshots  # remake docs/images/*.png for the README
   `desktop/logic.mjs`, where tests reach them. Test hooks: `KANDI_HIDDEN`,
   `KANDI_DEBUG_PORT`. Nothing the app imports may look at `process.argv`: a
   packaged app has other arguments there (that once stopped it from starting).
+- **The app's window** draws its own bar (`titleBarStyle: 'hidden'`): the menu is
+  defined once in `desktop/main.mjs` and shown by `public/js/desktop.js`. The page only
+  gets `desktop/preload.cjs`. Esc, F11, the menu and a button must all leave full
+  screen: being stuck there upset the user. Simulated keys (DevTools) skip
+  `before-input-event`, so try Esc with real ones.
 - **Release downloads:** `scripts/package.mjs` bundles the newest Electron or Node
   LTS, ffmpeg and streamlink (checksums verified) for five targets, two downloads
   each.
@@ -130,10 +138,10 @@ npm run screenshots  # remake docs/images/*.png for the README
   tar writer (`scripts/tar.mjs`) exists because Windows' tar loses the
   executable permission. Only the package for this computer can be started and
   checked; say so for the others.
-- **The guide must match the app.** `test/docs.test.js` compares the README's
+- **The guide must match the app.** `test/docs.test.js` compares the tutorials'
   tables with the labels in `scripts/screenshots.mjs`, and checks button names,
   links and versions. If a control changes: change the label, run
-  `npm run screenshots`, look at the pictures, and paste the new table.
+  `npm run screenshots`, and look at the pictures. It writes the tables itself.
 - The repo is public (since 2026-12-22): nothing private in commits, issues or
   release notes.
 - **Slow jobs:** `test/fixtures/slow-ffmpeg.mjs` (with `$REAL_FFMPEG`) gives
@@ -141,6 +149,9 @@ npm run screenshots  # remake docs/images/*.png for the README
 
 ## Code notes
 
+- Several captures: `Captures` in `server/capture.js` holds one `Capture` per stream;
+  `/api/state` has `captures`. A preset's `streams` is the list, and `channelUrl` its first.
+- Only `#page` scrolls, not the window.
 - Settings: the flat ones in `config.json` are in use; `presets` holds a copy per
   show (`PRESET_KEYS`), and saving updates the one in use. Settings without
   `presets` are from version 2 and become the MNL preset (`fromVersion2`). Tests that
