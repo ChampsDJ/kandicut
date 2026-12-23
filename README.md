@@ -122,7 +122,7 @@ that one.
 | Inside | Electron, streamlink, ffmpeg | Node.js, streamlink, ffmpeg (a smaller download) |
 
 To use the browser version, download the file with `browser-version` in its name
-and unpack it. You get a folder called `kandicut`.
+and unpack it. You get a folder called `kandicut-browser-version`.
 
 | System | Start | Desktop shortcut |
 | --- | --- | --- |
@@ -712,7 +712,8 @@ To make a new release:
    the table above.
 3. Run `npm test`. When everything passes, commit and push.
 4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg and
-   streamlink.
+   streamlink. Then `node scripts/try-release.mjs X.Y.Z dist` does a whole show in
+   the two for your computer. Use them yourself for a while before you publish.
 5. Tag that commit `vX.Y.Z`, push the tag, and create the GitHub release with
    the changelog section plus `dist/CHECKSUMS.md` as its notes, and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.

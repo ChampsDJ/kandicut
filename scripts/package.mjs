@@ -159,7 +159,7 @@ async function build(id, sources, version) {
   const t = TARGETS[id];
   const win = t.os === 'win32';
   const work = path.join(DIST, 'work', id);
-  const app = path.join(work, 'kandicut');
+  const app = path.join(work, 'kandicut-browser-version');
   const tools = path.join(app, 'tools');
   const exe = win ? '.exe' : '';
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -263,8 +263,8 @@ Python and streamlink's own packages (PSF and others, see their folders)
   https://nodejs.org   source: https://github.com/nodejs/node`);
   if (native) await tryOut(app, { ffVersion, slVersion });
   outs.push(await pack(`kandicut-${version}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
-    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut'], { maxBuffer: 16 << 20 })
-    : writeTarGz(part, files(app, 'kandicut/')))));
+    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut-browser-version'], { maxBuffer: 16 << 20 })
+    : writeTarGz(part, files(app, 'kandicut-browser-version/')))));
 
   // The app: the same files and tools, inside Electron instead of next to Node.js.
   const electron = await download(asset(sources.electron.assets.find((a) => a.name === `electron-${sources.electron.tag_name}-${t.os}-${t.cpu}.zip`)));

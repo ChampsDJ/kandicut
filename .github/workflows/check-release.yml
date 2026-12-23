@@ -40,7 +40,7 @@ jobs:
               curl -fsSLO "https://github.com/ChampsDJ/mnl-vods/releases/download/v$VERSION/$name"
               curl -fsSL "https://github.com/ChampsDJ/mnl-vods/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
               tar -xzf "$name"
-              echo "$RUNNER_TEMP/kandicut/tools/ffmpeg" >> "$GITHUB_PATH" ;;
+              echo "$RUNNER_TEMP/kandicut-browser-version/tools/ffmpeg" >> "$GITHUB_PATH" ;;
             Linux) sudo apt-get update -q && sudo apt-get install -yq ffmpeg xvfb ;;
             Windows) choco install ffmpeg -y --no-progress ;;
           esac

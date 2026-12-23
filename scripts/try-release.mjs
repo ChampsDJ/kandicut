@@ -1,8 +1,8 @@
 // Downloads a published release for this computer, starts both versions, and
 // does a whole show in each: a test stream recorded with the streamlink inside,
-// cut, exported and published to a throwaway website (test/helpers/walkthrough.js). Used by the "Check a release" workflow on real Mac, Linux and
-// Windows machines.
-// Usage: node scripts/try-release.mjs 2.0.0
+// cut, exported and published to a throwaway website (test/helpers/walkthrough.js).
+// Used by the "Check a release" workflow on real Mac, Linux and Windows machines.
+// Usage: node scripts/try-release.mjs 2.0.0 [folder]   (a folder: the downloads in there, like dist/, before they're published)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,6 +26,7 @@ const ext = process.platform === 'win32' ? 'zip' : 'tar.gz';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi release ')); // with spaces, as folders often have
 
 async function get(name) {
+  if (process.argv[3]) return fs.readFileSync(path.join(process.argv[3], name));
   const res = await fetch(`${BASE}/${name}`);
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
@@ -90,7 +91,7 @@ for (const kind of ['browser-version-', '']) {
     fs.writeFileSync(file, data);
     execFileSync(TAR, ['-xf', file, '-C', dir]);
     if (kind) {
-      const app = path.join(dir, 'kandicut');
+      const app = path.join(dir, 'kandicut-browser-version');
       await tryOut(app, versions(app));
       if (findChrome()) {
         await wholeShow({ command: path.join(app, 'tools', 'node', process.platform === 'win32' ? 'node.exe' : 'node'), args: ['server/index.js'], cwd: app, tools: path.join(app, 'tools') });
