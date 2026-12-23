@@ -18,7 +18,7 @@ export function about({ version }) {
     html: `<div class="about"><img src="/logo.svg" alt="KandiCUT">
       <p><b>Version ${esc(version || '')}</b></p>
       <p>Records live streams and cuts them into sets. Free and open source, under the MIT license.</p>
-      <p class="actions"><a href="https://github.com/ChampsDJ/mnl-vods" target="_blank" rel="noopener">KandiCUT on GitHub</a> · <a href="https://github.com/ChampsDJ/mnl-vods/releases" target="_blank" rel="noopener">What's New</a> · <a href="https://github.com/ChampsDJ/mnl-vods/issues" target="_blank" rel="noopener">Report a Problem</a></p>
+      <p class="actions"><a href="https://github.com/ChampsDJ/mnl-vods" target="_blank" rel="noopener">KandiCUT on GitHub</a><a href="https://github.com/ChampsDJ/mnl-vods/releases" target="_blank" rel="noopener">What's New</a><a href="https://github.com/ChampsDJ/mnl-vods/issues" target="_blank" rel="noopener">Report a Problem</a></p>
       <p class="hint">Made with streamlink and ffmpeg.</p></div>`,
     ok: 'Close',
     cancel: '',

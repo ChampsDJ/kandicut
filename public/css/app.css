@@ -76,6 +76,8 @@ button.link:hover { background: none; text-decoration: underline; }
 /* ---- the window's own bar (only in the app): menu, a place to drag it, the system's buttons ---- */
 .titlebar { flex: none; height: 36px; display: flex; align-items: center; background: var(--panel); position: relative; z-index: 12; user-select: none; -webkit-app-region: drag; padding-left: 10px; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
 .titlebar.mac { padding-left: 84px; }
+.full .titlebar { padding-right: 0; }
+.full .titlebar.mac { padding-left: 10px; }
 .titlebar button { -webkit-app-region: no-drag; }
 .titlebar > img { width: 18px; height: 18px; margin-right: 6px; }
 .titlebar .drag { flex: 1; }
@@ -279,11 +281,11 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .set .num { color: #1c1f26; font-weight: 800; font-size: 14px; min-width: 30px; height: 30px; flex: none; }
 .set input { min-height: 40px; padding: 6px 10px; background: var(--panel); }
 .set input.name { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; }
-.set .edge-label { width: 52px; padding-left: 30px; box-sizing: content-box; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-.set input.t { width: 118px; font-family: var(--mono); font-size: 15px; text-align: center; }
-.set .len { color: var(--ink-faint); font: 14px var(--mono); margin-left: auto; }
+.set .edge-label { flex: none; width: 40px; padding-left: 30px; box-sizing: content-box; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.set input.t { flex: none; width: 112px; font-family: var(--mono); font-size: 15px; text-align: center; }
+.set .len { color: var(--ink-faint); font: 14px var(--mono); }
 .set input.fn { flex: 1; min-width: 0; font: 13px var(--mono); color: var(--ink-soft); margin-left: 30px; }
-.set .ic { min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+.set .ic { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
 .set .ic.del { min-width: 40px; padding: 6px 0; color: var(--ink-faint); }
 .set .ic.del:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
 .set .include { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); padding: 0 4px; cursor: pointer; }
@@ -405,7 +407,7 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
   .brand { height: 34px; }
 }
 @media (max-width: 1200px) {
-  .cut-grid, #view-capture { grid-template-columns: 1fr; }
+  .cut-grid, #view-capture { grid-template-columns: minmax(0, 1fr); }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field.span-3 { grid-column: 1 / -1; }
 }

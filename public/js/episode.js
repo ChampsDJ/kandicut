@@ -216,7 +216,7 @@ function renderDjs() {
       <div class="ep-dj-head">
         <span class="num">${i + 1}</span>
         <input data-f="name" value="${esc(dj.name)}" placeholder="DJ Name, as on Past Episodes">
-        <button type="button" class="ic ${group ? 'on' : ''}" data-act="group" title="Group set: list each artist separately (b2b names do this automatically)">👥</button>
+        <button type="button" class="ic ${group ? 'on' : ''}" data-act="group" title="Group set: list each artist separately (b2b names do this automatically)">Group</button>
         <button type="button" class="ic" data-act="up" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="ic" data-act="down" title="Move down" ${i === E.djs.length - 1 ? 'disabled' : ''}>↓</button>
         <button type="button" class="ic" data-act="del" title="Remove DJ">✕</button>

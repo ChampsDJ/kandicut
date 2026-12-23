@@ -877,10 +877,10 @@ function renderSets() {
         <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End time">
         <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
         <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
-        <span class="len" title="Length of the set">${formatTime(Math.max(0, s.end - s.start))}</span>
       </div>
       <div class="set-row">
         <input class="fn" data-f="filename" value="${esc(s.filename)}" title="Output file name">
+        <span class="len" title="Length of the set">${formatTime(Math.max(0, s.end - s.start))}</span>
         ${s.customFile ? '<button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺ Auto</button>' : ''}
       </div>
     </li>`;
@@ -1038,7 +1038,7 @@ function renderDings() {
       <span class="bell" title="${d.loud ? 'Loud ding (set change?)' : 'Quiet ding'}">${d.loud ? '🔔' : '·'}</span>
       <span class="mono">${formatTime(d.t, true).replace(/(\.\d)\d*$/, '$1')}</span>
       <span class="hint">${d.level.toFixed(0)} dB</span>
-      <span class="used">${used ? `✓ ${esc(used.name || 'set')} starts ${formatTime(used.start)}` : ''}</span>
+      <span class="used" title="${used ? `This set starts here, at ${formatTime(used.start)}` : ''}">${used ? `✓ ${esc(used.name || 'Set')}` : ''}</span>
       <button class="ic" data-ding-listen="${d.t}" title="Play from 8 seconds before the ding">▶ Listen</button>
       <button class="ic" data-ding-cut="${d.t + d.dur}" ${used ? 'disabled' : ''} title="Start a new set ${dingOffset()} seconds after the ding">+ Cut Here</button>
     </li>`;
