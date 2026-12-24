@@ -138,8 +138,9 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
 
   async function key(k) {
     const text = k.length === 1 ? k : undefined;
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k });
+    const windowsVirtualKeyCode = { Escape: 27 }[k]; // Chrome only closes a window for Escape with its code
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text, windowsVirtualKeyCode });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, windowsVirtualKeyCode });
     await sleep(50);
   }
 

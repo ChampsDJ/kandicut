@@ -46,7 +46,7 @@ test('no picture is left over', () => {
 });
 
 test('the buttons and tabs the guide names are in the app', () => {
-  const names = ['Update and Restart', 'Restart to Update', 'Check for Updates', 'Once a Day', 'Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 when it ends', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Change Format', 'Paste Set Times', 'Schedule…', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'One File With Chapters', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Check for Updates', 'Try One'];
+  const names = ['Update and Restart', 'Restart to Update', 'Check for Updates', 'Every Hour', 'Skip This Version', 'Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 when it ends', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Change Format', 'Paste Set Times', 'Schedule…', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'One File With Chapters', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Check for Updates', 'Try One'];
   for (const n of names) {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
     assert.ok(app.includes(n), `the app has ${n}`);

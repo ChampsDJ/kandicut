@@ -56,7 +56,7 @@ Do Not Disturb or Focus hides them.
 
 ## KandiCUT Updates
 
-**Once a Day** looks for a new version of the app when it starts and once a day. That's all it does by itself:
+**Every Hour** looks for a new version of the app when it starts and every hour. That's all it does by itself:
 nothing is downloaded or installed before you press **Update and Restart**. **Check for Updates** looks right away.
 [Install and Update](install.md#update) has the rest.
 
@@ -97,7 +97,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Extras | Artist and Event |
 | Watch List | empty |
 | Notifications | on |
-| KandiCUT Updates | look once a day |
+| KandiCUT Updates | look every hour |
 | Colors | Dark |
 | Display Size | Normal |
 | Tools | `streamlink`, `yt-dlp`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |

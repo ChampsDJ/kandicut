@@ -55,7 +55,7 @@
 
 ## Update
 
-**From 3.4 on, KandiCUT updates itself.** It looks for a new version when it starts and once a day. If there is one,
+**From 3.4 on, KandiCUT updates itself.** It looks for a new version when it starts and every hour. If there is one,
 **Update to …** shows in the bar at the top. You can also look yourself: **Help → Check for Updates**, or **Check
 for Updates** in [Settings](settings.md#kandicut-updates).
 
@@ -63,6 +63,9 @@ for Updates** in [Settings](settings.md#kandicut-updates).
 2. It gets the right file for your computer and tries it. That takes a few minutes, and you can keep working.
 3. KandiCUT closes and opens again as the new version. If you pressed **Hide**, it waits until you
    press **Restart to Update**.
+
+Don't want it? Press **Skip This Version**: the button goes away until there's a newer one. You can still get
+it with **Help → Check for Updates**.
 
 It never restarts during a capture, a job or while a capture is scheduled. If the new version doesn't
 start on your computer, the old one comes back by itself. It needs about 1.5 GB of free room for a moment.

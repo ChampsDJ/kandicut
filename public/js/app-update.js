@@ -10,13 +10,15 @@ export function appUpdate({ S }) {
   let watching = false; // the window with the progress is open
   const bar = () => $('#app-progress');
 
+  const skipped = () => u.newest?.version === S.config?.skippedUpdate;
+
   function render() {
     const badge = $('#update-badge');
-    badge.hidden = !u.mine || (!u.newest && !u.phase);
+    badge.hidden = !u.mine || (!u.phase && (!u.newest || skipped())); // no to one version: quiet until the next one
     badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
     $('#update-panel').hidden = !u.mine;
     $('#update-on').checked = Boolean(S.config?.appUpdates);
-    $('#update-about').textContent = u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version once a day. Nothing is installed before you say so.`;
+    $('#update-about').textContent = u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version every hour. Nothing is installed before you say so.`;
     $('#update-now').textContent = u.phase ? badge.textContent : u.newest ? `Update to ${u.newest.version}` : 'Check for Updates';
     $('#update-now').classList.toggle('accent', Boolean(u.newest));
     if (watching && bar()) {
@@ -31,13 +33,19 @@ export function appUpdate({ S }) {
   async function offer() {
     const n = u.newest;
     if (!n.here) return void await dialog({ title: `KandiCUT ${n.version} Is Out`, html: `<p>There's no download for this computer yet. Look again later.</p><p class="about">${page()}</p>`, ok: 'Close', cancel: '', slim: true });
+    let no = false; // Skip This Version. Escape only closes the window.
     const yes = await dialog({
       title: `Update to KandiCUT ${n.version}?`,
-      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${n.news.length ? newsHtml(n.news) : ''}`,
+      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${skipped() ? '' : '<p class="hint">If you skip it, KandiCUT only tells you about the next version. You can still get this one with <b>Help → Check for Updates</b>.</p>'}${n.news.length ? newsHtml(n.news) : ''}`,
       ok: 'Update and Restart',
-      cancel: 'Later',
+      cancel: skipped() ? 'Close' : 'Skip This Version',
       slim: true,
+      onShow: () => $('#dlg-cancel').addEventListener('click', () => { no = true; }, { once: true }),
     });
+    if (no) {
+      S.config = await api('PUT', '/api/config', { skippedUpdate: n.version });
+      render();
+    }
     if (!yes) return;
     u = await api('POST', '/api/app/update');
     render();

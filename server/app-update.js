@@ -173,7 +173,7 @@ export function tidyUpdate(state, folder) {
 
 /** Looks for a new KandiCUT, gets it and hands it over. Emits 'change' with its status. */
 export class AppUpdate extends EventEmitter {
-  constructor({ root, version, dataDir, wanted, busy, swap, every = 24 * 3600e3, find = newestApp }) {
+  constructor({ root, version, dataDir, wanted, busy, swap, every = 3600e3, find = newestApp }) {
     super();
     Object.assign(this, { root, version, wanted, busy, swap, every, find });
     this.state = path.join(dataDir, 'app-update.json');

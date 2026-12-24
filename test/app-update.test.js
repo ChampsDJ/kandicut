@@ -276,7 +276,7 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     assert.equal(await title(), 'Update to KandiCUT 3.5?');
     assert.deepEqual(await asked(), ['check'], 'nothing is downloaded yet');
     assert.match(await page.evaluate(`document.querySelector('.news').textContent`), /<img src=x/, 'the notes are only text');
-    await page.click('#dlg-cancel');
+    await page.evaluate(`document.querySelector('#dlg').close('')`); // like Escape; the button skips this version
     await page.waitFor(`!document.querySelector('#dlg').open`);
     assert.equal(await page.evaluate(`document.querySelector('#update-badge').textContent`), 'Update to 3.5');
 

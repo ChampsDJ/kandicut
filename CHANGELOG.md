@@ -10,12 +10,16 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.4.2] - 2026-12-24
 
-*Not released yet: this version is still being tried.*
+**Updates that show up sooner and take no for an answer, and a tidier Help menu.**
 
-**A tidier Help menu.**
+### New
+
+- **Skip This Version:** say no to an update once, and KandiCUT stays quiet until there's a newer one. You can still get the one you
+  skipped with **Help → Check for Updates**.
 
 ### Changed
 
+- KandiCUT looks for a new version every hour instead of once a day. **Every Hour** in Settings turns that off.
 - **What's New** opens in a small window in the app, with the notes of the version you have. It works offline.
 - **Report a Problem** starts an email with the subject filled in, so you don't need a GitHub account.
 - **Check for Updates** is at the bottom of the Help menu, under **About**. The link to GitHub is only in **About** now.

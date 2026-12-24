@@ -168,7 +168,7 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - It goes online for what you ask: recording and downloading, looking at the channels on your watch list, and publishing. It asks
   github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
   used if it matches its published checksum and starts, and nothing about you is sent along.
-- Once a day it asks github.com whether there's a new KandiCUT. You can turn that off. It's only downloaded when you say so, always
+- Every hour it asks github.com whether there's a new KandiCUT. You can turn that off. It's only downloaded when you say so, always
   from this project's own releases. The app isn't signed, so what an update can be trusted with is the GitHub account it comes from.
 - It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.

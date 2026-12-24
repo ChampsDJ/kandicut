@@ -10,7 +10,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { execFileSync, fork } from 'node:child_process';
-import { fileFor, layoutOf, listAll } from '../server/app-update.js';
+import { AppUpdate, fileFor, layoutOf, listAll } from '../server/app-update.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { ROOT, sleep, tempDir } from './helpers/harness.js';
 
@@ -97,6 +97,7 @@ const left = () => fs.readdirSync(HOME);
 beforeEach(async () => {
   if (ready.skip) return;
   await post('/api/app/cancel');
+  await post('/api/config', { skippedUpdate: '' });
   for (let i = 0; i < 100 && (await status()).phase === 'getting'; i++) await sleep(50);
   Object.assign(github, { version: '9.0', sum: crypto.createHash('sha256').update(github.data).digest('hex'), slow: false, down: false });
   await page.goto(`${url}/?${Date.now()}#settings`);
@@ -113,11 +114,12 @@ test('the button shows up by itself when there is a new version', ready, async (
   assert.deepEqual(left(), [NAME]);
 });
 
-test('it says what\'s new, and Later changes nothing', ready, async () => {
+test('it says what\'s new, and closing it changes nothing', ready, async () => {
   await page.click('#update-badge');
   await asks('Update to KandiCUT 9.0?');
   assert.match(await page.evaluate(`document.querySelector('#dlg-body').textContent`), /You have 3\.4\.[^]*Dragging a video in/);
-  await shut('#dlg-cancel');
+  await page.key('Escape');
+  await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the window to close' });
   assert.deepEqual([(await status()).phase, github.asked.length, await badge()], ['', 0, 'Update to 9.0']);
 });
 
@@ -193,7 +195,35 @@ test('no internet: it says so, and works again later', ready, async () => {
   assert.equal((await status()).phase, '');
 });
 
-test('Once a Day turns the looking off, and is kept', ready, async () => {
+test('Skip This Version: quiet about that one, also after looking again and starting again, but not about the next', ready, async () => {
+  const quiet = () => page.evaluate(`document.querySelector('#update-badge').hidden`);
+  await page.click('#update-badge');
+  await asks('Update to KandiCUT 9.0?');
+  assert.equal(await page.evaluate(`document.querySelector('#dlg-cancel').textContent`), 'Skip This Version');
+  await shut('#dlg-cancel');
+  await page.waitFor(`document.querySelector('#update-badge').hidden`, { what: 'the button to go' });
+  await post('/api/app/check'); // what happens every hour
+  await sleep(200);
+  assert.equal(await quiet(), true, 'nothing after looking again');
+  await page.goto(`${url}/?again#settings`);
+  await page.waitFor(`!document.querySelector('#update-panel').hidden`, { what: 'the page' });
+  assert.equal(await quiet(), true, 'nothing after opening it again');
+  await page.click('#menus button');
+  await page.click('#menus [data-run]');
+  await asks('Update to KandiCUT 9.0?'); // asked for it: it's still there
+  await shut('#dlg-cancel');
+  github.version = '9.1';
+  await post('/api/app/check');
+  await page.waitFor(`!document.querySelector('#update-badge').hidden && document.querySelector('#update-badge').textContent === 'Update to 9.1'`, { what: 'the next version' });
+  github.version = '9.0'; // as the other tests expect it
+  await post('/api/app/check');
+});
+
+test('it looks when it starts and every hour, never more', () => {
+  assert.equal(new AppUpdate({ root: tempDir('none'), version: '3.4.2', dataDir: tempDir('none') }).every, 3600e3);
+});
+
+test('Every Hour turns the looking off, and is kept', ready, async () => {
   await page.click('#update-on');
   for (let i = 0; i < 40 && JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).appUpdates; i++) await sleep(50);
   assert.equal(JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).appUpdates, false);

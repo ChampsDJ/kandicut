@@ -483,7 +483,7 @@ const routes = {
 
   'POST /api/notify/try': () => { notify({ id: 'try', title: 'Recording Started', body: 'This is how KandiCUT tells you.' }); return { ok: true }; },
 
-  /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking once a day. */
+  /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking every hour. */
   'GET /api/app': () => appUpdate.status(),
   /** What's new in the version that's running. Works offline. */
   'GET /api/news': () => ({ version: VERSION, news: changesIn(VERSION, fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8')) }),
