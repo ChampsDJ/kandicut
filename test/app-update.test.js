@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { AppUpdate, appFolder, fileFor, lastUpdate, layoutOf, newestApp, newsFrom, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
+import { AppUpdate, appFolder, fileFor, lastUpdate, layoutOf, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
+import { shortVersion } from '../public/js/time.js';
 import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { ROOT, sleep, startServer, tempDir } from './helpers/harness.js';
@@ -56,6 +57,13 @@ test('only a downloaded app can be updated, never a copy from Git', () => {
   assert.equal(appFolder(root), folder);
   fs.rmSync(path.join(root, 'files.txt'));
   assert.equal(appFolder(root), null, 'nothing says which files are the app\'s');
+});
+
+test('the notes of one version, from the changelog in the app', () => {
+  const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+  assert.deepEqual(changesIn('3.4.1', log).map((p) => [p.title, p.items.length]), [['Fixed', 3]]);
+  assert.ok(changesIn(shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version), log).length, 'this version has some');
+  assert.deepEqual(changesIn('9.9', log), []);
 });
 
 test('releases only come from this project on GitHub', () => {

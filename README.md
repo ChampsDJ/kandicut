@@ -99,7 +99,8 @@ one of its presets.
 
 ## Help, Ideas and Code
 
-- Found a bug or have an idea? [Open an issue](https://github.com/ChampsDJ/kandicut/issues).
+- Found a bug or have an idea? Press **Help → Report a Problem** in the app to send an email, or
+  [open an issue](https://github.com/ChampsDJ/kandicut/issues).
   Say which system you're on, and copy the **Command & Log** text if a job failed.
 - [How It Works](docs/how-it-works.md) explains the inside, and
   [Development](docs/development.md) how to run, test and release it.

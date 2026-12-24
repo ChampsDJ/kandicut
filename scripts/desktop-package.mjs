@@ -6,7 +6,7 @@ import { readZip } from './zip.mjs';
 import { shortVersion } from '../public/js/time.js';
 
 /** Files of ours that go into the app (from git). */
-export const DESKTOP_FILES = /^(server\/|public\/|desktop\/|assets\/|scripts\/shortcut-files\.mjs$|LICENSE$)/;
+export const DESKTOP_FILES = /^(server\/|public\/|desktop\/|assets\/|scripts\/shortcut-files\.mjs$|LICENSE$|CHANGELOG\.md$)/;
 
 export const appPackageJson = (version) => JSON.stringify({ name: 'kandicut', productName: 'KandiCUT', version, type: 'module', main: 'desktop/main.mjs', license: 'MIT' }, null, 2);
 

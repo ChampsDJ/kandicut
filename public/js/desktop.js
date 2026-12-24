@@ -1,7 +1,9 @@
 // The app window's own bar: the menu, and questions the window
 // asks through the page. `window.kandi` comes from desktop/preload.cjs and is
 // only there in the app; a browser does without all this.
-import { $, $$, api, dialog, dlg, esc, toast } from './ui.js';
+import { $, $$, api, dialog, dlg, esc, once, toast } from './ui.js';
+import { newsHtml } from './app-update.js';
+import { REPORT_TO, reportLink } from './links.js';
 import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
 
 const kandi = window.kandi;
@@ -17,17 +19,26 @@ export function colorFrame() {
 /** How big everything is. A browser has its own zoom. */
 export const sizePage = (size) => kandi?.size(size);
 
+/** What's new in this version, in a small window. */
+export const whatsNew = once(async () => {
+  try {
+    const { version, news } = await api('GET', '/api/news');
+    await dialog({ title: `What's New in KandiCUT ${version}`, html: news.length ? newsHtml(news) : '<p>There are no notes for this version.</p>', ok: 'Close', cancel: '', slim: true });
+  } catch (err) { toast(err.message, 'error'); }
+});
+
 export function about({ version }) {
   dialog({
     title: '',
     html: `<div class="about"><img src="/logo.svg" alt="KandiCUT">
       <p><b>Version ${esc(version || '')}</b></p>
       <p>Records live streams and cuts them into sets. Free and open source, under the MIT license.</p>
-      <p class="actions"><a href="https://github.com/ChampsDJ/kandicut" target="_blank" rel="noopener">KandiCUT on GitHub</a><a href="https://github.com/ChampsDJ/kandicut/releases" target="_blank" rel="noopener">What's New</a><a href="https://github.com/ChampsDJ/kandicut/issues" target="_blank" rel="noopener">Report a Problem</a></p>
+      <p class="actions"><a href="https://github.com/ChampsDJ/kandicut" target="_blank" rel="noopener">KandiCUT on GitHub</a><a href="#" role="button" id="about-news">What's New</a><a href="${esc(reportLink(version || ''))}" target="_blank" rel="noopener">Report a Problem</a></p>
       <p class="hint">Made with streamlink, yt-dlp and ffmpeg.</p></div>`,
     ok: 'Close',
     cancel: '',
     slim: true,
+    onShow: () => $('#about-news').addEventListener('click', (e) => { e.preventDefault(); dlg.close(''); whatsNew(); }),
   });
 }
 
@@ -94,6 +105,8 @@ export async function initDesktop({ getState, edit, update }) {
 
   kandi.onAsk(async ({ what, id, ...m }) => {
     if (what === 'about') { if (!dlg.open) about(getState()); return; }
+    if (what === 'news') { if (!dlg.open) whatsNew(); return; }
+    if (what === 'report') return void dialog({ title: 'Report a Problem', html: `<p>No email program opened. Write to <b>${esc(REPORT_TO)}</b> and say which version you have: ${esc(getState().version || '')}.</p>`, ok: 'Close', cancel: '', slim: true });
     if (what === 'undo' || what === 'redo') return edit(what);
     if (what === 'shortcut') return makeShortcut();
     if (what === 'update') return update();

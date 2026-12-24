@@ -8,6 +8,18 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.2] - 2026-12-24
+
+*Not released yet: this version is still being tried.*
+
+**A tidier Help menu.**
+
+### Changed
+
+- **What's New** opens in a small window in the app, with the notes of the version you have. It works offline.
+- **Report a Problem** starts an email with the subject filled in, so you don't need a GitHub account.
+- **Check for Updates** is at the bottom of the Help menu, under **About**. The link to GitHub is only in **About** now.
+
 ## [3.4.1] - 2026-12-24
 
 **Small fixes for updates.**
@@ -648,6 +660,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.2]: https://github.com/ChampsDJ/kandicut/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/ChampsDJ/kandicut/compare/v3.4...v3.4.1
 [3.4]: https://github.com/ChampsDJ/kandicut/compare/v3.3.1...v3.4
 [3.3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.3...v3.3.1

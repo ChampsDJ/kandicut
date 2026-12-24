@@ -11,12 +11,15 @@ import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
 import { themeOf } from '../public/js/themes.js';
-import { frameColors, isOwnPage, isWebLink, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { reportLink } from '../public/js/links.js';
+import { shortVersion } from '../public/js/time.js';
+import { frameColors, isOwnPage, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
 const PAGE = `http://localhost:${PORT}/`;
 const MAC = process.platform === 'darwin';
+const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 const BAR = 36; // the height of the bar at the top; .titlebar in app.css
 const REPO = 'https://github.com/ChampsDJ/kandicut';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
@@ -169,15 +172,15 @@ function openWindow() {
   if (!process.env.KANDI_HIDDEN) win.once('ready-to-show', () => win.show());
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
 
-  // Only our own page opens in here. Links to the web go to the browser.
+  // Only our own page opens in here. Links to the web go to the browser, and the report to the email program.
   page.setWindowOpenHandler(({ url }) => {
-    if (isWebLink(url)) shell.openExternal(url);
+    goOut(url);
     return { action: 'deny' };
   });
   page.on('will-navigate', (e) => {
     if (isOwnPage(e.url, PAGE)) return;
     e.preventDefault();
-    if (isWebLink(e.url)) shell.openExternal(e.url);
+    goOut(e.url);
   });
   // For the packaging check: close the window like its X button does (the page's own window.close() skips that).
   if (process.env.KANDI_DEBUG_PORT) page.on('page-title-updated', (_, title) => { if (title === 'close the window') win.close(); });
@@ -257,12 +260,16 @@ function makeShortcut(replace) {
 }
 
 const ask = (what) => () => win?.webContents.send('ask', { what });
+/** Hand a link to the system. Without an email program, the page shows the address. */
+function goOut(url) {
+  if (mayOpen(url, VERSION)) shell.openExternal(url).catch(() => { if (url.startsWith('mailto:')) ask('report')(); });
+}
 const page = (fn) => () => fn(win.webContents);
 const edit = (label, accelerator, fn) => ({ label, accelerator, registerAccelerator: false, click: page(fn) }); // the page handles these keys itself
 const LINE = { type: 'separator' };
 
 /** The menu. On a Mac the system shows it; elsewhere the page does (public/js/desktop.js), and the keys work through this one. */
-const about = { label: 'About KandiCUT', click: ask('about') };
+const about = { label: MAC ? 'About KandiCUT' : 'About', click: ask('about') };
 const quit = { label: MAC ? 'Quit KandiCUT' : 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => leave() };
 const MENU = [
   ...(MAC ? [{ label: 'KandiCUT', submenu: [about, LINE, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, LINE, quit] }] : []),
@@ -276,11 +283,11 @@ const MENU = [
   ] },
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
     { label: 'Tutorials', click: () => shell.openExternal(`${REPO}/tree/main/tutorials`) },
-    { label: 'Check for Updates…', click: ask('update') },
-    { label: 'What\'s New', click: () => shell.openExternal(`${REPO}/releases`) },
-    { label: 'Report a Problem', click: () => shell.openExternal(`${REPO}/issues`) },
-    { label: 'KandiCUT on GitHub', click: () => shell.openExternal(REPO) },
-    ...(MAC ? [] : [LINE, about]),
+    { label: 'What\'s New', click: ask('news') },
+    { label: 'Report a Problem', click: () => goOut(reportLink(VERSION)) },
+    LINE,
+    ...(MAC ? [] : [about]), // a Mac has it in the first menu
+    { label: 'Check for Updates', click: ask('update') },
   ] },
 ];
 

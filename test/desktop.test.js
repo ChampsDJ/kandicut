@@ -9,7 +9,8 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { isOwnPage, isWebLink, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { reportLink } from '../public/js/links.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
@@ -29,6 +30,21 @@ test('only the app\'s own page opens in the window; web links go to the browser'
   for (const url of ['http://localhost:4546/', 'https://localhost:4545/', 'http://localhost:4545.evil.test/', 'file:///C:/x', 'nonsense']) assert.ok(!isOwnPage(url, page), url);
   assert.ok(isWebLink('https://www.edcdiscordmusicnight.live/episodes/vol-51/'));
   for (const url of ['file:///C:/Windows/System32/calc.exe', 'ms-settings:', 'javascript:alert(1)', '']) assert.ok(!isWebLink(url), url);
+});
+
+test('the only email that may be started is the report, with its subject', () => {
+  const link = reportLink('3.4.2');
+  const url = new URL(link);
+  assert.deepEqual([url.protocol, url.pathname, url.searchParams.get('subject')], ['mailto:', 'webdev@champsentertainment.com', 'KandiCUT 3.4.2: Problem Report']);
+  assert.ok(mayOpen(link, '3.4.2') && mayOpen('https://github.com/ChampsDJ/kandicut', '3.4.2'));
+  for (const other of [`${link}&attach=C:/secret.txt`, 'mailto:someone@else.test', 'file:///C:/x']) assert.ok(!mayOpen(other, '3.4.2'), other);
+});
+
+test('the Help menu: what to read first, then About and Check for Updates', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'desktop', 'main.mjs'), 'utf8');
+  const help = main.slice(main.indexOf("label: 'Help'"), main.indexOf('/** What the page may ask'));
+  const labels = [...help.replaceAll("\\'", '’').matchAll(/label: '([^']*)'|^\s*(LINE),$|\[(about)\]/gm)].map((m) => m[1] ?? m[2] ?? m[3]);
+  assert.deepEqual(labels, ['Help', 'Tutorials', 'What’s New', 'Report a Problem', 'LINE', 'about', 'Check for Updates']);
 });
 
 test('a Start menu shortcut to a copy that is gone gets the running one, any other is left alone', () => {
@@ -312,7 +328,7 @@ test('the icon file is a valid icns with a 256 pixel PNG', () => {
 });
 
 test('each download gets the right files', () => {
-  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'desktop/swap.mjs', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
+  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'desktop/swap.mjs', 'CHANGELOG.md', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
   for (const f of ['test/desktop.test.js', 'start.cmd', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
   for (const f of ['kandicut', 'kandicut-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
   assert.ok(!isProgram('resources/app/server/index.js'));

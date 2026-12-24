@@ -130,7 +130,8 @@ public/
   js/space.js    how many hours still fit on the disk
   js/show.js     show start and end from the audio
   js/themes.js   the colors (shared with the server)
-  js/desktop.js  the bar and menu of the app window, About
+  js/desktop.js  the bar and menu of the app window, About, What's New
+  js/links.js    where a problem is reported (shared with the window)
   js/menu.js     drop-down menus
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls

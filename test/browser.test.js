@@ -13,6 +13,7 @@ import { platformInfo } from '../server/platform.js';
 import { startServer, makeClip, mediaDuration, FFMPEG, FFPROBE, tempDir, sleep, realConfigStamp } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { sizeFactor } from '../desktop/logic.mjs';
+import { reportLink } from '../public/js/links.js';
 
 const ready = FFMPEG && FFPROBE && findChrome() ? {} : { skip: 'needs Chrome (or Edge/Chromium) and ffmpeg' };
 const tmp = tempDir('browser-test');
@@ -624,7 +625,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     const items = (...labels) => labels.map((label) => ({ label, keys: '' }));
     await app.initScript(`window.sent = []; window.kandi = {
       start: async () => ({ mac: false, menus: ${JSON.stringify([{ label: 'File', items: items('Open in Browser', 'Quit') }, { label: 'Help', items: items('Tutorials', 'About') }])} }),
-      run: (id) => window.sent.push('run ' + id), size: (s) => window.sent.push('size ' + s), frame() {}, window() {}, onAsk() {}, answer() {},
+      run: (id) => window.sent.push('run ' + id), size: (s) => window.sent.push('size ' + s), frame() {}, window() {}, onAsk(fn) { window.askPage = (what) => fn({ what }); }, answer() {},
     };`);
     await app.goto(`${srv.url}/#settings`);
     await app.waitFor(`document.querySelectorAll('#menus > div').length === 2 && document.querySelector('[name="size"]:checked')`, { what: 'the menu' });
@@ -642,6 +643,22 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     assert.equal(await app.evaluate('window.sent.at(-1)'), 'size large');
     await srv.waitFor(async () => (await srv.state()).config.size === 'large', { what: 'the size to be saved' });
     await app.click('#size label:nth-child(2)');
+    // What's New: from the menu and from About, for the version that's running, without leaving the app.
+    const { version } = await srv.state();
+    const news = `document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === "What's New in KandiCUT ${version}"`;
+    await app.evaluate(`void askPage('news')`);
+    await app.waitFor(news, { what: "What's New" });
+    assert.ok(await app.evaluate(`document.querySelectorAll('#dlg .news li').length`) > 0);
+    await app.click('#dlg-ok');
+    await app.evaluate(`void askPage('about')`);
+    await app.waitFor(`document.querySelector('#about-news')`, { what: 'About' });
+    assert.equal(await app.evaluate(`[...document.querySelectorAll('.about a')].find((a) => a.textContent === 'Report a Problem').href`), reportLink(version));
+    await app.click('#about-news');
+    await app.waitFor(news, { what: "What's New from About" });
+    await app.click('#dlg-ok');
+    await app.evaluate(`void askPage('report')`);
+    await app.waitFor(`document.querySelector('#dlg-body').textContent.includes('webdev@champsentertainment.com')`, { what: 'the address' });
+    await app.click('#dlg-ok');
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
   assert.equal(await visible('#size'), false, 'a browser has its own zoom');

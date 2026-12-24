@@ -18,7 +18,7 @@ import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/format
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
 import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useBuiltIn } from './updates.js';
-import { AppUpdate } from './app-update.js';
+import { AppUpdate, changesIn } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
@@ -485,6 +485,8 @@ const routes = {
 
   /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking once a day. */
   'GET /api/app': () => appUpdate.status(),
+  /** What's new in the version that's running. Works offline. */
+  'GET /api/news': () => ({ version: VERSION, news: changesIn(VERSION, fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8')) }),
   'POST /api/app/check': () => appUpdate.check().catch((err) => { throw new HttpError(502, err.message); }),
   'POST /api/app/update': () => appUpdate.start(),
   'POST /api/app/cancel': () => appUpdate.cancel(),

@@ -64,6 +64,13 @@ export function newsFrom(body) {
   return parts.filter((p) => !/^(downloads|checksums)/i.test(p.title)).map((p) => ({ title: p.title, items: p.items.map(plain).filter(Boolean) })).filter((p) => p.items.length);
 }
 
+/** The same for one version, from the changelog that comes with the app. */
+export function changesIn(version, changelog) {
+  const parts = changelog.split(/^## \[([^\]]+)\].*$/m);
+  const at = parts.findIndex((p, i) => i % 2 && p === version);
+  return at < 0 ? [] : newsFrom(parts[at + 1]);
+}
+
 /** The newest release: { version, file: { name, url, sha256, size }, news, page }. `file` is null if it has none for this computer. */
 export async function newestApp({ platform = process.platform, arch = realArch(platform), sites = sitesFrom() } = {}) {
   const release = await (await get(`${sites.api}/repos/${REPO}/releases/latest`)).json();

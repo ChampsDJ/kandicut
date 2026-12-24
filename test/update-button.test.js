@@ -72,7 +72,7 @@ before(async () => {
   page = await openBrowser({ width: 1500, height: 950 });
   // What the app's window gives the page (desktop/preload.cjs), so the bar and its menu are there.
   await page.initScript(`window.kandi = {
-    start: async () => ({ mac: false, menus: [{ label: 'Help', items: [{ label: 'Check for Updates…', keys: '' }] }] }),
+    start: async () => ({ mac: false, menus: [{ label: 'Help', items: [{ label: 'Check for Updates', keys: '' }] }] }),
     run: () => window.askPage({ what: 'update' }), onAsk: (fn) => { window.askPage = fn; }, frame() {}, size() {}, window() {}, answer() {}, shortcut() {},
   };`);
 });
@@ -121,7 +121,7 @@ test('it says what\'s new, and Later changes nothing', ready, async () => {
   assert.deepEqual([(await status()).phase, github.asked.length, await badge()], ['', 0, 'Update to 9.0']);
 });
 
-test('Help → Check for Updates… does the same, and two clicks ask once', ready, async () => {
+test('Help → Check for Updates does the same, and two clicks ask once', ready, async () => {
   await page.click('#menus button');
   await page.click('#menus [data-run]');
   await asks('Update to KandiCUT 9.0?');

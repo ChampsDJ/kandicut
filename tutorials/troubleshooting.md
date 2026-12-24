@@ -46,4 +46,5 @@
   form. If you edited the site's README or the previous episode yourself,
   commit those first.
 
-Still stuck? [Open an issue](https://github.com/ChampsDJ/kandicut/issues).
+Still stuck? **Help → Report a Problem** starts an email to us, no account needed. If you have a GitHub account, you can
+also [open an issue](https://github.com/ChampsDJ/kandicut/issues).

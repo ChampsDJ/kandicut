@@ -1,6 +1,7 @@
 // The app window's decisions, apart from Electron so the tests can check them.
 
 import path from 'node:path';
+import { reportLink } from '../public/js/links.js';
 
 /** Pages that may open inside the window: only the app's own. */
 export function isOwnPage(url, page) {
@@ -11,6 +12,9 @@ export function isOwnPage(url, page) {
 export function isWebLink(url) {
   try { return ['https:', 'http:'].includes(new URL(url).protocol); } catch { return false; }
 }
+
+/** What may leave the window: links to the web, and the one email that reports a problem. */
+export const mayOpen = (url, version) => isWebLink(url) || url === reportLink(version);
 
 /** Colors for the window's buttons, if the page sent real ones. */
 export function frameColors({ color, symbolColor } = {}) {

@@ -56,7 +56,7 @@
 ## Update
 
 **From 3.4 on, KandiCUT updates itself.** It looks for a new version when it starts and once a day. If there is one,
-**Update to …** shows in the bar at the top. You can also look yourself: **Help → Check for Updates…**, or **Check
+**Update to …** shows in the bar at the top. You can also look yourself: **Help → Check for Updates**, or **Check
 for Updates** in [Settings](settings.md#kandicut-updates).
 
 1. Click it to see what's new, and press **Update and Restart**. Nothing is downloaded before that.

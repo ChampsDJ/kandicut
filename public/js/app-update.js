@@ -2,6 +2,9 @@
 import { $, api, dialog, dlg, esc, once, toast } from './ui.js';
 import { formatBytes } from './time.js';
 
+/** Release notes, as the server gives them. */
+export const newsHtml = (news) => `<div class="news">${news.map((p) => `${p.title ? `<h4>${esc(p.title)}</h4>` : ''}<ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>`;
+
 export function appUpdate({ S }) {
   let u = { mine: false };
   let watching = false; // the window with the progress is open
@@ -27,11 +30,10 @@ export function appUpdate({ S }) {
   /** Ask, then get it. */
   async function offer() {
     const n = u.newest;
-    const news = n.news.map((p) => `${p.title ? `<h4>${esc(p.title)}</h4>` : ''}<ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
     if (!n.here) return void await dialog({ title: `KandiCUT ${n.version} Is Out`, html: `<p>There's no download for this computer yet. Look again later.</p><p class="about">${page()}</p>`, ok: 'Close', cancel: '', slim: true });
     const yes = await dialog({
       title: `Update to KandiCUT ${n.version}?`,
-      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${news ? `<div class="news">${news}</div>` : ''}`,
+      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${n.news.length ? newsHtml(n.news) : ''}`,
       ok: 'Update and Restart',
       cancel: 'Later',
       slim: true,
