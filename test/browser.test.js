@@ -99,6 +99,28 @@ test('Open in Cutter loads the recording and its event', ready, async () => {
   assert.equal(await value('#cut-source'), 'EDCMNL-99.mp4');
   assert.equal(await value('#cut-event'), '99');
   assert.equal(await text('#export-dir'), MEGA);
+  // A warning can still push everything down once the video and its sound have been read.
+  await page.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video and its sound to be read', timeout: 30000 });
+});
+
+test('a set made before the saved ones are here isn\'t lost: it says to wait', ready, async () => {
+  const early = await openBrowser();
+  try {
+    await early.initScript(`{ const real = window.fetch; window.fetch = async (u, o) => { if (String(u).startsWith('/api/project?')) await new Promise((r) => { window.arrive = r; }); return real(u, o); }; }`);
+    await early.goto(`${srv.url}/#files`);
+    await early.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
+    await early.click('[data-open="EDCMNL-99.mp4"]');
+    await early.waitFor(`window.arrive && !document.querySelector('#view-cut').hidden`, { what: 'Cut Sets' });
+    const add = () => early.evaluate(`document.querySelector('#set-add').click(), document.querySelectorAll('#sets .set').length`);
+    assert.equal(await add(), 0);
+    assert.match(await early.evaluate(`document.querySelector('#toasts').textContent`), /saved sets are still being read/);
+    await early.evaluate('arrive()');
+    await early.waitFor(`document.querySelector('#cut-event').value === '99'`, { what: 'the saved sets' });
+    assert.equal(await add(), 1, 'now it works');
+    await early.evaluate(`document.querySelector('#sets [data-act="del"]').click()`);
+    await early.waitFor(`document.querySelector('#cut-saved').textContent.startsWith('Saved')`, { what: 'it to be saved' });
+    assert.deepEqual(early.errors, []);
+  } finally { await early.close(); }
 });
 
 test('making sets: + New Set Here, the N key, typing names, Use Playhead and Merge Up', ready, async () => {

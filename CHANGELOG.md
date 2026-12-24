@@ -24,6 +24,10 @@ tagged afterward from the commit history, so `package.json` still says
 - **Report a Problem** starts an email with the subject filled in, so you don't need a GitHub account.
 - **Check for Updates** is at the bottom of the Help menu, under **About**. The link to GitHub is only in **About** now.
 
+### Fixed
+
+- A set you added in the moment before a recording's saved sets were there could disappear. Now the app asks you to wait.
+
 ## [3.4.1] - 2026-12-24
 
 **Small fixes for updates.**

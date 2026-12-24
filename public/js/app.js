@@ -1003,7 +1003,7 @@ $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value))
 function closeSource() {
   flushSave();
   S.source = '';
-  S.loading = false;
+  S.loading = S.opening = false;
   S.duration = 0;
   S.info = null;
   S.loudness = null;
@@ -1042,11 +1042,12 @@ async function selectSource(name) {
   requestDraw();
 
   // The saved sets first: reading a big video can take a while, and nothing may be saved over them before they're here.
-  S.loading = true;
+  S.loading = S.opening = true;
   const probing = api('GET', `/api/probe?file=${encodeURIComponent(name)}`).catch((err) => { toast(err.message, 'error'); return null; });
   const proj = await api('GET', `/api/project?source=${encodeURIComponent(name)}`).catch((err) => { toast(`Couldn't read the saved sets, so changes aren't saved: ${err.message}`, 'error', 9000); return null; });
   if (S.source !== name) return;
   S.loading = !proj;
+  S.opening = false;
   const p = proj?.project;
   S.event = p?.event || eventFromFile(S.config.captureName, name) || name.replace(/\.[^.]+$/, '');
   $('#cut-event').value = S.event;
@@ -1132,6 +1133,7 @@ function selectedSeg() {
 
 /** New set at the playhead. If the playhead is inside a set, that set now ends here. */
 function addSetAtPlayhead() {
+  if (S.opening) return toast('The saved sets are still being read. Try again in a moment.', 'info');
   const t = Math.round(playhead() * 10) / 10;
   const dur = S.duration || video.duration || t + 3600;
   const containing = S.segments.find((s) => s.enabled !== false && s.start < t && s.end > t);
