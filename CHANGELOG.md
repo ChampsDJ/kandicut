@@ -8,6 +8,17 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.1] - 2026-12-24
+
+*Not released yet: this version is still being tried.*
+
+**Small fixes for updates.**
+
+### Fixed
+
+- After an update, KandiCUT also opens on a computer where the home folder is missing.
+- When a new version had no download for your computer yet, the button now looks again instead of waiting for the next day.
+
 ## [3.4] - 2026-12-24
 
 **KandiCUT updates itself now, and there's one download per computer.**
@@ -638,6 +649,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.1]: https://github.com/ChampsDJ/kandicut/compare/v3.4...v3.4.1
 [3.4]: https://github.com/ChampsDJ/kandicut/compare/v3.3.1...v3.4
 [3.3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.3...v3.3.1
 [3.3]: https://github.com/ChampsDJ/kandicut/compare/v3.2.1...v3.3

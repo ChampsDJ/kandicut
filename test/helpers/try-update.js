@@ -18,7 +18,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   const own = path.join(folder, ...l.app);
   const data = path.join(dir, 'settings');
   const recordings = path.join(dir, 'my recordings');
-  for (const d of [data, recordings]) fs.mkdirSync(d, { recursive: true });
+  for (const d of [data, recordings, env.HOME]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: recordings, foldersConfirmed: true, appUpdates: false, presets: [] }));
 
   // A copy of the app with another version, packed without compressing: that's quicker.
@@ -99,6 +99,9 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     assert.ok(fs.existsSync(starts), 'the app is where it was');
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings');
+  } catch (err) {
+    const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 'none'; } };
+    throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);
   } finally {
     // Whichever version is open now: close it the way a user does.
     page ||= await open();

@@ -142,13 +142,13 @@ test('canceling stops the download and cleans up', async () => {
 });
 
 /** Swap for real, with a script in place of the app's program. */
-async function swap(s, plan, script, more = {}) {
+async function swap(s, plan, script, more = {}, env = {}) {
   const file = JSON.parse(fs.readFileSync(plan, 'utf8'));
   const app = path.join(tmp, `${path.basename(s.dir)}.mjs`);
   fs.writeFileSync(app, `import fs from 'node:fs'; const v = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(s.root, 'package.json'))}, 'utf8')).version; fs.appendFileSync(${JSON.stringify(`${s.dir}.log`)}, v + (process.env.KANDI_UPDATED ? ' after an update' : '') + (process.env.ELECTRON_RUN_AS_NODE ? ' as a script' : '') + '\\n'); ${script}`);
   fs.writeFileSync(plan, JSON.stringify({ ...file, start: process.execPath, args: [app], ...more }));
   const waitFor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 700)']); // the old app, still closing
-  const helper = spawn(process.execPath, [path.join(ROOT, 'desktop', 'swap.mjs'), plan, String(waitFor.pid)], { stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+  const helper = spawn(process.execPath, [path.join(ROOT, 'desktop', 'swap.mjs'), plan, String(waitFor.pid)], { stdio: 'inherit', env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1' } });
   const t0 = Date.now();
   await new Promise((r) => helper.once('exit', r));
   assert.ok(Date.now() - t0 > 500, 'it waits until the old one has closed');
@@ -181,6 +181,14 @@ test('a new version that quits or hangs is replaced by the old one again', async
     tidyUpdate(s.state, s.folder);
     assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
   }));
+});
+
+test('a home folder that isn\'t there doesn\'t keep the app from opening', async () => {
+  const s = await scene('no home');
+  const { plan } = await prepare({ ...s, file: await s.file });
+  const none = path.join(tmp, 'no such folder');
+  assert.deepEqual(await swap(s, plan, `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`, {}, { HOME: none, USERPROFILE: none }), ['2.0.0 after an update']);
+  assert.equal(versionOf(s), '2.0.0');
 });
 
 test('tidying up only ever deletes the update\'s own folder', () => {

@@ -61,6 +61,7 @@ before(async () => {
   const file = path.join(tmp, WIN ? 'next.zip' : 'next.tar');
   execFileSync(WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [...(WIN ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', file, '-C', path.join(tmp, 'next'), NAME]);
   github.data = fs.readFileSync(file);
+  github.sum = crypto.createHash('sha256').update(github.data).digest('hex'); // the app looks by itself soon after it starts
   await new Promise((r) => web.listen(0, '127.0.0.1', r));
   const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
   url = `http://localhost:${port}`;
@@ -128,6 +129,19 @@ test('Help → Check for Updates… does the same, and two clicks ask once', rea
   await shut('#dlg-cancel');
   await sleep(200);
   assert.equal(await title(), '', 'no second window waits behind it');
+});
+
+test('a release that had no file for this computer yet is looked at again', ready, async () => {
+  github.sum = '';
+  await post('/api/app/check');
+  await page.waitFor(`document.querySelector('#update-badge').textContent === 'Update to 9.0'`);
+  await page.click('#update-badge');
+  await asks('KandiCUT 9.0 Is Out');
+  await shut('#dlg-ok');
+  github.sum = crypto.createHash('sha256').update(github.data).digest('hex');
+  await page.click('#update-badge');
+  await asks('Update to KandiCUT 9.0?');
+  await shut('#dlg-cancel');
 });
 
 test('a damaged download is refused, says why, and can be tried again', ready, async () => {

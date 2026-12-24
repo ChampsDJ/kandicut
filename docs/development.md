@@ -127,6 +127,7 @@ Rules that keep it honest:
    computer: `node scripts/try-release.mjs 3.2`. Machines that fail, or that GitHub has none
    of at the moment, are tried again every 10 minutes until they pass, up to 50 times
    (`retry-check.yml`). A test that always fails needs a fix, not another try: cancel the run.
+   If only the test was wrong, fix it on `main` and start the check again with `main` under *tests*.
 
 ## What an Update Relies On
 

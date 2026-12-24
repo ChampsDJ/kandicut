@@ -9,6 +9,9 @@ on:
       version:
         description: "Release to check, as in its tag (3.2 or 3.2.1; 3.1.0 and older have three numbers)"
         required: true
+      tests:
+        description: "Only if a test itself was wrong: the branch or commit with the right one (empty: the release's own tests)"
+        default: ""
 
 permissions:
   contents: read
@@ -29,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v${{ inputs.version }} # the release's own tests
+          ref: ${{ inputs.tests || format('v{0}', inputs.version) }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24

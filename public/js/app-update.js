@@ -73,7 +73,7 @@ export function appUpdate({ S }) {
     try {
       if (u.phase === 'getting') return await progress();
       if (u.phase) return await askRestart();
-      if (!u.newest) {
+      if (!u.newest?.here) { // also when it had no download for this computer the last time
         u = await api('POST', '/api/app/check');
         render();
         if (!u.newest) return toast(`You have the newest version, ${u.current}.`, 'ok');

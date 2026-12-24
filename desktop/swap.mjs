@@ -2,7 +2,6 @@
 // the old one's place, starts it, and puts the old one back if that doesn't work. Imports nothing of ours, because the
 // app's files change places while it runs. Usage: swap.mjs <plan.json> <process ids to wait for…>  (server/app-update.js)
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 
@@ -29,7 +28,7 @@ async function move(a, b, ms = 30000) {
 function open(more = {}) {
   const env = { ...process.env, ...more };
   delete env.ELECTRON_RUN_AS_NODE;
-  const proc = spawn(start, args, { cwd: os.homedir(), detached: true, stdio: 'ignore', env });
+  const proc = spawn(start, args, { cwd: path.dirname(folder), detached: true, stdio: 'ignore', env });
   proc.gone = false;
   proc.on('exit', () => { proc.gone = true; });
   proc.on('error', () => { proc.gone = true; });
