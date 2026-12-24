@@ -102,7 +102,7 @@ export function appUpdate({ S }) {
         api('POST', '/api/app/seen').catch(() => {});
       }
       if (before.phase !== 'getting' || u.phase === 'getting') return;
-      const wasOpen = watching;
+      const wasOpen = watching && dlg.open; // Hide may have been pressed a moment ago
       if (wasOpen) dlg.close('ok');
       if (u.error) return toast(u.error, 'error', 15000);
       if (u.phase !== 'ready') return;

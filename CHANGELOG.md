@@ -15,6 +15,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### Fixed
 
 - After an update, KandiCUT also opens on a computer where the home folder is missing.
+- Pressing **Hide** at the very moment an update is ready always lets you choose when to restart.
 - When a new version had no download for your computer yet, the button now looks again instead of waiting for the next day.
 
 ## [3.4] - 2026-12-24

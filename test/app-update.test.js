@@ -142,7 +142,7 @@ test('canceling stops the download and cleans up', async () => {
 });
 
 /** Swap for real, with a script in place of the app's program. */
-async function swap(s, plan, script, more = {}, env = {}) {
+async function swap(s, plan, script, more = {}, { env = {}, opens = 1 } = {}) {
   const file = JSON.parse(fs.readFileSync(plan, 'utf8'));
   const app = path.join(tmp, `${path.basename(s.dir)}.mjs`);
   fs.writeFileSync(app, `import fs from 'node:fs'; const v = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(s.root, 'package.json'))}, 'utf8')).version; fs.appendFileSync(${JSON.stringify(`${s.dir}.log`)}, v + (process.env.KANDI_UPDATED ? ' after an update' : '') + (process.env.ELECTRON_RUN_AS_NODE ? ' as a script' : '') + '\\n'); ${script}`);
@@ -152,8 +152,11 @@ async function swap(s, plan, script, more = {}, env = {}) {
   const t0 = Date.now();
   await new Promise((r) => helper.once('exit', r));
   assert.ok(Date.now() - t0 > 500, 'it waits until the old one has closed');
-  await sleep(300);
-  return fs.readFileSync(`${s.dir}.log`, 'utf8').trim().split('\n');
+  // The app that was opened last writes its line a moment later.
+  const lines = () => { try { return fs.readFileSync(`${s.dir}.log`, 'utf8').trim().split('\n'); } catch { return []; } };
+  for (let i = 0; i < 150 && lines().length < opens; i++) await sleep(100);
+  await sleep(300); // and no other one after it
+  return lines();
 }
 const versionOf = (s) => JSON.parse(fs.readFileSync(path.join(s.root, 'package.json'), 'utf8')).version;
 
@@ -175,7 +178,7 @@ test('a new version that quits or hangs is replaced by the old one again', async
   await Promise.all([['quits', 'process.exit(3)', {}], ['hangs', `if (v === '2.0.0') setInterval(() => {}, 1000)`, { wait: 1500 }]].map(async ([name, script, more]) => {
     const s = await scene(name);
     const { plan } = await prepare({ ...s, file: await s.file });
-    assert.deepEqual(await swap(s, plan, script, more), ['2.0.0 after an update', '1.0.0'], name);
+    assert.deepEqual(await swap(s, plan, script, more, { opens: 2 }), ['2.0.0 after an update', '1.0.0'], name);
     assert.equal(versionOf(s), '1.0.0');
     assert.match(lastUpdate(s.state).error, /didn't start here/);
     tidyUpdate(s.state, s.folder);
@@ -187,7 +190,7 @@ test('a home folder that isn\'t there doesn\'t keep the app from opening', async
   const s = await scene('no home');
   const { plan } = await prepare({ ...s, file: await s.file });
   const none = path.join(tmp, 'no such folder');
-  assert.deepEqual(await swap(s, plan, `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`, {}, { HOME: none, USERPROFILE: none }), ['2.0.0 after an update']);
+  assert.deepEqual(await swap(s, plan, `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`, {}, { env: { HOME: none, USERPROFILE: none } }), ['2.0.0 after an update']);
   assert.equal(versionOf(s), '2.0.0');
 });
 
@@ -288,9 +291,8 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     // Hidden, it waits for you. While something runs it says so.
     await page.evaluate(`tell({ phase: '' })`);
     await begin();
-    await page.click('#dlg-ok');
-    await page.waitFor(`!document.querySelector('#dlg').open`);
-    await page.evaluate(`tell({ phase: 'ready', busy: 'A capture is running (Day 1.ts).' })`);
+    // Even when it's ready in the same moment.
+    await page.evaluate(`document.querySelector('#dlg').close('ok'), tell({ phase: 'ready', busy: 'A capture is running (Day 1.ts).' })`);
     assert.deepEqual(await asked(), ['update']);
     assert.match(await toasts(), /3\.5 is ready/);
     await sleep(50);
