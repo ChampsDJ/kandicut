@@ -1,0 +1,242 @@
+// Newer versions of KandiCUT itself, for the downloaded app. It looks at this project's releases on GitHub, gets the
+// file for this computer when you say so, checks and tries it, and leaves the swap to desktop/swap.mjs: a running app
+// can't replace itself.
+import fs from 'node:fs';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { shortVersion } from '../public/js/time.js';
+import { saveJson } from './save.js';
+import { download, get, newer, run } from './updates.js';
+
+const REPO = 'ChampsDJ/kandicut';
+const WORK = '.kandicut-update-'; // the folder it's prepared in, next to the app: on the same disk, a swap is only a new name
+const SITES = { api: 'https://api.github.com', web: 'https://github.com' };
+
+/** Where releases come from. Only the tests can use another place, and only one on this computer. */
+export function sitesFrom(env = process.env) {
+  const own = env.KANDI_UPDATE_SITE;
+  return /^http:\/\/127\.0\.0\.1:\d+$/.test(own || '') ? { api: own, web: own } : SITES;
+}
+
+/** What's where in the app of each system. `runs`: the program itself, which can also run a script. `start`: what opens the app. */
+const LAYOUT = {
+  win32: { up: 2, runs: ['KandiCUT.exe'], start: ['KandiCUT.exe'], app: ['resources', 'app'] },
+  darwin: { up: 3, runs: ['Contents', 'MacOS', 'Electron'], start: ['Contents', 'MacOS', 'Electron'], app: ['Contents', 'Resources', 'app'] },
+  linux: { up: 2, runs: ['kandicut-app'], start: ['kandicut'], app: ['resources', 'app'] },
+};
+export const layoutOf = (platform = process.platform) => LAYOUT[platform] || null;
+
+/** The folder of the downloaded app that `root` (our own files) is in, or null: a copy from Git, or a system there's no app for. */
+export function appFolder(root, platform = process.platform) {
+  const l = layoutOf(platform);
+  if (!l) return null;
+  const folder = path.resolve(root, ...Array(l.up).fill('..'));
+  return path.join(folder, ...l.app) === path.resolve(root) && fs.existsSync(path.join(folder, ...l.runs)) && fs.existsSync(path.join(root, 'files.txt')) ? folder : null;
+}
+
+/** The processor this computer really has: an Intel app also runs on Apple Silicon, but it shouldn't stay the Intel one. */
+export function realArch(platform = process.platform, arch = process.arch, ask = () => execFileSync('/usr/sbin/sysctl', ['-n', 'sysctl.proc_translated'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) {
+  if (platform !== 'darwin' || arch !== 'x64') return arch;
+  try { return ask().trim() === '1' ? 'arm64' : arch; } catch { return arch; } // an Intel Mac doesn't know the question
+}
+
+/** The download for a computer, or null if there is none. */
+export function fileFor(version, platform = process.platform, arch = process.arch) {
+  const kind = { 'win32-x64': 'windows-x64.zip', 'darwin-arm64': 'macos-arm64.tar.gz', 'darwin-x64': 'macos-x64.tar.gz', 'linux-x64': 'linux-x64.tar.gz', 'linux-arm64': 'linux-arm64.tar.gz' }[`${platform}-${arch}`];
+  return kind ? `kandicut-${version}-${kind}` : null;
+}
+
+/** What's new, from the release notes: [{ title, items }]. Plain text, without the downloads and checksums. */
+export function newsFrom(body) {
+  const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/\*\*|`/g, '').replace(/(^|\W)\*([^*]+)\*(?=\W|$)/g, '$1$2').replace(/\s+/g, ' ').trim();
+  const parts = [{ title: '', items: [] }];
+  let on = false; // in a list item, which can go on in the next line
+  for (const line of String(body ?? '').slice(0, 60000).split(/\r?\n/)) {
+    const head = /^#{1,4} (.+)/.exec(line);
+    const item = /^\s*[-*] (.+)/.exec(line);
+    const list = parts.at(-1).items;
+    if (head) parts.push({ title: plain(head[1]), items: [] });
+    else if (item) list.push(item[1]);
+    else if (on && line.trim()) list[list.length - 1] += ` ${line.trim()}`;
+    on = Boolean(item) || (on && !head && Boolean(line.trim()));
+  }
+  return parts.filter((p) => !/^(downloads|checksums)/i.test(p.title)).map((p) => ({ title: p.title, items: p.items.map(plain).filter(Boolean) })).filter((p) => p.items.length);
+}
+
+/** The newest release: { version, file: { name, url, sha256, size }, news, page }. `file` is null if it has none for this computer. */
+export async function newestApp({ platform = process.platform, arch = realArch(platform), sites = sitesFrom() } = {}) {
+  const release = await (await get(`${sites.api}/repos/${REPO}/releases/latest`)).json();
+  const version = /^v(\d+\.\d+(?:\.\d+)?)$/.exec(release.tag_name)?.[1];
+  if (!version) throw new Error("GitHub's answer has no version in it. Try again later.");
+  const name = fileFor(version, platform, arch);
+  const asset = name && release.assets?.find((a) => a.name === name);
+  const sha256 = /^sha256:([0-9a-f]{64})$/.exec(asset?.digest || '')?.[1];
+  return {
+    version,
+    // The address is made here and not taken from the answer, so it's always this project's own.
+    file: sha256 ? { name, url: `${sites.web}/${REPO}/releases/download/v${version}/${name}`, sha256, size: Number(asset.size) || 0 } : null,
+    news: newsFrom(release.body),
+    page: `https://github.com/${REPO}/releases/tag/v${version}`,
+  };
+}
+
+/** Every file in a folder, with / between the names. Links count as files. */
+export function listAll(dir, under = '') {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listAll(path.join(dir, e.name), `${under}${e.name}/`) : [`${under}${e.name}`]));
+}
+
+/** Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any. */
+export function strangers(folder, root) {
+  const own = new Set(fs.readFileSync(path.join(root, 'files.txt'), 'utf8').split(/\r?\n/));
+  // What Python and the system leave behind isn't anyone's.
+  return listAll(folder).filter((f) => !own.has(f) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
+}
+
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+const byHand = (what) => new Error(`${what} You can still download it yourself and replace the app.`);
+
+/** Get a version ready next to the app, without touching the app itself. Resolves with the plan for desktop/swap.mjs. */
+export async function prepare({ folder, root, from, version, file, state, platform = process.platform, signal, onProgress = () => {} }) {
+  const l = layoutOf(platform);
+  if (folder.includes('/AppTranslocation/')) throw new Error('macOS runs KandiCUT from a hidden, read-only place until you move it. Quit, drag KandiCUT into Applications, start it there, and update again.');
+  const mine = strangers(folder, root);
+  if (mine.length) throw new Error(`There are files in KandiCUT's own folder that didn't come with it, like ${mine[0]}. An update replaces that folder, so move them somewhere else first.`);
+  let work;
+  try { work = fs.mkdtempSync(path.join(path.dirname(folder), WORK)); } catch { throw byHand(`KandiCUT isn't allowed to change the folder it's in (${path.dirname(folder)}).`); }
+  try {
+    saveJson(state, { work, from, version });
+    const { bavail, bsize } = await fs.promises.statfs(work);
+    const needs = file.size * 4.5; // the download, unpacked, and what does the swap
+    if (Number(bavail) * Number(bsize) < needs) throw new Error(`The update needs about ${(needs / 1e9).toFixed(1)} GB of free room for a moment, on the disk KandiCUT is on.`);
+    const packed = path.join(work, file.name);
+    let got = 0;
+    await download(file, packed, (n) => { got += n; onProgress(Math.min(0.9, (0.9 * got) / (file.size || 1))); }, { signal });
+    const made = path.join(work, 'new');
+    fs.mkdirSync(made);
+    onProgress(0.92);
+    await run(TAR, ['-xf', packed, '-C', made], { signal });
+    fs.rmSync(packed);
+    onProgress(0.97);
+    const inside = fs.readdirSync(made);
+    const fresh = path.join(made, inside[0] || '');
+    const app = path.join(fresh, ...l.app);
+    let is = '';
+    try { is = shortVersion(JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).version); } catch { /* not an app */ }
+    if (inside.length !== 1 || is !== version) throw byHand("The download isn't what it should be, so it isn't used.");
+    // Does it start here at all?
+    const runs = path.join(fresh, ...l.runs);
+    await run(runs, ['-e', '0'], { signal, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).catch((err) => { throw byHand(`KandiCUT ${version} doesn't start on this computer, so it isn't used (${err.message}).`); });
+    const helper = path.join(work, 'helper');
+    fs.mkdirSync(helper);
+    fs.copyFileSync(path.join(root, 'desktop', 'swap.mjs'), path.join(helper, 'swap.mjs'));
+    let runtime = runs;
+    if (platform === 'win32') {
+      // Windows doesn't rename a folder while a program in it runs, so the swap gets a copy of its own to run on.
+      for (const f of fs.readdirSync(fresh)) if (/\.(exe|dll|bin|dat)$/i.test(f)) fs.copyFileSync(path.join(fresh, f), path.join(helper, f));
+      runtime = path.join(helper, ...l.runs);
+    }
+    signal?.throwIfAborted();
+    const plan = path.join(work, 'plan.json');
+    saveJson(plan, { folder, fresh, work, start: path.join(folder, ...l.start), started: path.join(work, 'started'), state, from, version });
+    onProgress(1);
+    return { runtime, script: path.join(helper, 'swap.mjs'), plan };
+  } catch (err) {
+    await fs.promises.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+    fs.rmSync(state, { force: true });
+    throw signal?.aborted ? new Error('Canceled') : err;
+  }
+}
+
+/** What the last update left behind, read at the start: { from, version, error, done, work }, or null. */
+export function lastUpdate(state) {
+  try { return JSON.parse(fs.readFileSync(state, 'utf8')); } catch { return null; }
+}
+
+/** Delete the folder an update was prepared in. Only one that's really ours, next to this app. Returns whether it's gone. */
+export function tidyUpdate(state, folder) {
+  const { work } = lastUpdate(state) || {};
+  if (!work) return true;
+  if (path.basename(work).startsWith(WORK) && path.resolve(path.dirname(work)) === path.resolve(path.dirname(folder))) {
+    try { fs.rmSync(work, { recursive: true, force: true }); } catch { return false; } // a program in it may still be closing
+  }
+  fs.rmSync(state, { force: true });
+  return true;
+}
+
+/** Looks for a new KandiCUT, gets it and hands it over. Emits 'change' with its status. */
+export class AppUpdate extends EventEmitter {
+  constructor({ root, version, dataDir, wanted, busy, swap, every = 24 * 3600e3, find = newestApp }) {
+    super();
+    Object.assign(this, { root, version, wanted, busy, swap, every, find });
+    this.state = path.join(dataDir, 'app-update.json');
+    this.folder = appFolder(root);
+    // phase: '' | 'getting' | 'ready' | 'restarting'
+    this.is = { mine: Boolean(this.folder), current: version, newest: null, looked: false, phase: '', progress: 0, error: '', last: null };
+  }
+
+  status() { return { ...this.is, busy: this.is.phase === 'ready' ? this.busy() : '' }; }
+  set(more) { Object.assign(this.is, more); this.emit('change', this.status()); }
+
+  /** Once, when the app starts. */
+  begin() {
+    if (!this.is.mine) return;
+    const last = lastUpdate(this.state);
+    const justNow = Boolean(process.env.KANDI_UPDATED); // started by the swap, which still watches whether that works
+    if (last && (last.error || justNow)) this.is.last = { from: last.from, version: last.version, error: last.error || '' };
+    if (last) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        const now = lastUpdate(this.state);
+        if (this.is.phase || ++tries > 60 || !now) return clearInterval(timer);
+        if (justNow && !now.done && tries < 40) return; // the swap isn't finished with it
+        if (tidyUpdate(this.state, this.folder)) clearInterval(timer);
+      }, 5000);
+      timer.unref();
+    }
+    const look = () => { if (this.wanted()) this.check().catch(() => {}); }; // not online: the next time
+    setTimeout(look, 4000).unref();
+    setInterval(look, this.every).unref();
+  }
+
+  async check() {
+    if (!this.is.mine) throw new Error('This KandiCUT runs from Git. Update it with git pull.');
+    if (this.is.phase) return this.status();
+    const found = await this.find();
+    if (this.is.phase) return this.status();
+    const is = newer(found.version, this.version);
+    this.set({ looked: true, error: '', newest: is ? { version: found.version, size: found.file?.size || 0, news: found.news, page: found.page, here: Boolean(found.file) } : null });
+    return this.status();
+  }
+
+  /** Get the newest one. Answers at once; the rest comes with 'change'. */
+  start() {
+    if (!this.is.mine || this.is.phase) return this.status();
+    const stop = this.stop = new AbortController();
+    this.set({ phase: 'getting', progress: 0, error: '' });
+    (async () => {
+      const found = await this.find();
+      if (!newer(found.version, this.version)) return this.set({ phase: '', newest: null });
+      if (!found.file) throw byHand(`KandiCUT ${found.version} has no download for this computer yet.`);
+      this.set({ newest: { version: found.version, size: found.file.size, news: found.news, page: found.page, here: true } });
+      let shown = 0;
+      this.plan = await prepare({ folder: this.folder, root: this.root, from: this.version, version: found.version, file: found.file, state: this.state, signal: stop.signal, onProgress: (p) => { const now = Math.round(p * 100); if (now !== shown) this.set({ progress: shown = now }); } });
+      this.set({ phase: 'ready', progress: 100 });
+    })().catch((err) => this.set({ phase: '', progress: 0, error: stop.signal.aborted ? '' : err.message }));
+    return this.status();
+  }
+
+  cancel() { this.stop?.abort(); return this.status(); }
+
+  /** Close, swap and open again. Not while anything is running. */
+  restart() {
+    if (this.is.phase !== 'ready') throw new Error('The update isn\'t ready yet.');
+    const busy = this.busy();
+    if (busy) throw new Error(busy);
+    const mine = strangers(this.folder, this.root); // they may be new since it was prepared
+    if (mine.length) throw new Error(`There are files in KandiCUT's own folder that didn't come with it, like ${mine[0]}. Move them somewhere else first.`);
+    this.set({ phase: 'restarting' });
+    this.swap(this.plan);
+    return this.status();
+  }
+}

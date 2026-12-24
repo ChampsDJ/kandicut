@@ -13,7 +13,6 @@ import { execFileSync } from 'node:child_process';
 import { isJson, refuse, SAFE_HEADERS } from '../server/guard.js';
 import { defaultFolders, userDataDir } from '../server/platform.js';
 import { DESKTOP_FILES } from '../scripts/desktop-package.mjs';
-import { APP_FILES } from '../scripts/package.mjs';
 import { cutArgs, loudnessJob, probe, remuxArgs } from '../server/media.js';
 import { planEpisode } from '../server/site.js';
 import { startServer, ROOT, tempDir, sleep, makeClip, needsMedia, FFMPEG, FFPROBE } from './helpers/harness.js';
@@ -281,7 +280,6 @@ test('nothing private is in the repo', inGit ? {} : { skip: 'not a git copy' }, 
 
 test('the downloads only take the app\'s own files', inGit ? {} : { skip: 'not a git copy' }, () => {
   for (const f of ['data/config.json', 'data/projects/x.json', 'CLAUDE.md', 'CLAUDE.local.md', '.env', '.git/config', 'dist/x.zip', 'test/helpers/harness.js', 'scripts/package.mjs']) {
-    assert.doesNotMatch(f, APP_FILES);
     assert.doesNotMatch(f, DESKTOP_FILES);
   }
   for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\.|CLAUDE/, `${f} doesn't belong in git`);

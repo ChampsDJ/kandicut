@@ -11,7 +11,7 @@ import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
 import { isOwnPage, isWebLink, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
-import { APP_FILES, isProgram } from '../scripts/package.mjs';
+import { isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
 import { readZip } from '../scripts/zip.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
@@ -312,9 +312,8 @@ test('the icon file is a valid icns with a 256 pixel PNG', () => {
 });
 
 test('each download gets the right files', () => {
-  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
+  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'desktop/swap.mjs', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
   for (const f of ['test/desktop.test.js', 'start.cmd', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
-  assert.doesNotMatch('desktop/main.mjs', APP_FILES, 'the browser version has no window');
   for (const f of ['kandicut', 'kandicut-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
   assert.ok(!isProgram('resources/app/server/index.js'));
   const pkg = JSON.parse(appPackageJson('2.0.0'));

@@ -1,5 +1,5 @@
 // The server's side of the app window (desktop/main.mjs), which starts the
-// server as a child process. In the browser version none of this is active.
+// server as a child process. In a copy from Git none of this is active.
 
 export const inDesktop = Boolean(process.env.KANDI_DESKTOP && process.send);
 

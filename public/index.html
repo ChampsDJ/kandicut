@@ -9,11 +9,12 @@
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <!-- The app window's own bar; the browser version has the browser's. -->
+  <!-- The app window's own bar. -->
   <div class="titlebar" id="titlebar" hidden>
     <img src="/favicon.svg" alt="">
     <nav class="menus" id="menus" aria-label="Menu"></nav>
     <span class="drag"></span>
+    <button type="button" id="update-badge" class="update-badge" hidden title="A new version of KandiCUT"></button>
     <!-- Only where the system has no buttons of its own to put here. -->
     <div class="win-buttons" id="win-buttons" hidden>
       <button type="button" data-win="minimize" title="Minimize" aria-label="Minimize">—</button>
@@ -465,6 +466,16 @@
               <p class="section-sub" id="notify-about">When a recording starts, drops, ends or fails.</p>
             </div>
             <div class="actions"><button type="button" id="notify-try">Try One</button><label class="check"><input type="checkbox" id="notify-on"> On</label></div>
+          </div>
+        </div>
+
+        <div class="panel" id="update-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>KandiCUT Updates</h2>
+              <p class="section-sub" id="update-about"></p>
+            </div>
+            <div class="actions"><button type="button" id="update-now">Check for Updates</button><label class="check"><input type="checkbox" id="update-on"> Once a Day</label></div>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 // The app window's own bar: the menu, and questions the window
 // asks through the page. `window.kandi` comes from desktop/preload.cjs and is
-// only there in the app; the browser version does without all this.
+// only there in the app; a browser does without all this.
 import { $, $$, api, dialog, dlg, esc, toast } from './ui.js';
 import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
 
@@ -14,7 +14,7 @@ export function colorFrame() {
   kandi?.frame({ color: shade(css.getPropertyValue('--panel').trim()), symbolColor: css.getPropertyValue('--ink').trim() });
 }
 
-/** How big everything is. The browser version leaves that to the browser. */
+/** How big everything is. A browser has its own zoom. */
 export const sizePage = (size) => kandi?.size(size);
 
 export function about({ version }) {
@@ -44,7 +44,7 @@ async function makeShortcut() {
   }
 }
 
-export async function initDesktop({ getState, edit }) {
+export async function initDesktop({ getState, edit, update }) {
   if (!kandi) return;
   document.documentElement.classList.add('app');
   const { mac, menus } = await kandi.start();
@@ -96,6 +96,7 @@ export async function initDesktop({ getState, edit }) {
     if (what === 'about') { if (!dlg.open) about(getState()); return; }
     if (what === 'undo' || what === 'redo') return edit(what);
     if (what === 'shortcut') return makeShortcut();
+    if (what === 'update') return update();
     if (what !== 'quit') return;
     const answer = dialog({ first: true, title: m.message, html: `<p>${esc(m.detail)}</p>`, ok: 'Quit Anyway', cancel: 'Keep Running', danger: true, slim: true });
     kandi.answer(id, 'asking');

@@ -15,7 +15,7 @@ const docs = { 'README.md': readme, 'ROADMAP.md': read('ROADMAP.md'), ...guides,
 const guide = [readme, ...Object.values(guides)].join('\n');
 const changelog = read('CHANGELOG.md');
 const shots = read('scripts', 'screenshots.mjs');
-const app = ['public/index.html', 'public/js/app.js', 'public/js/episode.js', 'public/js/ui.js', 'public/js/desktop.js', 'public/js/themes.js', 'public/js/set-times.js', 'public/js/export-format.js', 'public/js/export-extras.js', 'public/js/clip.js', 'public/js/watch-list.js', 'public/js/open-video.js'].map((f) => read(f)).join('\n').replaceAll('&amp;', '&');
+const app = ['public/index.html', 'public/js/app.js', 'public/js/episode.js', 'public/js/ui.js', 'public/js/desktop.js', 'public/js/themes.js', 'public/js/set-times.js', 'public/js/export-format.js', 'public/js/export-extras.js', 'public/js/clip.js', 'public/js/watch-list.js', 'public/js/open-video.js', 'public/js/app-update.js'].map((f) => read(f)).join('\n').replaceAll('&amp;', '&');
 
 /** Each picture's labels, as the screenshots script draws them. */
 function pictures() {
@@ -46,7 +46,7 @@ test('no picture is left over', () => {
 });
 
 test('the buttons and tabs the guide names are in the app', () => {
-  const names = ['Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 when it ends', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Change Format', 'Paste Set Times', 'Schedule…', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'One File With Chapters', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Check for Updates', 'Try One'];
+  const names = ['Update and Restart', 'Restart to Update', 'Check for Updates', 'Once a Day', 'Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set Here', 'Merge Up', 'Load From Cut Sets', 'Preview Files', 'Write Files', 'Build & Check Links', 'Publish', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 when it ends', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Change Format', 'Paste Set Times', 'Schedule…', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'One File With Chapters', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Check for Updates', 'Try One'];
   for (const n of names) {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
     assert.ok(app.includes(n), `the app has ${n}`);

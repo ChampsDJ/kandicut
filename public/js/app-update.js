@@ -1,0 +1,113 @@
+// A new version of KandiCUT itself: the button in the bar, the windows about it, and its part of Settings.
+import { $, api, dialog, dlg, esc, once, toast } from './ui.js';
+import { formatBytes } from './time.js';
+
+export function appUpdate({ S }) {
+  let u = { mine: false };
+  let watching = false; // the window with the progress is open
+  const bar = () => $('#app-progress');
+
+  function render() {
+    const badge = $('#update-badge');
+    badge.hidden = !u.mine || (!u.newest && !u.phase);
+    badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
+    $('#update-panel').hidden = !u.mine;
+    $('#update-on').checked = Boolean(S.config?.appUpdates);
+    $('#update-about').textContent = u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version once a day. Nothing is installed before you say so.`;
+    $('#update-now').textContent = u.phase ? badge.textContent : u.newest ? `Update to ${u.newest.version}` : 'Check for Updates';
+    $('#update-now').classList.toggle('accent', Boolean(u.newest));
+    if (watching && bar()) {
+      bar().style.width = `${u.progress}%`;
+      $('#app-step').textContent = u.progress < 91 ? `${u.progress}% of ${formatBytes(u.newest?.size || 0)}` : 'Unpacking it and trying it…';
+    }
+  }
+
+  const page = () => `<a href="${esc(u.newest?.page || 'https://github.com/ChampsDJ/kandicut/releases/latest')}" target="_blank" rel="noopener">Download It Yourself</a>`;
+
+  /** Ask, then get it. */
+  async function offer() {
+    const n = u.newest;
+    const news = n.news.map((p) => `${p.title ? `<h4>${esc(p.title)}</h4>` : ''}<ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+    if (!n.here) return void await dialog({ title: `KandiCUT ${n.version} Is Out`, html: `<p>There's no download for this computer yet. Look again later.</p><p class="about">${page()}</p>`, ok: 'Close', cancel: '', slim: true });
+    const yes = await dialog({
+      title: `Update to KandiCUT ${n.version}?`,
+      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${news ? `<div class="news">${news}</div>` : ''}`,
+      ok: 'Update and Restart',
+      cancel: 'Later',
+      slim: true,
+    });
+    if (!yes) return;
+    u = await api('POST', '/api/app/update');
+    render();
+    await progress();
+  }
+
+  /** The window with the progress. When it's still open at the end, the restart comes by itself. */
+  async function progress() {
+    if (u.phase !== 'getting') return;
+    const keep = await dialog({
+      title: `Getting KandiCUT ${u.newest?.version || ''}`,
+      html: '<div class="bar"><i id="app-progress" style="width:0"></i></div><p class="hint" id="app-step"></p><p>KandiCUT restarts when it\'s ready. Hide this to choose the moment yourself.</p>',
+      ok: 'Hide',
+      cancel: 'Cancel Update',
+      must: true, // Escape mustn't cancel it
+      slim: true,
+      onShow: () => { watching = true; render(); if (u.phase !== 'getting') dlg.close('ok'); },
+    });
+    watching = false;
+    if (!keep) await api('POST', '/api/app/cancel').catch((err) => toast(err.message, 'error'));
+  }
+
+  async function restart() {
+    try { await api('POST', '/api/app/restart'); } catch (err) { toast(err.message, 'info', 9000); }
+  }
+  async function askRestart() {
+    if (u.phase !== 'ready') return;
+    const busy = (await api('GET', '/api/app')).busy;
+    if (busy) return void await dialog({ title: 'The Update Is Waiting', html: `<p>${esc(busy)}</p><p>After that, press <b>Restart to Update</b> in the bar at the top.</p>`, ok: 'OK', cancel: '', slim: true });
+    if (await dialog({ title: 'Restart Now?', html: `<p>KandiCUT closes and opens again as version ${esc(u.newest?.version)}.</p>`, ok: 'Restart', cancel: 'Later', slim: true })) await restart();
+  }
+
+  /** Whatever comes next: look, offer it, show the progress, or restart. */
+  const go = once(async () => {
+    try {
+      if (u.phase === 'getting') return await progress();
+      if (u.phase) return await askRestart();
+      if (!u.newest) {
+        u = await api('POST', '/api/app/check');
+        render();
+        if (!u.newest) return toast(`You have the newest version, ${u.current}.`, 'ok');
+      }
+      await offer();
+    } catch (err) { toast(err.message, 'error', 9000); }
+  });
+
+  $('#update-badge').addEventListener('click', go);
+  $('#update-now').addEventListener('click', go);
+  $('#update-on').addEventListener('change', async (e) => {
+    try { S.config = await api('PUT', '/api/config', { appUpdates: e.target.checked }); } catch (err) { toast(err.message, 'error'); }
+    render();
+  });
+
+  return {
+    go: () => { if (u.mine) go(); },
+    /** The status, from the start or as it changes. */
+    async take(now) {
+      const before = u;
+      u = now;
+      render();
+      if (u.last && !before.last) {
+        const { version, error } = u.last;
+        toast(error ? `The update to ${version} didn't work, so you still have ${u.current}. ${error}` : `KandiCUT is now version ${u.current}.`, error ? 'error' : 'ok', error ? 15000 : 8000);
+        api('POST', '/api/app/seen').catch(() => {});
+      }
+      if (before.phase !== 'getting' || u.phase === 'getting') return;
+      const wasOpen = watching;
+      if (wasOpen) dlg.close('ok');
+      if (u.error) return toast(u.error, 'error', 15000);
+      if (u.phase !== 'ready') return;
+      if (!wasOpen) return toast(`KandiCUT ${u.newest.version} is ready. Press Restart to Update when it suits you.`, 'ok', 9000);
+      if (u.busy) askRestart(); else restart();
+    },
+  };
+}

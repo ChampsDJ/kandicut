@@ -1,0 +1,111 @@
+// Updates an unpacked app for real: a pretend GitHub on this computer has a "new" version, made from the app itself,
+// and the update is clicked through in the app's window. First one that can't start, which has to bring the old one
+// back, then one that works. Used by scripts/try-release.mjs on every system.
+
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileFor, layoutOf } from '../../server/app-update.js';
+import { attach } from './browser.js';
+import { sleep } from './harness.js';
+
+/** { folder: the unpacked app, dir: a throwaway folder, env: for the app, port, tar } */
+export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} }) {
+  const l = layoutOf();
+  const own = path.join(folder, ...l.app);
+  const data = path.join(dir, 'settings');
+  const recordings = path.join(dir, 'my recordings');
+  for (const d of [data, recordings]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: recordings, foldersConfirmed: true, appUpdates: false, presets: [] }));
+
+  // A copy of the app with another version, packed without compressing: that's quicker.
+  function pack(version, change = () => {}) {
+    const files = ['package.json', 'desktop/main.mjs'].map((f) => path.join(own, f));
+    const before = files.map((f) => fs.readFileSync(f));
+    const out = path.join(dir, fileFor(version));
+    try {
+      fs.writeFileSync(files[0], JSON.stringify({ ...JSON.parse(before[0]), version: `${version}.0` }));
+      change(files[1]);
+      execFileSync(tar, [...(process.platform === 'win32' ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', out, '-C', path.dirname(folder), path.basename(folder)], { maxBuffer: 16 << 20 });
+    } finally { files.forEach((f, i) => fs.writeFileSync(f, before[i])); }
+    return { version, out, size: fs.statSync(out).size, sha256: crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex') };
+  }
+
+  let release;
+  const web = http.createServer((req, res) => {
+    if (req.url === '/repos/ChampsDJ/kandicut/releases/latest') return res.end(JSON.stringify({ tag_name: `v${release.version}`, body: '## New\n\n- **Something** to try\n\n## Downloads\n\n- not this', assets: [{ name: fileFor(release.version), size: release.size, digest: `sha256:${release.sha256}` }] }));
+    if (req.url === `/ChampsDJ/kandicut/releases/download/v${release.version}/${fileFor(release.version)}`) return fs.createReadStream(release.out).pipe(res);
+    res.writeHead(404).end();
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+
+  const state = () => fetch(`http://127.0.0.1:${port}/api/state`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).catch(() => null);
+  async function until(check, what, seconds = 120) {
+    for (const end = Date.now() + seconds * 1000; ;) {
+      const v = await check();
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+      await sleep(250);
+    }
+  }
+  // Each start picks a debugging port of its own and writes it down: on Windows the next one can't have the last one's.
+  const debugFile = path.join(data, 'window', 'DevToolsActivePort');
+  const open = async () => { try { return await attach(fs.readFileSync(debugFile, 'utf8').split('\n')[0]); } catch { return null; } };
+  /** The app's window, once it's open and connected. */
+  const show = async () => {
+    const page = await until(open, 'the window');
+    await page.waitFor(`document.querySelector('#conn').textContent === 'Connected' && !document.querySelector('#update-panel').hidden`, { what: 'the page', timeout: 30000 });
+    return page;
+  };
+  const about = (page) => page.evaluate(`document.querySelector('#toasts').textContent`);
+  const leftovers = () => fs.readdirSync(path.dirname(folder)).filter((f) => f.startsWith('.kandicut-update-'));
+
+  const starts = path.join(folder, ...l.start);
+  const app = spawn(starts, [], { env: { ...env, PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: '0', KANDI_DATA_DIR: data, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: 'ignore' });
+  const gone = new Promise((r) => app.once('exit', r));
+  let page;
+  try {
+    const { version: old } = await until(state, 'the app');
+    release = pack('98.0', (main) => fs.writeFileSync(main, 'process.exit(3);\n')); // starts as a program, but never opens
+    page = await show();
+    const update = async () => {
+      await page.click('nav [data-view="settings"]');
+      await page.click('#update-now');
+      await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Update to KandiCUT ${release.version}?'`, { what: 'the question' });
+      const text = await page.evaluate(`document.querySelector('#dlg-body').textContent`);
+      assert.ok(text.includes('Something to try') && !text.includes('not this'), text);
+      await page.click('#dlg-ok');
+      await page.close();
+      fs.rmSync(debugFile);
+      page = null;
+    };
+    await update();
+    await Promise.race([gone, sleep(180000).then(() => { throw new Error('the app didn\'t close for the update'); })]);
+    await until(async () => (await state())?.version === old, 'the old version to come back');
+    page = await show();
+    assert.match(await about(page), /The update to 98\.0 didn't work, so you still have/);
+    await until(() => !leftovers().length, 'the leftovers of the failed update to go');
+    say('an update that can\'t start brings the old version back');
+
+    release = pack('99.0');
+    await update();
+    await until(async () => (await state())?.version === '99.0', 'the new version', 180);
+    page = await show();
+    assert.match(await about(page), /KandiCUT is now version 99\.0/);
+    assert.equal((await state()).config.outputDir, recordings, 'the settings are still there');
+    assert.ok(fs.existsSync(starts), 'the app is where it was');
+    await until(() => !leftovers().length, 'the old version to go');
+    say('updated itself, restarted, and kept the settings');
+  } finally {
+    // Whichever version is open now: close it the way a user does.
+    page ||= await open();
+    await page?.evaluate(`document.title = 'close the window'`).catch(() => {});
+    await page?.close();
+    await until(async () => !await state(), 'the app to close', 30).catch((err) => say(err.message));
+    web.closeAllConnections();
+    web.close();
+  }
+}

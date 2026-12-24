@@ -18,6 +18,7 @@ import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/format
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
 import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useBuiltIn } from './updates.js';
+import { AppUpdate } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
@@ -83,6 +84,25 @@ const watch = new Watch({
   every: Number(process.env.KANDI_WATCH_SECONDS) || undefined,
 });
 watch.on('change', (list) => { broadcast('watch', list); tellStatus(); });
+
+/** Why the app can't restart for an update right now, or ''. */
+function appBusy() {
+  const [c] = captures.list().filter((x) => x.status !== 'idle');
+  if (c) return c.status === 'scheduled' ? `A capture is scheduled (${c.file}). It would be lost, so KandiCUT restarts after it, or once you stop it.` : `A capture is running (${c.file}). KandiCUT restarts after it, or once you stop it.`;
+  if (jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness')) return 'A job is still running. KandiCUT can restart once it\'s done.';
+  if (publishing) return 'The Episode Page is being published. KandiCUT can restart once that\'s done.';
+  if (updating) return 'One of the tools is being updated. KandiCUT can restart once that\'s done.';
+  return '';
+}
+const appUpdate = new AppUpdate({
+  root: inDesktop ? ROOT : '', // in a browser there's no window to restart
+  version: VERSION,
+  dataDir: DATA_DIR,
+  wanted: () => getConfig().appUpdates,
+  busy: appBusy,
+  swap: (plan) => tellDesktop({ type: 'swap', ...plan }),
+});
+appUpdate.on('change', (status) => broadcast('app', status));
 
 let tools = null;
 async function refreshTools(opts) {
@@ -419,7 +439,7 @@ const LITTLE = 2e9; // bytes: not worth starting a recording by itself
 async function startWatched(channel, title) {
   const free = await freeSpace(outDir());
   if (free !== null && free < LITTLE) throw new Error(`It's live, but the disk is nearly full (${formatBytes(free)} free)`);
-  if (closing) throw new Error('The app is closing');
+  if (closing || appUpdate.is.phase === 'restarting') throw new Error('The app is closing');
   if (captures.recording(channel.url)) return; // you were faster
   if (!watch.active || !watch.list().some((c) => c.url === channel.url)) return; // it was taken off the list, or another preset is in use now
   const cfg = getConfig();
@@ -457,11 +477,19 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), jobs: jobs.list(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
   'POST /api/notify/try': () => { notify({ id: 'try', title: 'Recording Started', body: 'This is how KandiCUT tells you.' }); return { ok: true }; },
+
+  /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking once a day. */
+  'GET /api/app': () => appUpdate.status(),
+  'POST /api/app/check': () => appUpdate.check().catch((err) => { throw new HttpError(502, err.message); }),
+  'POST /api/app/update': () => appUpdate.start(),
+  'POST /api/app/cancel': () => appUpdate.cancel(),
+  'POST /api/app/restart': () => { try { return appUpdate.restart(); } catch (err) { throw new HttpError(409, err.message); } },
+  'POST /api/app/seen': () => { appUpdate.is.last = null; return { ok: true }; },
 
   /** Is there a newer streamlink or yt-dlp? Asks github.com or pypi.org, only when you click. */
   'POST /api/tools/newest': async () => {
@@ -987,6 +1015,7 @@ server.listen(PORT, HOST, () => {
   setPath({ tidy: true });
   try { tidyCovers([getConfig().extras, ...getConfig().presets.map((p) => p.settings.extras)].map((x) => x?.cover)); } catch (err) { console.error(`Couldn't tidy up covers: ${err.message}`); }
   watch.refresh();
+  appUpdate.begin();
   refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });

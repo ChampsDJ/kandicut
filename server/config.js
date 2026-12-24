@@ -34,6 +34,7 @@ export const DEFAULTS = {
   oneStream: false, // this show only has one channel: no second stream, no YouTube
   theme: THEMES[0].id,
   notify: true, // say when a recording starts, drops, ends or fails
+  appUpdates: true, // look for a new KandiCUT once a day
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
   ytdlpPath: 'yt-dlp',

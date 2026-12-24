@@ -78,9 +78,10 @@ export function updatedDirs(root, { home = HOME, platform = process.platform, ti
 
 // ---- finding and getting them ---------------------------------------------------------
 
-async function get(url) {
+export async function get(url, { signal, minutes = 20 } = {}) {
   let res;
-  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, signal: AbortSignal.timeout(20 * 60000) }); } catch { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`); }
+  const slow = AbortSignal.timeout(minutes * 60000);
+  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`); }
   if (!res.ok) throw new Error(`${new URL(url).host} answered with an error (${res.status}). Try again later.`);
   return res;
 }
@@ -112,14 +113,15 @@ export async function newest(name, { platform = process.platform, sites = SITES 
   return { version, files };
 }
 
-async function download(file, to, onBytes) {
+/** Download { name, url, sha256 }. One that doesn't match its checksum is an error. */
+export async function download(file, to, onBytes, { signal } = {}) {
   const hash = crypto.createHash('sha256');
   const count = new Transform({ transform(chunk, _, next) { hash.update(chunk); onBytes(chunk.length); next(null, chunk); } });
-  await pipeline(Readable.fromWeb((await get(file.url)).body), count, fs.createWriteStream(to));
+  await pipeline(Readable.fromWeb((await get(file.url, { signal, minutes: signal ? 180 : 20 })).body), count, fs.createWriteStream(to));
   if (hash.digest('hex') !== file.sha256) throw new Error(`${file.name} doesn't match its checksum, so it isn't used. Try again.`);
 }
 
-const run = (bin, args) => new Promise((resolve, reject) => execFile(bin, args, { windowsHide: true, timeout: 5 * 60000, maxBuffer: 16 << 20 }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr).trim().split('\n').at(-1) || err.message)) : resolve(`${stdout}${stderr}`))));
+export const run = (bin, args, opts = {}) => new Promise((resolve, reject) => execFile(bin, args, { windowsHide: true, timeout: 5 * 60000, maxBuffer: 16 << 20, ...opts }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr).trim().split('\n').at(-1) || err.message)) : resolve(`${stdout}${stderr}`))));
 
 /** Get a version, try it, and only then use it. `onProgress` gets 0 to 1. */
 export async function install(name, { version, files }, { root, home = HOME, platform = process.platform, onProgress = () => {} }) {

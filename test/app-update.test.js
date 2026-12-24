@@ -1,0 +1,313 @@
+// Updating KandiCUT itself: which file is for which computer, what's refused, getting it from a pretend GitHub, and
+// the swap with its way back (desktop/swap.mjs, with small stand-ins for the app). The real app does a real update in
+// scripts/try-release.mjs.
+
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { AppUpdate, appFolder, fileFor, lastUpdate, layoutOf, newestApp, newsFrom, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
+import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
+import { findChrome, openBrowser } from './helpers/browser.js';
+import { ROOT, sleep, startServer, tempDir } from './helpers/harness.js';
+
+const WIN = process.platform === 'win32';
+const tmp = fs.realpathSync.native(tempDir('update test')); // with a space, as folders often have
+const L = layoutOf();
+after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+
+/** A folder that looks like the app, with Node.js in place of Electron. */
+function fakeApp(folder, version, { extra = [], program = true } = {}) {
+  const root = path.join(folder, ...L.app);
+  fs.mkdirSync(path.join(root, 'desktop'), { recursive: true });
+  const runs = path.join(folder, ...L.runs);
+  fs.mkdirSync(path.dirname(runs), { recursive: true });
+  if (program) fs.copyFileSync(process.execPath, runs); else fs.writeFileSync(runs, 'not a program', { mode: 0o755 });
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
+  fs.copyFileSync(path.join(ROOT, 'desktop', 'swap.mjs'), path.join(root, 'desktop', 'swap.mjs'));
+  const names = [L.runs.join('/'), ...['package.json', 'desktop/swap.mjs'].map((f) => `${L.app.join('/')}/${f}`), filesTxt(process.platform)];
+  fs.writeFileSync(path.join(root, 'files.txt'), fileList(names));
+  for (const f of extra) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), 'x'); }
+  return root;
+}
+
+test('every computer gets its own download, and only its own', () => {
+  for (const [id, t] of Object.entries(TARGETS)) assert.equal(fileFor('3.5', t.os, t.cpu), `kandicut-3.5-${id}.${t.os === 'win32' ? 'zip' : 'tar.gz'}`);
+  assert.equal(new Set(Object.values(TARGETS).map((t) => fileFor('3.5', t.os, t.cpu))).size, 5);
+  for (const [os, cpu] of [['win32', 'arm64'], ['linux', 'ia32'], ['freebsd', 'x64']]) assert.equal(fileFor('3.5', os, cpu), null, `${os} ${cpu}: none is better than the wrong one`);
+});
+
+test('the Intel app on Apple Silicon gets the right one', () => {
+  assert.equal(realArch('darwin', 'x64', () => '1\n'), 'arm64');
+  assert.equal(realArch('darwin', 'x64', () => '0\n'), 'x64');
+  assert.equal(realArch('darwin', 'x64', () => { throw new Error('unknown oid'); }), 'x64', 'an Intel Mac');
+  assert.equal(realArch('darwin', 'arm64', () => assert.fail('no need to ask')), 'arm64');
+  assert.equal(realArch('win32', 'x64', () => assert.fail('no need to ask')), 'x64');
+});
+
+test('only a downloaded app can be updated, never a copy from Git', () => {
+  assert.equal(appFolder(ROOT), null);
+  assert.equal(appFolder(''), null);
+  const folder = path.join(tmp, 'is it');
+  const root = fakeApp(folder, '1.0.0');
+  assert.equal(appFolder(root), folder);
+  fs.rmSync(path.join(root, 'files.txt'));
+  assert.equal(appFolder(root), null, 'nothing says which files are the app\'s');
+});
+
+test('releases only come from this project on GitHub', () => {
+  assert.equal(sitesFrom({}).web, 'https://github.com');
+  for (const no of ['https://evil.example', 'http://127.0.0.1:80@evil.example', 'http://127.0.0.1:80/x', 'http://localhost:80']) assert.equal(sitesFrom({ KANDI_UPDATE_SITE: no }).web, 'https://github.com', no);
+  assert.equal(sitesFrom({ KANDI_UPDATE_SITE: 'http://127.0.0.1:81' }).api, 'http://127.0.0.1:81');
+});
+
+test('what\'s new is read from the release notes, without the downloads and checksums', () => {
+  const body = '<p align="center"><img src="x.svg"></p>\n\n**A short one.**\n\n## Downloads\n\n| a | b |\n\n- [app](https://x)\n\n## New\n\n- **Updates:** the app *updates* itself. See [the\n  guide](https://x/y) for `more`.\n- Two\n\nLoose words.\n\n## Checksums (SHA-256)\n\n- abc';
+  assert.deepEqual(newsFrom(body), [{ title: 'New', items: ['Updates: the app updates itself. See the guide for more.', 'Two'] }]);
+  assert.deepEqual(newsFrom(null), []);
+});
+
+/** A pretend GitHub. `change` can break its answer. */
+async function github(version, file, change = (r) => r) {
+  const name = fileFor(version);
+  const data = file ? fs.readFileSync(file) : Buffer.from('nothing');
+  const asked = [];
+  const web = http.createServer((req, res) => {
+    asked.push(req.url);
+    if (req.url.endsWith('/releases/latest')) return res.end(JSON.stringify(change({ tag_name: `v${version}`, body: '- New', assets: [{ name, size: data.length, digest: `sha256:${crypto.createHash('sha256').update(data).digest('hex')}`, browser_download_url: 'https://evil.example/kandicut.zip' }] })));
+    if (req.url === `/ChampsDJ/kandicut/releases/download/v${version}/${name}`) return res.end(data);
+    res.writeHead(404).end();
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  after(() => { web.closeAllConnections(); web.close(); });
+  const at = `http://127.0.0.1:${web.address().port}`;
+  return { sites: { api: at, web: at }, asked };
+}
+
+test('the newest release: odd versions and missing checksums aren\'t used', async () => {
+  const good = await github('3.5');
+  const found = await newestApp({ sites: good.sites });
+  assert.equal(found.version, '3.5');
+  assert.ok(found.file.url.startsWith(`${good.sites.web}/ChampsDJ/kandicut/releases/download/v3.5/kandicut-3.5-`), 'the address is made here, not taken from the answer');
+  for (const tag of ['3.5', 'v../../x', 'v3', undefined]) await assert.rejects(newestApp({ sites: (await github('3.5', null, (r) => ({ ...r, tag_name: tag }))).sites }), /no version/);
+  for (const digest of [undefined, 'md5:abc', 'sha256:abc']) assert.equal((await newestApp({ sites: (await github('3.5', null, (r) => ({ ...r, assets: [{ ...r.assets[0], digest }] }))).sites })).file, null);
+});
+
+test('your own files in the app\'s folder stop an update; what the system leaves there doesn\'t', () => {
+  const folder = path.join(tmp, 'own files');
+  const root = fakeApp(folder, '1.0.0', { extra: ['resources/app/tools/x/__pycache__/a.cpython-313.pyc', '.DS_Store', 'desktop.ini'] });
+  assert.deepEqual(strangers(folder, root), []);
+  fs.mkdirSync(path.join(folder, 'recordings'));
+  fs.writeFileSync(path.join(folder, 'recordings', 'Day 1.mp4'), 'the only copy');
+  assert.deepEqual(strangers(folder, root), ['recordings/Day 1.mp4']);
+});
+
+/** An app, a newer one packed as a download, and a GitHub that has it. */
+async function scene(name, { version = '2.0', inside = '2.0.0', program = true, change } = {}) {
+  const dir = path.join(tmp, name);
+  const folder = path.join(dir, WIN ? 'KandiCUT' : process.platform === 'darwin' ? 'KandiCUT.app' : 'kandicut-app');
+  const root = fakeApp(folder, '1.0.0');
+  const next = path.join(tmp, `${name} next`);
+  fakeApp(path.join(next, path.basename(folder)), inside, { program });
+  const file = path.join(tmp, `${name}${WIN ? '.zip' : '.tar.gz'}`);
+  execFileSync(WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [...(WIN ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', file, '-C', next, path.basename(folder)]);
+  fs.rmSync(next, { recursive: true });
+  const web = await github(version, file, change);
+  const state = path.join(tmp, `${name}.json`);
+  return { dir, folder, root, state, web, from: '1.0', version, get file() { return newestApp({ sites: web.sites }).then((f) => f.file); } };
+}
+
+test('a download that is damaged, wrong or doesn\'t start is thrown away, and the app stays as it was', async () => {
+  const cases = {
+    damaged: [{ change: (r) => ({ ...r, assets: [{ ...r.assets[0], digest: `sha256:${'0'.repeat(64)}` }] }) }, /doesn't match its checksum/],
+    another: [{ inside: '1.5.0' }, /isn't what it should be/],
+    broken: [{ program: false }, /doesn't start on this computer/],
+  };
+  await Promise.all(Object.entries(cases).map(async ([name, [opts, error]]) => {
+    const s = await scene(name, opts);
+    await assert.rejects(prepare({ ...s, file: await s.file }), error);
+    assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)], `${name}: nothing is left behind`);
+    assert.ok(!fs.existsSync(s.state));
+  }));
+});
+
+test('canceling stops the download and cleans up', async () => {
+  const s = await scene('canceled');
+  const stop = new AbortController();
+  await assert.rejects(prepare({ ...s, file: await s.file, signal: stop.signal, onProgress: () => stop.abort() }), /Canceled/);
+  assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
+});
+
+/** Swap for real, with a script in place of the app's program. */
+async function swap(s, plan, script, more = {}) {
+  const file = JSON.parse(fs.readFileSync(plan, 'utf8'));
+  const app = path.join(tmp, `${path.basename(s.dir)}.mjs`);
+  fs.writeFileSync(app, `import fs from 'node:fs'; const v = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(s.root, 'package.json'))}, 'utf8')).version; fs.appendFileSync(${JSON.stringify(`${s.dir}.log`)}, v + (process.env.KANDI_UPDATED ? ' after an update' : '') + (process.env.ELECTRON_RUN_AS_NODE ? ' as a script' : '') + '\\n'); ${script}`);
+  fs.writeFileSync(plan, JSON.stringify({ ...file, start: process.execPath, args: [app], ...more }));
+  const waitFor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 700)']); // the old app, still closing
+  const helper = spawn(process.execPath, [path.join(ROOT, 'desktop', 'swap.mjs'), plan, String(waitFor.pid)], { stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+  const t0 = Date.now();
+  await new Promise((r) => helper.once('exit', r));
+  assert.ok(Date.now() - t0 > 500, 'it waits until the old one has closed');
+  await sleep(300);
+  return fs.readFileSync(`${s.dir}.log`, 'utf8').trim().split('\n');
+}
+const versionOf = (s) => JSON.parse(fs.readFileSync(path.join(s.root, 'package.json'), 'utf8')).version;
+
+test('the new version takes the old one\'s place, starts, and the old one goes', async () => {
+  const s = await scene('good');
+  const steps = [];
+  const { plan, script, runtime } = await prepare({ ...s, file: await s.file, onProgress: (p) => steps.push(p) });
+  assert.equal(versionOf(s), '1.0.0', 'getting it ready changes nothing');
+  assert.ok(fs.existsSync(script) && fs.existsSync(runtime));
+  assert.ok(steps.every((p, i) => !i || p >= steps[i - 1]) && steps.at(-1) === 1);
+  assert.deepEqual(await swap(s, plan, `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`), ['2.0.0 after an update']);
+  assert.equal(versionOf(s), '2.0.0');
+  assert.deepEqual([lastUpdate(s.state).done, lastUpdate(s.state).error], [true, undefined]);
+  assert.ok(tidyUpdate(s.state, s.folder));
+  assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
+});
+
+test('a new version that quits or hangs is replaced by the old one again', async () => {
+  await Promise.all([['quits', 'process.exit(3)', {}], ['hangs', `if (v === '2.0.0') setInterval(() => {}, 1000)`, { wait: 1500 }]].map(async ([name, script, more]) => {
+    const s = await scene(name);
+    const { plan } = await prepare({ ...s, file: await s.file });
+    assert.deepEqual(await swap(s, plan, script, more), ['2.0.0 after an update', '1.0.0'], name);
+    assert.equal(versionOf(s), '1.0.0');
+    assert.match(lastUpdate(s.state).error, /didn't start here/);
+    tidyUpdate(s.state, s.folder);
+    assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
+  }));
+});
+
+test('tidying up only ever deletes the update\'s own folder', () => {
+  const dir = path.join(tmp, 'tidy');
+  const state = path.join(tmp, 'tidy.json');
+  for (const work of [path.join(dir, 'recordings'), path.join(tmp, 'elsewhere', '.kandicut-update-x')]) {
+    fs.mkdirSync(work, { recursive: true });
+    fs.writeFileSync(state, JSON.stringify({ work }));
+    tidyUpdate(state, path.join(dir, 'KandiCUT'));
+    assert.ok(fs.existsSync(work), work);
+    assert.ok(!fs.existsSync(state));
+  }
+});
+
+test('it never restarts while something runs, and a copy from Git says how to update it', async () => {
+  const folder = path.join(tmp, 'busy');
+  const root = fakeApp(folder, '1.0.0');
+  let busy = 'A capture is running (Day 1.ts).';
+  const swapped = [];
+  const u = new AppUpdate({ root, version: '1.0', dataDir: tmp, wanted: () => true, busy: () => busy, swap: (p) => swapped.push(p), find: async () => ({ version: '1.0', news: [], page: '', file: null }) });
+  assert.equal((await u.check()).newest, null, 'the same version is no update');
+  assert.throws(() => u.restart(), /isn't ready/);
+  Object.assign(u, { plan: { plan: 'x' } }).set({ phase: 'ready' });
+  assert.equal(u.status().busy, busy);
+  assert.throws(() => u.restart(), /A capture is running/);
+  busy = '';
+  fs.writeFileSync(path.join(folder, 'notes.txt'), 'mine');
+  assert.throws(() => u.restart(), /notes\.txt/);
+  fs.rmSync(path.join(folder, 'notes.txt'));
+  assert.equal(u.restart().phase, 'restarting');
+  assert.deepEqual(swapped, [{ plan: 'x' }]);
+  const git = new AppUpdate({ root: ROOT, version: '1.0', dataDir: tmp, find: () => assert.fail('asked anyway') });
+  git.begin();
+  await assert.rejects(git.check(), /git pull/);
+  assert.equal(git.start().phase, '');
+});
+
+test('the page: from the button in the bar to the restart', findChrome() ? {} : { skip: 'needs Chrome' }, async () => {
+  const srv = await startServer({ config: { outputDir: tmp } });
+  const page = await openBrowser({ width: 1500, height: 950 });
+  try {
+    assert.equal((await srv.api('POST', '/api/app/check', {})).status, 502);
+    assert.equal((await srv.api('POST', '/api/app/restart', {})).status, 409);
+    await page.goto(`${srv.url}/#settings`);
+    await page.waitFor(`document.querySelector('#update-about').textContent`, { what: 'the page to load everything' });
+    assert.ok(await page.evaluate(`document.querySelector('#update-panel').hidden && document.querySelector('#update-badge').hidden`), 'a copy from Git shows none of it');
+    // The rest with a pretend server, so every step can be looked at.
+    await page.evaluate(`(async () => {
+      window.asked = [];
+      const real = window.fetch;
+      window.sim = { mine: true, current: '3.4', newest: null, looked: false, phase: '', progress: 0, error: '', busy: '', last: null };
+      const next = { version: '3.5', size: 3e8, news: [{ title: 'New', items: ['<img src=x onerror="window.hacked=1"> Something'] }], page: 'https://github.com/x', here: true };
+      window.fetch = async (url, opts) => {
+        // The page may load everything again: it has to hear the same from there.
+        if (url === '/api/state') return new Response(JSON.stringify({ ...await (await real(url)).json(), app: { ...sim, last: null } }));
+        if (!String(url).startsWith('/api/app')) return real(url, opts);
+        asked.push(url);
+        if (url.endsWith('check')) sim = { ...sim, looked: true, newest: next };
+        if (url.endsWith('update')) sim = { ...sim, phase: 'getting', newest: next };
+        return new Response(JSON.stringify(sim));
+      };
+      const { appUpdate } = await import('/js/app-update.js');
+      document.querySelector('#titlebar').hidden = false;
+      for (const id of ['update-badge', 'update-now', 'update-on']) { const el = document.getElementById(id); el.replaceWith(el.cloneNode(true)); } // without the app's own
+      window.u = appUpdate({ S: { config: { appUpdates: true } } });
+      window.tell = (more) => u.take(sim = { ...sim, ...more });
+      tell({});
+    })()`);
+    const title = () => page.evaluate(`document.querySelector('#dlg').open ? document.querySelector('#dlg-title').textContent : ''`);
+    const toasts = () => page.evaluate(`document.querySelector('#toasts').textContent`);
+    const asked = () => page.evaluate('asked.splice(0).map((u) => u.slice(9))');
+    await page.click('#update-now');
+    await page.waitFor(`document.querySelector('#dlg').open`);
+    assert.equal(await title(), 'Update to KandiCUT 3.5?');
+    assert.deepEqual(await asked(), ['check'], 'nothing is downloaded yet');
+    assert.match(await page.evaluate(`document.querySelector('.news').textContent`), /<img src=x/, 'the notes are only text');
+    await page.click('#dlg-cancel');
+    await page.waitFor(`!document.querySelector('#dlg').open`);
+    assert.equal(await page.evaluate(`document.querySelector('#update-badge').textContent`), 'Update to 3.5');
+
+    // With the window open, the restart comes by itself.
+    const begin = async () => {
+      await sleep(50);
+      await page.click('#update-badge');
+      await page.waitFor(`document.querySelector('#dlg').open`);
+      await page.click('#dlg-ok');
+      await page.waitFor(`document.querySelector('#app-progress')`);
+    };
+    await begin();
+    await page.evaluate('tell({ progress: 42 })');
+    assert.equal(await page.evaluate(`document.querySelector('#app-progress').style.width`), '42%');
+    assert.deepEqual(await asked(), ['update']);
+    await page.evaluate(`tell({ phase: 'ready', progress: 100 })`);
+    await page.waitFor(`!document.querySelector('#dlg').open`);
+    assert.deepEqual(await asked(), ['restart'], 'and it isn\'t canceled');
+
+    // Hidden, it waits for you. While something runs it says so.
+    await page.evaluate(`tell({ phase: '' })`);
+    await begin();
+    await page.click('#dlg-ok');
+    await page.waitFor(`!document.querySelector('#dlg').open`);
+    await page.evaluate(`tell({ phase: 'ready', busy: 'A capture is running (Day 1.ts).' })`);
+    assert.deepEqual(await asked(), ['update']);
+    assert.match(await toasts(), /3\.5 is ready/);
+    await sleep(50);
+    await page.click('#update-badge');
+    await page.waitFor(`document.querySelector('#dlg').open`);
+    assert.equal(await title(), 'The Update Is Waiting');
+    await page.click('#dlg-ok');
+    await page.evaluate(`tell({ busy: '' })`);
+    await sleep(50);
+    await page.click('#update-badge');
+    await page.waitFor(`document.querySelector('#dlg-title').textContent === 'Restart Now?'`);
+    await page.click('#dlg-ok');
+    await page.waitFor(`asked.some((u) => u.endsWith('restart'))`);
+
+    // Canceled, failed, and the messages after a restart.
+    await page.evaluate(`asked.length = 0, tell({ phase: '' })`);
+    await begin();
+    await page.click('#dlg-cancel');
+    await page.waitFor(`asked.some((u) => u.endsWith('cancel'))`);
+    await page.evaluate(`tell({ phase: '', error: 'No room.' })`);
+    assert.match(await toasts(), /No room\./);
+    await page.evaluate(`tell({ error: '', last: { from: '3.3', version: '3.4', error: '' } })`);
+    assert.match(await toasts(), /KandiCUT is now version 3\.4/);
+    assert.equal(await page.evaluate('window.hacked'), undefined);
+    await page.evaluate(`tell({ mine: false })`);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); await srv.stop(); }
+});

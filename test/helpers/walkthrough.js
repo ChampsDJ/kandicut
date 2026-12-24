@@ -1,7 +1,7 @@
 // One whole show, done the way you'd do it: Settings → Capture → Files → Cut
 // Sets → Episode Page → Publish, all with the mouse and keyboard. Used on the
-// page in Chrome (test/full-show.test.js) and on a release's own app and
-// browser version (scripts/try-release.mjs).
+// page in Chrome (test/full-show.test.js) and on a release's own app
+// (scripts/try-release.mjs).
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -8,6 +8,7 @@ import { askClip } from './clip.js';
 import { createHistory } from './undo.js';
 import { watchPanel } from './watch-list.js';
 import { toolUpdates } from './tool-updates.js';
+import { appUpdate } from './app-update.js';
 import { askLineup, askSchedule, shortWhen } from './set-times.js';
 import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
@@ -109,6 +110,7 @@ function connect() {
   });
   es.addEventListener('watch', (e) => { S.watching = JSON.parse(e.data); watchList.render(); });
   es.addEventListener('update', (e) => updates.progress(JSON.parse(e.data)));
+  es.addEventListener('app', (e) => app.take(JSON.parse(e.data)));
   es.addEventListener('notify', (e) => notify(JSON.parse(e.data)));
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
@@ -138,6 +140,7 @@ async function loadState() {
   renderJobs();
   renderSourceSelect();
   updates.render();
+  app.take(st.app);
   renderNotify();
   renderFolders();
   if (!$('#view-episode').hidden) showEpisode();
@@ -924,6 +927,7 @@ function renderTools() {
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open Settings</button>' : '');
 }
 const updates = toolUpdates({ S, renderTools });
+const app = appUpdate({ S });
 const watchList = watchPanel({ S });
 
 // ---- notifications: the app shows them itself; in a browser this page does, once you allow it ----
@@ -1777,6 +1781,7 @@ setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')
 initEpisode({ getState: () => S, recordingOf });
 initDesktop({
   getState: () => S,
+  update: app.go,
   /** Undo and Redo in the Edit menu: a text box has its own, everything else is about the sets. */
   edit: (what) => { if (isText(document.activeElement) || $('#view-cut').hidden || dlg.open) document.execCommand(what); else (what === 'undo' ? undo : redo)(); },
 });

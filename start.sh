@@ -10,11 +10,9 @@ major() {
   echo "$v"
 }
 
-# Use the node that comes with the download, if there is one; else the node on
-# PATH if it's new enough. Started from a desktop icon, PATH
+# Use the node on PATH if it's new enough. Started from a desktop icon, PATH
 # may lack it or have an old one: then take the newest in the usual places.
 node=node
-[ -x tools/node/node ] && node=tools/node/node
 best=$(major "$node")
 if [ "$best" -lt 20 ]; then
   for n in "$HOME"/.nvm/versions/node/*/bin/node "$HOME/.volta/bin/node" /opt/homebrew/bin/node /usr/local/bin/node /opt/local/bin/node /snap/bin/node "$HOME/.local/bin/node"; do

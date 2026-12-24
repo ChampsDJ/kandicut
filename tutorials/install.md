@@ -14,9 +14,6 @@
    | Linux | `linux-x64.tar.gz` |
    | Linux on ARM | `linux-arm64.tar.gz` |
 
-   The files with `browser-version` in the name are for the
-   [browser version](#app-or-browser-version).
-
 2. Unpack it somewhere it can stay.
    - **Windows:** right-click the .zip and choose **Extract All**; don't run it
      from inside the .zip.
@@ -58,7 +55,22 @@
 
 ## Update
 
-Close the app (not during a capture or export), and replace its folder, or on a
+**From 3.4 on, KandiCUT updates itself.** It looks for a new version when it starts and once a day. If there is one,
+**Update to …** shows in the bar at the top. You can also look yourself: **Help → Check for Updates…**, or **Check
+for Updates** in [Settings](settings.md#kandicut-updates).
+
+1. Click it to see what's new, and press **Update and Restart**. Nothing is downloaded before that.
+2. It gets the right file for your computer and tries it. That takes a few minutes, and you can keep working.
+3. KandiCUT closes and opens again as the new version. If you pressed **Hide**, it waits until you
+   press **Restart to Update**.
+
+It never restarts during a capture, a job or while a capture is scheduled. If the new version doesn't
+start on your computer, the old one comes back by itself. It needs about 1.5 GB of free room for a moment.
+
+### By Hand
+
+For 3.3.1 and older, or when the app isn't allowed to change its own folder: close the app
+(not during a capture or export), and replace its folder, or on a
 Mac the app itself, with the one from the new release. Keep it in the same place
 so your shortcut still works. On a Mac, do step 3 again.
 
@@ -87,35 +99,15 @@ The menu is in the bar at the top. **Alt** opens it too.
 
 Text too small or too big? **Settings → Colors & Layout → Display Size** has three sizes.
 
-## App or Browser Version?
+## If You Used the Browser Version
 
-They're the same program with the same settings, so you can switch any time.
-Only one runs at a time: if the browser version is already open, the app shows
-that one.
-
-| | App | Browser version |
-| --- | --- | --- |
-| Opens in | its own window | your browser, next to a console or terminal window |
-| Closing it during a capture | asks first | closing the page is fine; closing the console window stops it |
-| Computer going to sleep | kept awake during captures and jobs | up to your computer's settings |
-| Inside | Electron, streamlink, yt-dlp, ffmpeg | Node.js, streamlink, yt-dlp, ffmpeg (a smaller download) |
-
-To use the browser version, download the file with `browser-version` in its name
-and unpack it. You get a folder called `kandicut-browser-version`.
-
-| System | Start | Desktop shortcut |
-| --- | --- | --- |
-| Windows | double-click `start.cmd` | double-click `Make Desktop Shortcut.cmd` |
-| macOS | run `xattr -dr com.apple.quarantine` on the folder once, then double-click `KandiCUT.command` | run `./make-shortcut.sh` in the folder |
-| Linux | run `./start.sh` in the folder | run `./make-shortcut.sh` in the folder |
-
-The page opens at http://localhost:4545. On Linux, if the desktop icon doesn't
-start, right-click it and choose **Allow Launching**. **Browse…** needs `zenity`
-or `kdialog` there; most desktops have one.
+Up to 3.3.1 there was a second download, with `browser-version` in its name. There's only the app now. Close the
+browser version, [install the app](#install), and everything is there: both use the same settings folder. Then
+delete the old `kandicut-browser-version` folder, if you didn't put anything of your own in it, and its shortcut.
 
 ## Running It From Git Instead
 
-A copy from Git is the browser version. It uses the programs on your computer and
+For developers: a copy from Git runs in your browser. It uses the programs on your computer and
 keeps its settings in its own `data/` folder. Install [Node.js](https://nodejs.org) 22 or newer,
 [streamlink](https://streamlink.github.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a **full** ffmpeg build with
 libx264 (Windows: [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); macOS:
@@ -128,6 +120,8 @@ cd kandicut
 npm run shortcut   # desktop shortcut
 npm start          # or start it from here
 ```
+
+The page opens at http://localhost:4545.
 
 To update, close the app, run `git pull` and start it again. To move from Git
 to a download, copy what's in `data/` to the folder in the table above.

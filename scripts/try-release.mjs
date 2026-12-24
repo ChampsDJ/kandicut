@@ -1,19 +1,21 @@
-// Downloads a published release for this computer, starts both versions, and
-// does a whole show in each: a test stream recorded with the streamlink inside,
-// cut, exported and published to a throwaway website (test/helpers/walkthrough.js).
+// Downloads a published release for this computer, starts it, and does a whole
+// show in it: a test stream recorded with the streamlink inside, cut, exported and
+// published to a throwaway website (test/helpers/walkthrough.js). Then it updates
+// itself from a pretend GitHub (test/helpers/try-update.js).
 // Used by the "Check a release" workflow on real Mac, Linux and Windows machines.
-// Usage: node scripts/try-release.mjs 3.2 [folder]   [app|browser]   (a folder: the downloads in there, like dist/, before they're published)
+// Usage: node scripts/try-release.mjs 3.2 [folder] [show|update]   (a folder: the downloads in there, like dist/, before they're published)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { stopProcess } from '../server/platform.js';
-import { attach, findChrome, openBrowser } from '../test/helpers/browser.js';
+import { attach } from '../test/helpers/browser.js';
 import { GIT_ENV, makeSite } from '../test/helpers/fake-site.js';
 import { startChannel } from '../test/helpers/live-channel.js';
+import { tryUpdate } from '../test/helpers/try-update.js';
 import { walkthrough } from '../test/helpers/walkthrough.js';
-import { TARGETS, bareEnv, freePort, sumFor, tryDesktop, tryOut } from './package.mjs';
+import { TARGETS, bareEnv, freePort, sumFor, tryDesktop } from './package.mjs';
 
 const version = String(process.argv[2] || '').replace(/^v/, '');
 if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new Error('Usage: node scripts/try-release.mjs 3.2');
@@ -38,13 +40,13 @@ function versions(root) {
   return { ffVersion: /^ffmpeg (\S+)/m.exec(text)[1], slVersion: /^streamlink (\S+)/m.exec(text)[1], ytVersion: /^yt-dlp (\S+)/m.exec(text)?.[1] };
 }
 
-/** A whole show in the downloaded app (its window) or browser version (in Chrome). */
-async function wholeShow({ command, args = [], cwd, tools, desktop }) {
+/** A whole show in the downloaded app. */
+async function wholeShow({ command, tools }) {
   const work = fs.mkdtempSync(path.join(dir, 'show '));
   const exe = process.platform === 'win32' ? '.exe' : '';
   const [ffmpeg, ffprobe] = ['ffmpeg', 'ffprobe'].map((t) => path.join(tools, 'ffmpeg', t + exe));
   const [port, debug] = [await freePort(), await freePort()];
-  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_RECONNECT_SECONDS: '8', ...GIT_ENV, ...(desktop ? { KANDI_DEBUG_PORT: String(debug) } : {}) });
+  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_RECONNECT_SECONDS: '8', ...GIT_ENV, KANDI_DEBUG_PORT: String(debug) });
   // Publishing uses the git you have installed: the one program that isn't inside.
   // (On Windows that's the one in Git\cmd; the others only work inside Git Bash.)
   const gits = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -52,7 +54,7 @@ async function wholeShow({ command, args = [], cwd, tools, desktop }) {
   env.PATH += path.delimiter + path.dirname(git);
   const site = makeSite(work);
   const channel = await startChannel(ffmpeg, path.join(work, 'stream'));
-  const proc = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(command, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
   const gone = new Promise((r) => proc.once('exit', r));
@@ -62,13 +64,12 @@ async function wholeShow({ command, args = [], cwd, tools, desktop }) {
     for (let i = 0; !page; i++) {
       try {
         await fetch(`${url}/api/state`);
-        page = desktop ? await attach(debug) : await openBrowser();
+        page = await attach(debug);
       } catch (err) {
         if (i > 120) throw err;
         await new Promise((r) => setTimeout(r, 250));
       }
     }
-    if (!desktop) await page.goto(`${url}/`);
     await walkthrough({ page, url, channel, site, dir: work, ffmpeg, ffprobe, say: (m) => console.log(`    ${m}`) });
   } catch (err) {
     throw new Error(`${err.message}\n${log.slice(-3000)}`);
@@ -80,42 +81,36 @@ async function wholeShow({ command, args = [], cwd, tools, desktop }) {
   }
 }
 
-const sums = (await get('SHA256SUMS.txt')).toString();
+const name = `kandicut-${version}-${id}.${ext}`;
+const only = process.argv[4]; // just one of the two
 let failed = false;
-for (const kind of { app: [''], browser: ['browser-version-'] }[process.argv[4]] || ['browser-version-', '']) {
-  const name = `kandicut-${version}-${kind}${id}.${ext}`;
-  try {
-    const data = await get(name);
-    if (crypto.createHash('sha256').update(data).digest('hex') !== sumFor(sums, name)) throw new Error("the checksum doesn't match");
-    const file = path.join(dir, name);
-    fs.writeFileSync(file, data);
-    execFileSync(TAR, ['-xf', file, '-C', dir]);
-    if (kind) {
-      const app = path.join(dir, 'kandicut-browser-version');
-      await tryOut(app, versions(app));
-      if (findChrome()) {
-        await wholeShow({ command: path.join(app, 'tools', 'node', process.platform === 'win32' ? 'node.exe' : 'node'), args: ['server/index.js'], cwd: app, tools: path.join(app, 'tools') });
-      } else console.log('    no Chrome here, so no whole show in the browser version');
-    } else {
-      const [program, root] = {
-        win32: ['KandiCUT/KandiCUT.exe', 'KandiCUT/resources/app'],
-        darwin: ['KandiCUT.app/Contents/MacOS/Electron', 'KandiCUT.app/Contents/Resources/app'],
-        linux: ['kandicut-app/kandicut', 'kandicut-app/resources/app'],
-      }[process.platform].map((p) => path.join(dir, p));
-      if (process.platform === 'darwin') {
-        // Marked as downloaded, then trusted with the command from the tutorial.
-        const bundle = path.join(dir, 'KandiCUT.app');
-        execFileSync('xattr', ['-w', 'com.apple.quarantine', '0081;00000000;Safari;', bundle]);
-        execFileSync('xattr', ['-dr', 'com.apple.quarantine', bundle]);
-      }
-      await tryDesktop(program, versions(root));
-      await wholeShow({ command: program, tools: path.join(root, 'tools'), desktop: true });
-    }
-    console.log(`✔ ${name} starts and works`);
-  } catch (err) {
-    failed = true;
-    console.error(`✖ ${name}: ${err.message}`);
+try {
+  const data = await get(name);
+  if (crypto.createHash('sha256').update(data).digest('hex') !== sumFor((await get('SHA256SUMS.txt')).toString(), name)) throw new Error("the checksum doesn't match");
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, data);
+  execFileSync(TAR, ['-xf', file, '-C', dir]);
+  fs.rmSync(file);
+  const [folder, program, root] = {
+    win32: ['KandiCUT', 'KandiCUT.exe', 'resources/app'],
+    darwin: ['KandiCUT.app', 'Contents/MacOS/Electron', 'Contents/Resources/app'],
+    linux: ['kandicut-app', 'kandicut', 'resources/app'],
+  }[process.platform].map((p, i) => (i ? p : path.join(dir, p)));
+  const start = path.join(folder, program);
+  const app = path.join(folder, root);
+  if (process.platform === 'darwin') {
+    // Marked as downloaded, then trusted with the command from the tutorial.
+    execFileSync('xattr', ['-w', 'com.apple.quarantine', '0081;00000000;Safari;', folder]);
+    execFileSync('xattr', ['-dr', 'com.apple.quarantine', folder]);
   }
+  await tryDesktop(start, versions(app));
+  if (only !== 'update') await wholeShow({ command: start, tools: path.join(app, 'tools') });
+  // Releases before 3.4 can't update themselves.
+  if (only !== 'show' && fs.existsSync(path.join(app, 'files.txt'))) await tryUpdate({ folder, dir, env: bareEnv(path.join(dir, 'home')), port: await freePort(), tar: TAR, say: (m) => console.log(`    ${m}`) });
+  console.log(`✔ ${name} starts and works`);
+} catch (err) {
+  failed = true;
+  console.error(`✖ ${name}: ${err.stack}`);
 }
 fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 process.exit(failed ? 1 : 0);

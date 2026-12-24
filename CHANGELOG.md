@@ -8,6 +8,32 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4] - 2026-12-24
+
+**KandiCUT updates itself now, and there's one download per computer.**
+
+### New
+
+- **Updates:** KandiCUT looks for a new version when it starts and once a day, and shows **Update to …** in the bar at the top. It
+  tells you what's new, and downloads nothing before you press **Update and Restart**.
+- It always takes the file for your system and processor, checks it, and tries it before it's used. An Intel app on a Mac
+  with Apple Silicon becomes the Apple Silicon one.
+- It never restarts during a capture or a job, or while a capture is scheduled. If the new version doesn't start on your computer, the old
+  one comes back by itself. Your settings, recordings and sets aren't touched.
+- **Help → Check for Updates…** looks right away. **Once a Day** in Settings turns the looking off.
+- KandiCUT only goes online for the streams and videos you give it, for updates, and to publish the Episode Page when you click
+  Publish. Everything else works offline. No account, no ads, no tracking.
+
+### Changed
+
+- **No more browser version.** It was the same program without its own window. The app has everything it had, and a release is now five
+  downloads instead of ten.
+
+### Upgrade Notes
+
+- This one you still install by hand: older versions can't update themselves. The next one comes by itself.
+- Using the browser version? Close it and install the app: your settings and sets are already there.
+
 ## [3.3.1] - 2026-12-23
 
 **A fix for exports that never finish.**
@@ -612,6 +638,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4]: https://github.com/ChampsDJ/kandicut/compare/v3.3.1...v3.4
 [3.3.1]: https://github.com/ChampsDJ/kandicut/compare/v3.3...v3.3.1
 [3.3]: https://github.com/ChampsDJ/kandicut/compare/v3.2.1...v3.3
 [3.2.1]: https://github.com/ChampsDJ/kandicut/compare/v3.2...v3.2.1

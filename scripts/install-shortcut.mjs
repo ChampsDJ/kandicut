@@ -1,4 +1,4 @@
-// Puts a "KandiCUT" shortcut for the browser version on your desktop (and, on
+// Puts a "KandiCUT" shortcut for a copy from Git on your desktop (and, on
 // Linux, in the app menu).
 // Usage: npm run shortcut
 import os from 'node:os';

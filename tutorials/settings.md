@@ -46,8 +46,7 @@ brings back its Twitch channel.
 Dark and light, and six more: Ocean, Forest, Cocoa, Berry, Sky and Peach. Click one and
 the whole app changes right away. It's the same for every preset.
 
-In the app, **Display Size** below them makes everything a step smaller or larger. In the
-browser version, use your browser's own zoom.
+**Display Size** below them makes everything a step smaller or larger.
 
 ## Notifications
 
@@ -55,12 +54,16 @@ A message on your screen when a recording starts, drops, ends or fails, also whi
 **Try One** shows you what it looks like. If nothing appears, look at your system's own notification settings:
 Do Not Disturb or Focus hides them.
 
-In the browser version your browser asks first whether it may show them, and the page has to stay open.
+## KandiCUT Updates
+
+**Once a Day** looks for a new version of the app when it starts and once a day. That's all it does by itself:
+nothing is downloaded or installed before you press **Update and Restart**. **Check for Updates** looks right away.
+[Install and Update](install.md#update) has the rest.
 
 ## Tools
 
-streamlink and yt-dlp often need a new version when Twitch or YouTube changes something. **Check for Updates** looks
-for one, and **Update** gets it. You don't have to wait for the next KandiCUT.
+streamlink and yt-dlp often need a new version when Twitch or YouTube changes something. **Check for Updates** in this
+part looks for one, and **Update** gets it. You don't have to wait for the next KandiCUT.
 
 - It comes from the makers' own pages (github.com or pypi.org), is compared with its published checksum, and has to start on your
   computer before it's used. If anything is wrong, the old one stays.
@@ -94,11 +97,12 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Extras | Artist and Event |
 | Watch List | empty |
 | Notifications | on |
+| KandiCUT Updates | look once a day |
 | Colors | Dark |
 | Display Size | Normal |
 | Tools | `streamlink`, `yt-dlp`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
-All but the tools, notifications, colors and display size belong to the preset you're using.
+All but the tools, notifications, updates, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

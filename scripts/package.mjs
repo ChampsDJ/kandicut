@@ -1,7 +1,6 @@
-// Builds the ready-to-run downloads for a release, two per system: the app with
-// its own window (Electron), and the browser version (Node.js). Both have the
-// newest ffmpeg and streamlink inside. Everything is checked against published
-// SHA-256 sums.
+// Builds the ready-to-run downloads for a release: the app for each system, with
+// the newest Electron, ffmpeg, streamlink and yt-dlp inside. Everything is checked
+// against published SHA-256 sums.
 // Usage: npm run package [-- windows-x64 linux-x64 …]   (default: all)
 // Needs Python with pip (to fetch streamlink's parts for the other systems).
 import fs from 'node:fs';
@@ -29,11 +28,11 @@ const PY = '3.13';
 const RCEDIT = { url: 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe', name: 'rcedit-x64.exe', sha256: '3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a' };
 
 export const TARGETS = {
-  'windows-x64': { os: 'win32', cpu: 'x64', node: 'win-x64.zip', ffmpeg: 'win64-gpl-shared' },
-  'macos-arm64': { os: 'darwin', cpu: 'arm64', node: 'darwin-arm64.tar.gz', ffmpeg: 'arm64', python: 'aarch64-apple-darwin', wheels: ['macosx_11_0_arm64', 'macosx_11_0_universal2'] },
-  'macos-x64': { os: 'darwin', cpu: 'x64', node: 'darwin-x64.tar.gz', ffmpeg: 'amd64', python: 'x86_64-apple-darwin', wheels: ['macosx_11_0_x86_64', 'macosx_11_0_universal2'] },
-  'linux-x64': { os: 'linux', cpu: 'x64', node: 'linux-x64.tar.gz', ffmpeg: 'linux64-gpl', python: 'x86_64-unknown-linux-gnu', wheels: ['manylinux_2_28_x86_64', 'manylinux_2_17_x86_64', 'manylinux2014_x86_64'] },
-  'linux-arm64': { os: 'linux', cpu: 'arm64', node: 'linux-arm64.tar.gz', ffmpeg: 'linuxarm64-gpl', python: 'aarch64-unknown-linux-gnu', wheels: ['manylinux_2_28_aarch64', 'manylinux_2_17_aarch64', 'manylinux2014_aarch64'] },
+  'windows-x64': { os: 'win32', cpu: 'x64', ffmpeg: 'win64-gpl-shared' },
+  'macos-arm64': { os: 'darwin', cpu: 'arm64', ffmpeg: 'arm64', python: 'aarch64-apple-darwin', wheels: ['macosx_11_0_arm64', 'macosx_11_0_universal2'] },
+  'macos-x64': { os: 'darwin', cpu: 'x64', ffmpeg: 'amd64', python: 'x86_64-apple-darwin', wheels: ['macosx_11_0_x86_64', 'macosx_11_0_universal2'] },
+  'linux-x64': { os: 'linux', cpu: 'x64', ffmpeg: 'linux64-gpl', python: 'x86_64-unknown-linux-gnu', wheels: ['manylinux_2_28_x86_64', 'manylinux_2_17_x86_64', 'manylinux2014_x86_64'] },
+  'linux-arm64': { os: 'linux', cpu: 'arm64', ffmpeg: 'linuxarm64-gpl', python: 'aarch64-unknown-linux-gnu', wheels: ['manylinux_2_28_aarch64', 'manylinux_2_17_aarch64', 'manylinux2014_aarch64'] },
 };
 
 // ---- finding the newest versions -------------------------------------------------
@@ -138,10 +137,12 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 1
 exec "$here/../python/bin/python${PY}" -I -m yt_dlp "$@"
 `;
 
-export const APP_FILES = /^(server\/|public\/|assets\/|docs\/|tutorials\/|scripts\/(install-shortcut|shortcut-files)\.|start\.(cmd|sh)$|(README|CHANGELOG)\.md$|LICENSE$|package\.json$)/;
+/** Where the app keeps the list of its own files, which an update compares with (server/app-update.js). */
+export const filesTxt = (os) => (os === 'darwin' ? 'Contents/Resources/app/files.txt' : 'resources/app/files.txt');
+export const fileList = (names, under = '') => names.map((n) => `${n.slice(under.length)}\n`).sort().join('');
 
 /** Files that must be runnable in the macOS and Linux downloads. */
-export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(node\/node|ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|yt-dlp\/yt-dlp|python\/bin\/python[\d.]+)$/.test(name);
+export const isProgram = (name) => /\.(sh|command)$/.test(name) || /^(kandicut|kandicut-app|chrome_crashpad_handler|chrome-sandbox)$/.test(name) || /^(resources\/app\/)?tools\/(ffmpeg\/ff(mpeg|probe)|streamlink\/bin\/streamlink|yt-dlp\/yt-dlp|python\/bin\/python[\d.]+)$/.test(name);
 
 const isNative = (t) => t.os === process.platform && t.cpu === process.arch;
 
@@ -166,27 +167,15 @@ async function build(id, sources, version) {
   const t = TARGETS[id];
   const win = t.os === 'win32';
   const work = path.join(DIST, 'work', id);
-  const app = path.join(work, 'kandicut-browser-version');
-  const tools = path.join(app, 'tools');
+  const inner = path.join(work, 'inner'); // our own files, and the tools
+  const tools = path.join(inner, 'tools');
   const exe = win ? '.exe' : '';
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
   // The app itself: only files that are in git.
   const inGit = (await run('git', ['ls-files', '-z'], { cwd: ROOT })).stdout.split('\0');
-  for (const f of inGit.filter((n) => APP_FILES.test(n))) put(path.join(ROOT, f), path.join(app, f));
-  if (win) fs.writeFileSync(path.join(app, 'Make Desktop Shortcut.cmd'), '@echo off\r\ncd /d "%~dp0"\r\ntools\\node\\node.exe scripts\\install-shortcut.mjs\r\npause\r\n');
-  else {
-    fs.writeFileSync(path.join(app, 'make-shortcut.sh'), '#!/bin/sh\ncd "$(dirname "$0")" && exec tools/node/node scripts/install-shortcut.mjs\n');
-    if (t.os === 'darwin') fs.writeFileSync(path.join(app, 'KandiCUT.command'), '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/start.sh"\n');
-  }
-
-  // Node.js
-  const nodeName = `node-${sources.node.version}-${t.node}`;
-  const nodeZip = await download({ url: `${sources.node.base}/${nodeName}`, name: nodeName, sha256: sumFor(sources.node.sums, nodeName) });
-  const top = nodeName.replace(/\.(zip|tar\.gz)$/, '');
-  const nodeDir = await unpack(nodeZip, path.join(work, 'node'), { only: [`${top}/${win ? 'node.exe' : 'bin/node'}`, `${top}/LICENSE`] });
-  put(findFile(nodeDir, `node${exe}`), path.join(tools, 'node', `node${exe}`));
-  put(findFile(nodeDir, 'LICENSE'), path.join(tools, 'node', 'LICENSE'));
+  for (const f of inGit.filter((n) => DESKTOP_FILES.test(n))) put(path.join(ROOT, f), path.join(inner, f));
+  fs.writeFileSync(path.join(inner, 'package.json'), appPackageJson(version));
 
   // ffmpeg and ffprobe
   let ffVersion;
@@ -248,11 +237,12 @@ async function build(id, sources, version) {
     fs.mkdirSync(path.join(tools, 'yt-dlp'), { recursive: true });
     fs.writeFileSync(path.join(tools, 'yt-dlp', 'yt-dlp'), YTDLP_SH);
   }
-  for (const f of [`node/node${exe}`, `ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
+  for (const f of [`ffmpeg/ffmpeg${exe}`, `ffmpeg/ffprobe${exe}`]) checkProgram(path.join(tools, f), t);
 
-  const thirdParty = (runtime) => fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `KandiCUT ${shown} comes with these programs, unmodified:
+  fs.writeFileSync(path.join(tools, 'THIRD-PARTY.txt'), `KandiCUT ${shown} comes with these programs, unmodified:
 
-${runtime}
+Electron ${sources.electron.tag_name} (MIT and others, see its LICENSE files)
+  https://www.electronjs.org   source: https://github.com/electron/electron
 ffmpeg ${ffVersion} (GPL version 3)
   builds: ${t.os === 'darwin' ? sources.macFfmpeg : 'https://github.com/BtbN/FFmpeg-Builds'}
   source: https://ffmpeg.org/download.html   license: https://www.gnu.org/licenses/gpl-3.0.html
@@ -272,28 +262,16 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
   };
   const files = (dir, under) => walk(dir).sort().map((name) => ({ name: `${under}${name}`, file: path.join(dir, name), mode: isProgram(name) ? 0o755 : 0o644 }));
   const native = isNative(t);
-  const outs = [];
+  let out;
 
-  // The browser version. Try it for real when it's for this computer, then pack it.
-  thirdParty(`Node.js ${sources.node.version} (MIT and others, see node/LICENSE)
-  https://nodejs.org   source: https://github.com/nodejs/node`);
-  if (native) await tryOut(app, { ffVersion, slVersion, ytVersion });
-  outs.push(await pack(`kandicut-${shown}-browser-version-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
-    ? run(BSDTAR, ['-a', '-cf', part, '-C', work, 'kandicut-browser-version'], { maxBuffer: 16 << 20 })
-    : writeTarGz(part, files(app, 'kandicut-browser-version/')))));
-
-  // The app: the same files and tools, inside Electron instead of next to Node.js.
+  // All of it goes inside Electron's own program.
   const electron = await download(asset(sources.electron.assets.find((a) => a.name === `electron-${sources.electron.tag_name}-${t.os}-${t.cpu}.zip`)));
-  fs.rmSync(path.join(tools, 'node'), { recursive: true });
-  thirdParty(`Electron ${sources.electron.tag_name} (MIT and others, see its LICENSE files)
-  https://www.electronjs.org   source: https://github.com/electron/electron`);
-  const inner = path.join(work, 'inner');
-  for (const f of inGit.filter((n) => DESKTOP_FILES.test(n))) put(path.join(ROOT, f), path.join(inner, f));
-  fs.writeFileSync(path.join(inner, 'package.json'), appPackageJson(version));
-  fs.renameSync(tools, path.join(inner, 'tools'));
   if (t.os === 'darwin') {
     const icon = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
-    outs.push(await pack(`kandicut-${shown}-${id}.tar.gz`, (part) => writeTarGz(part, macApp(electron, { version, icon, ours: files(inner, '') }))));
+    const entries = macApp(electron, { version, icon, ours: files(inner, '') });
+    const list = `KandiCUT.app/${filesTxt(t.os)}`;
+    entries.push({ name: list, mode: 0o644, data: Buffer.from(fileList([...entries.map((e) => e.name), list], 'KandiCUT.app/')) });
+    out = await pack(`kandicut-${shown}-${id}.tar.gz`, (part) => writeTarGz(part, entries));
   } else {
     const folder = win ? 'KandiCUT' : 'kandicut-app';
     const dir = await unpack(electron, path.join(work, folder));
@@ -307,17 +285,18 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
       await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
     }
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
+    fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList([...walk(dir), filesTxt(t.os)]));
     if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
     if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
-    outs.push(await pack(`kandicut-${shown}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
+    out = await pack(`kandicut-${shown}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
-      : writeTarGz(part, files(dir, `${folder}/`)))));
+      : writeTarGz(part, files(dir, `${folder}/`))));
   }
 
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  for (const out of outs) console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
-  console.log(`  ${id}: Electron ${sources.electron.tag_name}, Node.js ${sources.node.version}, ffmpeg ${ffVersion}, streamlink ${slVersion}, yt-dlp ${ytVersion}`);
-  return outs;
+  console.log(`✔ ${path.basename(out)}  ${(fs.statSync(out).size / 1048576).toFixed(0)} MB${native ? '  (started and checked here)' : '  (not run: made for another system)'}`);
+  console.log(`  ${id}: Electron ${sources.electron.tag_name}, ffmpeg ${ffVersion}, streamlink ${slVersion}, yt-dlp ${ytVersion}`);
+  return out;
 }
 
 export const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
@@ -393,26 +372,6 @@ export async function tryDesktop(program, expected) {
   }
 }
 
-/** Start the packed app with nothing else on PATH: it must find its own tools and keep its settings outside its folder. */
-export async function tryOut(app, expected) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kandi-try-'));
-  const port = await freePort();
-  const proc = spawn(path.join(app, 'tools', 'node', process.platform === 'win32' ? 'node.exe' : 'node'), ['server/index.js'], { cwd: app, env: bareEnv(home, { PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
-  let log = '';
-  for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { log += d; });
-  try {
-    const { tools } = await until(async () => { const s = await fetch(`http://127.0.0.1:${port}/api/state`).then((r) => r.json()); return s.tools && s; }, 'its server', () => log);
-    checkTools(tools, expected, log);
-    await checkYtdlp(port);
-    if (fs.existsSync(path.join(app, 'data'))) throw new Error('The packed app wrote its settings into its own folder');
-  } finally {
-    const gone = new Promise((r) => (proc.exitCode === null ? proc.once('exit', r) : r()));
-    stopProcess(proc);
-    await gone;
-    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  }
-}
-
 async function main() {
   const ids = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   for (const id of ids) if (!TARGETS[id]) throw new Error(`Unknown system ${id}. Choose from: ${Object.keys(TARGETS).join(', ')}`);
@@ -421,16 +380,12 @@ async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-  const [nodes, electron, ffmpeg, streamlink, python, pypi, ytdlp, ytPypi] = await Promise.all([
-    get('https://nodejs.org/dist/index.json').then((r) => r.json()),
+  const [electron, ffmpeg, streamlink, python, pypi, ytdlp, ytPypi] = await Promise.all([
     latest('electron/electron'), latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
     get('https://pypi.org/pypi/streamlink/json').then((r) => r.json()),
     latest('yt-dlp/yt-dlp'), get('https://pypi.org/pypi/yt-dlp/json').then((r) => r.json()),
   ]);
-  const node = { version: nodes.find((n) => n.lts).version };
-  node.base = `https://nodejs.org/dist/${node.version}`;
-  node.sums = await (await get(`${node.base}/SHASUMS256.txt`)).text();
-  const sources = { node, electron, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, ytdlp, ytdlpPy: ytPypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
+  const sources = { electron, ffmpeg, streamlink, python, streamlinkPy: pypi.info.version, ytdlp, ytdlpPy: ytPypi.info.version, macFfmpeg: 'https://ffmpeg.martin-riedl.de' };
 
   // Old downloads go first, so dist/ never mixes two builds. The one that gets
   // started here is built last, with the computer to itself.
@@ -438,7 +393,7 @@ async function main() {
   const wanted = ids.length ? ids : Object.keys(TARGETS);
   const failed = [];
   const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));
-  const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))].flat();
+  const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))].filter(Boolean);
   if (failed.length) throw new Error(failed.join('\n✖ '));
   const files = [];
   for (const f of outs) files.push({ name: path.basename(f), sha256: await sha256(f) });

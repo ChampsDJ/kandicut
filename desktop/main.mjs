@@ -1,10 +1,11 @@
-// The KandiCUT app: the same page as the browser version, in its own window.
+// The KandiCUT app: the page in its own window.
 // It starts server/index.js, shows its page, and stops it again on quit.
 // Runs in Electron, which scripts/package.mjs puts around it.
 import { app, BrowserWindow, Menu, Notification, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fork } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
@@ -28,6 +29,7 @@ let status = { capturing: false, working: false, publishing: false };
 let leaving = false;
 let startAgain = false; // opened again while still closing
 let awake = null;
+let swap = null; // an update that's ready: { runtime, script, plan } (server/app-update.js)
 
 app.setName('KandiCUT');
 app.setAppUserModelId('ChampsDJ.KandiCUT');
@@ -58,6 +60,7 @@ function startServer() {
       if (m.type === 'port-in-use') resolve(checkRunning());
       if (m.type === 'status') setStatus(m);
       if (m.type === 'notify') notify(m);
+      if (m.type === 'swap') { swap = m; leave(); }
       if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, ...await pick(m) });
     });
     proc.on('error', reject);
@@ -71,7 +74,7 @@ function startServer() {
   });
 }
 
-/** Something already uses our port: fine if it's KandiCUT (the browser version), so show that one. */
+/** Something already uses our port: fine if it's KandiCUT started from Git, so show that one. */
 async function checkRunning() {
   const state = await otherState();
   if (!state) throw new Error(portTaken(PORT));
@@ -207,7 +210,7 @@ async function askQuit(question) {
 async function leave() {
   if (leaving) return;
   const question = quitQuestion(status);
-  if (server && question && !await askQuit(question)) return;
+  if (!swap && server && question && !await askQuit(question)) return;
   if (leaving) return;
   leaving = true;
   try { fs.writeFileSync(BOUNDS, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch { /* the usual size next time */ }
@@ -219,12 +222,17 @@ async function leave() {
     ]);
   } catch { /* nothing to save */ }
   win?.hide();
+  const pids = [process.pid, server?.pid].filter(Boolean);
   if (server) {
     const gone = new Promise((r) => server.once('exit', r));
     server.send({ type: 'quit' });
     await Promise.race([gone, new Promise((r) => setTimeout(r, status.publishing ? 65000 : 12000))]);
   }
-  if (startAgain) app.relaunch();
+  if (swap) {
+    // It waits until we're gone, puts the new version in our place and starts it.
+    const { KANDI_UPDATED, ...env } = process.env;
+    spawn(swap.runtime, [swap.script, swap.plan, ...pids.map(String)], { cwd: os.tmpdir(), detached: true, stdio: 'ignore', windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+  } else if (startAgain) app.relaunch();
   app.exit(0);
 }
 
@@ -268,6 +276,7 @@ const MENU = [
   ] },
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
     { label: 'Tutorials', click: () => shell.openExternal(`${REPO}/tree/main/tutorials`) },
+    { label: 'Check for Updates…', click: ask('update') },
     { label: 'What\'s New', click: () => shell.openExternal(`${REPO}/releases`) },
     { label: 'Report a Problem', click: () => shell.openExternal(`${REPO}/issues`) },
     { label: 'KandiCUT on GitHub', click: () => shell.openExternal(REPO) },
@@ -318,5 +327,8 @@ if (!app.requestSingleInstanceLock()) {
     listenToPage();
     await startServer();
     await openWindow();
+    // After an update: tells desktop/swap.mjs that this version works. Without it, the old one comes back.
+    if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');
+    delete process.env.KANDI_UPDATED;
   }).catch(fail);
 }

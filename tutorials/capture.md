@@ -48,7 +48,7 @@ for a channel that's live all weekend when you only want one evening.
 - Pick the show's time zone and type the times from its poster. The app shows them in your own time.
 - The button then says **Schedule**. The time left counts down on the right.
 - Leave the app open. It keeps the computer from falling asleep, but a laptop with its lid closed
-  sleeps anyway. In the browser version, keep the computer awake yourself.
+  sleeps anyway. If you run it [from Git](install.md#running-it-from-git-instead), keep the computer awake yourself.
 - A schedule is for one capture. The time zone is saved in the preset.
 
 ## The Watch List
@@ -57,7 +57,7 @@ For channels you never want to miss. Paste a channel's link under **Watch List**
 at each one every minute, and records it whenever it goes live, without you doing anything.
 
 - It works as long as KandiCUT is open, and goes on by itself the next time you start it. The app keeps the
-  computer awake for it. In the browser version, do that yourself.
+  computer awake for it. Running from Git, do that yourself.
 - The files are named after the channel and the day, like `forestradio 2026-07-04.ts`. A second stream on the
   same day gets a 2, so nothing is ever replaced.
 - If you stop one of these recordings, it stays stopped until the channel's next stream.

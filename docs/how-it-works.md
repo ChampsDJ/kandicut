@@ -3,8 +3,8 @@
 The app is a small Node.js web server on your computer with a plain HTML/CSS/JS
 page as its front end: no dependencies and no build step. The desktop app is
 [Electron](https://www.electronjs.org) showing that same page in its own window.
-It starts the server, and stops it when you close the window. The browser version
-is the server on its own. The page talks to
+It starts the server, and stops it when you close the window. A copy
+from Git is the server on its own, with the page in your browser. The page talks to
 the server, and the server runs streamlink, yt-dlp and ffmpeg for you and streams
 progress back to the page (Server-Sent Events). It only listens on
 `127.0.0.1`, so nothing outside your computer can reach it.
@@ -42,6 +42,14 @@ that's live gets a normal capture.
 **Updates of the tools** (`updates.js`) go in the settings folder, and that folder goes first on PATH. On Windows they're the
 makers' own ready-made folders. On macOS and Linux they're the packages from PyPI, run by the Python inside the app. When a new KandiCUT
 comes with the same version or a newer one, it uses its own again.
+
+**Updates of KandiCUT** (`app-update.js`) come from this project's releases on GitHub. The app knows its system and processor,
+takes only the file with that name, and compares it with the checksum GitHub has for it. It unpacks it in a folder next to the app,
+checks the version inside, and starts it once as a trial. A running app can't replace itself, so a small script
+(`desktop/swap.mjs`) does the rest once the app has closed: it gives the old folder another name, the new one its place,
+and starts it. The new version reports back when its window is open. If it doesn't within a minute and a half, the old one gets its
+place back. Because the old folder is deleted afterward, an update refuses to start when there's a file in it that didn't come with
+the app (`files.txt` lists those that did).
 
 **Set times:** when a capture starts, and when its stream comes back after a drop, the server writes
 that down in `recordings.json`. A pasted lineup is read into minutes on a clock, put in order past
@@ -86,6 +94,7 @@ server/
   watch.js       the watch list
   notify.js      what's worth a notification
   updates.js     newer versions of streamlink and yt-dlp
+  app-update.js  newer versions of KandiCUT
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   site.js        episode pages for edcmnl-site (write, build, publish)
@@ -100,6 +109,7 @@ desktop/
   main.mjs       the app window: its bar and menu, sizes, Browse…, quitting
   preload.cjs    the few things the page may ask of the window
   logic.mjs      its decisions, kept apart so the tests can check them
+  swap.mjs       the last step of an update, once the app has closed
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
@@ -112,7 +122,8 @@ public/
   js/clip.js     the window to make a clip
   js/undo.js     undo and redo
   js/watch-list.js  the watch list in the Source tab
-  js/tool-updates.js  updates in Settings
+  js/tool-updates.js  updates of the tools in Settings
+  js/app-update.js  a new KandiCUT: the button in the bar and its windows
   js/lineup.js   reads set times and finds them in a recording
   js/open-video.js  Open Video, in the Source tab
   js/set-times.js  the windows for pasted set times and for a schedule
@@ -123,8 +134,8 @@ public/
   js/menu.js     drop-down menus
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
-start.cmd        starts the browser version on Windows
-start.sh         starts the browser version on macOS and Linux
+start.cmd        starts a copy from Git on Windows
+start.sh         starts a copy from Git on macOS and Linux
 test/            see development.md
 scripts/         downloads, desktop shortcut, screenshots, icon
 data/            (git-ignored) settings, saved sets, drafts and audio cache of a
@@ -156,6 +167,8 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - It goes online for what you ask: recording and downloading, looking at the channels on your watch list, and publishing. It asks
   github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
   used if it matches its published checksum and starts, and nothing about you is sent along.
+- Once a day it asks github.com whether there's a new KandiCUT. You can turn that off. It's only downloaded when you say so, always
+  from this project's own releases. The app isn't signed, so what an update can be trusted with is the GitHub account it comes from.
 - It never overwrites a recording or a set without asking. A canceled or
   failed job removes its half-written file.
 - The app's window shows only its own page, which has no access to Node.js. It can

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { APP_FILES, TARGETS, checksumNotes, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
+import { TARGETS, checksumNotes, fileList, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { bundledDirs, bundledTool, userDataDir } from '../server/platform.js';
 import { ROOT, tempDir } from './helpers/harness.js';
@@ -45,10 +45,10 @@ test('recognises what system a program is for', () => {
   assert.equal(programTarget(Buffer.from('#!/bin/sh\necho not a program\n')), undefined);
 });
 
-test('the app\'s files go in; tests, settings and developer files don\'t', () => {
-  for (const f of ['server/index.js', 'public/js/app.js', 'start.cmd', 'start.sh', 'README.md', 'LICENSE', 'package.json', 'scripts/install-shortcut.ps1', 'docs/images/capture.png', 'docs/how-it-works.md', 'tutorials/install.md']) assert.match(f, APP_FILES);
-  for (const f of ['data/config.json', 'test/server.test.js', 'CLAUDE.md', 'scripts/package.mjs', '.gitignore', 'dist/x.zip']) assert.doesNotMatch(f, APP_FILES);
+test('one download per system, and it lists its own files', () => {
   assert.equal(Object.keys(TARGETS).length, 5);
+  assert.equal(fileList(['KandiCUT.app/b/2', 'KandiCUT.app/a'], 'KandiCUT.app/'), 'a\nb/2\n');
+  assert.equal(fileList(['b', 'a']), 'a\nb\n');
 });
 
 test('programs keep their executable permission in the .tar.gz, and long paths survive', async () => {
@@ -56,7 +56,7 @@ test('programs keep their executable permission in the .tar.gz, and long paths s
   const src = path.join(tmp, 'content.txt');
   fs.writeFileSync(src, 'hello '.repeat(200));
   const out = path.join(tmp, 'x.tar.gz');
-  const names = ['start.sh', 'tools/node/node', 'tools/streamlink/bin/streamlink', 'tools/yt-dlp/yt-dlp', 'tools/python/bin/python3.13', 'tools/node/LICENSE'];
+  const names = ['start.sh', 'tools/ffmpeg/ffmpeg', 'tools/streamlink/bin/streamlink', 'tools/yt-dlp/yt-dlp', 'tools/python/bin/python3.13', 'tools/ffmpeg/LICENSE.txt'];
   await writeTarGz(out, [...names.map((n) => ({ name: `kandicut/${n}`, file: src, mode: isProgram(n) ? 0o755 : 0o644 })), { name: long, file: src, mode: 0o644 }]);
   const tar = WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
   const list = execFileSync(tar, ['-tvf', out], { encoding: 'utf8' }).trim().split(/\r?\n/);
@@ -89,15 +89,4 @@ test('programs that come with the app are used first; a copy from git has none',
   assert.deepEqual(bundledDirs(root), ['ffmpeg', path.join('streamlink', 'bin'), 'yt-dlp'].map((d) => path.join(root, 'tools', d)));
   assert.equal(bundledTool('ffmpeg', root), file, 'copied commands name it in full: it isn\'t on the terminal\'s PATH');
   assert.equal(bundledTool('/my/own/ffmpeg', root), '/my/own/ffmpeg');
-});
-
-test('start.cmd uses the Node.js that comes with the app', { skip: !WIN && 'Windows only' }, () => {
-  const root = path.join(tmp, 'win app');
-  fs.mkdirSync(path.join(root, 'tools', 'node'), { recursive: true });
-  fs.mkdirSync(path.join(root, 'server'));
-  fs.copyFileSync(path.join(ROOT, 'start.cmd'), path.join(root, 'start.cmd'));
-  fs.copyFileSync(process.execPath, path.join(root, 'tools', 'node', 'node.exe'));
-  fs.writeFileSync(path.join(root, 'server', 'index.js'), 'console.log(process.execPath)');
-  const out = execFileSync('cmd.exe', ['/d', '/c', '.\\start.cmd'], { cwd: root, encoding: 'utf8' });
-  assert.equal(fs.realpathSync.native(out.trim()).toLowerCase(), path.join(fs.realpathSync.native(root), 'tools', 'node', 'node.exe').toLowerCase());
 });

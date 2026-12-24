@@ -3,10 +3,13 @@
 - **"Another program is using port 4545":** something else on your computer has
   the app's address, maybe the old MNL VODs. Close it, or start the app with the `PORT` environment
   variable set to another number.
-- **The page doesn't open (browser version):** make sure the KandiCUT console or terminal window
-  is open (from the Windows shortcut it starts minimized). Closing it stops the
-  app. If the app is already running, the shortcut just opens the page again.
-  To start it without the shortcut, run `start.cmd` or `./start.sh`.
+- **KandiCUT can't update itself:** the message says why. If it isn't allowed to change the folder it's in, move
+  the app somewhere of your own, like your home folder, or [update by hand](install.md#by-hand). If files of
+  yours are in the app's folder, move them out first: an update replaces that folder.
+- **"The update didn't work, so you still have…":** the old version was put back and works as before. Try again, or
+  update by hand.
+- **A folder called `.kandicut-update-…` next to the app:** what an update was prepared in. It goes away by
+  itself, at the latest a while after the next start.
 - **macOS says it can't be opened or is damaged:** do step 3 of
   [Install](install.md#install).
 - **The stream was away for more than 3 minutes:** the capture has ended. Start a
@@ -27,9 +30,9 @@
 - **A folder called `.kandicut-download-…` in the Recordings Folder:** a download that was cut
   short, because the computer or the app stopped in the middle of it. When nothing is
   downloading, you can delete it.
-- **Browse… doesn't open (browser version on Linux):** install `zenity` or `kdialog`, or type the
+- **Browse… doesn't open (running from Git on Linux):** install `zenity` or `kdialog`, or type the
   path.
-- **The video doesn't play in the cutter (browser version):** the browser has no H.264 support,
+- **The video doesn't play in the cutter (running from Git):** the browser has no H.264 support,
   as in some Linux Chromium builds. Use the app or Chrome, or install your system's
   media codecs. Exporting works either way.
 - **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that in the

@@ -3,13 +3,13 @@
 ## Run and Test
 
 ```bash
-npm start          # start the browser version
+npm start          # start it, with the page in your browser
 npm run dev        # restart automatically when server files change
 npm test           # all tests, about a minute and a half (needs Node.js 22 or newer)
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots, and the tables under them
 npm run shortcut   # make the desktop shortcut
-npm run package    # build the app and the browser version for every system, in dist/
+npm run package    # build the app for every system, in dist/
 ```
 
 `npm test` runs every `test/*.test.js`. The end-to-end ones start the real
@@ -25,6 +25,8 @@ folders, so your real settings, recordings and sets are never touched:
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
 | `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades, chapters. Also clips and the tracklist |
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
+| `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, and every window about it |
+| `update-button.test.js` | the update button pressed for real, against the real server and a pretend GitHub: a new version, none, a damaged or slow download, canceling, files of your own, and waiting for a capture |
 | `watch.test.js` | the watch list with a fake streamlink, what notifications say, and updates of the tools from a pretend website |
 | `open-video.test.js` | a video from your computer: opened at once, copied or re-encoded, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
@@ -48,8 +50,8 @@ libx264 (on PATH, or set `FFMPEG` / `FFPROBE`). The page
 tests need Chrome, Edge or Chromium (or set `CHROME`), and the whole show needs
 streamlink (or set `STREAMLINK`). Without them those
 tests are skipped. Nothing runs on its own when you push, so run them
-first. One test (Ctrl+C handling) runs only on macOS and Linux, and three (the
-Windows picker, `start.cmd` and planted programs) only on Windows.
+first. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
+Windows picker and planted programs) only on Windows.
 
 `npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
 `$KANDI_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
@@ -62,8 +64,7 @@ headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It als
 the table under each picture, and `docs.test.js` fails if they differ. It reads your Website
 Folder for the Episode Page picture, but never writes to it.
 
-`npm run package` builds two downloads per system in `dist/`: the app and the
-browser version. It gets the newest Electron, Node.js LTS, ffmpeg release,
+`npm run package` builds the app for each system in `dist/`. It gets the newest Electron, ffmpeg release,
 streamlink and yt-dlp at that moment, checks each one against its published SHA-256
 checksum, and writes the versions to `tools/THIRD-PARTY.txt`. It takes Electron's
 ready-made program for each system and puts the app's files, name and icon in, so
@@ -87,7 +88,7 @@ Five layers, from quick to real. A change belongs in the lowest one that can cat
    (bad names, other websites, double clicks) and that nothing is left behind.
 3. **The page in a real browser,** with real clicks and keys.
 4. **A whole show,** through every tab, with the real streamlink and ffmpeg.
-5. **The finished downloads,** started with nothing else on PATH, doing a whole show each
+5. **The finished downloads,** started with nothing else on PATH, doing a whole show each and updating themselves
    (`scripts/try-release.mjs`), on five kinds of machines before the release counts as checked.
 
 Rules that keep it honest:
@@ -112,15 +113,27 @@ Rules that keep it honest:
    released one, and new things in the guide say which version they're in. Take those notes out now.
 3. Run `npm test`, also with the ffmpeg from `npm run package` first on PATH: it's newer than most, and
    can behave differently. When everything passes, commit and push.
-4. Run `npm run package`. It includes the newest Electron, Node.js, ffmpeg,
+4. Run `npm run package`. It includes the newest Electron, ffmpeg,
    streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
-   the two for your computer. Use them yourself for a while before you publish.
+   the one for your computer, and updates it. Use it yourself for a while before you publish.
 5. Tag that commit `v3.2`, push the tag, and create the GitHub release with
    the logo (`assets/logo.svg`) on top, the changelog section plus `dist/CHECKSUMS.md` as its notes (no screenshots), and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
+   The app finds updates by these names, and only in the release marked *Latest*, so don't rename a
+   download or leave one out.
 6. On GitHub, open **Actions → Check a release → Run workflow** and type the
    version. It runs the tests, then does a whole show in the release's app and
-   browser version on real Mac, Linux and Windows machines. For just your
+   updates it, on real Mac, Linux and Windows machines. For just your
    computer: `node scripts/try-release.mjs 3.2`. Machines that fail, or that GitHub has none
    of at the moment, are tried again every 10 minutes until they pass, up to 50 times
    (`retry-check.yml`). A test that always fails needs a fix, not another try: cancel the run.
+
+## What an Update Relies On
+
+An installed KandiCUT has to be able to update to any later one, so these stay as they are:
+
+- the names of the downloads, and the folder inside them (`KandiCUT`, `KandiCUT.app`, `kandicut-app`),
+- where `package.json`, `files.txt` and the program are in it,
+- that a version started with `KANDI_UPDATED` writes that file once its window is open.
+
+`KANDI_UPDATE_SITE` points it to a pretend GitHub, for the tests. It only takes an address on this computer.

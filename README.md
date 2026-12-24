@@ -17,7 +17,7 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.3.1**
+**Current version: 3.4**
 
 ## What It Does
 
@@ -36,6 +36,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Watches your channels:** it records them whenever they go live, and tells you.
 - **Made for festivals:** paste the set times to get every cut, start and stop at
   set times, and see how many hours still fit on the disk.
+- **Updates itself** when you say so.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
 
@@ -55,7 +56,7 @@ needs is inside.
 
 Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you the
 first time: [Install and Update](tutorials/install.md) shows how to get past that. It
-also covers updating, and the version that runs in your browser.
+also covers updating.
 
 ## Your First Show
 
@@ -81,8 +82,9 @@ also covers updating, and the version that runs in your browser.
 
 ## Good to Know
 
-- **Your recordings stay on your computer.** The app has no account and uploads
-  nothing. Its server only answers its own page, on your own computer.
+- **It only goes online for the streams and videos you give it, for updates, and to publish the Episode Page
+  when you click Publish.** Everything else works offline. No account, no ads, no tracking.
+- **Your recordings stay on your computer.** The app never uploads them. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**
 - It uses three free tools, [streamlink](https://streamlink.github.io),
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org), which come
@@ -127,5 +129,5 @@ Made by [ChampsDJ](https://github.com/ChampsDJ).
 
 ## License
 
-[MIT](LICENSE). The downloads also contain Electron or Node.js, ffmpeg (GPL),
+[MIT](LICENSE). The downloads also contain Electron, ffmpeg (GPL),
 streamlink, yt-dlp and Python under their own licenses, listed in `tools/THIRD-PARTY.txt`.

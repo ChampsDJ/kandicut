@@ -8,7 +8,7 @@ Where the app is going. Nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**What's next:** 3.3 finished what the app can do. Once its bugs are fixed, 4.0 is about how it
+**What's next:** 3.3 finished what the app can do, and 3.4 lets it update itself. Once their bugs are fixed, 4.0 is about how it
 looks and feels.
 
 Each version waits for feedback on the one before it.
