@@ -60,7 +60,7 @@ async function get(url, headers) {
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return res;
 }
-const latest = async (repo) => (await get(`https://api.github.com/repos/${repo}/releases/latest`, ghHeaders)).json();
+const latest = async (repo, which = 'latest') => (await get(`https://api.github.com/repos/${repo}/releases/${which}`, ghHeaders)).json();
 const asset = (a) => {
   if (!a?.digest?.startsWith('sha256:')) throw new Error(`No checksum for ${a?.name}`);
   return { url: a.browser_download_url, name: a.name, sha256: a.digest.slice(7) };
@@ -380,8 +380,9 @@ async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
+  // ffmpeg by its tag: while the daily build runs, their newest release is another one, with other file names.
   const [electron, ffmpeg, streamlink, python, pypi, ytdlp, ytPypi] = await Promise.all([
-    latest('electron/electron'), latest('BtbN/FFmpeg-Builds'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
+    latest('electron/electron'), latest('BtbN/FFmpeg-Builds', 'tags/latest'), latest('streamlink/windows-builds'), latest('astral-sh/python-build-standalone'),
     get('https://pypi.org/pypi/streamlink/json').then((r) => r.json()),
     latest('yt-dlp/yt-dlp'), get('https://pypi.org/pypi/yt-dlp/json').then((r) => r.json()),
   ]);
