@@ -244,7 +244,7 @@ test('a notification shows in the page until you looked, and can be turned off f
 
   await page.click('#notify-on');
   await srv.waitFor(async () => (await srv.state()).config.notify === false, { what: 'it to be off' });
-  assert.equal(await page.evaluate("document.querySelector('#notify-try').hidden"), true);
+  await page.waitFor("document.querySelector('#notify-try').hidden", { what: 'the button to go' }); // the page hears it a moment after it's saved
   assert.equal(await page.evaluate("document.querySelector('#fixes').hidden"), true, 'no updates for tools that did not come with the app');
   assert.deepEqual(page.errors, []);
 });

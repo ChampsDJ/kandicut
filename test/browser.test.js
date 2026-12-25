@@ -624,7 +624,7 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await page.type('#video-form [name="event"]', 'Own Day');
   await page.click('#video-open');
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
-  assert.equal(await value('#cut-event'), 'Own Day');
+  await page.waitFor(`document.querySelector('#cut-event').value === 'Own Day'`, { what: 'its event' }); // comes with the saved sets
   await srv.api('POST', '/api/preset', { action: 'use', name: preset });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
   fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
@@ -686,6 +686,29 @@ test('a theme is used at once and stays', ready, async () => {
   assert.ok((await (await fetch(`${srv.url}/`)).text()).includes('data-theme="light"'), 'the page starts in it');
   assert.equal(await page.evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(238, 240, 243)');
   await page.click('.theme:nth-child(1) .look');
+});
+
+test('the open Jobs drawer keeps its height when a job starts by itself or ends, so nothing moves under the mouse', ready, async () => {
+  await srv.api('POST', '/api/jobs/clear', {});
+  await page.evaluate(`document.querySelector('#jobs').classList.contains('open') || document.querySelector('#jobs-toggle').click()`);
+  await sleep(400);
+  const height = () => page.evaluate(`document.querySelector('#jobs').offsetHeight`);
+  const before = await height();
+  await page.evaluate(`window.heights = new Set(); window.watching = new ResizeObserver(() => heights.add(document.querySelector('#jobs').offsetHeight)); watching.observe(document.querySelector('#jobs'))`);
+  await srv.api('POST', '/api/loudness', { file: 'Neon-99.mp4' });
+  await page.waitFor(`document.querySelector('#jobs-list .job-status.done')`, { what: 'the analysis' });
+  await sleep(300);
+  assert.deepEqual(JSON.parse(await page.evaluate('watching.disconnect(), JSON.stringify([...heights])')), [before]);
+  // Opened again, there's room for it. And the page isn't pushed around when it's cleared by you.
+  await page.click('#jobs-toggle');
+  await page.click('#jobs-toggle');
+  await sleep(400);
+  assert.ok(await height() > before, 'room for the job');
+  await page.click('#jobs-clear');
+  await page.waitFor(`!document.querySelector('#jobs-list li')`, { what: 'an empty list' });
+  await sleep(300);
+  assert.equal(await height(), before);
+  await page.click('#jobs-toggle');
 });
 
 test('paths and words match this system', ready, async () => {

@@ -74,6 +74,7 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'My Own Show.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
   assert.ok(fs.existsSync(own), 'the file itself stays where it is');
   say('opened a video from the computer');
+  await until(async () => (await state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), 'its sound to be analyzed');
   await tab('settings');
 
   // File names of our own, and the folders of the first question.

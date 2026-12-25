@@ -96,7 +96,7 @@ function connect() {
     loadState();
   });
   es.addEventListener('job', (e) => onJob(JSON.parse(e.data)));
-  es.addEventListener('jobs', (e) => { S.jobs = new Map(JSON.parse(e.data).map((j) => [j.id, j])); renderJobs(); });
+  es.addEventListener('jobs', (e) => { S.jobs = new Map(JSON.parse(e.data).map((j) => [j.id, j])); renderJobs(); fitJobs(); });
   es.addEventListener('capture', (e) => {
     const c = JSON.parse(e.data);
     const i = S.captures.findIndex((x) => x.id === c.id);
@@ -262,6 +262,7 @@ function onJob(job) {
   const prev = S.jobs.get(job.id);
   S.jobs.set(job.id, job);
   // New jobs open the drawer, except the audio analysis the cutter starts on its own (it shows its own progress).
+  const wasOpen = $('#jobs').classList.contains('open');
   if (!prev && job.type !== 'loudness') $('#jobs').classList.add('open');
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
     if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok'); } // the cutter shows that one itself
@@ -273,6 +274,7 @@ function onJob(job) {
   if (job.type === 'loudness' && job.file === S.source) renderLoudStatus();
   if (job.type === 'open') openVideo.onJob(job);
   renderJobs();
+  if (job.type !== 'loudness') fitJobs({ grow: wasOpen });
 }
 
 // ---------------------------------------------------------------------------
@@ -1480,6 +1482,7 @@ $('#export').addEventListener('click', once(async () => {
   try {
     await api('POST', '/api/export', { source: S.source, event: S.event, segments, overwrite: anyExisting });
     $('#jobs').classList.add('open');
+    fitJobs();
   } catch (err) {
     toast(err.message, 'error', 9000);
   }
@@ -1700,7 +1703,18 @@ ov.addEventListener('pointerup', () => { ovDrag = false; });
 // jobs drawer
 // ---------------------------------------------------------------------------
 
-$('#jobs-toggle').addEventListener('click', () => $('#jobs').classList.toggle('open'));
+/**
+ * The open drawer keeps its height when a job ends or the audio analysis starts by itself. Otherwise the page above it moves, and a click
+ * lands next to what you meant. `grow`: only make room for more.
+ */
+function fitJobs({ grow = false } = {}) {
+  const body = $('.jobs-body');
+  const was = body.offsetHeight;
+  body.style.height = '';
+  body.style.height = `${grow ? Math.max(was, body.offsetHeight) : body.offsetHeight}px`;
+}
+$('#jobs-toggle').addEventListener('click', () => { $('#jobs').classList.toggle('open'); fitJobs(); });
+$('#jobs-list').addEventListener('click', (e) => { if (e.target.closest('summary')) setTimeout(fitJobs); }); // a log opens or closes
 // Messages stay above the Jobs drawer.
 new ResizeObserver(() => {
   $('#toasts').style.bottom = `${$('#jobs').offsetHeight + 16}px`;

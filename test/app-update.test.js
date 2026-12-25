@@ -278,6 +278,7 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     // The rest with a pretend server, so every step can be looked at.
     await page.evaluate(`(async () => {
       window.asked = [];
+      window.waiting = 0; // questions that have no answer yet: until then a click does nothing, on purpose
       const real = window.fetch;
       window.sim = { mine: true, current: '3.4', newest: null, looked: false, phase: '', progress: 0, error: '', busy: '', last: null };
       const next = { version: '3.5', size: 3e8, news: [{ title: 'New', items: ['<img src=x onerror="window.hacked=1"> Something'] }], page: 'https://github.com/x', here: true };
@@ -290,6 +291,8 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
         if (url.endsWith('update')) sim = { ...sim, phase: 'getting', newest: next };
         return new Response(JSON.stringify(sim));
       };
+      const pretend = window.fetch;
+      window.fetch = async (...a) => { waiting++; try { return await pretend(...a); } finally { waiting--; } };
       const { appUpdate } = await import('/js/app-update.js');
       document.querySelector('#titlebar').hidden = false;
       for (const id of ['update-badge', 'update-now', 'update-on']) { const el = document.getElementById(id); el.replaceWith(el.cloneNode(true)); } // without the app's own
@@ -309,9 +312,11 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     await page.waitFor(`!document.querySelector('#dlg').open`);
     assert.equal(await page.evaluate(`document.querySelector('#update-badge').textContent`), 'Update to 3.5');
 
+    const answered = async () => { await page.waitFor('!waiting', { what: 'the last answer' }); await sleep(50); };
+
     // With the window open, the restart comes by itself.
     const begin = async () => {
-      await sleep(50);
+      await answered();
       await page.click('#update-badge');
       await page.waitFor(`document.querySelector('#dlg').open`);
       await page.click('#dlg-ok');
@@ -332,13 +337,13 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     await page.evaluate(`document.querySelector('#dlg').close('ok'), tell({ phase: 'ready', busy: 'A capture is running (Day 1.ts).' })`);
     assert.deepEqual(await asked(), ['update']);
     assert.match(await toasts(), /3\.5 is ready/);
-    await sleep(50);
+    await answered();
     await page.click('#update-badge');
     await page.waitFor(`document.querySelector('#dlg').open`);
     assert.equal(await title(), 'The Update Is Waiting');
     await page.click('#dlg-ok');
     await page.evaluate(`tell({ busy: '' })`);
-    await sleep(50);
+    await answered();
     await page.click('#update-badge');
     await page.waitFor(`document.querySelector('#dlg-title').textContent === 'Restart Now?'`);
     await page.click('#dlg-ok');

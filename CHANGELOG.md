@@ -8,6 +8,15 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.6.1] - 2026-12-25
+
+**The Jobs bar no longer moves the page while you click.**
+
+### Fixed
+
+- With the Jobs bar open, the page above it moved whenever a job ended or a video's sound was analyzed. A click at that moment could miss, like
+  on **Save Settings**, or land on **Clear Finished**. An open Jobs bar now keeps its height, and only grows for a job you start.
+
 ## [3.6] - 2026-12-25
 
 **Add-ons from Settings, and notifications inside KandiCUT.**
@@ -732,6 +741,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.6.1]: https://github.com/ChampsDJ/kandicut/compare/v3.6...v3.6.1
 [3.6]: https://github.com/ChampsDJ/kandicut/compare/v3.5.1...v3.6
 [3.5.1]: https://github.com/ChampsDJ/kandicut/compare/v3.5...v3.5.1
 [3.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.5
