@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { findOnPath } from '../../server/platform.js';
 import { PRESET_KEYS } from '../../server/presets.js';
 
+// "localhost" has two addresses, and Node.js gives each a quarter of a second: too short on a Mac that's busy.
+net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
+
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

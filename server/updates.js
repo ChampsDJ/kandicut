@@ -3,11 +3,15 @@
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DATA_DIR } from './config.js';
 import { saveJson } from './save.js';
+
+// Node.js gives each address of a site only a quarter of a second to answer. That's short for a slow connection.
+net.setDefaultAutoSelectFamilyAttemptTimeout(Math.max(1000, net.getDefaultAutoSelectFamilyAttemptTimeout()));
 
 const HOME = path.join(DATA_DIR, 'tools');
 /** On Windows each is a ready-made folder, elsewhere a package for the Python inside the app. */
