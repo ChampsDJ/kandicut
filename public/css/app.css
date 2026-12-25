@@ -124,7 +124,6 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs button { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 15.5px; font-weight: 650; }
 .tabs [data-view="files"] { --b: #e9c15f; }
 .tabs [data-view="cut"] { --b: #78cb9f; }
-.tabs [data-view="episode"] { --b: #b3a3e4; }
 .tabs button:not(:first-child)::before { /* the string */
   content: ""; position: absolute; left: calc(-1 * var(--gap) - 1px); width: var(--gap); top: calc(50% - 1px); height: 2px; background: var(--ink-faint); }
 .tabs button:not(:first-child)::after { /* the small bead on it */
@@ -605,62 +604,8 @@ dialog .actions { justify-content: flex-end; margin-top: 18px; }
   .files tr.picked td { background: none; }
 }
 
-/* ---- episode page ---- */
 textarea { width: 100%; padding: 10px 12px; font-size: 15px; line-height: 1.5; resize: vertical; }
-/* Details, DJs and Publish side by side, so a normal night needs no scrolling. With more DJs, Publish stays in view. */
-.episode-grid { display: grid; grid-template: 'side djs publish' / clamp(360px, 27%, 560px) minmax(0, 1fr) clamp(270px, 20%, 380px); gap: 18px; align-items: start; }
-.episode-side { grid-area: side; }
-.episode-djs { grid-area: djs; }
-.episode-publish { grid-area: publish; position: sticky; top: 22px; }
-.episode-grid > .panel { min-width: 0; padding: 18px 20px; }
-.episode-grid .panel-head { margin-bottom: 12px; }
-.episode-side .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field-label .link { font-size: 13px; font-weight: 500; margin-left: 8px; }
-.site-status { margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); }
-.site-status code { color: var(--ink); }
-.cover-row { display: flex; gap: 16px; align-items: flex-start; }
-.cover-row img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); flex: none; }
-.cover-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-
-.ep-djs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ep-dj { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; display: grid; gap: 5px; }
-.ep-dj input, .ep-dj button { min-height: 36px; padding-block: 4px; }
-.ep-dj-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ep-dj-head .num { font: 600 15px var(--mono); color: var(--ink-faint); width: 22px; }
-.ep-dj-head input { flex: 1 1 120px; min-width: 0; font-weight: 600; font-size: 16px; }
-.ep-dj .ic { min-width: 40px; padding: 4px 10px; }
-/* Two links side by side, each next to its name. */
-.ep-dj .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; }
-.ep-dj .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ep-dj .row > span { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink-soft); font-weight: 600; }
-.ep-dj .row > .found { color: var(--green); }
-.ep-dj .row input { flex: 1; min-width: 0; font-size: 14px; }
-.ep-dj .extra { display: grid; grid-template-columns: 140px minmax(0, 1fr) 40px; gap: 8px; }
-.ep-dj .extra input { font-size: 14px; }
-
-.publish-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px 12px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.step .bead { --c: #8f97a6; width: 28px; height: 32px; font-weight: 800; font-size: 14px; color: #1c1f26; }
-.step.next { border-color: var(--link); }
-.step.next .bead { --c: #74bfe0; }
-.step.done .bead { --c: #78cb9f; }
-.step .hint { font-size: 14px; grid-row: 2; grid-column: 1 / -1; }
-.ep-result { margin-top: 16px; background: color-mix(in srgb, var(--green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); border-radius: 14px; padding: 12px 16px; font-size: 15px; }
-.ep-result.error { background: color-mix(in srgb, var(--red) 10%, transparent); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
-.ep-result ul { margin: 6px 0 0; padding-left: 20px; }
-.ep-result a { color: var(--link); }
-
-/* Narrower: Publish is a row on top of the DJs. */
-@media (max-width: 1360px) {
-  .episode-grid { grid-template: 'side publish' 'side djs' 1fr / 360px minmax(0, 1fr); }
-  .episode-publish { position: static; }
-  .publish-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 960px) {
-  .episode-grid { grid-template: 'side' 'djs' 'publish' / minmax(0, 1fr); }
-  .publish-steps { grid-template-columns: minmax(0, 1fr); }
-}
-.ep-dj .ic.on { border-color: var(--link); color: var(--link); }
 #folders-panel { scroll-margin-top: 16px; }
 .export { grid-template-columns: minmax(0, 1fr); }
 .export-to code, .section-sub, .ep-result { overflow-wrap: anywhere; }

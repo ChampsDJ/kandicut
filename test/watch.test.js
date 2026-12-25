@@ -22,7 +22,7 @@ before(async () => {
   if (media.skip) return;
   makeClip(path.join(tmp, 'stream.ts'), { seconds: 20, format: 'mpegts' });
   srv = await startServer({
-    config: { outputDir: REC, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: false, preset: 'Any Show', presets: builtInPresets() },
+    config: { outputDir: REC, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: false, preset: 'Any Show', presets: [...builtInPresets(), { name: 'Neon Picnic', settings: {} }] },
     env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_LIVE_DIR: LIVE, KANDI_RECONNECT_SECONDS: '0', KANDI_WATCH_SECONDS: '1' },
   });
 });
@@ -31,21 +31,21 @@ after(async () => {
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-const url = 'https://example.com/by-file/crux';
+const url = 'https://example.com/by-file/mossy';
 const set = (watch) => srv.api('PUT', '/api/config', { watch });
 const statusOf = async () => (await srv.state()).watching[0]?.status;
 
 test('a channel on the watch list is recorded when it goes live, and not again after Stop', media, async () => {
   const names = () => fs.readdirSync(REC).filter((f) => f.endsWith('.ts')).sort();
   const day = new Date().toLocaleDateString('sv');
-  fs.writeFileSync(path.join(REC, `Crux ${day}.mp4`), 'an older recording');
-  await set({ on: true, list: [{ name: 'Crux', url, tool: 'streamlink' }] });
+  fs.writeFileSync(path.join(REC, `Mossy ${day}.mp4`), 'an older recording');
+  await set({ on: true, list: [{ name: 'Mossy', url, tool: 'streamlink' }] });
   await srv.waitFor(async () => (await statusOf()) === 'offline', { what: 'the first look' });
   assert.deepEqual(names(), []);
 
-  fs.writeFileSync(path.join(LIVE, 'crux'), '');
+  fs.writeFileSync(path.join(LIVE, 'mossy'), '');
   const c = await srv.waitFor(async () => (await srv.state()).captures.find((x) => x.status === 'recording'), { what: 'the recording' });
-  assert.equal(c.file, `Crux ${day} 2.ts`, 'never over another recording');
+  assert.equal(c.file, `Mossy ${day} 2.ts`, 'never over another recording');
   await srv.waitFor(async () => (await statusOf()) === 'recording', { what: 'the list to say so' });
 
   await srv.api('POST', '/api/capture/stop', { id: c.id });
@@ -53,25 +53,25 @@ test('a channel on the watch list is recorded when it goes live, and not again a
   await sleep(2500);
   assert.equal((await srv.state()).captures.some((x) => x.status !== 'idle'), false, 'it was stopped by hand, so it stays stopped');
 
-  fs.rmSync(path.join(LIVE, 'crux'));
+  fs.rmSync(path.join(LIVE, 'mossy'));
   await srv.waitFor(async () => (await statusOf()) === 'offline', { what: 'the end of the stream' });
-  fs.writeFileSync(path.join(LIVE, 'crux'), '');
+  fs.writeFileSync(path.join(LIVE, 'mossy'), '');
   await srv.waitFor(async () => (await srv.state()).captures.some((x) => x.status === 'recording'), { what: 'the next stream' });
-  assert.deepEqual(names(), [`Crux ${day} 2.ts`, `Crux ${day} 3.ts`]);
+  assert.deepEqual(names(), [`Mossy ${day} 2.ts`, `Mossy ${day} 3.ts`]);
 
-  await set({ on: false, list: [{ name: 'Crux', url, tool: 'streamlink' }] });
+  await set({ on: false, list: [{ name: 'Mossy', url, tool: 'streamlink' }] });
   assert.equal((await srv.state()).captures.some((x) => x.status === 'recording'), true, 'turning it off leaves what is being recorded alone');
   await srv.api('POST', '/api/capture/stop', {});
   await srv.waitFor(async () => (await srv.state()).captures.every((x) => x.status === 'idle'), { what: 'the stop' });
 });
 
-test('a channel nobody can check says why, and MNL watches nothing', media, async () => {
+test('a channel nobody can check says why, and another preset has a list of its own', media, async () => {
   await set({ on: true, list: [{ name: 'B', url: 'https://example.com/broken/x' }, { name: 'B', url: 'https://example.com/broken/x' }, { url: 'file:///etc' }] });
   await srv.waitFor(async () => (await statusOf()) === 'problem', { what: 'the problem' });
   const { watching, config } = await srv.state();
   assert.match(watching[0].note, /timed out/);
   assert.equal(config.watch.list.length, 1, 'no doubles, only links');
-  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
   assert.deepEqual((await srv.state()).watching, []);
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
   assert.equal((await srv.state()).config.watch.on, true, 'it belongs to the preset');

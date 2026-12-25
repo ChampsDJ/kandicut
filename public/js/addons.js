@@ -1,0 +1,56 @@
+// Add-ons in the window (the server's side: server/addons.js). An add-on's page.js has start(kit), which adds what it
+// needs and returns what it wants to hear: used(), show(view), job(job), folderNote(). All of it only shows while its
+// own preset is in use. What `kit` has is in docs/how-it-works.md.
+import { $, $$, toast } from './ui.js';
+
+export function addOns({ S, kit }) {
+  let started = null; // a promise: they're only started once
+  const byPreset = {};
+
+  async function startAll(list) {
+    for (const { id, preset, page, error } of list) {
+      try {
+        if (error) throw new Error(error);
+        if (!page) continue;
+        document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="/addons/${id}/page.css">`);
+        const mark = (el) => { el.dataset.addon = id; el.hidden = true; return el; };
+        const { start } = await import(`/addons/${id}/page.js`);
+        byPreset[preset] = { id, ...start({
+          ...kit,
+          /** Like insertAdjacentHTML, for one element. */
+          add(el, where, html) {
+            const box = document.createElement('template');
+            box.innerHTML = html.trim();
+            return el.insertAdjacentElement(where, mark(box.content.firstElementChild));
+          },
+          /** A tab at the top, with its own page. */
+          addTab({ view, label, html }) {
+            const tab = mark(Object.assign(document.createElement('button'), { textContent: label }));
+            tab.setAttribute('role', 'tab');
+            tab.dataset.view = view;
+            tab.addEventListener('click', () => kit.showView(view));
+            $('.tabs').append(tab);
+            const section = mark(Object.assign(document.createElement('section'), { id: `view-${view}`, className: 'view', innerHTML: html }));
+            $('#view-settings').before(section);
+          },
+        }) };
+      } catch (err) { toast(`The add-on "${id}" doesn't work, so it's off: ${err.message}`, 'error', 15000); }
+    }
+  }
+
+  const now = () => byPreset[S.config?.preset];
+  return {
+    now,
+    start: (list) => (started ??= startAll(list)),
+    /** May this page be opened with the preset in use? */
+    allows: (view) => { const { addon } = $(`#view-${view}`).dataset; return !addon || addon === now()?.id; },
+    job: (job) => { for (const a of Object.values(byPreset)) a.job?.(job); },
+    /** Show what belongs to the preset in use, and hide the rest. */
+    render() {
+      const id = now()?.id || '';
+      document.documentElement.dataset.with = id;
+      for (const el of $$('[data-addon]:not(.view)')) el.hidden = el.dataset.addon !== id;
+      now()?.used?.();
+    },
+  };
+}

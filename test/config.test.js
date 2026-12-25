@@ -19,48 +19,49 @@ test('settings from 0.6.0 load, without the removed quality, encoding and ding c
   const cfg = fromSaved({ outputDir: tmp, setsDir: tmp, quality: '720p60,720p,best', encode: { mode: 'x264', preset: 'veryfast', crf: '20' }, dingHz: 3000, foldersConfirmed: true });
   assert.deepEqual(Object.keys(cfg).sort(), Object.keys(DEFAULTS).sort());
   assert.deepEqual([cfg.outputDir, cfg.setsDir, cfg.foldersConfirmed], [tmp, tmp, false]);
-  assert.equal(cfg.channelUrl, 'https://www.twitch.tv/edcdiscordmusicnight', 'missing settings are the ones version 2 had');
+  assert.equal(cfg.preset, 'Any Show');
 });
 
 test('folders that aren\'t full paths on this system are asked for again', () => {
   const foreign = process.platform === 'win32' ? 'relative/Movies' : 'C:\\Recordings';
-  const cfg = fromSaved({ outputDir: foreign, setsDir: foreign, sitePath: tmp, foldersConfirmed: true });
-  assert.deepEqual([cfg.outputDir, cfg.setsDir, cfg.sitePath], [DEFAULTS.outputDir, '', tmp]);
+  const cfg = fromSaved({ outputDir: foreign, setsDir: foreign, foldersConfirmed: true });
+  assert.deepEqual([cfg.outputDir, cfg.setsDir], [DEFAULTS.outputDir, '']);
   assert.equal(cfg.foldersConfirmed, false);
 });
 
-test('settings from version 2 become the MNL preset, with the same file names', () => {
-  const cfg = fromSaved({ outputDir: tmp, setsDir: tmp, sitePath: tmp, episodeFolder: 'Vol_{ep3}', captureName: 'EDCMNL-{ep}', setTemplate: '{slug}_vol{ep}.mp4', channelUrl: 'https://x.test', foldersConfirmed: true });
-  assert.deepEqual([cfg.preset, cfg.captureName, cfg.setTemplate, cfg.episodePage, cfg.sitePath], ['MNL', 'EDCMNL-{number}', '{artist_slug}_vol{number}.mp4', true, tmp]);
+test('settings from version 2 become the default preset, with the same file names', () => {
+  const cfg = fromSaved({ outputDir: tmp, setsDir: tmp, episodeFolder: 'Vol_{ep3}', captureName: 'Neon-{ep}', setTemplate: '{slug}_vol{ep}.mp4', channelUrl: 'https://x.test', foldersConfirmed: true });
+  assert.deepEqual([cfg.preset, cfg.captureName, cfg.setTemplate], ['Any Show', 'Neon-{number}', '{artist_slug}_vol{number}.mp4']);
   assert.equal(cfg.foldersConfirmed, false, 'asks to check the Exports Folder, now that sets go exactly there');
   assert.equal(fromSaved({ setsDir: tmp, foldersConfirmed: true }).foldersConfirmed, false, 'also when the Episode Folder was never changed, so it is not in the file');
   assert.equal(fromSaved({ setsDir: tmp, episodeFolder: '', foldersConfirmed: true }).foldersConfirmed, true, 'not when sets already went straight in the folder');
-  const { settings } = cfg.presets.find((p) => p.name === 'MNL');
-  assert.deepEqual([settings.channelUrl, settings.outputDir, settings.sitePath], ['https://x.test', tmp, tmp], 'your own values, not the built-in ones');
+  assert.deepEqual(cfg.presets.map((p) => [p.name, p.settings.channelUrl, p.settings.outputDir, p.settings.captureName]), [['Any Show', 'https://x.test', tmp, 'Neon-{number}']]);
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
 });
 
-test('only MNL keeps an Episode Page, removed settings go, and an unknown theme is the usual one', () => {
-  const settings = { channelUrl: 'https://x.test', episodePage: true, sitePath: tmp, dingOn: true };
-  const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }, { name: 'MNL', settings: { ...settings } }], size: 'huge' });
-  assert.deepEqual([cfg.episodePage, cfg.sitePath, cfg.theme, cfg.size, cfg.presets.map((p) => [p.name, p.settings.episodePage])], [false, '', 'dark', 'normal', [['Any Show', false], ['Coachella', false], ['MNL', true]]]);
-  assert.ok(!/ding(On|Hz|Offset)/.test(JSON.stringify(cfg)), 'the ding settings of 3.1 are gone, also from the presets');
+test('removed settings go, and an unknown theme is the usual one', () => {
+  const settings = { channelUrl: 'https://x.test', dingOn: true, episodePage: true };
+  const cfg = fromSaved({ ...settings, theme: 'neon', preset: 'Coachella', presets: [{ name: 'Coachella', settings: { ...settings } }], size: 'huge' });
+  assert.deepEqual([cfg.theme, cfg.size, cfg.presets.map((p) => p.name)], ['dark', 'normal', ['Any Show', 'Coachella']]);
+  assert.ok(!/ding(On|Hz|Offset)|episodePage/.test(JSON.stringify(cfg)), 'the settings of older versions are gone, also from the presets');
   assert.deepEqual(cfg.streams, [{ stage: '', url: 'https://x.test', tool: 'streamlink' }], 'the link of before is its first stream');
 });
 
-test('MNL saved with several streams, YouTube or no link goes back to its own channel', () => {
-  const channel = 'https://www.twitch.tv/edcdiscordmusicnight';
-  const read = (streams) => { const c = fromSaved({ preset: 'MNL', presets: [{ name: 'MNL', settings: {} }], channelUrl: '', streams }); return [c.oneStream, c.channelUrl, c.streams.map((s) => s.url)]; };
-  for (const streams of [[], [{ url: 'https://youtu.be/x', tool: 'yt-dlp' }], [{ stage: 'A', url: 'https://a.test' }, { stage: 'B', url: 'https://b.test' }]]) assert.deepEqual(read(streams), [true, channel, [channel]]);
-  assert.deepEqual(read([{ url: 'https://a.test' }]), [true, 'https://a.test', ['https://a.test']]);
+test('the preset that came with versions before 3.5 goes, unless it was used', () => {
+  const old = (more = {}) => ({ name: 'Old Show', settings: { channelUrl: 'https://old.test', captureName: 'Old-{number}', oneStream: true, episodePage: true, ...more } });
+  const names = (preset, ...presets) => fromSaved({ preset, presets }).presets.map((p) => p.name);
+  assert.deepEqual(names('Any Show', old()), ['Any Show']);
+  assert.deepEqual(names('Any Show', old({ outputDir: tmp })), ['Any Show', 'Old Show'], 'it has folders of its own, so somebody used it');
+  assert.deepEqual(names('Old Show', old()), ['Any Show', 'Old Show'], 'and the one in use always stays');
+  assert.deepEqual(names('Any Show', { name: 'Mine', settings: {} }), ['Any Show', 'Mine']);
 });
 
 test('the default preset is always there, on top, and keeps its own settings', () => {
-  const names = (presets, preset = 'MNL') => { const c = fromSaved({ preset, presets }); return [c.preset, ...c.presets.map((p) => p.name)]; };
+  const names = (presets, preset = 'Neon Picnic') => { const c = fromSaved({ preset, presets }); return [c.preset, ...c.presets.map((p) => p.name)]; };
   const p = (name) => ({ name, settings: { channelUrl: `https://${name.length}.test` } });
-  assert.deepEqual(names([p('MNL'), p('Any Show')]), ['MNL', 'Any Show', 'MNL'], 'the one in use stays in use');
-  assert.deepEqual(names([p('MNL')]), ['MNL', 'Any Show', 'MNL']);
-  assert.equal(fromSaved({ preset: 'MNL', presets: [p('MNL'), p('Any Show')] }).presets[0].settings.channelUrl, 'https://8.test');
+  assert.deepEqual(names([p('Neon Picnic'), p('Any Show')]), ['Neon Picnic', 'Any Show', 'Neon Picnic'], 'the one in use stays in use');
+  assert.deepEqual(names([p('Neon Picnic')]), ['Neon Picnic', 'Any Show', 'Neon Picnic']);
+  assert.equal(fromSaved({ preset: 'Neon Picnic', presets: [p('Neon Picnic'), p('Any Show')] }).presets[0].settings.channelUrl, 'https://8.test');
 });
 
 test('settings are never half saved, and a broken file is kept', () => {
@@ -78,7 +79,7 @@ test('settings are never half saved, and a broken file is kept', () => {
 });
 
 test('a new install knows no show', () => {
-  assert.deepEqual([DEFAULTS.preset, DEFAULTS.channelUrl, DEFAULTS.captureName, DEFAULTS.episodePage], ['Any Show', '', '{event}', false]);
+  assert.deepEqual([DEFAULTS.preset, DEFAULTS.channelUrl, DEFAULTS.captureName, DEFAULTS.presets.length], ['Any Show', '', '{event}', 1]);
 });
 
 test('the settings folder from before the new name is copied, once', () => {
@@ -100,7 +101,7 @@ test('no Exports Folder is a valid choice', () => {
 });
 
 test('a channel is on the watch list once, however it was written, and waiting between checks has a limit', () => {
-  const urls = ['https://www.twitch.tv/Crux', 'https://twitch.tv/crux/', 'http://m.twitch.tv/crux', 'https://www.twitch.tv/yahir', 'javascript:alert(1)'];
+  const urls = ['https://www.twitch.tv/Mossy', 'https://twitch.tv/mossy/', 'http://m.twitch.tv/mossy', 'https://www.twitch.tv/solara', 'javascript:alert(1)'];
   const cfg = fromSaved({ outputDir: tmp, preset: 'Any Show', presets: [], watch: { on: true, list: urls.map((url) => ({ url })) } });
   assert.deepEqual(cfg.watch.list.map((c) => c.url), [urls[0], urls[3]]);
   assert.equal(updateConfig({ retrySeconds: 9999999 }).retrySeconds, 3600, 'a timer that long would run right away');

@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
+import { ADDON_FOLDERS, ADDONS, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
 import { saveJson } from './save.js';
 import { JobManager, pushLog } from './jobs.js';
@@ -25,7 +25,7 @@ import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
-import { siteInfo, checkSite, planEpisode, writeEpisode, buildJobs, publish, isImagePath } from './site.js';
+import { addonFile, addonRoutes } from './addons.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
@@ -57,11 +57,12 @@ captures.on('state', (state) => broadcast('capture', state));
 captures.on('list', (list) => broadcast('captures', list));
 
 // The app window asks before quitting while something runs.
-let publishing = false;
+/** What add-ons are in the middle of, that mustn't be cut short: each a line like "The page is being published". */
+const held = new Set();
 let lastStatus = '';
 function tellStatus() {
   const working = jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
-  const s = { type: 'status', capturing: captures.busy, working, publishing, watching: watch.active };
+  const s = { type: 'status', capturing: captures.busy, working, held: [...held].map((h) => h.what), watching: watch.active };
   if (JSON.stringify(s) !== lastStatus) tellDesktop(s);
   lastStatus = JSON.stringify(s);
 }
@@ -78,7 +79,7 @@ function notify(news) {
 }
 
 const watch = new Watch({
-  get: () => (getConfig().oneStream ? { on: false, list: [] } : getConfig().watch),
+  get: () => getConfig().watch,
   check: (channel) => isLive(getConfig(), channel),
   recording: (url) => captures.recording(url),
   start: startWatched,
@@ -91,7 +92,7 @@ function appBusy() {
   const [c] = captures.list().filter((x) => x.status !== 'idle');
   if (c) return c.status === 'scheduled' ? `A capture is scheduled (${c.file}). It would be lost, so KandiCUT restarts after it, or once you stop it.` : `A capture is running (${c.file}). KandiCUT restarts after it, or once you stop it.`;
   if (jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness')) return 'A job is still running. KandiCUT can restart once it\'s done.';
-  if (publishing) return 'The Episode Page is being published. KandiCUT can restart once that\'s done.';
+  for (const { what } of held) return `${what}. KandiCUT can restart once that's done.`;
   if (updating) return 'One of the tools is being updated. KandiCUT can restart once that\'s done.';
   return '';
 }
@@ -123,26 +124,11 @@ async function refreshTools(opts) {
 // ---- helpers -----------------------------------------------------------------
 
 const SENT = Symbol('response already sent');
-const draftPath = (vol) => {
-  if (!Number.isInteger(vol) || vol < 1 || vol > 99999) throw new HttpError(400, 'Bad Vol');
-  return path.join(DATA_DIR, 'episodes', `vol-${vol}.json`);
-};
-
-// Cover images the user chose (picker or a saved draft). The preview route
-// serves only these, never an arbitrary file a web page asks for.
+// Images chosen in the picker. Only these are ever shown, not any file a web page asks for.
 const pickedImages = new Set();
-function isChosenImage(p) {
-  if (!isImagePath(p)) return false;
-  if (pickedImages.has(pathKey(p))) return true;
-  let drafts = [];
-  try { drafts = fs.readdirSync(path.join(DATA_DIR, 'episodes')).filter((f) => f.endsWith('.json')); } catch { /* none yet */ }
-  return drafts.some((f) => {
-    try {
-      const cover = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'episodes', f), 'utf8')).coverPath;
-      return Boolean(cover) && samePath(cover, p);
-    } catch { return false; } // not readable: the others still count
-  });
-}
+
+/** Pictures an <img> can show. */
+const isImagePath = (p) => /\.(jpe?g|png|webp)$/i.test(p);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -481,7 +467,7 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error }) => ({ id, preset: preset?.name, page, error })), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -537,9 +523,7 @@ const routes = {
       if (!samePath(expandHome(patch.outputDir), outDir()) && captures.busy) throw new HttpError(409, 'Stop the capture before changing the recordings folder.');
     }
     if ('setsDir' in patch) checkFolder(patch.setsDir, 'exports folder', { optional: true });
-    if ('sitePath' in patch && expandHome(patch.sitePath) && !path.isAbsolute(expandHome(patch.sitePath))) {
-      throw new HttpError(400, `The website folder must be a full path, like ${PLATFORM.examples.site}`);
-    }
+    for (const [key, label] of Object.entries(ADDON_FOLDERS)) if (key in patch && expandHome(patch[key]) && !path.isAbsolute(expandHome(patch[key]))) throw new HttpError(400, `The ${label} must be a full path, like ${outDir()}`);
     if (patch.exportAs?.format === 'custom') encodeSet({ exportAs: cleanExport(patch.exportAs), extras: cleanExtras({}) }, {}, { start: 0, end: 0 }, {}); // says what's wrong with the options
     const cfg = updateConfig(patch);
     if ('watch' in patch) watch.refresh();
@@ -638,69 +622,6 @@ const routes = {
     });
     forgetStart(target);
     return { file: name, job: job.id };
-  },
-
-  // ---- episode page for the website ----
-  'GET /api/site/info': () => siteInfo(getConfig().sitePath),
-
-  'GET /api/site/image': (req, url, res) => {
-    const p = url.searchParams.get('path');
-    if (!isChosenImage(p)) throw new HttpError(403, 'Only the cover image you picked can be previewed');
-    sendFile(req, res, p);
-    return SENT;
-  },
-
-  'GET /api/site/draft': (req, url) => {
-    const file = draftPath(Number(url.searchParams.get('vol')));
-    if (!fs.existsSync(file)) return { draft: null };
-    // One that can't be read is an error, not "none": the page would save an empty one over it.
-    try { return { draft: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (err) { throw new HttpError(500, `Couldn't read the saved episode ${path.basename(file)}: ${err.message}`); }
-  },
-
-  'PUT /api/site/draft': async (req) => {
-    const ep = await readJson(req);
-    const file = draftPath(Number(ep.vol));
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    saveJson(file, { ...ep, savedAt: Date.now() });
-    return { ok: true };
-  },
-
-  'POST /api/site/preview': async (req) => {
-    const ep = await readJson(req);
-    const plan = planEpisode(getConfig().sitePath, ep);
-    return { ...plan, changes: plan.changes.map(({ abs, before, ...c }) => c) };
-  },
-
-  'POST /api/site/write': async (req) => {
-    const { episode, overwrite } = await readJson(req);
-    const sitePath = getConfig().sitePath;
-    const plan = planEpisode(sitePath, episode);
-    const replacing = plan.changes.filter((c) => c.kind === 'replace').map((c) => c.path);
-    if (replacing.length && !overwrite) throw new HttpError(409, `Already exists: ${replacing.join(', ')}`);
-    writeEpisode(sitePath, episode);
-    return { written: plan.changes.map((c) => `${c.kind === 'update' ? 'updated' : 'wrote'} ${c.path}`), warnings: plan.warnings };
-  },
-
-  'POST /api/site/build': async (req) => {
-    const { vol } = await readJson(req);
-    const sitePath = getConfig().sitePath;
-    checkSite(sitePath);
-    if (!fs.existsSync(path.join(sitePath, 'src', 'episodes', `vol-${Number(vol)}.md`))) throw new HttpError(400, `Write vol-${vol}.md first`);
-    return buildJobs(sitePath, Number(vol)).map((spec) => jobs.add(spec));
-  },
-
-  'POST /api/site/publish': async (req) => {
-    const { episode } = await readJson(req);
-    const sitePath = getConfig().sitePath;
-    const plan = planEpisode(sitePath, episode);
-    // Only publish what's on disk now, and only if it matches this page.
-    const stale = plan.changes.filter((c) => c.content !== undefined && (!fs.existsSync(c.abs) || fs.readFileSync(c.abs, 'utf8') !== c.content));
-    if (stale.length) throw new HttpError(409, `Press “Write Files” first. Not written yet or changed since: ${stale.map((c) => c.path).join(', ')}`);
-    if (publishing) throw new HttpError(409, 'Already publishing.');
-    if (closing) throw new HttpError(503, 'The app is closing.');
-    publishing = true;
-    tellStatus();
-    try { return await publish(sitePath, Number(episode.vol), episode.airDate); } finally { publishing = false; tellStatus(); }
   },
 
   // The page itself, already in the right colors so it never flashes in others.
@@ -934,6 +855,20 @@ const routes = {
   'POST /api/jobs/clear': () => { jobs.clearFinished(); return { ok: true }; },
 };
 
+/** What an add-on's routes get to work with. Changing any of it needs a new ADDON_API. */
+Object.assign(routes, addonRoutes(ADDONS, {
+  config: getConfig, dataDir: DATA_DIR, jobs, HttpError, SENT, readJson, saveJson, sendFile,
+  wasPicked: (file) => pickedImages.has(pathKey(file)),
+  /** Something mustn't be cut short: the app asks before it closes. Returns the function to call when it's done. */
+  hold(what) {
+    if (closing) throw new HttpError(503, 'The app is closing.');
+    const h = { what };
+    held.add(h);
+    tellStatus();
+    return () => { held.delete(h); tellStatus(); };
+  },
+}));
+
 async function handle(req, res) {
   for (const [name, value] of Object.entries(SAFE_HEADERS)) res.setHeader(name, value);
   const no = refuse(req, PORT);
@@ -980,8 +915,8 @@ async function handle(req, res) {
     } catch {
       return res.writeHead(400).end('Bad URL');
     }
-    const file = path.resolve(PUBLIC_DIR, rel);
-    if (!file.startsWith(PUBLIC_DIR + path.sep)) return res.writeHead(403).end();
+    const file = rel.startsWith('addons/') ? addonFile(ADDONS, `/${rel}`) : path.resolve(PUBLIC_DIR, rel);
+    if (!file || !(rel.startsWith('addons/') || file.startsWith(PUBLIC_DIR + path.sep))) return res.writeHead(403).end();
     return sendFile(req, res, file);
   }
   res.writeHead(404).end('Not found');
@@ -1047,8 +982,8 @@ function shutdown(signal) {
   const waitMs = process.platform === 'win32' ? 4000 : 10000;
   setInterval(() => {
     // A publish that was committed but not pushed couldn't be repeated, so that gets more time.
-    const over = Date.now() - closingSince > (publishing ? 60000 : waitMs);
-    if ((!captures.busy && !jobs.busy && !publishing) || over) process.exit(0);
+    const over = Date.now() - closingSince > (held.size ? 60000 : waitMs);
+    if ((!captures.busy && !jobs.busy && !held.size) || over) process.exit(0);
   }, 100);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);

@@ -11,7 +11,6 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { stopProcess } from '../server/platform.js';
 import { attach } from '../test/helpers/browser.js';
-import { GIT_ENV, makeSite } from '../test/helpers/fake-site.js';
 import { startChannel } from '../test/helpers/live-channel.js';
 import { tryUpdate } from '../test/helpers/try-update.js';
 import { walkthrough } from '../test/helpers/walkthrough.js';
@@ -46,13 +45,7 @@ async function wholeShow({ command, tools }) {
   const exe = process.platform === 'win32' ? '.exe' : '';
   const [ffmpeg, ffprobe] = ['ffmpeg', 'ffprobe'].map((t) => path.join(tools, 'ffmpeg', t + exe));
   const [port, debug] = [await freePort(), await freePort()];
-  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_RECONNECT_SECONDS: '8', ...GIT_ENV, KANDI_DEBUG_PORT: String(debug) });
-  // Publishing uses the git you have installed: the one program that isn't inside.
-  // (On Windows that's the one in Git\cmd; the others only work inside Git Bash.)
-  const gits = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
-  const git = gits.find((g) => /\\cmd\\git\.exe$/i.test(g)) || gits[0];
-  env.PATH += path.delimiter + path.dirname(git);
-  const site = makeSite(work);
+  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_RECONNECT_SECONDS: '8', KANDI_DEBUG_PORT: String(debug) });
   const channel = await startChannel(ffmpeg, path.join(work, 'stream'));
   const proc = spawn(command, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
@@ -73,7 +66,7 @@ async function wholeShow({ command, tools }) {
     // It has to use its own tools, also with settings from when others could be chosen (before 3.4.6).
     const put = await fetch(`${url}/api/config`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: url }, body: JSON.stringify({ ffmpegPath: 'gone', streamlinkPath: 'gone' }) }).then((r) => r.json());
     if (put.ffmpegPath !== 'ffmpeg' || put.streamlinkPath !== 'streamlink') throw new Error(`it would run other tools: ${put.ffmpegPath}, ${put.streamlinkPath}`);
-    await walkthrough({ page, url, channel, site, dir: work, ffmpeg, ffprobe, say: (m) => console.log(`    ${m}`) });
+    await walkthrough({ page, url, channel, dir: work, ffmpeg, ffprobe, say: (m) => console.log(`    ${m}`) });
   } catch (err) {
     throw new Error(`${err.message}\n${log.slice(-3000)}`);
   } finally {

@@ -18,7 +18,6 @@ export function watchPanel({ S }) {
   function render() {
     if (!S.config) return;
     const { on, list } = S.config.watch;
-    $('#watch').hidden = S.config.oneStream;
     $('#watch-on').checked = on;
     $('#watch-on').disabled = !list.length;
     $('#watch-list').innerHTML = list.map((c, i) => {

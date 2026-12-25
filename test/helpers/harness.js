@@ -9,6 +9,7 @@ import net from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { findOnPath } from '../../server/platform.js';
+import { PRESET_KEYS } from '../../server/presets.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,6 +52,9 @@ function freePort() {
   });
 }
 
+/** The show in most tests: numbered recordings, and sets in small letters. */
+export const SHOW_PRESET = { channelUrl: 'https://www.twitch.tv/neonpicnic', captureName: 'Neon-{number}', setTemplate: '{artist_slug}_mix_neon_picnic_vol{number}.mp4' };
+
 /**
  * Start the server with `config` as its saved settings.
  * `files`: more files for the settings folder, { 'recordings.json': 'text' }. Helpers:
@@ -59,13 +63,13 @@ function freePort() {
 export async function startServer({ config, env = {}, cwd, files = {} }) {
   const dataDir = path.join(tempDir('data'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
+  const own = Object.fromEntries(Object.entries(config).filter(([k]) => PRESET_KEYS.includes(k)));
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
     ffmpegPath: FFMPEG || 'ffmpeg-missing',
     ffprobePath: FFPROBE || 'ffprobe-missing',
     streamlinkPath: 'streamlink-missing',
-    sitePath: '',
     foldersConfirmed: true, // no first start
-    episodeFolder: '',
+    ...(config.presets ? {} : { preset: 'Neon Picnic', ...SHOW_PRESET, presets: [{ name: 'Neon Picnic', settings: { ...SHOW_PRESET, ...own } }] }),
     ...config,
   }));
   for (const [name, text] of Object.entries(files)) {

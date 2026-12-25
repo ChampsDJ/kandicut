@@ -25,10 +25,10 @@ export function frameColors({ color, symbolColor } = {}) {
 export const sizeFactor = (size) => (size === 'small' ? 0.88 : size === 'large' ? 1.15 : 1);
 
 /** What to ask before quitting, or null if nothing is running. */
-export function quitQuestion({ capturing, working, publishing }) {
+export function quitQuestion({ capturing, working, held }) {
   if (capturing) return { message: 'A Capture Is Running. Quit Anyway?', detail: 'The recording stops here, and a scheduled one won\'t start. What was recorded so far is kept.' };
   if (working) return { message: 'A Job Is Still Running. Quit Anyway?', detail: 'Unfinished converts and exports are canceled. Your recordings and finished sets are kept.' };
-  if (publishing) return { message: 'The Episode Page Is Being Published. Quit Anyway?', detail: 'It\'s finished first, but you won\'t see whether it worked.' };
+  if (held?.length) return { message: 'Something Is Still Being Finished. Quit Anyway?', detail: `${held[0]}. That's finished first, but you won't see whether it worked.` };
   return null;
 }
 
@@ -37,7 +37,7 @@ export function statusOf(state) {
   return {
     capturing: (state.captures || []).some((c) => c.status !== 'idle'),
     working: (state.jobs || []).some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness'),
-    publishing: false,
+    held: [],
   };
 }
 

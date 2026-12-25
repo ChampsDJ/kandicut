@@ -27,12 +27,12 @@ test('a second KandiCUT uses the one that runs', async () => {
   } finally { await srv.stop(); }
 });
 
-test('the old MNL VODs on the port is not mistaken for KandiCUT', async () => {
+test('a version from before 3.0 on the port is not mistaken for KandiCUT', async () => {
   const old = http.createServer((_, res) => res.end(JSON.stringify({ config: { streamlinkPath: 'streamlink' } })));
   await new Promise((r) => old.listen(0, '127.0.0.1', r));
   try {
     const { code, out } = await startOn(old.address().port);
-    assert.match(out, /Another program is using port \d+.*MNL VODs/);
+    assert.match(out, /Another program is using port \d+.*before 3\.0/);
     assert.equal(code, 1);
   } finally { old.closeAllConnections(); old.close(); }
 });

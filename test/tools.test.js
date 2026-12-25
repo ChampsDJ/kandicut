@@ -26,10 +26,9 @@ before(async () => {
   // It started 10 seconds before 8 PM, and its stream was away for 20 seconds at 8:00:20.
   const started = new Date(2026, 6, 4, 19, 59, 50, 123).getTime();
   const files = { 'recordings.json': JSON.stringify({ [pathKey(path.join(REC, 'Vol 7'))]: { startedAt: started, drops: [{ at: started + 30000, seconds: 20 }] } }), 'covers/0123456789abcdef.jpg': 'used by a preset', 'covers/ffffffffffffffff.jpg': 'not used anymore' };
-  const presets = builtInPresets();
-  presets[1].settings.extras = { cover: '0123456789abcdef.jpg' };
+  const presets = [...builtInPresets(), { name: 'Neon Picnic', settings: { extras: { cover: '0123456789abcdef.jpg' } } }];
   srv = await startServer({ files, config: { outputDir: REC, setsDir: SETS, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), preset: 'Any Show', presets }, env: { KANDI_WATCH_SECONDS: '1' } });
-  await srv.api('PUT', '/api/project', { source: 'Vol 7.mp4', event: 'Vol 7', segments: [{ name: 'Crux', start: 5, end: 25 }, { name: 'Ada Vale', start: 30, end: 55 }] });
+  await srv.api('PUT', '/api/project', { source: 'Vol 7.mp4', event: 'Vol 7', segments: [{ name: 'Mossy', start: 5, end: 25 }, { name: 'Ada Vale', start: 30, end: 55 }] });
   page = await openBrowser({ width: 1500, height: 950 });
   await page.goto(`${srv.url}/#cut`);
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#video').readyState >= 1`, { what: 'the sets' });
@@ -56,7 +55,7 @@ test('undo and redo: every change, a typed word at once, and a text box keeps it
   await page.type('#sets .set input.name', 'Somebody Else');
   await blur();
   await page.click('#undo');
-  assert.equal(await value('#sets .set input.name'), 'Crux');
+  assert.equal(await value('#sets .set input.name'), 'Mossy');
   await press('z');
   assert.equal(await count(), 2);
   assert.equal(await value('#sets .set:nth-child(2) input.name'), 'Ada Vale');
@@ -83,7 +82,7 @@ test('another format is no step to undo, and never gets in the way of one', read
   await page.click('#undo');
   assert.deepEqual([await count(), await value('#sets .set input.fn')], [2, 'mine.mp3']);
   await page.click('#undo');
-  assert.equal(await value('#sets .set input.fn'), 'Crux - Vol 7.mp3');
+  assert.equal(await value('#sets .set input.fn'), 'Mossy - Vol 7.mp3');
   assert.equal(await page.evaluate(`document.querySelector('#undo').disabled && !document.querySelector('#redo').disabled`), true);
   await format('original');
 });
@@ -101,8 +100,8 @@ test('the event is saved while you type it, as one step to undo', ready, async (
 test('pasted set times know when the stream was away', ready, async () => {
   await page.click('#lineup');
   await open();
-  await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = '8:00 PM Crux\\n8:01 PM Ada Vale'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
-  assert.match(await text('#st-found'), /Crux\s*00:00:10 → 00:00:50.*Ada Vale\s*00:00:50 → 00:01:00/);
+  await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = '8:00 PM Mossy\\n8:01 PM Ada Vale'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  assert.match(await text('#st-found'), /Mossy\s*00:00:10 → 00:00:50.*Ada Vale\s*00:00:50 → 00:01:00/);
   await shut();
 });
 
@@ -139,21 +138,21 @@ test('extras are saved in the preset, and one file gets the chapters', ready, as
   assert.deepEqual([extras.oneFile, extras.fadeOut, extras.details], [true, 2, true]);
   await page.click('#export');
   await open();
-  assert.match(await text('#dlg-body'), /Vol 7 - Full Show\.mp4.*With 2 chapters: Crux, Ada Vale\./s);
+  assert.match(await text('#dlg-body'), /Vol 7 - Full Show\.mp4.*With 2 chapters: Mossy, Ada Vale\./s);
   await shut('#dlg-ok');
   const file = path.join(SETS, 'Vol 7 - Full Show.mp4');
   await srv.waitFor(() => fs.existsSync(file), { what: 'the one file' });
   await jobs('cut');
   const { chapters } = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-show_chapters', '-of', 'json', file], { encoding: 'utf8' }));
-  assert.deepEqual(chapters.map((c) => [c.tags.title, Math.round(c.start_time)]), [['Crux', 0], ['Ada Vale', 25]]);
+  assert.deepEqual(chapters.map((c) => [c.tags.title, Math.round(c.start_time)]), [['Mossy', 0], ['Ada Vale', 25]]);
 });
 
 test('the tracklist, for the recording or for the one file', ready, async () => {
   await page.click('#copy-tracklist');
   await open();
-  assert.equal(await value('#tracklist'), '0:00 Crux\n0:25 Ada Vale', 'for the one file, as that is what is exported now');
+  assert.equal(await value('#tracklist'), '0:00 Mossy\n0:25 Ada Vale', 'for the one file, as that is what is exported now');
   await page.click('.tracklist-for label:first-child');
-  assert.equal(await value('#tracklist'), '0:00 Start\n0:05 Crux\n0:30 Ada Vale');
+  assert.equal(await value('#tracklist'), '0:00 Start\n0:05 Mossy\n0:30 Ada Vale');
   await shut();
 });
 
@@ -211,10 +210,7 @@ test('the watch list: add a channel, see how it is, turn it off, take it off', r
   await page.click('[data-unwatch]');
   await page.waitFor(`!document.querySelector('#watch-list li')`, { what: 'an empty list' });
   assert.equal(await page.evaluate(`document.querySelector('#watch-on').disabled`), true);
-  await page.click('#preset');
-  await page.click('#preset-menu [data-preset="MNL"]');
-  await page.waitFor(`document.querySelector('#watch').hidden`, { what: 'MNL to have none' });
-  assert.deepEqual([channelName('https://www.youtube.com/@neonpicnic/live'), channelName('https://www.twitch.tv/crux?a=1'), channelName('x')], ['neonpicnic', 'crux', '']);
+  assert.deepEqual([channelName('https://www.youtube.com/@neonpicnic/live'), channelName('https://www.twitch.tv/mossy?a=1'), channelName('x')], ['neonpicnic', 'mossy', '']);
 });
 
 test('a notification can be tried, and turned off for good', ready, async () => {

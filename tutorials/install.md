@@ -77,7 +77,7 @@ For 3.3.1 and older, or when the app isn't allowed to change its own folder: clo
 Mac the app itself, with the one from the new release. Keep it in the same place
 so your shortcut still works. On a Mac, do step 3 again.
 
-Your settings, saved sets and drafts aren't in that folder, so they stay:
+Your settings and saved sets aren't in that folder, so they stay:
 
 | System | Where they are |
 | --- | --- |
@@ -85,9 +85,8 @@ Your settings, saved sets and drafts aren't in that folder, so they stay:
 | macOS | `~/Library/Application Support/kandicut` |
 | Linux | `~/.config/kandicut` |
 
-Coming from **MNL VODs** (2.1.0 or older)? Your settings, saved sets and drafts are
-copied over from its `mnl-vods` folder the first time KandiCUT starts, and your
-settings become the *MNL* preset. The old folder stays as it was.
+Coming from 2.1.0 or older, when the app had another name? Your settings and saved sets are copied over
+the first time KandiCUT starts, into the *Any Show* preset. The old settings folder stays as it was.
 
 Check the *Upgrade notes* in the [changelog](../CHANGELOG.md) for anything to do
 by hand.

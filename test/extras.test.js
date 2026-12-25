@@ -144,7 +144,7 @@ test('commands to paste say what they leave out', media, async () => {
 });
 
 test('a clip: its length, its shape and never over another file by accident', media, async () => {
-  const make = (more) => srv.api('POST', '/api/clip', { source: 'show.mp4', event: 'Vol 9', artist: 'Crux', start: 9, length: 5, name: 'clip', shape: 'same', ...more });
+  const make = (more) => srv.api('POST', '/api/clip', { source: 'show.mp4', event: 'Vol 9', artist: 'Mossy', start: 9, length: 5, name: 'clip', shape: 'same', ...more });
   const done = async (res) => { assert.equal(res.status, 200, res.text); const [j] = await srv.waitJobs([res.json.id]); assert.equal(j.status, 'done', `${j.error}\n${j.command}`); return j.target; };
   const plain = await done(await make({}));
   assert.ok(Math.abs(white(plain) - 1) < 0.06 && Math.abs(tone(plain) - 1) < 0.06, 'cut exactly');
@@ -176,14 +176,14 @@ test('settings, names and what a format has room for', () => {
   assert.equal(describeExtras({ ...DEFAULT_EXTRAS, oneFile: true, level: true }, { format: 'custom', ext: 'wav' }), 'one file');
   assert.equal(describeExtras({ ...DEFAULT_EXTRAS, oneFile: true, fadeOut: 2 }, { format: 'original' }), 'one file with chapters · fades');
   assert.deepEqual(canDo({ format: 'original' }), { cover: true, sound: true, picture: false, chapters: true });
-  assert.equal(fullShowName('EDCMNL-{number}', '50'), 'EDCMNL-50 - Full Show');
+  assert.equal(fullShowName('Neon-{number}', '50'), 'Neon-50 - Full Show');
   assert.deepEqual(asOneFile([{ name: 'B', start: 50, end: 90 }, { name: 'A', start: 10, end: 40 }], 'x').chapters, [{ name: 'A', start: 0, end: 40, stop: 30 }, { name: 'B', start: 40, end: 80, stop: 80 }]);
 });
 
 test('the tracklist starts at 0:00, as YouTube wants it', () => {
-  const sets = [{ name: 'Crux', start: 125, end: 3700 }, { name: 'Ada Vale', start: 3725.6, end: 7300 }];
-  assert.equal(tracklist(sets), '0:00:00 Start\n0:02:05 Crux\n1:02:05 Ada Vale');
-  assert.equal(tracklist(sets, { from: 125 }), '0:00:00 Crux\n1:00:00 Ada Vale');
+  const sets = [{ name: 'Mossy', start: 125, end: 3700 }, { name: 'Ada Vale', start: 3725.6, end: 7300 }];
+  assert.equal(tracklist(sets), '0:00:00 Start\n0:02:05 Mossy\n1:02:05 Ada Vale');
+  assert.equal(tracklist(sets, { from: 125 }), '0:00:00 Mossy\n1:00:00 Ada Vale');
   assert.equal(tracklist([{ name: '', start: 0, end: 60 }, { name: 'B', start: 61, end: 90 }]), '0:00 Set 1\n1:01 B');
   assert.equal(tracklist([]), '');
 });

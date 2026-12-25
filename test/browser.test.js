@@ -26,7 +26,7 @@ let page;
 before(async () => {
   if (ready.skip) return;
   fs.mkdirSync(REC, { recursive: true });
-  makeClip(path.join(REC, 'EDCMNL-99.mp4'), { seconds: 60 });
+  makeClip(path.join(REC, 'Neon-99.mp4'), { seconds: 60 });
   srv = await startServer({ config: { outputDir: REC, setsDir: MEGA, foldersConfirmed: false } });
   page = await openBrowser();
 });
@@ -83,7 +83,7 @@ test('the first start: Settings, and no way around choosing the folders', ready,
 });
 
 test('every tab opens without errors', ready, async () => {
-  for (const view of ['capture', 'files', 'cut', 'episode', 'settings', 'capture']) {
+  for (const view of ['capture', 'files', 'cut', 'settings', 'capture']) {
     await page.click(`nav [data-view="${view}"]`);
     await page.waitFor(`!document.querySelector('#view-${view}').hidden`, { what: `the ${view} tab` });
     await sleep(300);
@@ -93,10 +93,10 @@ test('every tab opens without errors', ready, async () => {
 
 test('Open in Cutter loads the recording and its event', ready, async () => {
   await page.click('nav [data-view="files"]');
-  await page.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
-  await page.click('[data-open="EDCMNL-99.mp4"]');
+  await page.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
+  await page.click('[data-open="Neon-99.mp4"]');
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
-  assert.equal(await value('#cut-source'), 'EDCMNL-99.mp4');
+  assert.equal(await value('#cut-source'), 'Neon-99.mp4');
   assert.equal(await value('#cut-event'), '99');
   assert.equal(await text('#export-dir'), MEGA);
   // A warning can still push everything down once the video and its sound have been read.
@@ -108,8 +108,8 @@ test('a set made before the saved ones are here isn\'t lost: it says to wait', r
   try {
     await early.initScript(`{ const real = window.fetch; window.fetch = async (u, o) => { if (String(u).startsWith('/api/project?')) await new Promise((r) => { window.arrive = r; }); return real(u, o); }; }`);
     await early.goto(`${srv.url}/#files`);
-    await early.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
-    await early.click('[data-open="EDCMNL-99.mp4"]');
+    await early.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
+    await early.click('[data-open="Neon-99.mp4"]');
     await early.waitFor(`window.arrive && !document.querySelector('#view-cut').hidden`, { what: 'Cut Sets' });
     const add = () => early.evaluate(`document.querySelector('#set-add').click(), document.querySelectorAll('#sets .set').length`);
     assert.equal(await add(), 0);
@@ -128,18 +128,18 @@ test('making sets: + New Set Here, the N key, typing names, Use Playhead and Mer
   await page.click('#set-add');
   assert.equal(await count('#sets .set'), 1);
   assert.ok(near((await times(1)).start, 5));
-  await page.type(`${row(1)} input.name`, 'Spectral Redshift');
+  await page.type(`${row(1)} input.name`, 'Velvet Comet');
   await page.key('Enter');
-  assert.equal(await value(`${row(1)} input.fn`), 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4');
+  assert.equal(await value(`${row(1)} input.fn`), 'velvet_comet_mix_neon_picnic_vol99.mp4');
 
   await seekTo(25);
   await page.key('n');
   assert.equal(await count('#sets .set'), 2);
   assert.ok(near((await times(1)).end, 25), 'the first set ends where the second starts');
   assert.ok(near((await times(2)).start, 25));
-  await page.type(`${row(2)} input.name`, "Georgio's Mix");
+  await page.type(`${row(2)} input.name`, "Marlow's Mix");
   await page.key('Enter');
-  assert.equal(await value(`${row(2)} input.fn`), 'georgios_mix_edc_discord_music_night_live_vol99.mp4');
+  assert.equal(await value(`${row(2)} input.fn`), 'marlows_mix_neon_picnic_vol99.mp4');
 
   await seekTo(50);
   await page.click(`${row(2)} [data-act="set-end"]`);
@@ -173,7 +173,7 @@ test('Export All Sets saves exactly in the Exports Folder', ready, async () => {
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the export dialog' });
   assert.ok((await text('#dlg-body')).includes(`Saving to ${MEGA}.`));
   await page.click('#dlg-ok');
-  const want = ['georgios_mix_edc_discord_music_night_live_vol99.mp4', 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4'];
+  const want = ['marlows_mix_neon_picnic_vol99.mp4', 'velvet_comet_mix_neon_picnic_vol99.mp4'];
   await srv.waitFor(() => fs.existsSync(MEGA) && want.every((f) => fs.existsSync(path.join(MEGA, f))), { what: 'the exported sets' });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'jobs to finish' });
   assert.deepEqual(fs.readdirSync(MEGA).sort(), want);
@@ -184,26 +184,26 @@ test('Export All Sets saves exactly in the Exports Folder', ready, async () => {
 test('sets are still there after reloading the page', ready, async () => {
   await sleep(1500); // autosave
   await page.goto(`${srv.url}/?reload=1#files`); // a real reload, not just a #hash change
-  await page.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`);
-  await page.click('[data-open="EDCMNL-99.mp4"]');
+  await page.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`);
+  await page.click('[data-open="Neon-99.mp4"]');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2`, { what: 'the saved sets' });
-  assert.equal(await value(`${row(1)} input.name`), 'Spectral Redshift');
-  assert.equal(await value(`${row(2)} input.name`), "Georgio's Mix");
+  assert.equal(await value(`${row(1)} input.name`), 'Velvet Comet');
+  assert.equal(await value(`${row(2)} input.name`), "Marlow's Mix");
 });
 
 test('names nobody typed follow the pattern in use, also in sets saved with another', ready, async () => {
-  const { json } = await srv.api('GET', '/api/project?source=EDCMNL-99.mp4');
-  const old = json.project.segments.map((s, i) => ({ ...s, filename: i ? 'my own name.mp4' : 'Spectral Redshift - 99.mp4', customFile: Boolean(i) }));
+  const { json } = await srv.api('GET', '/api/project?source=Neon-99.mp4');
+  const old = json.project.segments.map((s, i) => ({ ...s, filename: i ? 'my own name.mp4' : 'Velvet Comet - 99.mp4', customFile: Boolean(i) }));
   await srv.api('PUT', '/api/project', { ...json.project, segments: old });
   await page.goto(`${srv.url}/?names=1#cut`);
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2`, { what: 'the sets' });
-  assert.deepEqual([await value(`${row(1)} input.fn`), await value(`${row(2)} input.fn`)], ['spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4', 'my own name.mp4']);
+  assert.deepEqual([await value(`${row(1)} input.fn`), await value(`${row(2)} input.fn`)], ['velvet_comet_mix_neon_picnic_vol99.mp4', 'my own name.mp4']);
   await srv.api('PUT', '/api/project', json.project);
   await page.goto(`${srv.url}/?names=2#files`);
 });
 
 test('Files: deleting an exported set asks first, and Cancel keeps it', ready, async () => {
-  const name = 'georgios_mix_edc_discord_music_night_live_vol99.mp4';
+  const name = 'marlows_mix_neon_picnic_vol99.mp4';
   const del = `[data-delete="${name}"][data-folder="sets"]`;
   await page.click('nav [data-view="files"]');
   await page.waitFor(`document.querySelector(${q(del)})`, { what: 'the exported sets' });
@@ -222,8 +222,8 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   await page.click('#dlg-ok');
   await page.waitFor(`!document.querySelector(${q(del)})`, { what: 'the row to go' });
   assert.ok(!fs.existsSync(path.join(MEGA, name)));
-  assert.ok(fs.existsSync(path.join(MEGA, 'spectral_redshift_mix_edc_discord_music_night_live_vol99.mp4')), 'only that one');
-  assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-99.mp4')), 'the recording is untouched');
+  assert.ok(fs.existsSync(path.join(MEGA, 'velvet_comet_mix_neon_picnic_vol99.mp4')), 'only that one');
+  assert.ok(fs.existsSync(path.join(REC, 'Neon-99.mp4')), 'the recording is untouched');
 });
 
 test('Files: several files go at once, after one question that names them all', ready, async () => {
@@ -288,7 +288,7 @@ test('Files: several files go at once, after one question that names them all', 
 });
 
 test('Change Format: sizes, the choices that fit, and file names that follow', ready, async () => {
-  const project = { source: 'EDCMNL-99.mp4', event: '99', segments: [{ name: 'Crux', start: 5, end: 25, filename: 'x.mp4', customFile: false }, { name: 'Yahir', start: 25, end: 50, filename: 'mine.mp4', customFile: true }] };
+  const project = { source: 'Neon-99.mp4', event: '99', segments: [{ name: 'Mossy', start: 5, end: 25, filename: 'x.mp4', customFile: false }, { name: 'Solara', start: 25, end: 50, filename: 'mine.mp4', customFile: true }] };
   await srv.api('PUT', '/api/project', project);
   await page.goto(`${srv.url}/?format#cut`);
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the sets' });
@@ -306,7 +306,7 @@ test('Change Format: sizes, the choices that fit, and file names that follow', r
   await page.evaluate(`document.querySelector('.format input[value="mp3"]').click()`);
   await page.click('#dlg-ok');
   await page.waitFor(`document.querySelector('#format-now').textContent === 'MP3'`, { what: 'MP3 to be in use' });
-  assert.match(await value(`${row(1)} [data-f="filename"]`), /^crux_mix.*\.mp3$/);
+  assert.match(await value(`${row(1)} [data-f="filename"]`), /^mossy_mix.*\.mp3$/);
   assert.equal(await value(`${row(2)} [data-f="filename"]`), 'mine.mp3');
   await srv.api('PUT', '/api/config', { exportAs: { format: 'original' } });
 });
@@ -319,9 +319,9 @@ test('Paste Set Times makes the sets, and says which aren\'t in the recording', 
   assert.equal(await page.evaluate(`document.querySelector('#dlg-ok').disabled`), true, 'nothing to make yet');
   const fill = (sel, v) => page.evaluate(`{ const el = document.querySelector('${sel}'); el.value = ${q(v)}; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
   await fill('#st-start', '2026-07-04T19:59:50');
-  await fill('#st-text', '8:00 PM Neon <b>Fox\n8:00:30 nonsense\n9:00 PM Papabear');
+  await fill('#st-text', '8:00 PM Neon <b>Fox\n8:00:30 nonsense\n9:00 PM Big Dipper');
   assert.equal(await count('#st-found b'), 0, 'names are only text');
-  assert.match(await text('#st-found'), /Neon <b>Fox\s*00:00:10 → 00:01:00.*Papabear\s*Not in this recording/);
+  assert.match(await text('#st-found'), /Neon <b>Fox\s*00:00:10 → 00:01:00.*Big Dipper\s*Not in this recording/);
   assert.equal(await text('#dlg-ok'), 'Replace With 1 Set');
   await page.click('#dlg-ok');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 1`, { what: 'the new set' });
@@ -357,53 +357,28 @@ test('Settings has no encoding choices: those are on Cut Sets', ready, async () 
   assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
 });
 
-test('a new preset asks for its own folders, and has nothing of MNL', ready, async () => {
-  assert.ok(await visible('.tabs [data-view="episode"]'));
+test('a new preset asks for its own folders, and has nothing of the other show', ready, async () => {
   await page.click('#preset');
   await page.click('#preset-menu [data-preset-new]');
   await page.waitFor(`document.querySelector('#np-name')`);
-  assert.match(await text('#np-note'), /Same recordings and exports folders as MNL/);
+  assert.match(await text('#np-note'), /Same recordings and exports folders as Neon Picnic/);
   await page.type('#np-name', 'Desert Fest');
   await page.type('#np-out', path.join(tmp, 'desert'));
-  assert.match(await text('#np-note'), /Same exports folder as MNL/);
+  assert.match(await text('#np-note'), /Same exports folder as Neon Picnic/);
   await page.type('#np-sets', path.join(tmp, 'desert sets'));
   assert.equal(await visible('#np-note'), false);
   await page.click('#dlg-ok');
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'Desert Fest'`, { what: 'the new preset' });
   await page.waitFor(`!document.querySelector('#view-settings').hidden`);
   assert.equal(await value('[name="outputDir"]'), path.join(tmp, 'desert'));
-  assert.equal(await visible('[name="sitePath"]'), false, 'no Website Folder');
-  assert.equal(await visible('.tabs [data-view="episode"]'), false, 'no Episode Page');
+  assert.equal(await value('[name="captureName"]'), '{event}');
 });
 
 test('the default preset is on top, says so, and can\'t be deleted', ready, async () => {
   assert.match(await text('#preset-list li:first-child'), /^\s*Any Show\s+Default/);
   assert.ok(await page.evaluate(`document.querySelector('#preset-list li:first-child [data-preset-delete]').disabled`));
-  assert.ok(!(await page.evaluate(`document.querySelector('[data-preset-delete="MNL"]').disabled`)));
+  assert.ok(!(await page.evaluate(`document.querySelector('[data-preset-delete="Neon Picnic"]').disabled`)));
   assert.match(await text('#preset-menu button:first-child'), /Any Show\s+Default/);
-});
-
-test('the Episode Page shows six DJs and Publish without scrolling, in the app\'s usual window', ready, async () => {
-  const before = (await srv.state()).config.preset;
-  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
-  await page.goto(`${srv.url}/?ep=1#episode`);
-  await page.viewport(1500, 910);
-  await page.evaluate(`document.querySelector('#tool-warn').hidden = true`);
-  for (let i = 1; i <= 6; i++) {
-    await page.click('#ep-add-dj');
-    await page.type('#ep-djs .ep-dj:last-child [data-f="name"]', i === 6 ? 'One b2b Two' : `DJ ${i}`);
-    await page.evaluate('document.activeElement.blur()');
-  }
-  await page.waitFor(`document.querySelectorAll('[data-f="artist"]').length === 2`, { what: 'a link for each of the two' });
-  const box = JSON.parse(await page.evaluate(`(() => {
-    const el = document.querySelector('#page'), at = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; };
-    return JSON.stringify({ over: el.scrollHeight - el.clientHeight, side: at('.episode-side'), djs: at('.episode-djs'), publish: at('.episode-publish') });
-  })()`));
-  assert.ok(box.over <= 0, `${box.over}px too tall`);
-  assert.ok(box.side.right < box.djs.left && box.djs.right < box.publish.left && box.djs.top === box.publish.top, 'side by side');
-  await page.viewport(1500, 1000);
-  await srv.api('POST', '/api/preset', { action: 'use', name: before });
-  await page.goto(`${srv.url}/?ep=2`);
 });
 
 test('the Jobs bar waits with the stream, and flows once it records', ready, async () => {
@@ -436,7 +411,7 @@ const nothingSticksOut = () => page.evaluate(`[document.documentElement, documen
 
 test('the sets get the height of the page, with Export always in view', ready, async () => {
   const box = (sel) => page.evaluate(`JSON.stringify(document.querySelector(${q(sel)}).getBoundingClientRect())`).then(JSON.parse);
-  const source = 'EDCMNL-99.mp4';
+  const source = 'Neon-99.mp4';
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
   const { project } = (await srv.api('GET', `/api/project?source=${source}`)).json;
   await srv.api('PUT', '/api/project', { source, event: '99', segments: Array.from({ length: 8 }, (_, i) => ({ name: `Artist ${i + 1}`, start: i * 5, end: i * 5 + 5 })) });
@@ -500,17 +475,16 @@ test('a preset keeps several streams', ready, async () => {
   assert.equal(await text('#capture-start'), '● Start 2 Captures');
   await srv.waitFor(async () => (await srv.state()).config.streams.length === 2, { what: 'the streams to be saved' });
   await page.click('#preset');
-  await page.click('#preset-menu [data-preset="MNL"]');
-  await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL' && document.querySelectorAll('.stream').length === 1`, { what: "MNL's one stream" });
-  assert.equal(await value('.stream [name="channelUrl"]'), 'https://www.twitch.tv/edcdiscordmusicnight');
-  assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [false, false], 'MNL has one channel, on Twitch');
+  await page.click('#preset-menu [data-preset="Neon Picnic"]');
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Neon Picnic' && document.querySelectorAll('.stream').length === 2`, { what: 'the one stream of the other preset, and an empty box for YouTube' });
+  assert.equal(await value('.stream [name="channelUrl"]'), 'https://www.twitch.tv/neonpicnic');
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Desert Fest"]');
   await page.waitFor(`document.querySelectorAll('.stream').length === 3`, { what: 'both streams again, and an empty box for YouTube' });
   assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [true, true]);
   await page.click('#preset');
-  await page.click('#preset-menu [data-preset="MNL"]');
-  await page.waitFor(`document.querySelector('#preset .name').textContent === 'MNL'`);
+  await page.click('#preset-menu [data-preset="Neon Picnic"]');
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Neon Picnic'`);
 });
 
 test('YouTube links have a space of their own', ready, async () => {
@@ -556,7 +530,7 @@ test('YouTube links have a space of their own', ready, async () => {
 
 test('Open Video: a video from this computer, straight into Cut Sets', ready, async () => {
   const own = path.join(tmp, 'My Own Show.mkv');
-  execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', path.join(REC, 'EDCMNL-99.mp4'), '-c', 'copy', own]);
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', path.join(REC, 'Neon-99.mp4'), '-c', 'copy', own]);
   const { preset } = (await srv.state()).config;
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
@@ -583,10 +557,6 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await page.click('#video-open');
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
   assert.equal(await value('#cut-event'), 'Own Day');
-  await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
-  await page.goto(`${srv.url}/?own=2#open`);
-  await page.waitFor(`document.querySelector('#way-capture').getClientRects().length && document.querySelector('#preset-name')?.textContent === 'MNL'`, { what: 'Capture' });
-  assert.equal(await visible('#ways'), false, 'MNL is one stream, nothing else');
   await srv.api('POST', '/api/preset', { action: 'use', name: preset });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
   fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
@@ -611,8 +581,8 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
   const one = await openBrowser();
   try {
     await one.goto(`${srv.url}/#files`);
-    await one.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
-    await one.click('[data-open="EDCMNL-99.mp4"]');
+    await one.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
+    await one.click('[data-open="Neon-99.mp4"]');
     const open = () => one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video to be read', timeout: 30000 });
     const sets = () => one.evaluate(`document.querySelectorAll('#sets .set').length`);
     await open();
@@ -631,7 +601,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     assert.deepEqual(await empty(), ['', false, 0, '', true], 'it stays closed');
     await one.evaluate(`document.querySelector('#set-add').click()`);
     assert.equal(await sets(), 0, 'no set without a video');
-    await one.evaluate(`{ const s = document.querySelector('#cut-source'); s.value = 'EDCMNL-99.mp4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+    await one.evaluate(`{ const s = document.querySelector('#cut-source'); s.value = 'Neon-99.mp4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
     await open();
     assert.equal(await sets(), before + 1, 'the sets are back');
     assert.equal(await one.evaluate(`getComputedStyle(document.querySelector('.no-video')).display`), 'none', 'and the icon is gone');
@@ -652,8 +622,9 @@ test('a theme is used at once and stays', ready, async () => {
 
 test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
+  await page.click('#ways [data-way="capture"]');
   await page.type('#capture-form [name="event"]', '100');
-  assert.deepEqual([await text('#capture-path'), await text('#capture-files')], [REC, 'EDCMNL-100.ts']);
+  assert.deepEqual([await text('#capture-path'), await text('#capture-files')], [REC, 'Neon-100.ts']);
 });
 
 test('the smallest window, also with everything larger, never scrolls sideways', ready, async () => {
@@ -755,13 +726,11 @@ for (const os of ['darwin', 'linux']) {
       const get = (sel, prop) => other.evaluate(`document.querySelector(${q(sel)}).${prop}`);
       await other.waitFor(`document.querySelector('#capture-path').textContent.includes('/')`, { what: 'the page to load' });
       assert.equal(await get('#capture-path', 'textContent'), '/home/dj/KandiCUT');
-      assert.equal(await get('[name="sitePath"]', 'placeholder'), '/home/dj/websites/my-site');
-      assert.equal(await get('#ep-cover', 'placeholder'), '/home/dj/Pictures/flyer.jpg');
       assert.equal(await get('#alt-key', 'textContent'), os === 'darwin' ? 'Option' : 'Alt');
       assert.match(await get('#tool-warn', 'textContent'), os === 'darwin' ? /brew install/ : /package manager/);
       await other.click('nav [data-view="files"]');
-      await other.waitFor(`document.querySelector('[data-delete="EDCMNL-99.mp4"]')`);
-      await other.click('[data-delete="EDCMNL-99.mp4"]');
+      await other.waitFor(`document.querySelector('[data-delete="Neon-99.mp4"]')`);
+      await other.click('[data-delete="Neon-99.mp4"]');
       await other.waitFor(`document.querySelector('#dlg').open`);
       assert.match(await get('#dlg-body', 'textContent'), /doesn't go to the Trash/);
       await other.click('#dlg-cancel');
@@ -831,7 +800,7 @@ test('two questions at once wait for each other, so one click never answers both
 });
 
 test("saved sets that couldn't be read are never saved over", ready, async () => {
-  fs.copyFileSync(path.join(REC, 'EDCMNL-99.mp4'), path.join(REC, 'Kept.mp4'));
+  fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), path.join(REC, 'Kept.mp4'));
   await srv.api('PUT', '/api/project', { source: 'Kept.mp4', event: 'Kept', segments: [{ name: 'A', start: 1, end: 9, filename: 'a.mp4' }] });
   try {
     await page.goto(`${srv.url}/?kept=1#cut`);

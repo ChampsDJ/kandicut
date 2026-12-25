@@ -85,9 +85,9 @@ test('download progress: picture, then sound, never backwards', () => {
 test('a live is recorded', needsMedia, async () => {
   const res = await start('50', 'live');
   assert.equal(res.status, 200, res.text);
-  assert.deepEqual([res.json.file, res.json.tool], ['EDCMNL-50.ts', 'yt-dlp']);
+  assert.deepEqual([res.json.file, res.json.tool], ['Neon-50.ts', 'yt-dlp']);
   assert.equal((await ended()).bytes, fs.statSync(STREAM).size);
-  assert.deepEqual(fs.readFileSync(path.join(REC, 'EDCMNL-50.ts')), fs.readFileSync(STREAM));
+  assert.deepEqual(fs.readFileSync(path.join(REC, 'Neon-50.ts')), fs.readFileSync(STREAM));
   const again = await start('50', 'live');
   assert.equal(again.status, 409);
   assert.match(again.text, /already exists/);
@@ -106,15 +106,15 @@ test('waiting can be stopped, and leaves no empty file', needsMedia, async () =>
   await srv.waitFor(async () => /Not live yet/.test((await srv.state()).captures.at(-1).log.join()), { what: 'the first check' });
   await srv.api('POST', '/api/capture/stop', {});
   await ended();
-  assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-52.ts')), false);
+  assert.equal(fs.existsSync(path.join(REC, 'Neon-52.ts')), false);
 });
 
 test('a finished video is downloaded, as an .mp4 of this event', needsMedia, async () => {
   const { json } = await start('53', 'video', { stage: 'Main' });
-  assert.equal(json.download.label, 'Download Neon Picnic 2025 → EDCMNL-53 - Main.mp4');
+  assert.equal(json.download.label, 'Download Neon Picnic 2025 → Neon-53 - Main.mp4');
   const [job] = await srv.waitJobs([json.download.id]);
   assert.equal(job.status, 'done', job.error);
-  assert.deepEqual(fs.readFileSync(path.join(REC, 'EDCMNL-53 - Main.mp4')), fs.readFileSync(STREAM));
+  assert.deepEqual(fs.readFileSync(path.join(REC, 'Neon-53 - Main.mp4')), fs.readFileSync(STREAM));
   assert.match(job.command, /-S res,fps/);
   await srv.api('PUT', '/api/config', { videoQuality: '480' });
   assert.deepEqual(leftovers(), []);
@@ -137,7 +137,7 @@ test("a download doesn't hold up the other jobs, and canceling it leaves nothing
   const [stopped] = await srv.waitJobs([download.id]);
   assert.equal(stopped.status, 'canceled');
   assert.deepEqual(leftovers(), []);
-  assert.equal(fs.existsSync(path.join(REC, 'EDCMNL-54.mp4')), false);
+  assert.equal(fs.existsSync(path.join(REC, 'Neon-54.mp4')), false);
 });
 
 test("a moment without internet doesn't end the wait for a live", needsMedia, async () => {

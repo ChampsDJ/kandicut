@@ -33,11 +33,8 @@ preset you're using.
 folders you use now and warns you about that, so two shows don't end up together by
 accident. Everything else starts plain.
 
-Two come with the app. *Any Show* is the default: you start on it, it's always on top, and
-it can't be deleted. It names sets like `Artist - Event.mp4`. *MNL* is for EDC
-Discord Music Night LIVE: its file names
-and the [Episode Page](episode-page.md). It has one stream, and switching to it always
-brings back its Twitch channel.
+*Any Show* comes with the app: you start on it, it's always on top, and it can't be deleted. It names sets
+like `Artist - Event.mp4`. If you only record one show, it's all you need.
 
 ## Colors & Layout
 
@@ -78,7 +75,7 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Write | Get |
 | --- | --- |
 | `{artist}`, `{event}` | the names as you typed them |
-| `{artist_slug}`, `{event_slug}` | in small letters with underscores: `Georgio's` gives `georgios`, `J.A.R.` gives `jar` |
+| `{artist_slug}`, `{event_slug}` | in small letters with underscores: `Marlow's` gives `marlows`, `J.A.R.` gives `jar` |
 | `{number}` | only the event's number: `51` for `Vol 51` |
 
 ## All Settings

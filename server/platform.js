@@ -19,10 +19,10 @@ export function platformInfo(platform = process.platform, home = os.homedir()) {
   const at = (...p) => path.posix.join(home, ...p);
   const common = { os: platform, sep: pathsFor(platform).sep };
   if (platform === 'win32') {
-    return { ...common, trash: 'Recycle Bin', terminal: 'Command Prompt', examples: { sets: 'D:\\Finished Sets', site: 'D:\\websites\\my-site', cover: 'D:\\flyers\\flyer.jpg' },
+    return { ...common, trash: 'Recycle Bin', terminal: 'Command Prompt',
       install: 'Install streamlink from streamlink.github.io, yt-dlp from github.com/yt-dlp/yt-dlp and a full ffmpeg build from gyan.dev.' };
   }
-  return { ...common, trash: 'Trash', terminal: 'Terminal', examples: { sets: at('Finished Sets'), site: at('websites', 'my-site'), cover: at('Pictures', 'flyer.jpg') },
+  return { ...common, trash: 'Trash', terminal: 'Terminal',
     install: platform === 'darwin' ? 'With Homebrew: brew install streamlink yt-dlp ffmpeg' : 'Install streamlink, yt-dlp and ffmpeg with your package manager.' };
 }
 
@@ -73,15 +73,15 @@ export function userDataDir(platform = process.platform, env = process.env, home
 }
 
 /**
- * Before 3.0 the app was called MNL VODs and kept its settings in a folder with
- * that name. Copy them over the first time; the old folder stays as it was.
+ * Before 3.0 the app had another name, and its settings folder too. Copy them
+ * over the first time; the old folder stays as it was.
  * Not the audio analysis and the window's own files: those are made again.
  */
 export function moveOldData(dir) {
   const old = path.join(path.dirname(dir), 'mnl-vods');
   if (fs.existsSync(path.join(dir, 'config.json')) || !fs.existsSync(path.join(old, 'config.json'))) return false;
   fs.mkdirSync(dir, { recursive: true });
-  for (const name of ['projects', 'episodes']) if (fs.existsSync(path.join(old, name))) fs.cpSync(path.join(old, name), path.join(dir, name), { recursive: true });
+  if (fs.existsSync(path.join(old, 'projects'))) fs.cpSync(path.join(old, 'projects'), path.join(dir, 'projects'), { recursive: true });
   fs.copyFileSync(path.join(old, 'config.json'), path.join(dir, 'config.json')); // last: it says the rest is there
   return true;
 }

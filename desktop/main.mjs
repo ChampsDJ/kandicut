@@ -29,7 +29,7 @@ const BOUNDS = path.join(WINDOW_DIR, 'bounds.json');
 
 let win = null;
 let server = null; // our server's process; null when showing one that was already running
-let status = { capturing: false, working: false, publishing: false };
+let status = { capturing: false, working: false, held: [] };
 let leaving = false;
 let startAgain = false; // opened again while still closing
 let awake = null;
@@ -116,8 +116,8 @@ function notify({ title, body }) {
   n.show();
 }
 
-function setStatus({ capturing = false, working = false, publishing = false, watching = false }) {
-  status = { capturing, working, publishing };
+function setStatus({ capturing = false, working = false, held = [], watching = false }) {
+  status = { capturing, working, held };
   // Don't let the computer go to sleep in the middle of a show.
   const busy = capturing || working || watching;
   if (busy && awake === null) awake = powerSaveBlocker.start('prevent-app-suspension');
@@ -240,7 +240,7 @@ async function leave() {
   if (server) {
     const gone = new Promise((r) => server.once('exit', r));
     server.send({ type: 'quit' });
-    await Promise.race([gone, new Promise((r) => setTimeout(r, status.publishing ? 65000 : 12000))]);
+    await Promise.race([gone, new Promise((r) => setTimeout(r, status.held.length ? 65000 : 12000))]);
   }
   if (swap) {
     // It waits until we're gone, puts the new version in our place and starts it.

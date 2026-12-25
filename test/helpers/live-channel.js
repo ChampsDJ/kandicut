@@ -18,10 +18,10 @@ export const SHOW = {
   changes: [200, 260, 320], // where one set ends and the next begins
   drop: 230, // the stream stops here for a moment, but the show waits for it
   sets: [
-    { name: 'Spectral Redshift', color: 'red', rgb: [255, 0, 0] },
-    { name: "Georgio's Mix", color: 'lime', rgb: [0, 255, 0] },
-    { name: 'Floorpocket', color: 'blue', rgb: [0, 0, 255] },
-    { name: 'RAAIN b2b HXADCBL', color: 'yellow', rgb: [255, 255, 0] },
+    { name: 'Velvet Comet', color: 'red', rgb: [255, 0, 0] },
+    { name: "Marlow's Mix", color: 'lime', rgb: [0, 255, 0] },
+    { name: 'Night Kite', color: 'blue', rgb: [0, 0, 255] },
+    { name: 'DRIZZLE b2b LUMEN8', color: 'yellow', rgb: [255, 255, 0] },
   ],
 };
 

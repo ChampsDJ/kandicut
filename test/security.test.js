@@ -14,14 +14,13 @@ import { isJson, refuse, SAFE_HEADERS } from '../server/guard.js';
 import { defaultFolders, userDataDir } from '../server/platform.js';
 import { DESKTOP_FILES } from '../scripts/desktop-package.mjs';
 import { cutArgs, loudnessJob, probe, remuxArgs } from '../server/media.js';
-import { planEpisode } from '../server/site.js';
 import { startServer, ROOT, tempDir, sleep, makeClip, needsMedia, FFMPEG, FFPROBE } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 
 const tmp = tempDir('security-test');
 const REC = path.join(tmp, 'rec');
 let srv;
-const PRESETS = [{ name: 'Any Show', settings: {} }, { name: 'MNL', settings: {} }];
+const PRESETS = [{ name: 'Any Show', settings: {} }, { name: 'Neon Picnic', settings: {} }];
 
 before(async () => {
   fs.mkdirSync(REC, { recursive: true });
@@ -127,7 +126,7 @@ test('only videos are served, analyzed or converted from the folders', async () 
 test('bodies that aren\'t what they should be get an answer, not a crash', async () => {
   for (const body of ['null', '[]', '"x"', '5', '{', 'x'.repeat(10)]) assert.equal((await srv.api('PUT', '/api/config', body)).status, 400, body);
   assert.equal((await srv.api('PUT', '/api/config', JSON.stringify({ x: 'x'.repeat(2.1e6) }))).status, 413);
-  for (const action of ['constructor', '__proto__', 'toString', undefined]) assert.equal((await srv.api('POST', '/api/preset', { action, name: 'MNL' })).status, 400, String(action));
+  for (const action of ['constructor', '__proto__', 'toString', undefined]) assert.equal((await srv.api('POST', '/api/preset', { action, name: 'Neon Picnic' })).status, 400, String(action));
   assert.equal((await srv.api('PUT', '/api/project', { source: 'show.mp4', segments: 'x' })).status, 400);
   assert.equal((await request('/')).status, 200, 'still there');
 });
@@ -142,8 +141,6 @@ test('odd file names, numbers and sets are refused, and nothing outside the fold
   }
   assert.ok(fs.existsSync(path.join(tmp, 'outside.mp4')));
   for (const url of ['/media/..%2Foutside.mp4', '/media/..%5Coutside.mp4', '/media/a%00.mp4', '/media/%E0%A4%A', '/js/..%2F..%2Fpackage.json', '/js/%00']) assert.ok((await request(url)).status >= 400, url);
-  for (const vol of ['../x', '-1', '1e21', 'NaN', '1.5']) assert.equal((await srv.api('GET', `/api/site/draft?vol=${vol}`)).status, 400, vol);
-  for (const vol of ['../../config', -1, 1e21, null]) assert.equal((await srv.api('PUT', '/api/site/draft', { vol })).status, 400, String(vol));
   for (const segments of [[null], ['x'], [5], [{}]]) assert.equal((await srv.api('POST', '/api/export/preview', { source: 'show.mp4', segments })).status, 400, JSON.stringify(segments));
   const { json } = await srv.api('POST', '/api/export/preview', { source: 'show.mp4', segments: [{ name: 'x', start: 0, end: 1, filename: '../../evil.mp4' }] });
   assert.ok(json.script.includes(path.join(REC, '_.._evil.mp4')), json.script);
@@ -169,16 +166,6 @@ test('a "video" that is really a list of other files is not followed', needsMedi
     makeClip(real, { seconds: 2, format: { ts: 'mpegts', mkv: 'matroska' }[ext] || 'mp4' });
     assert.ok((await probe(FFPROBE, real)).duration > 1, `${ext} still works`);
   }
-});
-
-test('only real links get on the public episode page', () => {
-  const plan = (dj) => () => planEpisode(path.join(tmp, 'no-site'), { vol: 1, airDate: '2026-01-01', djs: [{ name: 'A', ...dj }] });
-  for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'file:///c:/x', '//evil.test', 'instagram.com/a', 'https://']) {
-    for (const dj of [{ link: bad }, { vod: bad }, { artistLinks: { B: bad } }, { extras: [{ label: 'SoundCloud', url: bad }] }]) assert.throws(plan(dj), /isn't a full link/, JSON.stringify(dj));
-  }
-  assert.throws(plan({ link: 'https://soundcloud.com/a', vod: '' }), /edcmnl-site/, 'a good one gets to the next check');
-  assert.throws(() => planEpisode(tmp, undefined), /no episode/);
-  assert.throws(() => planEpisode(tmp, { vol: 1, airDate: '2026-01-01', djs: [null] }), /isn't a DJ/);
 });
 
 test('a program lying in the folder the app was started from is not run instead of the real one', { skip: process.platform !== 'win32' && 'only Windows looks there' }, async () => {
@@ -260,7 +247,7 @@ function ownFolders() {
   for (const dir of [path.join(ROOT, 'data'), userDataDir(), path.join(path.dirname(userDataDir()), 'mnl-vods')]) {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
-      for (const s of [c, ...(c.presets || []).map((p) => p.settings)]) found.push(s.outputDir, s.setsDir, s.sitePath, s.streamlinkPath, s.ffmpegPath);
+      for (const s of [c, ...(c.presets || []).map((p) => p.settings)]) found.push(s.outputDir, s.setsDir, s.streamlinkPath, s.ffmpegPath);
     } catch { /* no settings there */ }
   }
   return [...new Set(found)].filter((f) => f && path.isAbsolute(f) && f !== defaultFolders().outputDir).concat(os.homedir());

@@ -1,4 +1,4 @@
-import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, eventNumber, formatBytes, isFolderOf, linkKey } from './time.js';
+import { parseTime, formatTime, fileSafe, fillTemplate, eventFromFile, formatBytes, linkKey } from './time.js';
 import { QUALITIES, QUALITY_KEYS, qualityLabel } from './quality.js';
 import { describe, extOf, sizeOf, withExt, withoutExt } from './formats.js';
 import { asOneFile, describeExtras, fullShowName } from './extras.js';
@@ -18,7 +18,7 @@ import { $, $$, esc, api, toast, dlg, dialog, copyText, once } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
-import { initEpisode, showEpisode, siteJob } from './episode.js';
+import { addOns } from './addons.js';
 
 // ---------------------------------------------------------------------------
 // state & helpers
@@ -26,7 +26,7 @@ import { initEpisode, showEpisode, siteJob } from './episode.js';
 
 const S = {
   config: null,
-  platform: { os: 'win32', sep: '\\', trash: 'Recycle Bin', examples: {}, install: '' }, // the computer the app runs on (server/platform.js)
+  platform: { os: 'win32', sep: '\\', trash: 'Recycle Bin', install: '' }, // the computer the app runs on (server/platform.js)
   version: '',
   captures: [], // running now, or ended since the last time nothing ran
   streams: [], // the rows of the capture form: { stage, url, tool, spare }. A spare one is an empty box, ready for a link
@@ -62,7 +62,6 @@ const history = createHistory();
 
 /** The Source tab (`capture`) has two tabs of its own: Capture and Open Video (`open`). It stays on the one you used last. */
 function showWay(way) {
-  if (S.config?.oneStream) way = 'capture';
   for (const b of $$('#ways button')) b.setAttribute('aria-selected', String(b.dataset.way === way));
   $('#way-capture').hidden = way !== 'capture';
   $('#way-open').hidden = way !== 'open';
@@ -72,7 +71,7 @@ for (const b of $$('#ways button')) b.addEventListener('click', () => showWay(b.
 
 function showView(name) {
   if (name === 'open') { showWay('open'); name = 'capture'; }
-  if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage)) name = 'capture';
+  if (!$(`#view-${name}`) || !addons.allows(name)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   $('#gear').setAttribute('aria-current', name === 'settings' ? 'page' : 'false');
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
@@ -80,7 +79,7 @@ function showView(name) {
   else if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
   if (name === 'files') refreshFiles();
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
-  if (name === 'episode' && S.config) showEpisode();
+  if ($(`#view-${name}`).dataset.addon) addons.now().show?.(name);
 }
 for (const b of $$('.topbar [data-view]')) b.addEventListener('click', () => showView(b.dataset.view));
 
@@ -121,9 +120,13 @@ function connect() {
 }
 
 async function loadState() {
-  const st = await api('GET', '/api/state');
-  S.config = st.config;
+  let st = await api('GET', '/api/state');
   if (st.platform) S.platform = st.platform;
+  if (!S.config && st.addons.length) { // once, before anything is shown
+    await addons.start(st.addons);
+    st = await api('GET', '/api/state');
+  }
+  S.config = st.config;
   renderPlatform();
   S.tools = st.tools;
   S.captures = st.captures;
@@ -145,17 +148,14 @@ async function loadState() {
   app.take(st.app);
   renderNotify();
   renderFolders();
-  if (!$('#view-episode').hidden) showEpisode();
+  if (opened) { const view = opened; opened = ''; if ($(`#view-${view}`)?.dataset.addon) showView(view); } // its tab wasn't there yet when the page opened
+  else { const own = $('.view[data-addon]:not([hidden])'); if (own && addons.now()) addons.now().show?.(own.id.slice(5)); }
   loadSpace();
   if (!S.config.foldersConfirmed) firstStart();
 }
 
-/** Example paths and key names that depend on the computer. */
+/** Key names that depend on the computer. */
 function renderPlatform() {
-  for (const el of $$('[data-example]')) {
-    const example = S.platform.examples[el.dataset.example] || '';
-    if (el.matches('input')) el.placeholder = example; else el.textContent = example;
-  }
   if (S.platform.os === 'darwin') {
     $('#alt-key').textContent = 'Option';
     for (const el of $$('.ctrl-key')) el.textContent = '⌘';
@@ -181,12 +181,8 @@ function renderSetsTarget() {
   $('#folder-note').innerHTML = note;
 }
 
-/** MNL's sets go in a folder per Vol, so say when the chosen one looks like another. */
-function folderNote() {
-  if (!S.config?.episodePage || !S.setsDir || !S.source) return '';
-  if (isFolderOf(S.setsDir, S.event)) return '';
-  return `<b>Check the folder first.</b> ${S.event ? `This doesn't look like the folder for Vol ${esc(eventNumber(S.event))}.` : 'Enter the event, so the app can check its folder.'} Choose or make the Vol's own folder below, so its sets don't end up with others.`;
-}
+/** An add-on may want the Exports Folder checked before an export. */
+const folderNote = () => (S.setsDir && S.source && addons.now()?.folderNote?.()) || '';
 
 async function refreshFiles() {
   takeFiles(await api('GET', '/api/files'));
@@ -266,7 +262,7 @@ function onJob(job) {
     if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok'); } // the cutter shows that one itself
     else { const [why, ...more] = (job.error || '').split(' | '); toast(`Failed: ${job.label}\n${why}${more.length ? '. Jobs has the rest.' : ''}`, 'error', 9000); }
     if (job.type !== 'loudness') refreshFiles();
-    if (job.type === 'site') siteJob(job);
+    addons.job(job);
     if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
   }
   if (job.type === 'loudness' && job.file === S.source) renderLoudStatus();
@@ -314,14 +310,13 @@ const used = () => S.streams.filter((s) => !s.spare);
 
 /** One row per stream, and an empty box where there's none yet. With one stream there's no stage to name. */
 function renderStreams() {
-  for (const tool of S.config.oneStream ? ['streamlink'] : ['streamlink', 'yt-dlp']) {
+  for (const tool of ['streamlink', 'yt-dlp']) {
     const own = S.streams.filter((s) => s.tool === tool);
     if (!own.length) S.streams.push({ stage: '', url: '', tool, spare: true });
     if (own.length > 1) S.streams = S.streams.filter((s) => s.tool !== tool || !s.spare);
   }
   S.streams = [...used(), ...S.streams.filter((s) => s.spare)]; // so the numbers of the others don't change
   const many = used().length > 1;
-  for (const el of $$('[data-many-streams]')) el.hidden = S.config.oneStream;
   $('#capture-named').innerHTML = many
     ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
     : 'Named after the <b class="part-event">event name</b>.';
@@ -484,13 +479,13 @@ async function browseFolder(start) {
 }
 
 // Browse… buttons in Settings fill their box; "Save Settings" saves them.
-for (const b of $$('[data-browse]')) {
-  b.addEventListener('click', async () => {
-    const input = setForm[b.dataset.browse];
-    const dir = await browseFolder(input.value || S.config?.outputDir);
-    if (dir) { input.value = dir; $('#settings-saved').textContent = 'Not saved yet'; }
-  });
-}
+$('#settings-form').addEventListener('click', async (e) => {
+  const key = e.target.closest('[data-browse]')?.dataset.browse;
+  if (!key) return;
+  const input = setForm[key];
+  const dir = await browseFolder(input.value || S.config?.outputDir);
+  if (dir) { input.value = dir; $('#settings-saved').textContent = 'Not saved yet'; }
+});
 
 capForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -768,12 +763,12 @@ for (const b of $$('[data-open-folder]')) {
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate']) setForm[k].value = S.config[k] ?? '';
+  for (const el of setForm.querySelectorAll('input[name]')) if (el.name in S.config && el.type === 'text') el.value = S.config[el.name] ?? '';
 }
 
 /** The preset in use, and what only shows for some presets. */
 function renderPreset() {
-  const { presets, preset, episodePage } = S.config;
+  const { presets, preset } = S.config;
   const bead = (p) => `--c:${COLORS[presets.indexOf(p) % COLORS.length]}`;
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
@@ -788,11 +783,8 @@ function renderPreset() {
     <span class="hint">${esc(link(p))}</span>
     ${p === now ? '<span class="ok-text">In use</span>' : `<button type="button" class="small" data-preset-use="${esc(p.name)}">Use</button>`}
     <button type="button" class="small" data-preset-delete="${esc(p.name)}" ${p === presets[0] ? 'disabled title="The default preset always stays"' : 'title="Delete this preset"'}>✕</button></li>`).join('');
-  for (const el of $$('[data-episode-page], .tabs [data-view="episode"]')) el.hidden = !episodePage;
-  if (!episodePage && !$('#view-episode').hidden) showView('capture');
-  // One stream is all that preset is for.
-  $('#ways').hidden = S.config.oneStream;
-  if (S.config.oneStream) showWay('capture');
+  addons.render();
+  if (!addons.allows($('.view:not([hidden])').id.slice(5))) showView('capture');
   openVideo.render();
   watchList.render();
 }
@@ -920,6 +912,7 @@ function renderTools() {
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" id="tools-check">Check Again</button>' : '');
 }
+const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay } });
 const updates = toolUpdates({ S });
 const app = appUpdate({ S });
 const watchList = watchPanel({ S });
@@ -977,7 +970,7 @@ function sourceFiles() {
   return S.files.filter((f) => /\.(mp4|mkv)$/i.test(f.name));
 }
 
-/** The recording of a numbered event, for the Episode Page. */
+/** The recording of a numbered event. */
 function recordingOf(number, ext) {
   return S.files.find((f) => f.name.toLowerCase().endsWith(ext) && Number(eventFromFile(S.config.captureName, f.name)) === Number(number));
 }
@@ -1508,19 +1501,6 @@ $('#copy-cmds').addEventListener('click', async () => {
   }
 });
 
-$('#copy-yaml').addEventListener('click', () => {
-  const segments = exportable();
-  if (!segments.length) return toast('Add at least one set first', 'error');
-  const q = (s) => (/^[\w .-]+$/.test(s) && !/^\d/.test(s) ? s : `'${s.replaceAll("'", "''")}'`);
-  const yaml = ['djs:', ...segments.flatMap((s) => [
-    `  - name: ${q(s.name || 'DJ NAME')}`,
-    '    items:',
-    '      - label: VOD',
-    "        url: 'MEGA_LINK_PLACEHOLDER'",
-  ])].join('\n');
-  copyText('Episode DJ List (Paste Into the Vol File, Then Add the MEGA Links)', yaml);
-});
-
 // ---------------------------------------------------------------------------
 // player & transport
 // ---------------------------------------------------------------------------
@@ -1800,7 +1780,6 @@ setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')
 // boot
 // ---------------------------------------------------------------------------
 
-initEpisode({ getState: () => S, recordingOf });
 initDesktop({
   getState: () => S,
   update: app.go,
@@ -1808,4 +1787,5 @@ initDesktop({
   edit: (what) => { if (isText(document.activeElement) || $('#view-cut').hidden || dlg.open) document.execCommand(what); else (what === 'undo' ? undo : redo)(); },
 });
 connect();
-showView(location.hash.slice(1) || 'capture');
+let opened = location.hash.slice(1); // may be an add-on's page
+showView(opened || 'capture');

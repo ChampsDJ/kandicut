@@ -28,7 +28,7 @@ test('only the app\'s own page opens in the window; web links go to the browser'
   const page = 'http://localhost:4545/';
   assert.ok(isOwnPage('http://localhost:4545/#cut', page));
   for (const url of ['http://localhost:4546/', 'https://localhost:4545/', 'http://localhost:4545.evil.test/', 'file:///C:/x', 'nonsense']) assert.ok(!isOwnPage(url, page), url);
-  assert.ok(isWebLink('https://www.edcdiscordmusicnight.live/episodes/vol-51/'));
+  assert.ok(isWebLink('https://www.neonpicnic.example/day-2/'));
   for (const url of ['file:///C:/Windows/System32/calc.exe', 'ms-settings:', 'javascript:alert(1)', '']) assert.ok(!isWebLink(url), url);
 });
 
@@ -62,13 +62,13 @@ test('a Start menu shortcut to a copy that is gone gets the running one, any oth
 test('quitting asks first only while something is running', () => {
   assert.match(quitQuestion({ capturing: true, working: true }).message, /Capture Is Running/);
   assert.match(quitQuestion({ capturing: false, working: true }).message, /Job Is Still Running/);
-  assert.match(quitQuestion({ publishing: true }).message, /Being Published/);
+  assert.match(quitQuestion({ held: ['The page is being published'] }).detail, /^The page is being published\. That's finished first/);
   assert.equal(quitQuestion({ capturing: false, working: false }), null);
 });
 
 test('a server the app didn\'t start is followed through its state', () => {
   const s = (capture, jobs) => statusOf({ captures: capture ? [{ status: 'idle' }, { status: capture }] : [], jobs });
-  assert.deepEqual(s('idle', [{ status: 'done', type: 'cut' }, { status: 'running', type: 'loudness' }]), { capturing: false, working: false, publishing: false });
+  assert.deepEqual(s('idle', [{ status: 'done', type: 'cut' }, { status: 'running', type: 'loudness' }]), { capturing: false, working: false, held: [] });
   assert.equal(s('waiting', []).capturing, true);
   assert.equal(s('idle', [{ status: 'running', type: 'loudness' }, { status: 'queued', type: 'cut' }]).working, true);
 });
@@ -109,9 +109,10 @@ const started = new Set(); // a test that fails must not leave its server behind
 after(() => { for (const p of started) p.kill(); });
 
 /** Start the server the way desktop/main.mjs does. */
-async function asDesktop({ config = {}, port, env = {} } = {}) {
+async function asDesktop({ config = {}, port, env = {}, addon } = {}) {
   const data = fs.mkdtempSync(path.join(tmp, 'data-'));
-  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: data, ffmpegPath: FFMPEG || 'none', ffprobePath: FFPROBE || 'none', streamlinkPath: 'none', sitePath: '', ...config }));
+  if (addon) fs.cpSync(addon, path.join(data, 'addons', 'roof'), { recursive: true });
+  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: data, ffmpegPath: FFMPEG || 'none', ffprobePath: FFPROBE || 'none', streamlinkPath: 'none', ...config }));
   port ||= await freePort();
   const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: data, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   started.add(proc);
@@ -155,6 +156,19 @@ test('Browse… opens the window\'s own picker, one at a time', async () => {
   }
 });
 
+test('what an add-on is in the middle of is finished before the app closes', async () => {
+  const d = await asDesktop({ addon: path.join(ROOT, 'test', 'fixtures', 'addon') });
+  await d.message((m) => m.type === 'ready', 'ready');
+  await d.api('/api/addons/roof/busy', { on: true });
+  const status = await d.message((m) => m.type === 'status' && m.held.length, 'that something is held');
+  assert.match(quitQuestion(status).detail, /^The roof is being painted\. /);
+  d.proc.send({ type: 'quit' });
+  await sleep(700);
+  assert.equal(d.proc.exitCode, null, 'it waits');
+  await d.api('/api/addons/roof/busy', { on: false }).catch(() => {}); // the answer may not make it anymore
+  assert.equal(await d.exited, 0);
+});
+
 test('notifications go through the window, and a watch list keeps the computer awake', async () => {
   const d = await asDesktop({ config: { preset: 'Any Show', presets: [{ name: 'Any Show', settings: {} }], watch: { on: true, list: [{ name: 'a', url: 'http://127.0.0.1:1/a' }] } } });
   try {
@@ -173,11 +187,11 @@ test('notifications go through the window, and a watch list keeps the computer a
 test('quitting during a capture keeps the recording, on every system', needsMedia, async () => {
   const stream = path.join(tmp, 'stream.ts');
   makeClip(stream, { seconds: 60, format: 'mpegts' });
-  const d = await asDesktop({ config: { streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: true }, env: { FAKE_STREAM_TS: stream } });
+  const d = await asDesktop({ config: { streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), autoRemux: true, captureName: 'Neon-{number}' }, env: { FAKE_STREAM_TS: stream } });
   await d.message((m) => m.type === 'ready', 'ready');
   await d.api('/api/capture/start', { event: '70', channelUrl: 'https://fake.test/slow' });
   await d.message((m) => m.type === 'status' && m.capturing, 'that a capture is running');
-  const file = path.join(d.data, 'EDCMNL-70.ts');
+  const file = path.join(d.data, 'Neon-70.ts');
   for (let i = 0; i < 200 && !(fs.existsSync(file) && fs.statSync(file).size); i++) await sleep(50);
   d.proc.send({ type: 'quit' });
   assert.equal(await d.exited, 0);
@@ -185,16 +199,16 @@ test('quitting during a capture keeps the recording, on every system', needsMedi
   assert.ok(size > 0);
   await sleep(500);
   assert.equal(fs.statSync(file).size, size, 'streamlink stopped too');
-  assert.ok(!fs.existsSync(path.join(d.data, 'EDCMNL-70.mp4')), 'no convert was started on the way out');
+  assert.ok(!fs.existsSync(path.join(d.data, 'Neon-70.mp4')), 'no convert was started on the way out');
 });
 
 test('exports waiting behind the audio analysis count as work', needsMedia, async () => {
   const d = await asDesktop({ config: { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') }, env: { REAL_FFMPEG: FFMPEG } });
   try {
     await d.message((m) => m.type === 'ready', 'ready');
-    makeClip(path.join(d.data, 'EDCMNL-71.mp4'), { seconds: 5 });
-    await d.api('/api/loudness', { file: 'EDCMNL-71.mp4' });
-    const { json } = await d.api('/api/export', { source: 'EDCMNL-71.mp4', segments: [{ name: 'A', start: 0, end: 4, filename: 'a_vol71.mp4' }] });
+    makeClip(path.join(d.data, 'Neon-71.mp4'), { seconds: 5 });
+    await d.api('/api/loudness', { file: 'Neon-71.mp4' });
+    const { json } = await d.api('/api/export', { source: 'Neon-71.mp4', segments: [{ name: 'A', start: 0, end: 4, filename: 'a_vol71.mp4' }] });
     await d.message((m) => m.type === 'status' && m.working, 'that work is waiting');
     const jobs = (await d.api('/api/state')).json.jobs;
     assert.equal(jobs.find((j) => j.id === json[0].id).status, 'queued', 'still behind the analysis');

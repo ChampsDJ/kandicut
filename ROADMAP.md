@@ -8,17 +8,9 @@ Where the app is going. Nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**What's next:** 3.3 finished what the app can do, and 3.4 lets it update itself. Once their bugs are fixed, 4.0 is about how it
-looks and feels.
+**What's next:** the app does what it should, and updates itself. 4.0 is about how it looks and feels.
 
 Each version waits for feedback on the one before it.
-
-## Before 4.0: One Preset for Everyone
-
-KandiCUT comes with two presets: *Any Show*, and *MNL* for the monthly show the app was first made for.
-MNL means nothing to anyone else, so it's moving out: a new install only has *Any Show*, and no Episode
-Page. That show keeps its preset and its page as an add-on on its own computer, with the same
-app and the same updates as everyone.
 
 ## 4.0: A Real App
 
@@ -75,6 +67,8 @@ are made with web technology too. The difference is in the design.
 
 ## Ideas, Not Planned Yet
 
+- Ready-made add-ons for big festivals: every stage with its stream, the set times and the time zone filled in, so you only press
+  **Start Capture**.
 - Record a live stream from its start. yt-dlp calls that experimental.
 - The artist's name on the picture of a clip.
 

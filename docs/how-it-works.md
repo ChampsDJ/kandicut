@@ -23,8 +23,7 @@ cleanly.
 **Cutting** copies the video and audio untouched (`-c copy`), so a set is
 exactly what was streamed and nothing is re-encoded. ffmpeg seeks straight to
 the set (`-ss`/`-to` before `-i`) instead of decoding the show up to it: a
-60-second clip from 1:06:00 into Vol 50 took 0.4 s, against 117 s with the old
-hand-written command. A copy starts on the video keyframe at or just before
+60-second clip from 1:06:00 into a real recording took 0.4 s, against 117 s when ffmpeg decodes everything before it. A copy starts on the video keyframe at or just before
 the cut, at most a couple of seconds early.
 
 **Other formats** are re-encoded (`encode.js`), with the same fast seek but cut exactly. ffmpeg
@@ -72,15 +71,14 @@ works out:
 - **Show start**: many streams open with a countdown over steady waiting-room
   music. The app learns that music's level from the first two minutes, then
   finds the first jump of 10 dB or more that stays loud. The show starts 2 s
-  before it (Vol 50: 0:09:50, the same as the hand-picked start).
+  before it (in the show it was made with: 0:09:50, the same as the hand-picked start).
 - **Show end**: many end on a silent end screen. The show ends where the
   audio stops for good. Only silence that runs to the end of the file counts,
   so quiet moments mid-show don't.
 
-**The Episode Page** reads the site's past episodes for DJ names and links.
-It writes files in the site's exact format and runs the site's own build and
-link checker. To publish, it uses git in your website folder and commits only
-the files it wrote.
+**Add-ons** (`addons.js`) are parts for one show that not everybody needs. KandiCUT comes with none, and never gets one by
+itself. Each is a folder in `addons` in the [settings folder](../tutorials/install.md#update), so updates leave it alone. See
+[Add-ons](#add-ons).
 
 ```
 server/
@@ -98,13 +96,13 @@ server/
   app-update.js  newer versions of KandiCUT
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
-  site.js        episode pages for edcmnl-site (write, build, publish)
-  presets.js     the presets that come with the app, and settings from version 2
+  addons.js      loads add-ons, their routes and their files
+  presets.js     the preset that comes with the app, and settings from version 2
   tools.js       finds working streamlink/yt-dlp/ffmpeg/ffprobe
   platform.js    everything that differs between Windows, macOS and Linux
   pick-folder.js the system's own folder and image pickers
   config.js      settings, and where they are saved
-  save.js        writes settings, sets and drafts without ever leaving half a file
+  save.js        writes settings and sets without ever leaving half a file
   desktop.js     talks to the app window (only when that started it)
 desktop/
   main.mjs       the app window: its bar and menu, sizes, Browse…, quitting
@@ -115,7 +113,7 @@ desktop/
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
-  js/episode.js  the Episode Page tab
+  js/addons.js   what add-ons show in the window
   js/timeline.js the bead timelines
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
@@ -141,9 +139,29 @@ start.cmd        starts a copy from Git on Windows
 start.sh         starts a copy from Git on macOS and Linux
 test/            see development.md
 scripts/         downloads, desktop shortcut, screenshots, icon
-data/            (git-ignored) settings, saved sets, drafts and audio cache of a
-                 copy from Git
+data/            (git-ignored) settings, saved sets and audio cache of a copy from Git
 ```
+
+## Add-ons
+
+An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a tab, a button. All of it
+only shows while its preset is in use. The one in `test/fixtures/addon` is a small example.
+
+- **`addon.mjs`** runs in the server. It exports `api` (the version of this interface: `1`), `preset` (`{ name, settings }`)
+  and, if it needs them:
+  - `folders`: `{ key: name }`, folder settings that only this preset has.
+  - `fix(settings, { chosen })`: returns settings to change, each time they're saved. `chosen` is true when the preset was just picked.
+  - `routes(kit)`: `{ 'GET name': (req, url, res) => answer }`, at `/api/addons/<folder>/name`. The kit has `config()`, `dataDir`,
+    `jobs`, `readJson`, `saveJson`, `sendFile`, `SENT`, `HttpError`, `wasPicked(file)` (did somebody choose this picture in the picker?) and `hold(text)`
+    (something mustn't be cut short: returns the function to call when it's done).
+- **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html })`
+  and `kit.add(element, where, html)`. The kit also has `getState`, `exportable`, `recordingOf`, `showView` and `showWay`. It can return
+  `used()`, `show(view)`, `job(job)` and `folderNote()`, which are called when its preset is chosen, its tab opens, a job
+  changes, and before an export.
+
+An add-on that doesn't load is turned off, and the app says why. Its preset and settings are kept.
+
+**An add-on is a program.** It can do everything KandiCUT can, with your files too. Only use one from somebody you trust.
 
 ## Safety
 
@@ -167,7 +185,7 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - It reads, writes and deletes only plain file names inside your recordings
   and exports folders, and deletes only after you confirm in the page. The exceptions are a cover
   image and a video you choose yourself: those are only read.
-- It goes online for what you ask: recording and downloading, looking at the channels on your watch list, and publishing. It asks
+- It goes online for what you ask: recording and downloading, and looking at the channels on your watch list. It asks
   github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
   used if it matches its published checksum and starts, and nothing about you is sent along.
 - Every hour it asks github.com whether there's a new KandiCUT. You can turn that off. It's only downloaded when you say so, always
@@ -177,8 +195,8 @@ data/            (git-ignored) settings, saved sets, drafts and audio cache of a
 - The app's window shows only its own page, which has no access to Node.js. It can
   only ask the window for what's in `desktop/preload.cjs`, like the size of
   everything. It has no developer tools. Links open in your browser.
-- On the website it touches only the episode's own files, and pushes only
-  after you confirm. Only real links (`https://…`) get on the page.
+- An add-on's page can only be loaded from its own `public` folder, and its routes are behind the same checks as the rest. The add-on
+  itself isn't limited in any way: see [above](#add-ons).
 
 **What it doesn't protect against:** other programs and other people logged in on the same
 computer. They can reach `127.0.0.1` too, and there's no password. Don't leave it running on a

@@ -43,7 +43,7 @@ export function cleanExport(value) {
 
 export const extOf = (x) => (x.format === 'custom' ? x.ext : formatOf(x.format).ext);
 
-/** A file name with the ending that fits the format: "crux.mp4" as MP3 is "crux.mp3". */
+/** A file name with the ending that fits the format: "mossy.mp4" as MP3 is "mossy.mp3". */
 export const withoutExt = (name) => String(name ?? '').trim().replace(/\.(mp4|mov|mkv|webm|m4a|mp3|opus|ogg|flac|wav)$/i, '');
 export function withExt(name, ext) {
   const base = withoutExt(name);

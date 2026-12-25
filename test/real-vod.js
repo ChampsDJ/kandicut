@@ -1,5 +1,5 @@
 // Cut accuracy on a REAL recording. Opt-in: `npm run test:real` (not part of
-// `npm test`). Uses the newest EDCMNL-*.mp4 in the recordings folder from your
+// `npm test`). Uses the newest .mp4 of more than 1 GB in the recordings folder from your
 // settings, or the file in $KANDI_REAL_VOD. The recording is only read: the
 // server runs with throwaway settings, and the test sets go to a temp folder
 // that's deleted afterwards.
@@ -19,7 +19,7 @@ function findVod() {
   let dir;
   try { dir = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).outputDir; } catch { return null; }
   if (!dir || !fs.existsSync(dir)) return null;
-  const vods = fs.readdirSync(dir).filter((f) => /^EDCMNL-\d+\.mp4$/i.test(f)).map((f) => path.join(dir, f));
+  const vods = fs.readdirSync(dir).filter((f) => /\.mp4$/i.test(f)).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).size > 1e9);
   return vods.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || null;
 }
 

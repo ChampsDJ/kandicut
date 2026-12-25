@@ -7,9 +7,8 @@
 // real app in headless Chrome, draws numbered labels on each tab and saves
 // the pictures. Then it writes each picture's table into its tutorial.
 //
-// Needs ffmpeg and Chrome/Edge. The Episode Page shot reads your Website
-// Folder (from your settings) but never writes to it. Your settings, folders
-// and recordings are never touched. Temp paths are shown as the usual
+// Needs ffmpeg and Chrome/Edge. Your settings, folders and recordings are
+// never touched. Temp paths are shown as the usual
 // folders (D:\Recordings, D:\Finished Sets) in the pictures.
 
 import fs from 'node:fs';
@@ -30,15 +29,11 @@ if (!FFMPEG || !FFPROBE || !findChrome()) {
 
 const OUT = path.join(ROOT, 'docs', 'images');
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
-const SITE = (() => {
-  if (process.env.KANDI_SITE) return path.resolve(process.env.KANDI_SITE);
-  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).sitePath || ''; } catch { return ''; }
-})();
 const tmp = tempDir('screenshots');
 const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
 const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 2960, 3680] };
-const DJS = ['Spectral Redshift', 'Crux', 'Floorpocket', 'Yahir', 'Papabear', 'HXADCBL']; // MNL Vol 50's lineup, so the Episode Page knows them
+const DJS = ['Velvet Comet', 'Mossy', 'Night Kite', 'Solara', 'Big Dipper', 'LUMEN8'];
 const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Forest Stage', url: 'https://www.youtube.com/live', tool: 'yt-dlp' }];
 const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
 const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4',
@@ -57,7 +52,7 @@ execFileSync(FFMPEG, ['-v', 'error', '-i', path.join(REC, 'Neon Picnic Day 1.mp4
 makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '640x360' }); // ~25 s to "stream"
 
 const srv = await startServer({
-  config: { ...SHOWN, outputDir: REC, setsDir: SETS, sitePath: SITE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: false,
+  config: { ...SHOWN, outputDir: REC, setsDir: SETS, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: false,
     presets: [{ name: 'Neon Picnic', settings: SHOWN }, ...builtInPresets()] },
   env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
@@ -83,7 +78,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [...(SITE ? [[SITE, 'D:\\websites\\my-site']] : []), [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [path.join(REC, '..', 'My Phone Video.mkv'), 'D:\\Camera\\My Phone Video.mkv']];
+  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [path.join(REC, '..', 'My Phone Video.mkv'), 'D:\\Camera\\My Phone Video.mkv']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -193,7 +188,7 @@ async function shot(name, { area, callouts, title, compact = false, margin = 24,
     clip = await areaOf(area, margin, widthOf);
     await page.screenshot(path.join(OUT, `${name}.png`), clip);
     const shown = await page.evaluate(`document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' ')`);
-    if (![tmp, ROOT, os.homedir(), ...(SITE ? [SITE] : [])].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
+    if (![tmp, ROOT, os.homedir()].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
     if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing`); }
     await unprettify();
     await sleep(120);
@@ -553,65 +548,9 @@ try {
   await srv.api('POST', `/api/jobs/${slow.json[0].id}/cancel`, {});
   await closeJobs();
 
-  // Episode Page (reads the Website Folder; never writes to it).
-  if (SITE && fs.existsSync(path.join(SITE, 'src', 'episodes'))) {
-    // The MNL preset, on the same demo: that show's file names have a number.
-    for (const x of ['ts', 'mp4']) fs.renameSync(path.join(REC, `Neon Picnic Day 1.${x}`), path.join(REC, `EDCMNL-51.${x}`));
-    const { json: { project } } = await srv.api('GET', '/api/project?source=Neon%20Picnic%20Day%201.mp4');
-    await srv.api('PUT', '/api/project', { ...project, source: 'EDCMNL-51.mp4', event: '51' });
-    await srv.api('POST', '/api/preset', { action: 'use', name: 'MNL' });
-    await srv.api('PUT', '/api/config', { sitePath: SITE });
-    await page.goto(`${srv.url}/?mnl=1#files`);
-    await page.waitFor(`document.querySelector('[data-open="EDCMNL-51.mp4"]')`, { what: 'the MNL recording' });
-    await page.click('[data-open="EDCMNL-51.mp4"]');
-    await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the sets' });
-    await tab('episode');
-    await page.waitFor(`document.querySelector('#ep-site-status').textContent.includes('Website found')`, { what: 'the website check' });
-    await page.click('#ep-from-sets');
-    await sleep(300);
-    if (await page.evaluate(`document.querySelector('#dlg').open`)) await page.click('#dlg-ok');
-    await page.waitFor(`document.querySelectorAll('#ep-djs .ep-dj').length === ${DJS.length}`, { what: 'the DJs' });
-    const cover = path.join(SITE, 'src', 'img', 'episodes', 'vol-50.jpg');
-    if (fs.existsSync(cover)) {
-      await page.evaluate(`(() => { const el = document.querySelector('#ep-cover'); el.value = ${q(cover)}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await page.waitFor(`document.querySelector('#ep-cover-img').complete && document.querySelector('#ep-cover-img').naturalWidth > 0`, { what: 'the cover' });
-    }
-    await closeJobs();
-    await page.type('#ep-djs .ep-dj:first-child [data-f="vod"]', 'https://mega.nz/file/…');
-    await page.evaluate(`document.activeElement.blur()`);
-    await sleep(600);
-    await shot('episode', {
-      title: 'Episode Page',
-      area: ['#view-episode'],
-      callouts: [
-        { sel: '#ep-site-status', label: 'Website Folder', desc: 'The site was found, its newest Vol, and how many DJs it knows.' },
-        { sel: '#ep-vol', label: 'Vol #', desc: "Starts on the next Vol the site doesn't have." },
-        { sel: '#ep-date', label: 'Air Date', desc: 'When the show aired.' },
-        { sel: '#ep-next', label: 'Next Show', pos: 'top-right', desc: 'For the "next show" line, if it\'s set.' },
-        { sel: '#ep-edition', label: 'Edition', pos: 'top-right', desc: 'From the flyer, like "Holiday Special". Optional.' },
-        { sel: '.cover-row', label: 'Cover', desc: 'The main lineup flyer. Copied to the site as `vol-NN.jpg`.' },
-        { sel: '#ep-excerpt', label: 'Excerpt', pos: 'bottom', desc: 'Written for you until you edit it (↺ Automatic puts it back).' },
-        { sel: '#ep-intro', label: 'Intro', pos: 'bottom', desc: 'The same.' },
-        { sel: '#ep-from-sets', label: 'Load From Cut Sets', pos: 'top', desc: 'The DJ names, in set order, from Cut Sets.' },
-        { sel: '#ep-add-dj', label: 'Add DJ', pos: 'top-right', desc: 'Add one by hand.' },
-        { sel: '#ep-djs .ep-dj:first-child .found', label: 'Profile Link', pos: 'bottom', desc: 'Filled in from the newest past episode the DJ played. Then it has a green ✓; point at it to see which one.' },
-        { sel: '#ep-djs .ep-dj:first-child [data-f="vod"]', label: 'MEGA Link', pos: 'bottom-right', desc: "Paste the set's MEGA link." },
-        { sel: '#ep-djs .ep-dj:first-child .add-link', label: 'More Links', pos: 'bottom', desc: 'SoundCloud, Mixcloud or YouTube.' },
-        { sel: '#ep-djs .ep-dj:first-child .ep-dj-head .ic', all: true, label: 'Group · Move · Remove', pos: 'top-right', desc: '**Group** lists a group\'s artists; ↑ ↓ reorder; ✕ removes.' },
-        { sel: '#ep-preview', label: 'Preview Files', pos: 'left', desc: 'Every file it will write or change, before it does.' },
-        { sel: '#ep-write', label: 'Write Files', pos: 'top', desc: 'Writes the page and cover, links the previous episode, updates the README.' },
-        { sel: '#ep-build', label: 'Build & Check Links', pos: 'top', desc: 'Runs the site build and its link checker.' },
-        { sel: '#ep-publish', label: 'Publish', pos: 'top', desc: 'Commits only those files and pushes, after you confirm.' },
-      ],
-    });
-  } else {
-    console.log('  (skipped episode.png: no Website Folder in your settings)');
-  }
-
   if (page.errors.length) console.log('Page errors:', page.errors);
 } catch (err) {
   console.error(err.message);
-  console.error('cover:', await page.evaluate(`(async () => { const i = document.querySelector('#ep-cover-img'); const r = i?.src ? await fetch(i.src) : null; return [document.querySelector('#ep-cover').value, i?.src, i?.hidden, r?.status, r ? (await r.text()).slice(0, 120) : ''].join(' | '); })()`).catch((e) => e.message));
   console.error('state:', await page.evaluate(`[document.querySelector('.cap-state')?.textContent, document.querySelector('.capture .log')?.textContent.slice(-600), document.querySelector('#toasts')?.innerText].join('\\n---\\n')`).catch(() => ''));
   await page.screenshot(path.join(tmp, '..', 'kandi-screenshot-failure.png')).catch(() => {});
   process.exitCode = 1;

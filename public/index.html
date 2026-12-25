@@ -28,7 +28,6 @@
       <button role="tab" data-view="capture" aria-selected="true">Source</button>
       <button role="tab" data-view="files">Files</button>
       <button role="tab" data-view="cut">Cut Sets</button>
-      <button role="tab" data-view="episode" hidden>Episode Page</button>
     </nav>
     <div class="status-line">
       <span id="capture-badge" class="badge" hidden></span>
@@ -133,7 +132,7 @@
       </div>
       <div class="panel capture-status">
         <div id="captures" class="captures"></div>
-        <div id="watch" class="watch" hidden>
+        <div id="watch" class="watch">
           <div class="watch-head"><h3>Watch List</h3><label class="check"><input type="checkbox" id="watch-on"> On</label></div>
           <p class="hint">Records these channels on its own whenever they go live, as long as KandiCUT is open.</p>
           <ul id="watch-list"></ul>
@@ -271,107 +270,8 @@
               <button id="export" class="primary big">Export All Sets</button>
               <button id="copy-tracklist">Copy Tracklist</button>
               <button id="copy-cmds">Copy ffmpeg Commands</button>
-              <button id="copy-yaml" data-episode-page>Copy Site YAML</button>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- EPISODE PAGE -->
-    <section id="view-episode" class="view" hidden>
-      <div class="episode-grid">
-        <div class="panel episode-side">
-          <div class="panel-head">
-            <div>
-              <h2>Episode Page</h2>
-              <p class="section-sub">Everything saves as you type.</p>
-            </div>
-          </div>
-          <p class="site-status"><span id="ep-site-status"></span> <button class="link" data-goto-settings>Change Website Folder</button></p>
-          <div class="fields">
-            <label class="field">
-              <span class="field-label">Vol #</span>
-              <input id="ep-vol" type="number" min="1">
-              <span class="field-hint" id="ep-vol-hint"></span>
-            </label>
-            <label class="field">
-              <span class="field-label">Air Date</span>
-              <input id="ep-date" type="date">
-              <span class="field-hint" id="ep-date-hint"></span>
-            </label>
-            <label class="field">
-              <span class="field-label">Next Show Date</span>
-              <input id="ep-next" type="date">
-              <span class="field-hint">Leave empty if it isn't set yet.</span>
-            </label>
-            <label class="field">
-              <span class="field-label">Edition / Theme</span>
-              <input id="ep-edition" placeholder="e.g. Holiday Special">
-              <span class="field-hint">From the flyer. Optional.</span>
-            </label>
-            <div class="field span-4">
-              <span class="field-label" title="The site makes its own sizes">Cover: The Main Lineup Flyer, Uncropped</span>
-              <div class="cover-row">
-                <img id="ep-cover-img" alt="" hidden>
-                <div class="cover-pick">
-                  <span class="input-with-button"><input id="ep-cover" data-example="cover"><button type="button" id="ep-cover-browse">Browse…</button></span>
-                </div>
-              </div>
-            </div>
-            <div class="field span-4">
-              <span class="field-label"><label for="ep-excerpt">Excerpt</label> <button type="button" class="link" id="ep-excerpt-reset" hidden>↺ Automatic</button></span>
-              <input id="ep-excerpt">
-              <span class="field-hint">Shown on the homepage. Fills itself in until you edit it.</span>
-            </div>
-            <div class="field span-4">
-              <span class="field-label"><label for="ep-intro">Intro</label> <button type="button" class="link" id="ep-intro-reset" hidden>↺ Automatic</button></span>
-              <textarea id="ep-intro" rows="3"></textarea>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel episode-djs">
-          <div class="panel-head">
-            <div>
-              <h2>DJs</h2>
-              <p class="section-sub">In set order. <span id="ep-progress"></span></p>
-            </div>
-            <div class="actions">
-              <button id="ep-from-sets" title="Take the DJ names and order from the Cut Sets tab">Load From Cut Sets</button>
-              <button id="ep-add-dj">+ Add DJ</button>
-            </div>
-          </div>
-          <ol id="ep-djs" class="ep-djs"></ol>
-        </div>
-
-        <div class="panel episode-publish">
-          <div class="panel-head">
-            <div>
-              <h2>Publish</h2>
-              <p class="section-sub">Three steps, in order.</p>
-            </div>
-            <button id="ep-preview">Preview Files</button>
-          </div>
-          <div id="ep-warnings" class="warnings"></div>
-          <ol class="publish-steps">
-            <li class="step" data-step="1">
-              <span class="bead">1</span>
-              <span class="hint">Puts the page and cover in your website folder. Nothing is online yet.</span>
-              <button id="ep-write">Write Files</button>
-            </li>
-            <li class="step" data-step="2">
-              <span class="bead">2</span>
-              <span class="hint">Builds the site and tests every link. Progress shows in Jobs.</span>
-              <button id="ep-build">Build &amp; Check Links</button>
-            </li>
-            <li class="step" data-step="3">
-              <span class="bead">3</span>
-              <span class="hint">Puts the page online, after you confirm.</span>
-              <button id="ep-publish">Publish</button>
-            </li>
-          </ol>
-          <div id="ep-result" class="ep-result" hidden></div>
         </div>
       </div>
     </section>
@@ -408,12 +308,6 @@
               <span class="field-label">Exports Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
               <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own. Leave it empty to use the recordings folder.</span>
-              <span class="field-hint" data-episode-page>For MNL, choose the folder of the Vol you're cutting. The app warns you when it looks like another one.</span>
-            </div>
-            <div class="field span-4" data-episode-page>
-              <span class="field-label">Website Folder</span>
-              <span class="input-with-button"><input name="sitePath" data-example="site"><button type="button" data-browse="sitePath">Browse…</button></span>
-              <span class="field-hint">Your copy of the edcmnl-site repo. The Episode Page tab writes here.</span>
             </div>
           </div>
         </div>

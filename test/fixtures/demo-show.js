@@ -1,4 +1,4 @@
-// A made-up MNL show for the tests and the README screenshots: waiting-room
+// A made-up show for the tests and the README screenshots: waiting-room
 // music, a louder show, and a silent end screen.
 
 import fs from 'node:fs';

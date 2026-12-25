@@ -66,7 +66,7 @@ These work when you're not typing in a box.
 - Play to where an artist starts and press **N** (or **+ New Set Here**). The new set
   starts there, and the previous set ends there. The beads show where to look: they're low
   where the music stops between two sets.
-- Type each **Artist**: `Crux` → `Crux - Neon Picnic Day 1.mp4`.
+- Type each **Artist**: `Mossy` → `Mossy - Neon Picnic Day 1.mp4`.
 - **Drag** a set's edge on the zoomed timeline to move it. Back-to-back sets
   move together, so no gap opens up.
 - **Undo** takes back anything you did to the sets since you opened the recording, one step at a
@@ -89,7 +89,7 @@ Festivals post their set times. **Paste Set Times** turns them into sets, with t
 | 4 | **The Sets** | Where each one is in the recording, before anything changes. |
 | 5 | **Make the Sets** | Replaces the sets you have now, if there are any. |
 
-- It reads the usual ways to write a lineup: `8:00 PM - 9:00 PM Crux`, `Crux 20:00`, or the name
+- It reads the usual ways to write a lineup: `8:00 PM - 9:00 PM Mossy`, `Mossy 20:00`, or the name
   and the time on lines of their own. A set without an end time lasts until the next one.
 - Paste several stages at once, each under its name. **Stage** then picks the one you recorded.
 - Sets past midnight are fine, and so is a stream that dropped: the app knows when it was away.
@@ -191,8 +191,8 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 ```
 0:00 Start
-3:00 Spectral Redshift
-14:55 Crux
+3:00 Velvet Comet
+14:55 Mossy
 ```
 
 YouTube turns it into chapters when there are at least three, each 10 seconds or longer. Choose whether you upload the
@@ -227,7 +227,6 @@ up later.
 ## The Right Folder
 
 Sets go exactly in the **Exports Folder** shown above the button. **Change Exports
-Folder** picks another one, or makes a new one. With the *MNL* preset the app warns you
-when the folder doesn't look like the one for the Vol you're cutting.
+Folder** picks another one, or makes a new one.
 
 Next: [Files and Jobs](files-and-jobs.md)

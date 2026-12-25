@@ -18,8 +18,9 @@ folders, so your real settings, recordings and sets are never touched:
 
 | File | What it checks |
 | --- | --- |
-| `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut into sets, exported and published to a throwaway website |
+| `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut into sets and exported |
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, videos that are really lists of other files, links that are really scripts, planted programs, the app window's limits, and private things in the repo or the downloads |
+| `addons.test.js` | add-ons, with a made-up one (`test/fixtures/addon`): what it adds, only with its own preset, and one that's broken |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
@@ -34,14 +35,13 @@ folders, so your real settings, recordings and sets are never touched:
 | `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |
 | `show.test.js` | a generated 7-minute show: show start and end, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: the first start, presets, one or more links, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete, two questions at once |
-| `names.test.js` | file names: the MNL preset still matches the sets already uploaded, and any show's are allowed on every system |
-| `site.test.js` | episode pages in the site's format, linking, publishing to a throwaway git repo |
+| `names.test.js` | file names: any show's are allowed on every system |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `jobs.test.js` | the job queue: finishing, failing, canceling, closing |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | the README and tutorials against the app: screenshot tables, button names, links and versions |
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
-| `already-running.test.js` | starting the app twice, or while the old MNL VODs is open |
+| `already-running.test.js` | starting the app twice, or while a version from before 3.0 is open |
 | `themes.test.js` | every color theme is readable |
 | `config.test.js` | loading settings from an older version or another system, or a broken file |
 | `time.test.js` | the smaller pieces |
@@ -54,7 +54,7 @@ tests are skipped. Nothing runs on its own when you push, so run them
 first. One test (Ctrl+C handling) runs only on macOS and Linux, and two (the
 Windows picker and planted programs) only on Windows.
 
-`npm run test:real` cuts a few minutes from your newest `EDCMNL-*.mp4` (or
+`npm run test:real` cuts a few minutes from your newest `.mp4` recording of 1 GB or more (or
 `$KANDI_REAL_VOD`) into a temp folder. It lines each cut's audio up against the
 recording to measure where the cut really starts, which must be within 2 s. The
 recording is only read.
@@ -62,8 +62,7 @@ recording is only read.
 `npm run screenshots` remakes the pictures in the tutorials. It builds a
 made-up show in temp folders (with the fake streamlink), drives the app in
 headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It also writes
-the table under each picture, and `docs.test.js` fails if they differ. It reads your Website
-Folder for the Episode Page picture, but never writes to it.
+the table under each picture, and `docs.test.js` fails if they differ.
 
 `npm run package` builds the app for each system in `dist/`. It gets the newest Electron, ffmpeg release,
 streamlink and yt-dlp at that moment, checks each one against its published SHA-256
@@ -97,7 +96,7 @@ Rules that keep it honest:
 - A bug gets a test that fails without the fix, at the layer where it was missed.
 - Anything new that reads a request, a file name or a text someone else wrote gets a case in
   `security.test.js`.
-- Tests never touch real settings, recordings or websites, and check that they didn't.
+- Tests never touch real settings or recordings, and check that they didn't.
 - Simulated clicks can't see what the system does with the window (dragging, its own buttons).
   Changes to the app's bar or menu are tried by hand in the real window.
 - By hand before a release: two live channels at once, an ad break or a dropped stream, and one

@@ -52,7 +52,7 @@ before(async () => {
   const rec = path.join(tmp, 'rec');
   fs.mkdirSync(rec, { recursive: true });
   writeShowWav(path.join(tmp, 'show.wav'), SHOW);
-  makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(rec, 'EDCMNL-77.mp4'));
+  makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(rec, 'Neon-77.mp4'));
   srv = await startServer({ config: { outputDir: rec } });
 });
 
@@ -62,13 +62,13 @@ after(async () => {
 });
 
 test('Analyze Audio Levels runs as a job and caches the result', needsMedia, async () => {
-  assert.equal((await srv.api('GET', '/api/loudness?file=EDCMNL-77.mp4')).json.data, null, 'nothing before analyzing');
-  const job = (await srv.api('POST', '/api/loudness', { file: 'EDCMNL-77.mp4' })).json;
-  const again = (await srv.api('POST', '/api/loudness', { file: 'EDCMNL-77.mp4' })).json;
+  assert.equal((await srv.api('GET', '/api/loudness?file=Neon-77.mp4')).json.data, null, 'nothing before analyzing');
+  const job = (await srv.api('POST', '/api/loudness', { file: 'Neon-77.mp4' })).json;
+  const again = (await srv.api('POST', '/api/loudness', { file: 'Neon-77.mp4' })).json;
   assert.equal(again.id, job.id, 'clicking twice doesn\'t start a second analysis');
   const [done] = await srv.waitJobs([job.id]);
   assert.equal(done.status, 'done', done.error);
-  analysis = (await srv.api('GET', '/api/loudness?file=EDCMNL-77.mp4')).json.data;
+  analysis = (await srv.api('GET', '/api/loudness?file=Neon-77.mp4')).json.data;
   assert.ok(analysis, 'cached');
   assert.ok(Math.abs(analysis.levels.length - SHOW.length) <= 1, `${analysis.levels.length} levels`);
 });
@@ -87,8 +87,8 @@ test('an analysis made by 3.1 or older is still used', needsMedia, async () => {
     const old = path.join(dir, name.replace('.analysis', `-${pitch}.analysis`));
     fs.writeFileSync(old, JSON.stringify({ rate: 1, levels: [Number(pitch)], dingHz: Number(pitch), dings: [] }));
     fs.rmSync(path.join(dir, name), { force: true });
-    assert.deepEqual((await srv.api('GET', '/api/loudness?file=EDCMNL-77.mp4')).json.data, { levels: [Number(pitch)] });
+    assert.deepEqual((await srv.api('GET', '/api/loudness?file=Neon-77.mp4')).json.data, { levels: [Number(pitch)] });
     fs.rmSync(old);
   }
-  assert.equal((await srv.api('GET', '/api/loudness?file=EDCMNL-77.mp4')).json.data, null);
+  assert.equal((await srv.api('GET', '/api/loudness?file=Neon-77.mp4')).json.data, null);
 });

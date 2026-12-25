@@ -36,8 +36,6 @@ new name:
 The **Jobs** bar shows how far a copy is. It never replaces a recording: if the name is taken, type
 another **Event Name**.
 
-The *MNL* preset is for one stream, so it only has Capture. Any other preset does.
-
 Videos from the internet go in [Capture](capture.md#youtube-and-finished-videos).
 
 Next: [Cut and Export Sets](cut-sets.md)

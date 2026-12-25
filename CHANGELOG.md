@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each version of KandiCUT (MNL VODs before 3.0), newest first. The same notes are on
+What changed in each version of KandiCUT, newest first. (Before 3.0 it had another name.) The same notes are on
 the [Releases page](https://github.com/ChampsDJ/kandicut/releases).
 
 Versions are like `3.2`: the first number is a big step, the second adds features. One that
@@ -8,13 +8,21 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [3.4.6] - 2026-12-25
+## [3.5] - 2026-12-25
 
 *Not released yet: this version is still being tried.*
 
-**An icon you can read.**
+**One preset for everyone, and an icon you can read.**
+
+### New
+
+- **Add-ons:** a show with needs of its own can have its extra parts in the settings folder, where updates leave them alone.
+  KandiCUT comes with none. [How It Works](docs/how-it-works.md#add-ons) has the details.
 
 ### Changed
+
+- **KandiCUT starts with one preset, *Any Show*.** The second one was made for one particular show and only confused everybody
+  else, so it's gone, with its extra tab. If you did use it, it's still in your presets.
 
 - The icon is a K and a C bead over a row of rainbow beads. The whole name was too small to read on the taskbar.
 - With no video open, Cut Sets shows the icon instead of a black box.
@@ -99,8 +107,8 @@ tagged afterward from the commit history, so `package.json` still says
 - It never restarts during a capture or a job, or while a capture is scheduled. If the new version doesn't start on your computer, the old
   one comes back by itself. Your settings, recordings and sets aren't touched.
 - **Help → Check for Updates…** looks right away. **Once a Day** in Settings turns the looking off.
-- KandiCUT only goes online for the streams and videos you give it, for updates, and to publish the Episode Page when you click
-  Publish. Everything else works offline. No account, no ads, no tracking.
+- KandiCUT only goes online for the streams and videos you give it, and for updates. Everything else works offline. No account, no
+  ads, no tracking.
 
 ### Changed
 
@@ -185,8 +193,8 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Fixed
 
-- Where letters are wider, as on Linux, a few buttons stuck out sideways on Cut Sets, and on the
-  Episode Page in its smallest window. They go to the next line now.
+- Where letters are wider, as on Linux, a few buttons stuck out sideways on Cut Sets. They go to
+  the next line now.
 
 ## [3.2] - 2026-12-23
 
@@ -206,12 +214,8 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Changed
 
-- **The *MNL* preset** only has what it needs: one stream. Switching to it always brings back
-  its Twitch channel.
 - **Cut Sets has much more room for the sets.** They take the whole height of the page, each one
   is more compact with Start and End side by side, and **Export All Sets** stays in view under them.
-- **Episode Page:** Publish is next to the DJs, and everything is more compact. Six DJs fit
-  in the app's window without scrolling, and with more of them Publish stays in view.
 - **The program's icon** is the full one, with the colored beads, in the taskbar and on the
   desktop too. It was only used for large icons.
 - **The preset menu** at the top right says what it is, at every window size.
@@ -228,10 +232,8 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Fixed
 
-- **Load From Cut Sets** on the Episode Page said it couldn't find any sets when the page was
-  on another Vol than the recording you're cutting. Now it offers to switch to that Vol.
 - **When two questions came up at once, one click answered both.** Now the second one waits.
-- Sets or an episode that couldn't be read when you opened them are no longer saved over.
+- Sets that couldn't be read when you opened them are no longer saved over.
 - A stream that came and went within a second could leave its capture looking for it forever.
 - The tab you just clicked lights up right away, not only once the mouse moves off it.
 - Errors about a video or a missing tool are in plain words, and analyzing the audio no longer
@@ -245,7 +247,6 @@ tagged afterward from the commit history, so `package.json` still says
   a list of other files, and ffmpeg would have put those into the recording.
 - **Windows: tools are only started from PATH,** never from the folder the app was started in,
   where another program with the same name could be.
-- The Episode Page refuses links that aren't real ones, such as `javascript:`.
 - More odd file names, numbers and requests are refused with a clear answer.
 
 ## [3.1] - 2026-12-23
@@ -266,13 +267,12 @@ tagged afterward from the commit history, so `package.json` still says
 - The Jobs bar has a rainbow line and says which job is running and how far it is. The
   rainbow flows while something records or a job runs.
 - The tabs are all the same size, in the middle of the top bar.
-- **The Ding List** and its settings are only in the *MNL* preset, the one show with a ding.
-  Presets that listened for a sound in 3.0 get suggested cuts instead.
+- **The Ding List** and its settings are only there for a show that has a ding. Presets that listened for a sound in 3.0 get suggested cuts instead.
 - The text above the list says what it shows and what to do with it.
 
 ## [3.0] - 2026-12-23
 
-**MNL VODs is now KandiCUT, an app for any show.**
+**A new name, KandiCUT, and an app for any show.**
 
 ### New
 
@@ -294,8 +294,7 @@ tagged afterward from the commit history, so `package.json` still says
   them all.
 - **Event names** can be any text, like *Festival Day 2*. File names can use
   `{artist}`, `{event}` and `{number}`.
-- **Change Exports Folder** is right next to the Export button. The *MNL* preset warns
-  you when that folder doesn't look like the Vol's own.
+- **Change Exports Folder** is right next to the Export button.
 - **The menu is part of the app's window,** and About, the shortcut and quitting ask in
   the app's own style. **Alt** opens the menu.
 
@@ -305,9 +304,6 @@ tagged afterward from the commit history, so `package.json` still says
   longer finds or makes a folder per Vol.
 - The set-change sound is off unless a preset uses it. Without it you still see where
   the show starts and ends.
-- The **Episode Page** and the Website Folder only show with the *MNL* preset. The page
-  is laid out anew: details and the three publishing steps on the left, DJs on the
-  right, and a count of the MEGA links still missing.
 - The timelines take about a sixth of the work to draw while a video plays.
 - The volume is next to the other player controls, with an upright slider.
 - The app fills wide windows and stays centered.
@@ -321,7 +317,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### Fixed
 
 - With another Capture File Name in Settings, parts of the app still looked for
-  `EDCMNL-`.
+  the old one.
 - Two recordings whose names only differed in special characters shared one list of sets.
 - A crash or a full disk while saving could lose your settings. Now the old file stays until
   the new one is complete, and a file that can't be read is kept next to it.
@@ -338,11 +334,10 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Upgrade Notes
 
-- Your settings, saved sets and drafts are copied the first time KandiCUT starts, and
-  your settings become the *MNL* preset. The old `mnl-vods` settings folder stays.
+- Your settings and saved sets are copied the first time KandiCUT starts. The old settings folder stays.
 - The app asks you for your folders once, because sets now go exactly in the
   Exports Folder.
-- **Before you export the next Vol,** choose its folder with **Change Exports Folder**
+- **Before you export the next show,** choose its folder with **Change Exports Folder**
   next to the Export button. You can make a new folder in the window that opens.
 - The program is called something else now, so make the desktop shortcut again
   (**File → Make Desktop Shortcut**) and delete the old one.
@@ -366,7 +361,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Tested With a Real Stream
 
-- Vol 50 was streamed again on Twitch and recorded with 2.0.0: 1 hour 25 minutes
+- A real show was streamed again on Twitch and recorded with 2.0.0: 1 hour 25 minutes
   without a missing frame, with the show start and set-change dings where they are
   in the original. Then the stream was stopped for half a minute, which is where
   this version comes from.
@@ -379,11 +374,11 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [2.0.0] - 2026-12-22
 
-**MNL VODs is now a desktop app with its own window, and it's open source.**
+**A desktop app with its own window, and it's open source.**
 
 ### New
 
-- **The app:** `MNL VODs.exe` on Windows, an app on macOS and Linux. No browser,
+- **The app:** an `.exe` on Windows, an app on macOS and Linux. No browser,
   console window or address to remember. streamlink and ffmpeg are inside, so
   there's nothing else to install.
   - It asks before you quit during a capture or a job.
@@ -424,7 +419,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [1.0.0] - 2026-12-22
 
-**MNL VODs now runs on Windows, macOS and Linux, and always keeps the stream's
+**It runs on Windows, macOS and Linux, and always keeps the stream's
 original quality.**
 
 ### New
@@ -467,7 +462,6 @@ original quality.**
   waiting jobs on the way out.
 - A video that couldn't be read, or a missing program for opening folders,
   could crash the app.
-- Publishing refused a website folder reached through a link.
 
 ### Upgrade Notes
 
@@ -552,7 +546,7 @@ one.**
 ### New
 
 - **Episode Folder** setting: each Vol's sets go in their own folder inside the
-  Sets Folder, such as `Discord_Music_Night_LIVE_Vol_051`. If the Vol already
+  Sets Folder. If the Vol already
   has a folder, it's used whatever its zero padding; if not, it's created.
 - The Files tab has a **Vol #** box to look at any Vol's exported sets.
 
@@ -584,26 +578,17 @@ one.**
 ### Under the Hood
 
 - End-to-end tests run the real server with throwaway settings
-  (`MNL_DATA_DIR`), and file names are checked against sets already uploaded.
+  and check file names.
 
 ## [0.4.0] - 2026-12-22
 
-**From finished sets to a published episode page.**
+**Folders for finished sets, and Delete.**
 
 ### New
 
-- **Episode Page** tab. It writes the Vol's page for edcmnl-site:
-  - DJ names come from Cut Sets, and profile links from past episodes.
-  - It copies the cover, links the previous episode to the new one and updates
-    the site's README count.
-  - Preview Files shows every change first. Build & Check Links runs the site's
-    own build and link checker.
-  - Publish commits only the episode's files and pushes, after you confirm.
-  - Drafts save as you type.
 - **Sets Folder** setting, so exported sets can go straight into a MEGA sync
   folder.
-- **Website Folder** setting, and a banner on every tab until your folders are
-  saved.
+- A banner on every tab until your folders are saved.
 - **Delete** for recordings and exported sets on the Files tab. It asks first,
   and refuses while the file is being recorded or used by a job.
 
@@ -623,8 +608,6 @@ one.**
 - Open **Settings → Folders**, check the folders and press **Save Settings** to
   clear the banner.
 - Delete is permanent. It doesn't use the Recycle Bin.
-- The Episode Page needs Git, your copy of edcmnl-site, and `npm install` run
-  once in that folder.
 
 ## [0.3.0] - 2026-12-22
 
@@ -632,7 +615,7 @@ one.**
 
 ### New
 
-- MNL icon, and a desktop shortcut made by `scripts\install-shortcut.ps1`.
+- An icon, and a desktop shortcut made by `scripts\install-shortcut.ps1`.
 - **Browse…** opens a Windows folder picker for the recordings folder.
 - The Quality list shows what the channel offers while it's live.
 
@@ -671,7 +654,7 @@ one.**
 
 ### Fixed
 
-- Cleaner file names: `Georgio's` gives `georgios`, `J.A.R.` gives `jar`,
+- Cleaner file names: `Marlow's` gives `marlows`, `J.A.R.` gives `jar`,
   stylized letters become plain ones, and a name ending in "Mix" no longer
   gives `_mix_mix`.
 
@@ -702,7 +685,7 @@ browser.**
 - File names are filled in from the DJ name and Vol number, with warnings for
   overlaps, gaps and duplicate names.
 - **Export:** one ffmpeg job per set, with progress, time left and Cancel. You
-  can also copy the ffmpeg commands or the site's YAML.
+  can also copy the ffmpeg commands.
 - Sets save as you work.
 - Finds a full ffmpeg build if the first one on PATH can't encode H.264.
 
@@ -716,7 +699,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
-[3.4.6]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.4.6
+[3.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.5
 [3.4.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/ChampsDJ/kandicut/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/ChampsDJ/kandicut/compare/v3.4.2...v3.4.3

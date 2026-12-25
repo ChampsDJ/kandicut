@@ -28,12 +28,11 @@ test('each system gets sensible default folders', () => {
   assert.deepEqual(defaultFolders('linux', '/home/dj'), { outputDir: '/home/dj/Videos/KandiCUT' });
 });
 
-test('the page is told the separator, trash name and example paths', () => {
+test('the page is told the separator and trash name', () => {
   assert.deepEqual([platformInfo('win32').sep, platformInfo('win32').trash], ['\\', 'Recycle Bin']);
   for (const os of ['darwin', 'linux']) {
     const info = platformInfo(os, '/home/dj');
     assert.deepEqual([info.os, info.sep, info.trash], [os, '/', 'Trash']);
-    for (const p of Object.values(info.examples)) assert.match(p, /^\/home\/dj\//);
   }
   assert.match(platformInfo('darwin', '/Users/dj').install, /brew install streamlink yt-dlp ffmpeg/);
 });
@@ -236,7 +235,7 @@ test('the Linux desktop entry quotes odd folder names', () => {
   assert.match(plain, /^Exec=\/bin\/sh "\/home\/dj\/kandicut\/start\.sh"$/m);
   assert.match(plain, /^Icon=\/home\/dj\/kandicut\/assets\/icon-256\.png$/m);
   assert.match(plain, /^Terminal=true$/m);
-  assert.match(desktopEntry('/home/dj/100% "MNL" $x'), /^Exec=\/bin\/sh "\/home\/dj\/100%% \\\\"MNL\\\\" \\\\\$x\/start\.sh"$/m);
+  assert.match(desktopEntry('/home/dj/100% "Neon" $x'), /^Exec=\/bin\/sh "\/home\/dj\/100%% \\\\"Neon\\\\" \\\\\$x\/start\.sh"$/m);
 });
 
 test('the launchers have the line endings their systems need', () => {

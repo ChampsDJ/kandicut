@@ -55,7 +55,7 @@ const stamp = (seconds, hours) => {
 };
 
 /**
- * "0:00 Crux" per set, the way YouTube makes chapters of it: that needs a line at 0:00. `from` is where
+ * "0:00 Mossy" per set, the way YouTube makes chapters of it: that needs a line at 0:00. `from` is where
  * the video that gets uploaded starts in the recording.
  */
 export function tracklist(sets, { from = 0 } = {}) {

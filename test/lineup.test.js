@@ -11,16 +11,16 @@ const rec = { startedAt: START, duration: 9 * HOUR, zone: 'UTC' };
 const found = (text, opts = {}, part = 0) => findSets(parseLineup(text)[part].sets, { ...rec, ...opts }).map((s) => (s.inside ? `${s.name} ${s.start / HOUR}-${s.end / HOUR}` : `${s.name} no`));
 
 test('the ways people write set times', () => {
-  const want = ['Crux 0.5-1.5', 'Yahir 1.5-3', 'Papabear 3-4.5'];
+  const want = ['Mossy 0.5-1.5', 'Solara 1.5-3', 'Big Dipper 3-4.5'];
   for (const text of [
-    '20:00 - 21:00 Crux\n21:00-22:30 Yahir\n22:30 – 00:00 Papabear',
-    '8:00 PM Crux\n9 pm - Yahir\n10:30 p.m. - 12:00 a.m. | Papabear',
-    'Crux 8:00-9:00\nYahir 9:00-10:30\nPapabear 10:30-12:00',
-    'Crux (8pm to 9pm)\nYahir: 9pm\nPapabear • 10:30pm-12am',
-    'Crux\n8:00 PM - 9:00 PM\n\nYahir\n9:00 PM - 10:30 PM\nPapabear\n10:30 PM - 12:00 AM',
-    '20.00\nCrux\n21.00\nYahir\n22.30 - 0.00\nPapabear',
-    '1. 20h00 Crux\n2. 21h00 Yahir\n3. 22h30 - 00h00 Papabear',
-    'Papabear 10:30PM - 12:00AM\nYahir 9:00PM - 10:30PM\nCrux 8:00 - 9:00PM',
+    '20:00 - 21:00 Mossy\n21:00-22:30 Solara\n22:30 – 00:00 Big Dipper',
+    '8:00 PM Mossy\n9 pm - Solara\n10:30 p.m. - 12:00 a.m. | Big Dipper',
+    'Mossy 8:00-9:00\nSolara 9:00-10:30\nBig Dipper 10:30-12:00',
+    'Mossy (8pm to 9pm)\nSolara: 9pm\nBig Dipper • 10:30pm-12am',
+    'Mossy\n8:00 PM - 9:00 PM\n\nSolara\n9:00 PM - 10:30 PM\nBig Dipper\n10:30 PM - 12:00 AM',
+    '20.00\nMossy\n21.00\nSolara\n22.30 - 0.00\nBig Dipper',
+    '1. 20h00 Mossy\n2. 21h00 Solara\n3. 22h30 - 00h00 Big Dipper',
+    'Big Dipper 10:30PM - 12:00AM\nSolara 9:00PM - 10:30PM\nMossy 8:00 - 9:00PM',
   ]) assert.deepEqual(found(text), want, text);
 });
 

@@ -20,26 +20,26 @@ test('formatTime', () => {
 });
 
 test('slugify and templates', () => {
-  assert.equal(slugify('Spectral Redshift'), 'spectral_redshift');
+  assert.equal(slugify('Velvet Comet'), 'velvet_comet');
   assert.equal(slugify('DJ A b2b DJ B!'), 'dj_a_b2b_dj_b');
-  assert.equal(slugify("Georgio's Mix"), 'georgios_mix');
+  assert.equal(slugify("Marlow's Mix"), 'marlows_mix');
   assert.equal(slugify("Champs' Mix"), 'champs_mix');
   assert.equal(slugify('J.A.R.'), 'jar');
-  assert.equal(slugify("HXADCBL (Ronin)'s Mix"), 'hxadcbl_ronin_mix');
+  assert.equal(slugify("LUMEN8 (Ronin)'s Mix"), 'lumen8_ronin_mix');
   assert.equal(slugify('Mr.Blasty'), 'mr_blasty');
   assert.equal(slugify('DJ Panda x Champs present PRØJECT: CHΔMPΔNDΔ'), 'dj_panda_x_champs_present_project_champanda');
   assert.equal(slugify('Beyoncé'), 'beyonce');
   assert.equal(
-    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: "Georgio's Mix", event: '51' }),
-    'georgios_mix_edc_discord_music_night_live_vol51.mp4',
+    fillTemplate('{artist_slug}_mix_neon_picnic_vol{number}.mp4', { artist: "Marlow's Mix", event: '51' }),
+    'marlows_mix_neon_picnic_vol51.mp4',
   );
   assert.equal(
-    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: 'Papabear mini', event: '50' }),
-    'papabear_mini_mix_edc_discord_music_night_live_vol50.mp4',
+    fillTemplate('{artist_slug}_mix_neon_picnic_vol{number}.mp4', { artist: 'Big Dipper mini', event: '50' }),
+    'big_dipper_mini_mix_neon_picnic_vol50.mp4',
   );
   assert.equal(
-    fillTemplate('{artist_slug}_mix_edc_discord_music_night_live_vol{number}.mp4', { artist: 'Crux', event: '50' }),
-    'crux_mix_edc_discord_music_night_live_vol50.mp4',
+    fillTemplate('{artist_slug}_mix_neon_picnic_vol{number}.mp4', { artist: 'Mossy', event: '50' }),
+    'mossy_mix_neon_picnic_vol50.mp4',
   );
 });
 

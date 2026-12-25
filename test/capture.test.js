@@ -71,17 +71,17 @@ test('waits while the channel is offline, records when it goes live, then conver
   const res = await start('50', { channelUrl: 'https://fake.test/offline-then-live' });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.status, 'waiting');
-  assert.equal(res.json.file, 'EDCMNL-50.ts');
-  assert.match(res.json.command, /--retry-streams 1 --output .*EDCMNL-50\.ts https:\/\/fake\.test\/offline-then-live best/);
+  assert.equal(res.json.file, 'Neon-50.ts');
+  assert.match(res.json.command, /--retry-streams 1 --output .*Neon-50\.ts https:\/\/fake\.test\/offline-then-live best/);
   const { seen, final } = await watchCapture();
   assert.deepEqual(seen.filter((s) => s !== 'stopping'), ['waiting', 'recording', 'idle']);
   assert.ok(final.log.filter((l) => /Waiting for streams/.test(l)).length >= 2, final.log.join('\n'));
   assert.equal(final.bytes, fs.statSync(STREAM).size, 'the whole stream was saved');
-  assert.match(final.log.join('\n'), /Saved EDCMNL-50\.ts/);
-  const job = await convertJobFor('EDCMNL-50.ts');
+  assert.match(final.log.join('\n'), /Saved Neon-50\.ts/);
+  const job = await convertJobFor('Neon-50.ts');
   assert.equal(job.status, 'done', job.error);
-  assert.ok(Math.abs(mediaDuration(path.join(REC, 'EDCMNL-50.mp4')) - 20) < 1.5);
-  assert.ok(fs.existsSync(path.join(REC, 'EDCMNL-50.ts')), 'the .ts is kept');
+  assert.ok(Math.abs(mediaDuration(path.join(REC, 'Neon-50.mp4')) - 20) < 1.5);
+  assert.ok(fs.existsSync(path.join(REC, 'Neon-50.ts')), 'the .ts is kept');
 });
 
 test('while recording: not the same stream or file twice, no deleting the file, no changing the folder; Stop keeps what was recorded', needsMedia, async () => {
@@ -95,7 +95,7 @@ test('while recording: not the same stream or file twice, no deleting the file, 
       assert.equal(again.status, 409, again.text);
       assert.match(again.text, /being recorded right now/);
     }
-    const del = await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-51.ts', confirm: true });
+    const del = await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: 'Neon-51.ts', confirm: true });
     assert.equal(del.status, 409, del.text);
     const move = await srv.api('PUT', '/api/config', { outputDir: path.join(tmp, 'elsewhere') });
     assert.equal(move.status, 409, move.text);
@@ -104,9 +104,9 @@ test('while recording: not the same stream or file twice, no deleting the file, 
   }
   const { final } = await watchCapture();
   assert.ok(final.bytes > 0 && final.bytes < fs.statSync(STREAM).size, `partial: ${final.bytes}`);
-  const job = await convertJobFor('EDCMNL-51.ts');
+  const job = await convertJobFor('Neon-51.ts');
   assert.equal(job.status, 'done', job.error);
-  const d = mediaDuration(path.join(REC, 'EDCMNL-51.mp4'));
+  const d = mediaDuration(path.join(REC, 'Neon-51.mp4'));
   assert.ok(d > 0.5 && d < 19, `the part that was recorded plays: ${d}s`);
 });
 
@@ -121,14 +121,14 @@ test('several streams at once, each in its own file; stopping one leaves the oth
     assert.equal((await srv.api('POST', '/api/capture/stop', { id: main.id })).json.stopped, true);
     await srv.waitFor(async () => (await captures())[0].status === 'idle', { what: 'the first to stop' });
     const [a, b] = await captures();
-    assert.deepEqual([a.stage, a.file, b.stage, b.status], ['Main Stage', 'EDCMNL-60 - Main Stage.ts', 'Tent', 'recording']);
+    assert.deepEqual([a.stage, a.file, b.stage, b.status], ['Main Stage', 'Neon-60 - Main Stage.ts', 'Tent', 'recording']);
     assert.equal((await srv.api('PUT', '/api/config', { outputDir: path.join(tmp, 'elsewhere') })).status, 409, 'one still records');
     assert.equal((await srv.api('POST', '/api/files/delete', { folder: 'recordings', name: b.file, confirm: true })).status, 409);
   } finally { await srv.api('POST', '/api/capture/stop', {}); }
   await srv.waitFor(async () => (await captures()).every((c) => c.status === 'idle'), { what: 'all to stop' });
   for (const stage of ['Main Stage', 'Tent']) {
-    assert.equal((await convertJobFor(`EDCMNL-60 - ${stage}.ts`)).status, 'done');
-    assert.ok(mediaDuration(path.join(REC, `EDCMNL-60 - ${stage}.mp4`)) > 0.5, stage);
+    assert.equal((await convertJobFor(`Neon-60 - ${stage}.ts`)).status, 'done');
+    assert.ok(mediaDuration(path.join(REC, `Neon-60 - ${stage}.mp4`)) > 0.5, stage);
   }
   lastJobId = Math.max(...(await srv.state()).jobs.map((j) => j.id));
 });
@@ -141,7 +141,7 @@ test('stopping before the channel goes live records nothing and converts nothing
   const { final } = await watchCapture();
   assert.equal(final.bytes, 0);
   assert.match(final.log.join('\n'), /Nothing was recorded/);
-  assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-53.ts')));
+  assert.ok(!fs.existsSync(path.join(REC, 'Neon-53.ts')));
   await sleep(500);
   assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), [], 'no convert job');
 });
@@ -155,18 +155,18 @@ test('a schedule: starts at its time, stops at its time, and remembers when it b
   const startAt = Date.now() + 2500;
   assert.equal((await start('70', { channelUrl: 'https://fake.test/slow', startAt, stopAt: startAt + 5000 })).status, 200);
   assert.equal((await captureOf()).status, 'scheduled');
-  assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-70.ts')));
+  assert.ok(!fs.existsSync(path.join(REC, 'Neon-70.ts')));
   const { seen, final } = await watchCapture();
   assert.ok(seen.includes('recording'), seen.join());
   assert.ok(final.recordingSince >= startAt && final.endedAt >= startAt + 5000 && final.endedAt < startAt + 12000);
   assert.match(final.log.join('\n'), /It's the stop time/);
-  assert.equal((await convertJobFor('EDCMNL-70.ts')).status, 'done');
-  const { json } = await srv.api('GET', '/api/recording?file=EDCMNL-70.mp4');
+  assert.equal((await convertJobFor('Neon-70.ts')).status, 'done');
+  const { json } = await srv.api('GET', '/api/recording?file=Neon-70.mp4');
   assert.deepEqual(json, { startedAt: final.recordingSince, drops: [] });
 });
 
 test('canceling a schedule leaves an older recording with that name alone', needsMedia, async () => {
-  const file = path.join(REC, 'EDCMNL-71.ts');
+  const file = path.join(REC, 'Neon-71.ts');
   fs.writeFileSync(file, 'an older one');
   assert.equal((await start('71', { channelUrl: 'https://fake.test/live', startAt: Date.now() + 60000, overwrite: true })).status, 200);
   await srv.api('POST', '/api/capture/stop', {});
@@ -175,34 +175,34 @@ test('canceling a schedule leaves an older recording with that name alone', need
   assert.equal(fs.readFileSync(file, 'utf8'), 'an older one');
   await sleep(300);
   assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), []);
-  const { json } = await srv.api('GET', '/api/recording?file=EDCMNL-71.ts');
+  const { json } = await srv.api('GET', '/api/recording?file=Neon-71.ts');
   assert.deepEqual([json.startedAt, json.endedAt > 0], [null, true], 'only the file\'s date is known');
   fs.rmSync(file);
 });
 
 test('an existing recording is never overwritten without saying so', needsMedia, async () => {
-  const before = fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs;
+  const before = fs.statSync(path.join(REC, 'Neon-50.ts')).mtimeMs;
   const res = await start('50', { channelUrl: 'https://fake.test/live' });
   assert.equal(res.status, 409);
   assert.match(res.json.error, /already exist/);
-  assert.equal(fs.statSync(path.join(REC, 'EDCMNL-50.ts')).mtimeMs, before);
+  assert.equal(fs.statSync(path.join(REC, 'Neon-50.ts')).mtimeMs, before);
 
   const ok = await start('50', { channelUrl: 'https://fake.test/live', overwrite: true });
   assert.equal(ok.status, 200, ok.text);
   assert.match(ok.json.command, /--force/);
   const { final } = await watchCapture();
   assert.equal(final.bytes, fs.statSync(STREAM).size);
-  assert.equal((await convertJobFor('EDCMNL-50.ts')).status, 'done');
+  assert.equal((await convertJobFor('Neon-50.ts')).status, 'done');
 });
 
 test('recording a Vol again asks before its .mp4 is replaced, even when the .ts is gone', needsMedia, async () => {
-  const mp4 = path.join(REC, 'EDCMNL-58.mp4');
+  const mp4 = path.join(REC, 'Neon-58.mp4');
   fs.writeFileSync(mp4, 'the full show');
   const res = await start('58', { channelUrl: 'https://fake.test/live' });
   assert.equal(res.status, 409);
-  assert.match(res.json.error, /^EDCMNL-58\.mp4 already exists$/);
-  fs.writeFileSync(path.join(REC, 'EDCMNL-58.ts'), 'x');
-  assert.match((await start('58', { channelUrl: 'https://fake.test/live' })).json.error, /^EDCMNL-58\.ts and EDCMNL-58\.mp4 already exist$/);
+  assert.match(res.json.error, /^Neon-58\.mp4 already exists$/);
+  fs.writeFileSync(path.join(REC, 'Neon-58.ts'), 'x');
+  assert.match((await start('58', { channelUrl: 'https://fake.test/live' })).json.error, /^Neon-58\.ts and Neon-58\.mp4 already exist$/);
   assert.equal(fs.readFileSync(mp4, 'utf8'), 'the full show');
   assert.equal((await captureOf()).status, 'idle');
 });
@@ -215,7 +215,7 @@ test('with Auto-Convert off, a capture is left as .ts', needsMedia, async () => 
     assert.ok(final.bytes > 0);
     await sleep(500);
     assert.deepEqual((await srv.state()).jobs.filter((j) => j.id > lastJobId), []);
-    assert.ok(!fs.existsSync(path.join(REC, 'EDCMNL-54.mp4')));
+    assert.ok(!fs.existsSync(path.join(REC, 'Neon-54.mp4')));
   } finally {
     await srv.api('PUT', '/api/config', { autoRemux: true });
   }
@@ -226,7 +226,7 @@ test('the quality chosen for channels is the most it records', needsMedia, async
   const res = await start('59', { channelUrl: 'https://fake.test/live' });
   assert.match(res.json.command, /--stream-sorting-excludes .*>720p60.* https:\/\/fake\.test\/live best,best-unfiltered$/);
   assert.equal((await watchCapture()).final.bytes, fs.statSync(STREAM).size);
-  await convertJobFor('EDCMNL-59.ts');
+  await convertJobFor('Neon-59.ts');
   await srv.api('PUT', '/api/config', { streamQuality: 'best' });
 });
 
@@ -234,7 +234,7 @@ test('records the best quality until another is chosen in the app', needsMedia, 
   const res = await start('57', { channelUrl: 'https://fake.test/live', quality: 'worst' });
   assert.match(res.json.command, / best$/);
   await watchCapture();
-  await convertJobFor('EDCMNL-57.ts');
+  await convertJobFor('Neon-57.ts');
   assert.equal((await srv.api('GET', '/api/streams?url=https://fake.test/live')).status, 404, 'the quality list is gone');
 });
 
@@ -246,13 +246,13 @@ test('Ctrl+C or closing the terminal stops streamlink, keeps the recording and q
     const s = await startServer({ config: { outputDir: rec, streamlinkPath: FAKE, autoRemux: true }, env: { FAKE_STREAM_TS: STREAM } });
     try {
       await s.api('POST', '/api/capture/start', { event: '60', channelUrl: 'https://fake.test/slow' });
-      const file = path.join(rec, 'EDCMNL-60.ts');
+      const file = path.join(rec, 'Neon-60.ts');
       await s.waitFor(() => fs.existsSync(file) && fs.statSync(file).size > 0, { what: 'the recording' });
       assert.equal(await s.quit(signal), 0, 'a clean exit');
       const size = fs.statSync(file).size;
       await sleep(600);
       assert.equal(fs.statSync(file).size, size, 'streamlink is no longer writing');
-      assert.deepEqual(fs.readdirSync(rec), ['EDCMNL-60.ts'], 'no convert was started on the way out');
+      assert.deepEqual(fs.readdirSync(rec), ['Neon-60.ts'], 'no convert was started on the way out');
     } finally {
       await s.stop();
     }
@@ -272,22 +272,22 @@ test('a stream that drops and comes back is recorded into the same file', needsM
   const c = await statusIs(s, 'reconnecting');
   assert.ok(c.reconnectUntil > Date.now(), 'says until when it looks');
   assert.equal((await s.api('POST', '/api/capture/start', { event: '62', channelUrl: 'https://fake.test/drops' })).status, 409, 'still busy with that stream');
-  assert.equal((await s.api('POST', '/api/files/delete', { folder: 'recordings', name: 'EDCMNL-61.ts', confirm: true })).status, 409, 'the file is still in use');
+  assert.equal((await s.api('POST', '/api/files/delete', { folder: 'recordings', name: 'Neon-61.ts', confirm: true })).status, 409, 'the file is still in use');
   assert.deepEqual((await s.state()).jobs, [], 'not converted yet');
   const back = await statusIs(s, 'recording');
   assert.equal(back.drops.length, 1);
   assert.ok(back.drops[0].seconds >= 1 && back.drops[0].seconds < 10, JSON.stringify(back.drops));
-  const known = (await s.api('GET', '/api/recording?file=EDCMNL-61.ts')).json;
+  const known = (await s.api('GET', '/api/recording?file=Neon-61.ts')).json;
   assert.deepEqual(known, { startedAt: back.recordingSince, drops: [{ at: back.drops[0].at, seconds: back.drops[0].seconds }] }, 'set times can be found around it');
   // It ends (which looks like another drop), and Stop says: that was all.
   await statusIs(s, 'reconnecting');
   await s.api('POST', '/api/capture/stop', {});
   const end = await statusIs(s, 'idle');
   assert.equal(end.drops.length, 1, 'the end of the show is no drop');
-  assert.ok(fs.readFileSync(path.join(rec, 'EDCMNL-61.ts')).equals(fs.readFileSync(STREAM)), 'both halves, in order, in one file');
-  await s.waitFor(() => fs.existsSync(path.join(rec, 'EDCMNL-61.mp4')), { what: 'the .mp4' });
-  assert.ok(Math.abs(mediaDuration(path.join(rec, 'EDCMNL-61.mp4')) - 20) < 1.5);
-  assert.deepEqual(fs.readdirSync(rec).sort(), ['EDCMNL-61.mp4', 'EDCMNL-61.ts']);
+  assert.ok(fs.readFileSync(path.join(rec, 'Neon-61.ts')).equals(fs.readFileSync(STREAM)), 'both halves, in order, in one file');
+  await s.waitFor(() => fs.existsSync(path.join(rec, 'Neon-61.mp4')), { what: 'the .mp4' });
+  assert.ok(Math.abs(mediaDuration(path.join(rec, 'Neon-61.mp4')) - 20) < 1.5);
+  assert.deepEqual(fs.readdirSync(rec).sort(), ['Neon-61.mp4', 'Neon-61.ts']);
 }));
 
 test('a stream that stays away ends the capture, keeps the recording and converts it', needsMedia, () => withReconnect(3, async (s, rec) => {
@@ -299,7 +299,7 @@ test('a stream that stays away ends the capture, keeps the recording and convert
   assert.match(end.log.join('\n'), /didn't come back within 3 seconds/);
   assert.deepEqual(end.drops, []);
   assert.ok(end.bytes > 0 && end.bytes < fs.statSync(STREAM).size);
-  await s.waitFor(() => fs.existsSync(path.join(rec, 'EDCMNL-63.mp4')), { what: 'the .mp4' });
+  await s.waitFor(() => fs.existsSync(path.join(rec, 'Neon-63.mp4')), { what: 'the .mp4' });
 }));
 
 test('streamlink errors end the capture with the reason in the log', needsMedia, async () => {

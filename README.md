@@ -77,13 +77,12 @@ also covers updating.
 | [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, exporting |
 | [Files and Jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](tutorials/settings.md) | folders, file names, a preset per show |
-| [The Episode Page](tutorials/episode-page.md) | only for EDC Discord Music Night LIVE |
 | [Troubleshooting](tutorials/troubleshooting.md) | when something doesn't work |
 
 ## Good to Know
 
-- **It only goes online for the streams and videos you give it, for updates, and to publish the Episode Page
-  when you click Publish.** Everything else works offline. No account, no ads, no tracking.
+- **It only goes online for the streams and videos you give it, and for updates.** Everything else works offline.
+  No account, no ads, no tracking.
 - **Your recordings stay on your computer.** The app never uploads them. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**
 - It uses three free tools, [streamlink](https://streamlink.github.io),
@@ -92,10 +91,6 @@ also covers updating.
   [live streams](https://streamlink.github.io/plugins.html) and
   [finished videos](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
 - Only record what you're allowed to.
-
-It started as *MNL VODs*, made for
-[EDC Discord Music Night LIVE](https://www.edcdiscordmusicnight.live). That show is now
-one of its presets.
 
 ## Help, Ideas and Code
 

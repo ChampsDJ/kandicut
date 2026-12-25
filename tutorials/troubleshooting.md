@@ -1,7 +1,7 @@
 # Troubleshooting
 
 - **"Another program is using port 4545":** something else on your computer has
-  the app's address, maybe the old MNL VODs. Close it, or start the app with the `PORT` environment
+  the app's address, maybe a version from before 3.0. Close it, or start the app with the `PORT` environment
   variable set to another number.
 - **It takes long to open the first time:** that happens when the app is on a hard disk, and can take 20 seconds or more after
   the computer was turned on. Close KandiCUT and move its folder to an SSD, often drive C:. Your settings, recordings and sets stay
@@ -38,16 +38,13 @@
 - **The video doesn't play in the cutter (running from Git):** the browser has no H.264 support,
   as in some Linux Chromium builds. Use the app or Chrome, or install your system's
   media codecs. Exporting works either way.
-- **The Episode Page tab is gone:** it's part of the *MNL* preset. Pick that in the
-  **Preset** menu at the top right.
 - **"Already exists" when exporting:** the set is already in the Exports
   Folder. Export again and choose **Export and Replace**, or delete it on
   the Files tab.
 - **A cut is in the wrong place:** drag the edge on the zoomed timeline, or use **⤒ Merge Up**
   to undo the cut.
-- **Publish refuses:** press **Write Files** again so the files match the
-  form. If you edited the site's README or the previous episode yourself,
-  commit those first.
+- **"The add-on … doesn't work, so it's off":** only for people who added one. Get a newer one, or take its folder out of
+  `addons` in the [settings folder](install.md#update). Its settings are kept.
 
 Still stuck? **Help → Report a Problem** starts an email to us, no account needed. If you have a GitHub account, you can
 also [open an issue](https://github.com/ChampsDJ/kandicut/issues).

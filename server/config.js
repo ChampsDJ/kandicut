@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
-import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, MNL_STREAMS, oneStream, ownParts, PRESET_KEYS } from './presets.js';
+import { loadAddons } from './addons.js';
+import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, isLeftover, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
 import { cleanExtras } from '../public/js/extras.js';
 import { cleanExport } from '../public/js/formats.js';
@@ -21,6 +22,15 @@ export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 export const CACHE_DIR = path.join(DATA_DIR, 'cache');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
+/** Extra parts for one show (addons.js). Each brings its own preset, and maybe a folder setting only that one has. */
+export const ADDONS = await loadAddons(path.join(DATA_DIR, 'addons'));
+const addonOf = (name) => ADDONS.find((a) => a.preset?.name === name);
+/** The folder settings of add-ons: { key: what it's called }. */
+export const ADDON_FOLDERS = Object.assign({}, ...ADDONS.map((a) => a.folders));
+const KEYS = [...PRESET_KEYS, ...Object.keys(ADDON_FOLDERS)];
+/** What a preset doesn't have: the folders of other presets' add-ons. */
+const notOwn = (name) => Object.fromEntries(Object.keys(ADDON_FOLDERS).filter((k) => !(k in (addonOf(name)?.folders || {}))).map((k) => [k, '']));
+
 export const DEFAULTS = {
   outputDir: defaultFolders().outputDir,
   setsDir: '', // where exported sets go; empty = the recordings folder
@@ -31,9 +41,6 @@ export const DEFAULTS = {
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
   autoRemux: true,
-  episodePage: false, // the Episode Page tab
-  sitePath: '',
-  oneStream: false, // this show only has one channel: no second stream, no YouTube
   theme: THEMES[0].id,
   notify: true, // say when a recording starts, drops, ends or fails
   appUpdates: true, // look for a new KandiCUT every hour
@@ -47,13 +54,14 @@ export const DEFAULTS = {
   foldersConfirmed: false, // true once the folders have been saved in Settings
   preset: DEFAULT_PRESET, // the one in use; saving the settings saves them in it
   presets: builtInPresets(), // [{ name, settings }]
+  ...Object.fromEntries(Object.keys(ADDON_FOLDERS).map((k) => [k, ''])),
 };
 
 if (ownFolder) moveOldData(DATA_DIR);
 for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR]) fs.mkdirSync(dir, { recursive: true });
 
 const EDITABLE = Object.keys(DEFAULTS).filter((k) => !['preset', 'presets'].includes(k));
-const FOLDERS = ['outputDir', 'setsDir', 'sitePath'];
+const FOLDERS = ['outputDir', 'setsDir', ...Object.keys(ADDON_FOLDERS)];
 let current = withOwnTools(load());
 
 /** A downloaded app always runs its own tools: older versions could be set to others, and nothing in Settings shows that anymore. */
@@ -87,11 +95,16 @@ export function fromSaved(saved) {
   // The default one is always there, on top.
   const [any] = builtInPresets();
   cfg.presets = [cfg.presets.find((p) => p.name === any.name) || any, ...cfg.presets.filter((p) => p.name !== any.name)];
-  // The Episode Page is MNL's. Settings that no longer exist go, also from the presets.
-  Object.assign(cfg, ownParts(cfg.preset));
-  for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => PRESET_KEYS.includes(k))), ...ownParts(p.name) };
+  // Settings that no longer exist go, also from the presets. Not while an add-on doesn't work: its show's would be lost.
+  const known = (k) => KEYS.includes(k) || ADDONS.some((a) => a.error);
+  cfg.presets = cfg.presets.filter((p) => p.name === cfg.preset || addonOf(p.name) || !isLeftover(p));
+  for (const { preset } of ADDONS) if (preset && !cfg.presets.some((p) => p.name === preset.name)) cfg.presets.push(structuredClone({ name: preset.name, settings: preset.settings }));
+  // Kept with the preset while its add-on didn't work.
+  for (const k of Object.keys(ADDON_FOLDERS)) if (!(k in saved)) cfg[k] = cfg.presets.find((p) => p.name === cfg.preset).settings[k] || '';
+  Object.assign(cfg, notOwn(cfg.preset));
+  for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => known(k))), ...notOwn(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
-  if (cfg.oneStream) setOneStream(cfg);
+  fix(cfg);
   for (const key of ['theme', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
@@ -101,12 +114,15 @@ export function fromSaved(saved) {
   return cfg;
 }
 
-function setOneStream(cfg, streams = oneStream(cfg.streams)) {
-  cfg.streams = streams;
-  cfg.channelUrl = streams[0].url;
+/** An add-on may have a say in its own preset's settings, each time they change. `chosen`: the preset was just chosen. */
+function fix(cfg, chosen = false) {
+  let own = {};
+  try { own = addonOf(cfg.preset)?.fix?.(structuredClone(cfg), { chosen }) || {}; } catch (err) { console.error(`The add-on of ${cfg.preset}: ${err.message}`); } // its settings stay as they are
+  for (const [k, v] of Object.entries(own)) if (KEYS.includes(k)) cfg[k] = clean(k, v);
+  if ('streams' in own) cfg.channelUrl = cfg.streams[0].url;
 }
 
-function pick(cfg) { return Object.fromEntries(PRESET_KEYS.map((k) => [k, cfg[k]])); } // a function: load() needs it before this line runs
+function pick(cfg) { return Object.fromEntries(KEYS.map((k) => [k, cfg[k]])); } // a function: load() needs it before this line runs
 
 export function getConfig() {
   return current;
@@ -161,10 +177,9 @@ export function updateConfig(patch) {
   for (const key of EDITABLE) if (key in patch) next[key] = clean(key, patch[key]);
   if ('streams' in patch) next.channelUrl = next.streams[0].url;
   else if ('channelUrl' in patch) next.streams = [{ stage: '', tool: 'streamlink', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
-  Object.assign(next, ownParts(next.preset));
-  // Typing in its one box is fine; anything more goes back to its own channel.
-  if (next.oneStream && 'streams' in patch) setOneStream(next);
-  next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: pick(next) } : p));
+  Object.assign(next, notOwn(next.preset));
+  fix(next);
+  next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: { ...p.settings, ...pick(next) } } : p));
   return save(next);
 }
 
@@ -173,20 +188,18 @@ export function updateConfig(patch) {
 const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const find = (name) => current.presets.find((p) => p.name === name) || fail(`There's no preset called ${name}.`);
 
-/** Use a preset. Folders it doesn't name stay as they are. One with a single channel starts on that channel every time. */
+/** Use a preset. Folders it doesn't name stay as they are. */
 export function usePreset(name) {
   const settings = { ...BEST, ...find(name).settings };
   const next = { ...current, preset: name };
-  for (const key of PRESET_KEYS) {
+  for (const key of KEYS) {
     if (!(key in settings) || (FOLDERS.includes(key) && settings[key] === null)) continue;
     next[key] = clean(key, settings[key]);
   }
-  Object.assign(next, ownParts(name));
+  Object.assign(next, notOwn(name));
   next.streams = cleanStreams(settings.streams, next.channelUrl);
-  if (next.oneStream) {
-    setOneStream(next, structuredClone(MNL_STREAMS));
-    next.presets = current.presets.map((p) => (p.name === name ? { ...p, settings: { ...settings, streams: next.streams, channelUrl: next.channelUrl } } : p));
-  }
+  fix(next, true);
+  if (addonOf(name)?.fix) next.presets = current.presets.map((p) => (p.name === name ? { ...p, settings: { ...p.settings, streams: next.streams, channelUrl: next.channelUrl } } : p));
   return save(next);
 }
 
@@ -195,7 +208,7 @@ export function addPreset(name, { channelUrl = '', outputDir = current.outputDir
   name = String(name ?? '').trim().slice(0, 60);
   if (!name) fail('Give the preset a name.');
   if (current.presets.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`There's already a preset called ${name}.`);
-  const own = { ...structuredClone(FRESH), channelUrl: clean('channelUrl', channelUrl), outputDir: clean('outputDir', outputDir), setsDir: clean('setsDir', setsDir) };
+  const own = { ...structuredClone(FRESH), ...notOwn(name), channelUrl: clean('channelUrl', channelUrl), outputDir: clean('outputDir', outputDir), setsDir: clean('setsDir', setsDir) };
   own.streams = cleanStreams([], own.channelUrl);
   const next = { ...current, ...own, preset: name };
   return save({ ...next, presets: [...current.presets, { name, settings: pick(next) }] });
@@ -204,6 +217,7 @@ export function addPreset(name, { channelUrl = '', outputDir = current.outputDir
 export function deletePreset(name) {
   find(name);
   if (name === DEFAULT_PRESET) fail(`${name} is the default preset. It can't be deleted.`);
+  if (addonOf(name)) fail(`${name} comes with an add-on. It goes when you take that out of the add-ons folder.`);
   const presets = current.presets.filter((p) => p.name !== name);
   save({ ...current, presets });
   return name === current.preset ? usePreset(presets[0].name) : current;

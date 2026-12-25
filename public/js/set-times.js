@@ -47,7 +47,7 @@ export async function askLineup({ start, duration, zone, showEnd, stageHint = ''
     title: 'Paste Set Times',
     html: `<div class="lineup">
       <label class="field"><span class="field-label">The Lineup</span>
-        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Papabear&#10;10:15 PM  Crux"></textarea>
+        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Big Dipper&#10;10:15 PM  Mossy"></textarea>
         <span class="field-hint">From a website, a post or a chat. One artist per line; an end time isn't needed. Several stages can go in at once.</span></label>
       <div class="fields">
         <label class="field span-2"><span class="field-label">The Recording Started</span><input id="st-start" type="datetime-local" step="1" value="${guess ? localIn(guess, zone, true) : ''}">
