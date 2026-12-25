@@ -8,6 +8,15 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.6.2] - 2026-12-25
+
+**Updates are more patient with a slow connection.**
+
+### Fixed
+
+- Looking for updates and getting them could fail on a slow internet connection, because KandiCUT only waited a quarter of a second for each
+  address of a site. Now it waits a full second.
+
 ## [3.6.1] - 2026-12-25
 
 **Clicks don't miss anymore when the Jobs bar changes, and a slow start can't open a video without its sets.**
@@ -743,6 +752,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.6.2]: https://github.com/ChampsDJ/kandicut/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/ChampsDJ/kandicut/compare/v3.6...v3.6.1
 [3.6]: https://github.com/ChampsDJ/kandicut/compare/v3.5.1...v3.6
 [3.5.1]: https://github.com/ChampsDJ/kandicut/compare/v3.5...v3.5.1
