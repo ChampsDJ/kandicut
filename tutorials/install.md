@@ -77,7 +77,7 @@ For 3.3.1 and older, or when the app isn't allowed to change its own folder: clo
 Mac the app itself, with the one from the new release. Keep it in the same place
 so your shortcut still works. On a Mac, do step 3 again.
 
-If you use [add-ons](../docs/how-it-works.md#add-ons), copy the `addons` folder from the old one to the new one first. (Updating in the
+If you use [add-ons](add-ons.md), copy the `addons` folder from the old one to the new one first. (Updating in the
 app does that for you.)
 
 Your settings and saved sets aren't in that folder, so they stay:

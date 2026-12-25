@@ -450,6 +450,56 @@ test('the sets get the height of the page, with Export always in view', ready, a
   }
 });
 
+test('what you are typing stays when the connection comes back, and only that', ready, async () => {
+  await page.initScript('window.EventSource = class extends EventSource { constructor(...a) { super(...a); window.events = this; } };');
+  await page.goto(`${srv.url}/?typing#settings`);
+  await page.waitFor(`window.events && document.querySelector('[name="captureName"]').value`);
+  const { config } = await srv.state();
+  const back = async () => { // the server says hello again, as after a reconnect
+    await page.evaluate(`(async () => {
+      const real = window.fetch;
+      const loaded = new Promise((r) => { window.fetch = async (...a) => { const res = await real(...a); if (String(a[0]).includes('/api/space')) { window.fetch = real; r(); } return res; }; });
+      window.events.dispatchEvent(new Event('hello'));
+      await loaded;
+    })()`);
+  };
+  await page.type('#settings-form [name="captureName"]', 'Half typed {ev');
+  await srv.api('PUT', '/api/config', { setTemplate: '{artist} elsewhere.mp4' });
+  await back();
+  assert.equal(await value('#settings-form [name="captureName"]'), 'Half typed {ev');
+  assert.equal(await page.evaluate('document.activeElement.name'), 'captureName', 'the cursor too');
+  assert.equal(await value('#settings-form [name="setTemplate"]'), '{artist} elsewhere.mp4', 'what nobody typed in is up to date');
+  await page.type('#settings-form [name="setTemplate"]', config.setTemplate);
+  await page.type('#settings-form [name="captureName"]', `  ${config.captureName} `);
+  await page.click('#settings-form button[type="submit"]');
+  await page.waitFor(`document.querySelector('#settings-form [name="captureName"]').value === ${q(config.captureName)}`, { what: 'the box to show what was saved' });
+
+  await page.click('nav [data-view="capture"]');
+  await page.type('.stream [name="channelUrl"]', 'https://example.com/half');
+  await page.type('#capture-form [name="retrySeconds"]', '77');
+  await page.evaluate(`document.querySelector('.stream [name="channelUrl"]').focus()`);
+  await back();
+  assert.deepEqual([await value('.stream [name="channelUrl"]'), await value('#capture-form [name="retrySeconds"]')], ['https://example.com/half', '77']);
+  assert.equal(await page.evaluate('document.activeElement.name'), 'channelUrl');
+  // A box you just added is empty, and stays too.
+  await page.click('#stream-add');
+  const boxes = await count('.stream');
+  await back();
+  assert.equal(await count('.stream'), boxes);
+  // Another preset starts over.
+  const name = config.preset;
+  const other = config.presets.find((p) => p.name !== name).name;
+  for (const p of [other, name]) {
+    await page.click('#preset');
+    await page.click(`#preset-menu [data-preset="${p}"]`);
+    await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(p)}`);
+  }
+  await page.waitFor(`document.querySelector('#capture-form [name="retrySeconds"]').value === ${q(String(config.retrySeconds))}`, { what: 'the saved settings' });
+  await srv.api('PUT', '/api/config', { streams: config.streams });
+  await page.goto(`${srv.url}/?typed#capture`);
+  await page.waitFor(`document.querySelector('.stream [name="channelUrl"]')?.value === ${q(config.channelUrl)}`);
+});
+
 test('a preset keeps several streams', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('.stream [name="channelUrl"]', 'https://example.com/main');

@@ -11,6 +11,7 @@ Then, when you need them:
 
 - [Open a Video You Already Have](open-video.md)
 - [Files and Jobs](files-and-jobs.md)
+- [Add-Ons](add-ons.md): extras for one show, only if you need them
 - [Troubleshooting](troubleshooting.md)
 
 The numbers on each picture match the table under it. The pictures show a made-up

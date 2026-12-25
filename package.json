@@ -1,6 +1,6 @@
 {
   "name": "kandicut",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "description": "Desktop app that records live streams, downloads videos and cuts them into sets, with streamlink, yt-dlp and ffmpeg.",
   "type": "module",
   "private": true,

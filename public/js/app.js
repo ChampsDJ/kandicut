@@ -119,13 +119,15 @@ function connect() {
   };
 }
 
-async function loadState() {
+/** `fresh`: another show or other folders, so the forms start over. Otherwise what somebody is typing stays (this also runs after a reconnect). */
+async function loadState({ fresh = false } = {}) {
   let st = await api('GET', '/api/state');
   if (st.platform) S.platform = st.platform;
   if (!S.config && st.addons.length) { // once, before anything is shown
     await addons.start(st.addons);
     st = await api('GET', '/api/state');
   }
+  const was = fresh ? null : S.config;
   S.config = st.config;
   renderPlatform();
   S.tools = st.tools;
@@ -135,8 +137,8 @@ async function loadState() {
   S.version = st.version;
   S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
   takeFiles(st);
-  fillCaptureForm();
-  fillSettings();
+  fillCaptureForm(was);
+  fillSettings(was);
   renderPreset();
   renderTheme();
   renderCaptures();
@@ -241,7 +243,7 @@ async function firstStart() {
     } catch (err) { problem = err.message; }
   }
   firstStarting = false;
-  await loadState();
+  await loadState({ fresh: true });
   toast('Your folders are set. Paste a stream\'s link on the Source tab to start.', 'ok', 8000);
 }
 
@@ -290,14 +292,22 @@ for (const [tool, key] of Object.entries(QUALITY_KEYS)) {
   });
 }
 
-function fillCaptureForm() {
+/** The streams as they're saved, to compare: an empty box doesn't count, unless you just added it. */
+const streamsText = (list) => JSON.stringify(list.map((s) => [s.tool, s.stage.trim(), s.url.trim()]));
+const savedStreams = (c) => streamsText(c.streams.filter((s) => s.url || s.stage));
+
+/** With `was`, the settings from before, only what nobody changed since is filled in. */
+function fillCaptureForm(was) {
   const c = S.config;
   for (const key of Object.values(QUALITY_KEYS)) capForm[key].value = c[key];
   if (!capForm.event.value) capForm.event.value = guessNextEvent();
-  S.streams = c.streams.map((s) => ({ ...s, spare: !s.url && !s.stage }));
-  renderStreams();
-  capForm.retrySeconds.value = c.retrySeconds;
-  capForm.autoRemux.checked = c.autoRemux;
+  // Making the boxes again would take the cursor out of them, so only when there's something else to show.
+  if (!was || (streamsText(used()) === savedStreams(was) && savedStreams(was) !== savedStreams(c))) {
+    S.streams = c.streams.map((s) => ({ ...s, spare: !s.url && !s.stage }));
+    renderStreams();
+  }
+  if (!was || capForm.retrySeconds.value === String(was.retrySeconds)) capForm.retrySeconds.value = c.retrySeconds;
+  if (!was || capForm.autoRemux.checked === was.autoRemux) capForm.autoRemux.checked = c.autoRemux;
   updateCapturePath();
 }
 
@@ -762,8 +772,11 @@ for (const b of $$('[data-open-folder]')) {
 // ---------------------------------------------------------------------------
 
 const setForm = $('#settings-form');
-function fillSettings() {
-  for (const el of setForm.querySelectorAll('input[name]')) if (el.name in S.config && el.type === 'text') el.value = S.config[el.name] ?? '';
+/** With `was`, what the boxes were filled with, one that somebody typed in since is left alone. */
+function fillSettings(was) {
+  for (const el of setForm.querySelectorAll('input[name]')) {
+    if (el.name in S.config && el.type === 'text' && (!was || el.value === (was[el.name] ?? ''))) el.value = S.config[el.name] ?? '';
+  }
 }
 
 /** The preset in use, and what only shows for some presets. */
@@ -790,11 +803,13 @@ function renderPreset() {
 }
 
 async function changePreset(action, name, own = {}) {
+  const old = S.config.preset;
   try {
     S.config = await api('POST', '/api/preset', { action, name, ...own });
     if (action !== 'delete') toast(action === 'add' ? `${name} is ready, with plain file names. Change anything else here in Settings.` : `Now using ${name}`, 'ok', action === 'add' ? 6000 : 3000);
-    capForm.event.value = '';
-    await loadState();
+    const fresh = S.config.preset !== old; // not when another preset was deleted
+    if (fresh) capForm.event.value = '';
+    await loadState({ fresh });
     refreshAutoFilenames();
     if (S.source) loadLoudness(true);
     return true;
@@ -887,6 +902,7 @@ setForm.addEventListener('submit', async (e) => {
   const patch = { ...Object.fromEntries(new FormData(setForm)), foldersConfirmed: true };
   try {
     S.config = await api('PUT', '/api/config', patch);
+    fillSettings(patch); // as they were saved, like ~ written out
     toast('Settings saved', 'ok');
     $('#settings-saved').textContent = `Saved at ${new Date().toLocaleTimeString()}`;
     renderFolders();
@@ -1484,7 +1500,7 @@ $('#export-browse').addEventListener('click', async () => {
   if (!dir) return;
   try {
     S.config = await api('PUT', '/api/config', { setsDir: dir });
-    fillSettings();
+    setForm.setsDir.value = S.config.setsDir;
     await refreshFiles();
   } catch (err) { toast(err.message, 'error'); }
 });

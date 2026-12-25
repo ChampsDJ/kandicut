@@ -36,6 +36,8 @@ accident. Everything else starts plain.
 *Any Show* comes with the app: you start on it, it's always on top, and it can't be deleted. It names sets
 like `Artist - Event.mp4`. If you only record one show, it's all you need.
 
+A show that needs more than a preset, like a tab of its own, can have an [add-on](add-ons.md).
+
 ## Colors & Layout
 
 ![Colors](../docs/images/colors.png)

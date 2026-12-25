@@ -147,7 +147,8 @@ data/            (git-ignored) settings, saved sets and audio cache of a copy fr
 ## Add-ons
 
 An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a tab, a button. All of it
-only shows while its preset is in use. The one in `test/fixtures/addon` is a small example.
+only shows while its preset is in use. [Add-Ons](../tutorials/add-ons.md) in the tutorials shows how to add one and make your own, step by step;
+this is the full list of what one can use. The one in `test/fixtures/addon` is a small example.
 
 They all sit in one place inside KandiCUT, each in a folder of its own (small letters, digits and `-`), and are read when it starts:
 
@@ -171,6 +172,8 @@ An update copies them to the new version before it takes over. Two add-ons can't
   and `kit.add(element, where, html)`. The kit also has `getState`, `exportable`, `recordingOf`, `showView` and `showWay`. It can return
   `used()`, `show(view)`, `job(job)` and `folderNote()`, which are called when its preset is chosen, its tab opens, a job
   changes, and before an export.
+
+The preset is copied into the settings the first time, and from then on that copy counts: later changes to `preset.settings` don't reach it. `fix` does.
 
 An add-on that doesn't load is turned off, and the app says why. Its preset and settings are kept.
 

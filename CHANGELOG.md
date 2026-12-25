@@ -8,6 +8,20 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.5.1] - 2026-12-25
+
+**What you're typing stays, and a tutorial for add-ons.**
+
+### New
+
+- A tutorial for [add-ons](tutorials/add-ons.md): adding one, taking one out, and making your own, step by step.
+
+### Fixed
+
+- When KandiCUT reconnected to its own server, what you had typed in Settings or on **Source** and not saved yet was gone. Now it stays.
+- Deleting a preset you weren't using did the same.
+- After **Save Settings** the boxes show what was really saved, like a folder typed with `~` written out.
+
 ## [3.5] - 2026-12-25
 
 **One preset for everyone, and an icon you can read.**
@@ -697,6 +711,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.5.1]: https://github.com/ChampsDJ/kandicut/compare/v3.5...v3.5.1
 [3.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.5
 [3.4.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/ChampsDJ/kandicut/compare/v3.4.3...v3.4.4
