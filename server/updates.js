@@ -81,7 +81,7 @@ export function updatedDirs(root, { home = HOME, platform = process.platform, ti
 export async function get(url, { signal, minutes = 20 } = {}) {
   let res;
   const slow = AbortSignal.timeout(minutes * 60000);
-  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`); }
+  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch (err) { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`, { cause: err }); }
   if (!res.ok) throw new Error(`${new URL(url).host} answered with an error (${res.status}). Try again later.`);
   return res;
 }
