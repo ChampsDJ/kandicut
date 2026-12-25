@@ -21,7 +21,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 - **KandiCUT starts with one preset, *Any Show*.** The second one was made for one particular show and only confused everybody
   else, so it's gone, with its extra tab. If you did use it, it's still in your presets.
-
 - The beads between the tabs are thicker, in colors of their own.
 - The icon is a K and a C bead over a row of rainbow beads. The whole name was too small to read on the taskbar.
 - With no video open, Cut Sets shows the icon instead of a black box.
