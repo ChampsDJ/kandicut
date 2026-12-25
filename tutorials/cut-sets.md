@@ -13,16 +13,17 @@ minute or two for a full show.
 | # | Control | What it does |
 | --- | --- | --- |
 | 1 | **Source Video** | Which recording to cut. |
-| 2 | **Event Name** | Filled in from the recording. It's in the sets' file names. |
-| 3 | **Jump** | Back or forward 1 minute, 10 seconds or 1 second. |
-| 4 | **Play** | Play / pause (Space). |
-| 5 | **Time** | Where you are. Type a time like `1:23:45` and press Enter to jump there. |
-| 6 | **Speed** | 1× to 8×. |
-| 7 | **Volume** | Preview volume (doesn't change the export). |
-| 8 | **Whole Show** | The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump. |
-| 9 | **Zoom** | How much the timeline below shows: 2, 10 or 30 minutes. |
-| 10 | **Make a Clip** | A short clip of this moment, also upright for phones (C). |
-| 11 | **Zoomed Timeline** | Close up around the playhead. Drag a set's edge to move a cut. |
+| 2 | **Close Video** | Puts the video away. Its sets are saved, and nothing is deleted. |
+| 3 | **Event Name** | Filled in from the recording. It's in the sets' file names. |
+| 4 | **Jump** | Back or forward 1 minute, 10 seconds or 1 second. |
+| 5 | **Play** | Play / pause (Space). |
+| 6 | **Time** | Where you are. Type a time like `1:23:45` and press Enter to jump there. |
+| 7 | **Speed** | 1× to 8×. |
+| 8 | **Volume** | Preview volume (doesn't change the export). |
+| 9 | **Whole Show** | The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump. |
+| 10 | **Zoom** | How much the timeline below shows: 2, 10 or 30 minutes. |
+| 11 | **Make a Clip** | A short clip of this moment, also upright for phones (C). |
+| 12 | **Zoomed Timeline** | Close up around the playhead. Drag a set's edge to move a cut. |
 
 Every set is a bead on the string, in its own color. The beads below light up as high
 as the show is loud. Talk between sets is quieter than the music, so the changeovers

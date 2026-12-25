@@ -91,7 +91,7 @@ function connect() {
   const es = new EventSource('/api/events');
   es.addEventListener('hello', () => {
     $('#conn').textContent = 'Connected';
-    $('#conn').className = 'badge on';
+    $('#conn').hidden = true; // only worth saying when it's not
     loadState();
   });
   es.addEventListener('job', (e) => onJob(JSON.parse(e.data)));
@@ -114,8 +114,8 @@ function connect() {
   es.addEventListener('notify', (e) => notify(JSON.parse(e.data)));
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
-    $('#conn').textContent = 'Offline: is the app running?';
-    $('#conn').className = 'badge off';
+    $('#conn').textContent = 'Not Responding';
+    $('#conn').hidden = false;
   };
 }
 
@@ -991,15 +991,27 @@ function renderSourceSelect() {
   const full = files.filter((f) => S.files.some((ts) => ts.name === f.name.replace(/\.[^.]+$/, '.ts')) || eventFromFile(S.config.captureName.replace('{event}', ''), f.name));
   const other = files.filter((f) => !full.includes(f));
   const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
-  sel.innerHTML = (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
+  sel.innerHTML = (S.source || !S.closed ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
     + (other.length ? `<optgroup label="Other Videos">${other.map(opt).join('')}</optgroup>` : '');
   if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
-  else if (files.length && !$('#view-cut').hidden) selectSource((full[0] || files[0]).name);
+  else if (files.length && !S.closed && !$('#view-cut').hidden) selectSource((full[0] || files[0]).name);
 }
 
 $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value));
 
-/** Forget the open video (it was deleted). */
+/** Put the video away. Nothing opens by itself after that, until you choose one. */
+$('#cut-close').addEventListener('click', () => {
+  closeSource();
+  S.closed = true;
+  S.event = $('#cut-event').value = '';
+  $('#duration').textContent = '';
+  renderSetsTarget();
+  renderWarnings();
+  renderLoudStatus();
+  renderSourceSelect();
+});
+
+/** Forget the open video. Its sets are saved first. */
 function closeSource() {
   flushSave();
   S.source = '';
@@ -1017,6 +1029,7 @@ function closeSource() {
   video.load();
   $('#src-info').textContent = '';
   $('#cut-saved').textContent = '';
+  $('#cut-close').disabled = $('#cut-event').disabled = true;
   renderSets();
   requestDraw();
 }
@@ -1024,8 +1037,12 @@ function closeSource() {
 async function selectSource(name) {
   if (!name || name === S.source) return;
   flushSave();
+  const was = S.closed;
   S.source = name;
+  S.closed = false;
+  if (was) renderSourceSelect(); // without Choose a Video
   $('#cut-source').value = name;
+  $('#cut-close').disabled = $('#cut-event').disabled = false;
   S.duration = 0;
   S.info = null;
   S.loudness = null;
@@ -1094,6 +1111,7 @@ function loudJob() {
 function renderLoudStatus() {
   const j = loudJob();
   const el = $('#loud-status');
+  if (!S.source) return void (el.textContent = '');
   if (S.loudness) el.innerHTML = 'Audio levels: louder = taller';
   else if (j) el.textContent = j.status === 'queued' ? 'Audio analysis queued…' : `Analyzing audio… ${Math.round(j.progress * 100)}%`;
   else el.innerHTML = '<button class="link" id="loud-run">Analyze Audio Levels</button>';
@@ -1133,6 +1151,7 @@ function selectedSeg() {
 
 /** New set at the playhead. If the playhead is inside a set, that set now ends here. */
 function addSetAtPlayhead() {
+  if (!S.source) return toast('Open a video first', 'info');
   if (S.opening) return toast('The saved sets are still being read. Try again in a moment.', 'info');
   const t = Math.round(playhead() * 10) / 10;
   const dur = S.duration || video.duration || t + 3600;

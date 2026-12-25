@@ -606,6 +606,37 @@ test('the tabs are all one size, in the middle of the bar', ready, async () => {
   } finally { await page.viewport(1500, 1000); }
 });
 
+test('Close Video puts it away with its sets saved, and nothing opens by itself after that', ready, async () => {
+  const one = await openBrowser();
+  try {
+    await one.goto(`${srv.url}/#files`);
+    await one.waitFor(`document.querySelector('[data-open="EDCMNL-99.mp4"]')`, { what: 'the recording in Files' });
+    await one.click('[data-open="EDCMNL-99.mp4"]');
+    const open = () => one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video to be read', timeout: 30000 });
+    const sets = () => one.evaluate(`document.querySelectorAll('#sets .set').length`);
+    await open();
+    const before = await sets();
+    await one.evaluate(`document.querySelector('#video').currentTime = 3, new Promise((r) => document.querySelector('#video').addEventListener('seeked', r, { once: true }))`);
+    await one.click('#set-add');
+    assert.equal(await sets(), before + 1);
+    await one.click('#cut-close'); // right away: the new set isn't saved yet
+    const empty = () => one.evaluate(`JSON.stringify([document.querySelector('#cut-source').value, document.querySelector('#video').hasAttribute('src'), document.querySelectorAll('#sets .set').length, document.querySelector('#cut-event').value, document.querySelector('#cut-close').disabled])`).then(JSON.parse);
+    assert.deepEqual(await empty(), ['', false, 0, '', true]);
+    await one.click('nav [data-view="files"]');
+    await one.click('nav [data-view="cut"]');
+    await sleep(400);
+    assert.deepEqual(await empty(), ['', false, 0, '', true], 'it stays closed');
+    await one.evaluate(`document.querySelector('#set-add').click()`);
+    assert.equal(await sets(), 0, 'no set without a video');
+    await one.evaluate(`{ const s = document.querySelector('#cut-source'); s.value = 'EDCMNL-99.mp4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+    await open();
+    assert.equal(await sets(), before + 1, 'the sets are back');
+    assert.equal(await one.evaluate(`[...document.querySelectorAll('#cut-source option')].some((o) => !o.value)`), false);
+    assert.equal(await one.evaluate(`document.querySelector('#conn').hidden`), true, 'nothing to say about the connection');
+    assert.deepEqual(one.errors, []);
+  } finally { await one.close(); }
+});
+
 test('a theme is used at once and stays', ready, async () => {
   await page.click('nav [data-view="settings"]');
   await page.click('.theme:nth-child(2) .look');

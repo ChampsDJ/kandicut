@@ -57,7 +57,7 @@ export function dialog({ first = false, ...question }) {
       question.onShow?.();
       dlg.addEventListener('close', () => {
         asking = false;
-        resolve(dlg.returnValue === 'ok');
+        resolve(dlg.returnValue === 'ok' || (dlg.returnValue === 'other' && 'other'));
         setTimeout(() => { if (!asking) waiting.shift()?.(); }); // after whoever asked has read its boxes
       }, { once: true });
     };
@@ -68,7 +68,7 @@ export function dialog({ first = false, ...question }) {
   });
 }
 
-function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', danger = false, slim = false, must = false }) {
+function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', other = '', danger = false, slim = false, must = false }) {
   dlg.dataset.must = must ? 'yes' : '';
   $('#dlg-title').textContent = title;
   $('#dlg-title').hidden = !title;
@@ -86,10 +86,13 @@ function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel
   $('#dlg-ok').className = danger ? 'danger-solid' : 'primary';
   $('#dlg-cancel').textContent = cancel;
   $('#dlg-cancel').hidden = !cancel;
+  $('#dlg-other').textContent = other; // a third answer: dialog() gives 'other'
+  $('#dlg-other').hidden = !other;
   dlg.returnValue = '';
 }
 
 $('#dlg-cancel').addEventListener('click', () => dlg.close(''));
+$('#dlg-other').addEventListener('click', () => dlg.close('other'));
 // `must`: there's no way around this one.
 dlg.addEventListener('cancel', (e) => { if (dlg.dataset.must) e.preventDefault(); });
 dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dlg.dataset.must) e.preventDefault(); });

@@ -8,6 +8,23 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.3] - 2026-12-24
+
+*Not released yet: this version is still being tried.*
+
+**Later or Never for updates, and a button to close a video.**
+
+### New
+
+- **Close Video** on Cut Sets puts the open video away. Its sets are saved, and nothing is deleted.
+
+### Changed
+
+- The window about an update has three answers now: **Update**, **Later** (asks again when you open KandiCUT the next time) and
+  **Never** (skips this version and only tells you about the next one).
+- The update button is next to the Help menu, and a bit smaller.
+- **Connected** is gone from the top. You only see something there when KandiCUT isn't responding.
+
 ## [3.4.2] - 2026-12-24
 
 **Updates that show up sooner and take no for an answer, and a tidier Help menu.**
@@ -668,6 +685,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.3]: https://github.com/ChampsDJ/kandicut/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/ChampsDJ/kandicut/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/ChampsDJ/kandicut/compare/v3.4...v3.4.1
 [3.4]: https://github.com/ChampsDJ/kandicut/compare/v3.3.1...v3.4

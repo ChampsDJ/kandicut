@@ -57,7 +57,7 @@ Do Not Disturb or Focus hides them.
 ## KandiCUT Updates
 
 **Every Hour** looks for a new version of the app when it starts and every hour. That's all it does by itself:
-nothing is downloaded or installed before you press **Update and Restart**. **Check for Updates** looks right away.
+nothing is downloaded or installed before you press **Update**. **Check for Updates** looks right away.
 [Install and Update](install.md#update) has the rest.
 
 ## Tools

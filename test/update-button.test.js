@@ -97,7 +97,7 @@ const left = () => fs.readdirSync(HOME);
 beforeEach(async () => {
   if (ready.skip) return;
   await post('/api/app/cancel');
-  await post('/api/config', { skippedUpdate: '' });
+  await post('/api/config', { skippedUpdate: '', laterUpdate: '' });
   for (let i = 0; i < 100 && (await status()).phase === 'getting'; i++) await sleep(50);
   Object.assign(github, { version: '9.0', sum: crypto.createHash('sha256').update(github.data).digest('hex'), slow: false, down: false });
   await page.goto(`${url}/?${Date.now()}#settings`);
@@ -195,28 +195,61 @@ test('no internet: it says so, and works again later', ready, async () => {
   assert.equal((await status()).phase, '');
 });
 
-test('Skip This Version: quiet about that one, also after looking again and starting again, but not about the next', ready, async () => {
-  const quiet = () => page.evaluate(`document.querySelector('#update-badge').hidden`);
+const quiet = () => page.evaluate(`document.querySelector('#update-badge').hidden`);
+const again = async () => { // like opening the app again: the page only loads once in there
+  await page.goto(`${url}/?${Date.now()}#settings`);
+  await page.waitFor(`!document.querySelector('#update-panel').hidden && document.querySelector('#menus button')`, { what: 'the page' });
+};
+
+test('Never: quiet about that version, also after opening the app again, but not about the next', ready, async () => {
   await page.click('#update-badge');
   await asks('Update to KandiCUT 9.0?');
-  assert.equal(await page.evaluate(`document.querySelector('#dlg-cancel').textContent`), 'Skip This Version');
-  await shut('#dlg-cancel');
+  assert.deepEqual(await page.evaluate(`['ok', 'cancel', 'other'].map((b) => document.querySelector('#dlg-' + b).textContent)`), ['Update', 'Later', 'Never']);
+  await shut('#dlg-other');
   await page.waitFor(`document.querySelector('#update-badge').hidden`, { what: 'the button to go' });
   await post('/api/app/check'); // what happens every hour
   await sleep(200);
   assert.equal(await quiet(), true, 'nothing after looking again');
-  await page.goto(`${url}/?again#settings`);
-  await page.waitFor(`!document.querySelector('#update-panel').hidden`, { what: 'the page' });
-  assert.equal(await quiet(), true, 'nothing after opening it again');
+  await again();
+  await sleep(300);
+  assert.deepEqual([await quiet(), await title()], [true, ''], 'nothing after opening it again');
   await page.click('#menus button');
   await page.click('#menus [data-run]');
   await asks('Update to KandiCUT 9.0?'); // asked for it: it's still there
-  await shut('#dlg-cancel');
+  await page.key('Escape');
   github.version = '9.1';
   await post('/api/app/check');
   await page.waitFor(`!document.querySelector('#update-badge').hidden && document.querySelector('#update-badge').textContent === 'Update to 9.1'`, { what: 'the next version' });
   github.version = '9.0'; // as the other tests expect it
   await post('/api/app/check');
+});
+
+test('Later: quiet until the app is opened again, and then it asks once by itself', ready, async () => {
+  await page.click('#update-badge');
+  await asks('Update to KandiCUT 9.0?');
+  await shut('#dlg-cancel');
+  await page.waitFor(`document.querySelector('#update-badge').hidden`, { what: 'the button to go' });
+  await post('/api/app/check');
+  await sleep(200);
+  assert.deepEqual([await quiet(), await title()], [true, ''], 'the hourly look says nothing');
+  await again();
+  await asks('Update to KandiCUT 9.0?');
+  await shut('#dlg-cancel');
+  await post('/api/app/check');
+  await sleep(300);
+  assert.deepEqual([await quiet(), await title()], [true, ''], 'only once');
+  await again();
+  await asks('Update to KandiCUT 9.0?');
+  await shut('#dlg-other');
+  await again();
+  await sleep(300);
+  assert.equal(await title(), '', 'Never after Later ends it');
+});
+
+test('the button is next to the Help menu, and lower than the bar', ready, async () => {
+  const [help, button, bar] = JSON.parse(await page.evaluate(`JSON.stringify(['#menus', '#update-badge', '#titlebar'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, right: b.right, height: b.height }; }))`));
+  assert.ok(button.left >= help.right && button.left - help.right < 20, JSON.stringify([help, button]));
+  assert.ok(button.height < bar.height - 8, JSON.stringify([button, bar]));
 });
 
 test('it looks when it starts and every hour, never more', () => {

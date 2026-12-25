@@ -10,11 +10,12 @@ export function appUpdate({ S }) {
   let watching = false; // the window with the progress is open
   const bar = () => $('#app-progress');
 
-  const skipped = () => u.newest?.version === S.config?.skippedUpdate;
+  let quiet = ''; // the version you said Later to since the app was opened
+  const said = () => [quiet, S.config?.skippedUpdate].includes(u.newest?.version);
 
   function render() {
     const badge = $('#update-badge');
-    badge.hidden = !u.mine || (!u.phase && (!u.newest || skipped())); // no to one version: quiet until the next one
+    badge.hidden = !u.mine || (!u.phase && (!u.newest || said())); // Later: quiet until the next start. Never: until the next version.
     badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
     $('#update-panel').hidden = !u.mine;
     $('#update-on').checked = Boolean(S.config?.appUpdates);
@@ -33,20 +34,22 @@ export function appUpdate({ S }) {
   async function offer() {
     const n = u.newest;
     if (!n.here) return void await dialog({ title: `KandiCUT ${n.version} Is Out`, html: `<p>There's no download for this computer yet. Look again later.</p><p class="about">${page()}</p>`, ok: 'Close', cancel: '', slim: true });
-    let no = false; // Skip This Version. Escape only closes the window.
-    const yes = await dialog({
+    let later = false; // Escape only closes the window
+    const answer = await dialog({
       title: `Update to KandiCUT ${n.version}?`,
-      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${skipped() ? '' : '<p class="hint">If you skip it, KandiCUT only tells you about the next version. You can still get this one with <b>Help → Check for Updates</b>.</p>'}${n.news.length ? newsHtml(n.news) : ''}`,
-      ok: 'Update and Restart',
-      cancel: skipped() ? 'Close' : 'Skip This Version',
+      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${n.news.length ? newsHtml(n.news) : ''}<p class="hint"><b>Later</b> asks again when you open KandiCUT the next time. <b>Never</b> skips this version and only tells you about the next one.</p>`,
+      ok: 'Update',
+      cancel: 'Later',
+      other: 'Never',
       slim: true,
-      onShow: () => $('#dlg-cancel').addEventListener('click', () => { no = true; }, { once: true }),
+      onShow: () => $('#dlg-cancel').addEventListener('click', () => { later = true; }, { once: true }),
     });
-    if (no) {
-      S.config = await api('PUT', '/api/config', { skippedUpdate: n.version });
+    if (later || answer === 'other') {
+      if (later) quiet = n.version;
+      S.config = await api('PUT', '/api/config', { laterUpdate: later ? n.version : '', skippedUpdate: later ? '' : n.version });
       render();
     }
-    if (!yes) return;
+    if (answer !== true) return;
     u = await api('POST', '/api/app/update');
     render();
     await progress();
@@ -110,6 +113,11 @@ export function appUpdate({ S }) {
         const { version, error } = u.last;
         toast(error ? `The update to ${version} didn't work, so you still have ${u.current}. ${error}` : `KandiCUT is now version ${u.current}.`, error ? 'error' : 'ok', error ? 15000 : 8000);
         api('POST', '/api/app/seen').catch(() => {});
+      }
+      // Said Later the last time: ask once, right after the start and never in the middle of something.
+      if (!u.phase && u.newest?.here && S.config?.laterUpdate === u.newest.version && !quiet && performance.now() < 60000) {
+        quiet = u.newest.version;
+        go().finally(render);
       }
       if (before.phase !== 'getting' || u.phase === 'getting') return;
       const wasOpen = watching && dlg.open; // Hide may have been pressed a moment ago

@@ -346,6 +346,7 @@ try {
     widthOf: '.player-col',
     callouts: [
       { sel: '#cut-source', label: 'Source Video', desc: 'Which recording to cut.' },
+      { sel: '#cut-close', label: 'Close Video', desc: 'Puts the video away. Its sets are saved, and nothing is deleted.' },
       { sel: '#cut-event', label: 'Event Name', desc: "Filled in from the recording. It's in the sets' file names." },
       { sel: '.transport .seek-group', all: true, label: 'Jump', pos: 'top', desc: 'Back or forward 1 minute, 10 seconds or 1 second.' },
       { sel: '#play', label: 'Play', pos: 'top', desc: 'Play / pause (Space).' },

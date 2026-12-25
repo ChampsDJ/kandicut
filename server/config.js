@@ -35,7 +35,8 @@ export const DEFAULTS = {
   theme: THEMES[0].id,
   notify: true, // say when a recording starts, drops, ends or fails
   appUpdates: true, // look for a new KandiCUT every hour
-  skippedUpdate: '', // the version you said no to: the bar stays quiet until there's a newer one
+  skippedUpdate: '', // the version you said Never to: the bar stays quiet until there's a newer one
+  laterUpdate: '', // the version you said Later to: asked again when the app is opened the next time
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
   ytdlpPath: 'yt-dlp',
@@ -82,7 +83,7 @@ export function fromSaved(saved) {
   for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => PRESET_KEYS.includes(k))), ...ownParts(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   if (cfg.oneStream) setOneStream(cfg);
-  for (const key of ['theme', 'skippedUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
+  for (const key of ['theme', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -130,7 +131,7 @@ function clean(key, value) {
   if (key === 'watch') return cleanWatch(value);
   if (key === 'timeZone') return isZone(value) ? value : '';
   for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
-  if (key === 'skippedUpdate') return /^\d+\.\d+(\.\d+)?$/.test(value) ? value : '';
+  if (key === 'skippedUpdate' || key === 'laterUpdate') return /^\d+\.\d+(\.\d+)?$/.test(value) ? value : '';
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.min(3600, Math.max(1, Number(value) || DEFAULTS.retrySeconds));

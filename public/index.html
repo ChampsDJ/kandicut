@@ -13,8 +13,8 @@
   <div class="titlebar" id="titlebar" hidden>
     <img src="/favicon.svg" alt="">
     <nav class="menus" id="menus" aria-label="Menu"></nav>
-    <span class="drag"></span>
     <button type="button" id="update-badge" class="update-badge" hidden title="A new version of KandiCUT"></button>
+    <span class="drag"></span>
     <!-- Only where the system has no buttons of its own to put here. -->
     <div class="win-buttons" id="win-buttons" hidden>
       <button type="button" data-win="minimize" title="Minimize" aria-label="Minimize">—</button>
@@ -33,7 +33,7 @@
     </nav>
     <div class="status-line">
       <span id="capture-badge" class="badge" hidden></span>
-      <span id="conn" class="badge off" title="Connection to the local app">Offline</span>
+      <span id="conn" class="badge off" hidden title="The part of KandiCUT that does the work isn't answering. If this stays, close KandiCUT and open it again."></span>
       <div class="preset-pick">
         <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
         <div class="menu" id="preset-menu" role="menu" hidden></div>
@@ -192,6 +192,7 @@
               <span class="field-label">Source Video</span>
               <select id="cut-source"></select>
             </label>
+            <button type="button" id="cut-close" title="Put this video away. Its sets are saved, and nothing is deleted.">Close Video</button>
             <label class="field ep">
               <span class="field-label">Event Name</span>
               <input id="cut-event" maxlength="120">
@@ -523,7 +524,7 @@
     <form method="dialog">
       <h3 id="dlg-title"></h3>
       <div id="dlg-body"></div>
-      <div class="actions"><button type="button" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
+      <div class="actions"><button type="button" id="dlg-other" hidden></button><button type="button" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
     </form>
   </dialog>
 
