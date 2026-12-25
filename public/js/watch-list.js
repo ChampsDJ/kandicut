@@ -1,6 +1,6 @@
 // The watch list in the Source tab: channels that are recorded whenever they go live.
 import { channelName, linkKey } from './time.js';
-import { $, api, esc, toast } from './ui.js';
+import { $, api, esc, setRows, toast } from './ui.js';
 
 const toolFor = (url) => (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(url) ? 'yt-dlp' : 'streamlink');
 
@@ -20,11 +20,11 @@ export function watchPanel({ S }) {
     const { on, list } = S.config.watch;
     $('#watch-on').checked = on;
     $('#watch-on').disabled = !list.length;
-    $('#watch-list').innerHTML = list.map((c, i) => {
+    setRows($('#watch-list'), list.map((c, i) => {
       const s = S.watching.find((w) => w.url === c.url) || { status: on ? 'new' : 'off' };
       return `<li class="${on ? s.status : 'off'}"><span class="dot" aria-hidden="true"></span><span class="who"><b>${esc(c.name || channelName(c.url))}</b><span class="hint">${esc(on ? words(s) : 'Off')}</span></span>
         <button type="button" class="small" data-unwatch="${i}" title="Take ${esc(c.name || c.url)} off the list" aria-label="Remove">✕</button></li>`;
-    }).join('');
+    }));
   }
 
   $('#watch-on').addEventListener('change', (e) => save({ ...S.config.watch, on: e.target.checked }));

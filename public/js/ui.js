@@ -31,6 +31,26 @@ export function once(fn) {
   };
 }
 
+const madeOf = new WeakMap(); // a row → the HTML it was made of
+/**
+ * Fill a list or table with rows, each the HTML of one element. Rows that are still the same aren't touched: a list can be read again
+ * between pressing the mouse button and letting go, and if the button under it is a new one by then, the click is lost.
+ */
+export function setRows(list, rows) {
+  const free = [...list.children];
+  const next = rows.map((html) => {
+    const i = free.findIndex((el) => madeOf.get(el) === html);
+    if (i >= 0) return free.splice(i, 1)[0];
+    const box = document.createElement('template');
+    box.innerHTML = html.trim();
+    const el = box.content.firstElementChild;
+    madeOf.set(el, html);
+    return el;
+  });
+  for (const el of free) el.remove();
+  next.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+}
+
 export function toast(text, level = 'info', ms = 5000) {
   const el = document.createElement('div');
   el.className = `toast ${level}`;

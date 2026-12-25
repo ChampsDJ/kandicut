@@ -14,7 +14,7 @@ import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd } from './show.js';
-import { $, $$, esc, api, toast, dlg, dialog, copyText, newsCard, once } from './ui.js';
+import { $, $$, esc, api, toast, dlg, dialog, copyText, newsCard, once, setRows } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
@@ -667,13 +667,12 @@ function fileRow(f, folder, names) {
 function renderFiles() {
   $('#files-dir').textContent = S.dir;
   const names = new Set(S.files.map((f) => f.name.toLowerCase()));
-  $('#files-body').innerHTML = S.files.map((f) => fileRow(f, 'recordings', names)).join('')
-    || `<tr><td colspan="5" class="hint">No recordings in ${esc(S.dir)} yet.</td></tr>`;
+  const rows = (files, folder, none) => (files.length ? files.map((f) => fileRow(f, folder, names)) : [`<tr><td colspan="5" class="hint">${none} yet.</td></tr>`]);
+  setRows($('#files-body'), rows(S.files, 'recordings', `No recordings in ${esc(S.dir)}`));
   $('#sets-panel').hidden = !S.setsSeparate;
   if (S.setsSeparate) {
     $('#sets-dir').textContent = S.setsDir;
-    $('#sets-body').innerHTML = S.setFiles.map((f) => fileRow(f, 'sets', names)).join('')
-      || `<tr><td colspan="5" class="hint">No exported sets in ${esc(S.setsDir)} yet.</td></tr>`;
+    setRows($('#sets-body'), rows(S.setFiles, 'sets', `No exported sets in ${esc(S.setsDir)}`));
     renderPicked('sets');
   }
   renderPicked('recordings');
@@ -795,10 +794,10 @@ function renderPreset() {
       <span class="bead"></span><span class="text"><b>${esc(p.name)}${tag(p)}</b><span class="hint">${esc(link(p)) || 'No stream link yet'}</span></span>${p === now ? '<span class="ok-text">✓</span>' : ''}</button>`).join('')
     + '<hr><button type="button" role="menuitem" class="plain" data-preset-new>+ New Preset…</button><button type="button" role="menuitem" class="plain" data-preset-edit>Edit This Preset</button>';
   $('#preset-name').textContent = preset;
-  $('#preset-list').innerHTML = presets.map((p) => `<li class="${p === now ? 'on' : ''}" style="${bead(p)}"><span class="bead"></span><b>${esc(p.name)}${tag(p)}</b>
+  setRows($('#preset-list'), presets.map((p) => `<li class="${p === now ? 'on' : ''}" style="${bead(p)}"><span class="bead"></span><b>${esc(p.name)}${tag(p)}</b>
     <span class="hint">${esc(link(p))}</span>
     ${p === now ? '<span class="ok-text">In use</span>' : `<button type="button" class="small" data-preset-use="${esc(p.name)}">Use</button>`}
-    <button type="button" class="small" data-preset-delete="${esc(p.name)}" ${p === presets[0] ? 'disabled title="The default preset always stays"' : 'title="Delete this preset"'}>✕</button></li>`).join('');
+    <button type="button" class="small" data-preset-delete="${esc(p.name)}" ${p === presets[0] ? 'disabled title="The default preset always stays"' : 'title="Delete this preset"'}>✕</button></li>`));
   addons.render();
   if (!addons.allows($('.view:not([hidden])').id.slice(5))) showView('capture');
   openVideo.render();

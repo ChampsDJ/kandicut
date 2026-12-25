@@ -103,6 +103,24 @@ test('Open in Cutter loads the recording and its event', ready, async () => {
   await page.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video and its sound to be read', timeout: 30000 });
 });
 
+test('a click counts, also when the list of files is read again in the middle of it', ready, async () => {
+  const other = await openBrowser({ width: 1500, height: 950 });
+  const older = path.join(REC, 'Older.ts');
+  try {
+    await other.goto(`${srv.url}/?click#files`);
+    await other.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`);
+    await sleep(500);
+    const at = JSON.parse(await other.evaluate(`(() => { const r = document.querySelector('[data-open="Neon-99.mp4"]').getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()`));
+    fs.writeFileSync(older, 'x'); // and there's something new in it, further down
+    fs.utimesSync(older, new Date(2020, 1, 1), new Date(2020, 1, 1));
+    // The mouse button goes down, the list is there again, and only then it goes up.
+    await other.evaluate(`document.addEventListener('mousedown', () => document.querySelector('#files-refresh').click(), { once: true })`);
+    await other.drag(at, at, 20);
+    await other.waitFor(`!document.querySelector('#view-cut').hidden`, { what: 'Cut Sets', timeout: 5000 });
+    assert.ok(await other.evaluate(`document.querySelector('#files-body').textContent.includes('Older.ts')`), 'the list is up to date');
+  } finally { await other.close(); fs.rmSync(older, { force: true }); }
+});
+
 test('a set made before the saved ones are here isn\'t lost: it says to wait', ready, async () => {
   const early = await openBrowser();
   try {
@@ -821,8 +839,7 @@ test("a file that isn't a video says so in plain words, once", ready, async () =
     assert.equal(status, 500);
     assert.match(json.error, /^Couldn't read Broken\.mp4 as a video \([^[\]\\/]+\)\.$/, 'no codes, no path');
     await page.goto(`${srv.url}/?broken=1#files`);
-    // On a slow Mac the click once missed, as if the page had moved under it: a person would click again.
-    for (let i = 0; i < 3 && await visible('#view-files'); i++) { await page.click('[data-open="Broken.mp4"]'); await sleep(1000); }
+    await page.click('[data-open="Broken.mp4"]');
     await page.waitFor(`document.querySelector('#toasts').textContent.includes("Couldn't read Broken.mp4")`, { what: 'the message' });
     await sleep(500);
     assert.doesNotMatch(await text('#toasts'), /Audio analysis/);

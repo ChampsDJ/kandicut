@@ -24,6 +24,11 @@ tagged afterward from the commit history, so `package.json` still says
 - ***Any Show* never saves a stream's link.** Its boxes start empty each time. Presets you make yourself keep theirs, so if you relied on
   *Any Show* for one channel, make a preset for it.
 
+### Fixed
+
+- A click in Files, like on **Open in Cutter**, could do nothing if the list was read again at that very moment. The same went for the lists of
+  presets and watched channels.
+
 ## [3.5.1] - 2026-12-25
 
 **What you're typing stays, and a tutorial for add-ons.**

@@ -1,15 +1,16 @@
 // Settings → Add-Ons: add one, turn it off, remove it (the server's side: server/addon-files.js). They're only read when
 // KandiCUT starts, so a change waits for a restart, and the list says so.
-import { $, api, dialog, esc, once, toast } from './ui.js';
+import { $, api, dialog, esc, once, setRows, toast } from './ui.js';
 
 export function addonList({ S }) {
   const words = (a) => (a.error ? `Doesn't work: ${a.error}` : a.waits ? `${a.on ? 'On' : 'Off'} after a restart` : !a.on ? 'Off' : a.preset ? `In use with the preset ${a.preset}` : 'On');
 
   function render() {
     const { list, restart } = S.addonFiles;
-    $('#addon-list').innerHTML = list.map((a) => `<li class="${a.on && !a.waits && !a.error ? 'on' : ''}"><b>${esc(a.id)}</b><span class="hint${a.error ? ' bad-text' : ''}" title="${esc(words(a))}">${esc(words(a))}</span>
+    setRows($('#addon-list'), list.map((a) => `<li class="${a.on && !a.waits && !a.error ? 'on' : ''}"><b>${esc(a.id)}</b><span class="hint${a.error ? ' bad-text' : ''}" title="${esc(words(a))}">${esc(words(a))}</span>
       <label class="check"><input type="checkbox" data-addon-on="${esc(a.id)}" ${a.on ? 'checked' : ''}> On</label>
-      <button type="button" class="small" data-addon-remove="${esc(a.id)}" title="Remove this add-on" aria-label="Remove ${esc(a.id)}">✕</button></li>`).join('');
+      <button type="button" class="small" data-addon-remove="${esc(a.id)}" title="Remove this add-on" aria-label="Remove ${esc(a.id)}">✕</button></li>`));
+    for (const a of list) $(`[data-addon-on="${a.id}"]`).checked = a.on; // also when a change didn't work
     $('#addon-restart').hidden = !restart;
     $('#addon-restart-now').hidden = !window.kandi; // in a browser there's no window to restart
     $('#addon-restart-text').textContent = window.kandi ? 'Add-ons are read when KandiCUT starts.' : 'Close KandiCUT and start it again to use the changes.';
