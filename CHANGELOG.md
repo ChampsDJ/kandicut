@@ -8,6 +8,18 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.5] - 2026-12-24
+
+*Not released yet: this version is still being tried.*
+
+**A new header.**
+
+### Changed
+
+- The logo is in the menu bar, in the middle of the window.
+- **Source**, **Files** and **Cut Sets** go across the whole window like the steps they are, and look like real beads on a string.
+- **Settings** is a gear at the top right, next to **Preset**.
+
 ## [3.4.4] - 2026-12-24
 
 **A quicker start from a hard disk.**
@@ -693,6 +705,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/ChampsDJ/kandicut/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/ChampsDJ/kandicut/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/ChampsDJ/kandicut/compare/v3.4.1...v3.4.2

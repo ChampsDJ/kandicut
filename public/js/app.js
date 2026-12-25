@@ -74,6 +74,7 @@ function showView(name) {
   if (name === 'open') { showWay('open'); name = 'capture'; }
   if (!$(`#view-${name}`) || (name === 'episode' && S.config && !S.config.episodePage)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
+  $('#gear').setAttribute('aria-current', name === 'settings' ? 'page' : 'false');
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'capture') showWay($('#way-open').hidden ? 'capture' : 'open');
   else if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
@@ -81,7 +82,7 @@ function showView(name) {
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if (name === 'episode' && S.config) showEpisode();
 }
-for (const b of $$('.tabs button')) b.addEventListener('click', () => showView(b.dataset.view));
+for (const b of $$('.topbar [data-view]')) b.addEventListener('click', () => showView(b.dataset.view));
 
 // ---------------------------------------------------------------------------
 // live updates
@@ -775,6 +776,7 @@ function renderPreset() {
   const bead = (p) => `--c:${COLORS[presets.indexOf(p) % COLORS.length]}`;
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
+  $('#preset').style.setProperty('--c', COLORS[presets.indexOf(now) % COLORS.length]);
   $('#preset').innerHTML = `<span class="bead" style="${bead(now)}"></span><span class="text"><span class="pick-label" id="preset-label">Preset</span><span class="name">${esc(preset)}</span></span>`;
   const tag = (p) => (p === presets[0] ? ' <span class="tag">Default</span>' : '');
   $('#preset-menu').innerHTML = presets.map((p) => `<button type="button" role="menuitemradio" aria-checked="${p === now}" data-preset="${esc(p.name)}" style="${bead(p)}">

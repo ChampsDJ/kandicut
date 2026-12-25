@@ -336,7 +336,12 @@ try {
   await page.viewport(1600, 1000);
   await page.evaluate(`document.activeElement.blur(); document.querySelector('#page').scrollTop = 0; document.querySelector('#sets').scrollTop = 0`);
   await sleep(500);
+  // With the bar the app has at the top, which a browser doesn't show.
+  await page.evaluate(`document.documentElement.classList.add('app'); document.querySelector('#titlebar').hidden = document.querySelector('#win-buttons').hidden = false;
+    document.querySelector('#menus').innerHTML = ['File', 'Edit', 'Help'].map((m) => '<div><button type="button">' + m + '</button></div>').join(''); dispatchEvent(new Event('resize'));`);
+  await sleep(400);
   await shot('overview', { title: 'Cut Sets in KandiCUT', area: ['body'], callouts: [], margin: 0 });
+  await page.evaluate(`document.documentElement.classList.remove('app'); document.querySelector('#titlebar').hidden = document.querySelector('#win-buttons').hidden = true; document.querySelector('#menus').innerHTML = '';`);
   await page.viewport(1600, 2400);
   await sleep(300);
 

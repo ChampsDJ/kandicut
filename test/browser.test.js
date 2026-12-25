@@ -592,18 +592,19 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
 });
 
-test('the tabs are all one size, in the middle of the bar', ready, async () => {
+test('the tabs are all one size, and fill the bar next to the preset and the gear', ready, async () => {
+  await page.evaluate(`document.documentElement.classList.add('app')`); // there the logo is in the bar above
   try {
     for (const width of [1500, 1390, 1100, 720]) {
       await page.viewport(width, 900);
       const gap = JSON.parse(await page.evaluate(`(() => { const bar = document.querySelector('.topbar').getBoundingClientRect(); const b = document.querySelector('#preset').getBoundingClientRect(); const l = document.querySelector('#preset-label').getBoundingClientRect(); return JSON.stringify({ above: b.top - bar.top, below: bar.bottom - b.bottom, inside: l.top >= b.top && l.bottom <= b.bottom }); })()`));
       assert.ok(gap.above >= 8 && gap.below >= 10 && gap.inside, `the preset menu keeps clear of the edges at ${width}: ${JSON.stringify(gap)}`);
-      const { widths, off } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); return JSON.stringify({ widths: r.map((b) => Math.round(b.width)), off: (r[0].left + r.at(-1).right) / 2 - innerWidth / 2 }); })()`));
-      assert.equal(new Set(widths).size, 1, `${widths}`);
-      assert.ok(Math.abs(off) <= 1, `${off} px off the middle at ${width}`);
+      const { widths, left, end, gear } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); const g = document.querySelector('#gear').getBoundingClientRect(); const line = document.querySelector('.status-line').getBoundingClientRect(); const below = r[0].top >= line.bottom; return JSON.stringify({ widths: r.map((b) => b.width), left: r[0].left, end: (below ? innerWidth - 24 : line.left - 16) - r.at(-1).right, gear: innerWidth - g.right }); })()`));
+      assert.ok(Math.max(...widths) - Math.min(...widths) < 1, `${widths}`);
+      assert.ok(Math.abs(left - 24) <= 1 && Math.abs(end) <= 1 && Math.abs(gear - 24) <= 1, `the bar is full at ${width}: ${JSON.stringify({ left, end, gear })}`);
       assert.ok(await visible('#preset-label'), `the Preset label shows at ${width}`);
     }
-  } finally { await page.viewport(1500, 1000); }
+  } finally { await page.evaluate(`document.documentElement.classList.remove('app')`); await page.viewport(1500, 1000); }
 });
 
 test('Close Video puts it away with its sets saved, and nothing opens by itself after that', ready, async () => {
@@ -685,6 +686,18 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     // Windows takes every click on something that moves the window, whatever is drawn over it.
     const drags = () => app.evaluate(`JSON.stringify([...document.querySelectorAll('*')].filter((e) => getComputedStyle(e).getPropertyValue('app-region') === 'drag').map((e) => (e.closest('#titlebar') ? 'titlebar' : e.id || e.className)))`).then(JSON.parse);
     assert.deepEqual([...new Set(await drags())], ['titlebar']);
+    // The logo is in the middle of that bar, and never on top of the menus, the update button or the window's own buttons.
+    for (const [width, badge, shows] of [[1500, true, true], [1500, false, true], [960, true, true], [720, false, true], [720, true, false]]) {
+      await app.viewport(width, 950);
+      const at = JSON.parse(await app.evaluate(`(() => { const b = document.querySelector('#update-badge'); b.hidden = ${!badge}; b.textContent = 'Update to 3.10.12';
+        const box = (s) => document.querySelector(s).getBoundingClientRect(); const logo = box('.titlebar .brand');
+        return JSON.stringify({ shows: logo.width > 0, off: (logo.left + logo.right) / 2 - innerWidth / 2, left: logo.left - Math.max(box('#menus').right, box('#update-badge').right), right: box('#win-buttons').left - logo.right }); })()`));
+      assert.equal(at.shows, shows, `the logo at ${width}`);
+      if (shows) assert.ok(Math.abs(at.off) <= 1 && at.left > 8 && at.right > 8, `${width}: ${JSON.stringify(at)}`);
+    }
+    await app.evaluate(`document.querySelector('#update-badge').hidden = true`);
+    await app.viewport(1500, 950);
+    assert.equal(await app.evaluate(`document.querySelector('#gear').getAttribute('aria-current') + document.querySelectorAll('.tabs [aria-selected="true"]').length`), 'page0', 'in Settings the gear is lit, and no tab');
     for (const [menu, item, id] of [[1, 1, '0.0'], [2, 1, '1.0'], [2, 2, '1.1']]) {
       await app.click(`#menus > div:nth-child(${menu}) > button`);
       assert.deepEqual(await drags(), [], 'nothing does while a menu is open');

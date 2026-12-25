@@ -26,7 +26,7 @@ The app asks for both the first time you start it.
 ## Presets
 
 A preset is everything that belongs to one show: its streams, folders and file names.
-Switch shows with the **Preset** menu at the top right. **Save Settings** saves in the
+Settings opens with the gear at the top right. Switch shows with the **Preset** menu next to it. **Save Settings** saves in the
 preset you're using.
 
 **+ New Preset** asks for a name, the stream's link and the folders. It starts with the

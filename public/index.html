@@ -11,7 +11,7 @@
 <body>
   <!-- The app window's own bar. -->
   <div class="titlebar" id="titlebar" hidden>
-    <img src="/favicon.svg" alt="">
+    <img class="brand" src="/logo.svg" alt="KandiCUT" width="306" height="34">
     <nav class="menus" id="menus" aria-label="Menu"></nav>
     <button type="button" id="update-badge" class="update-badge" hidden title="A new version of KandiCUT"></button>
     <span class="drag"></span>
@@ -29,7 +29,6 @@
       <button role="tab" data-view="files">Files</button>
       <button role="tab" data-view="cut">Cut Sets</button>
       <button role="tab" data-view="episode" hidden>Episode Page</button>
-      <button role="tab" data-view="settings">Settings</button>
     </nav>
     <div class="status-line">
       <span id="capture-badge" class="badge" hidden></span>
@@ -38,6 +37,7 @@
         <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
         <div class="menu" id="preset-menu" role="menu" hidden></div>
       </div>
+      <nav aria-label="Settings"><button type="button" id="gear" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.13 10.03L22.25 10.24L22.25 13.76L19.13 13.97L18.44 15.65L20.49 18.00L18.00 20.49L15.65 18.44L13.97 19.13L13.76 22.25L10.24 22.25L10.03 19.13L8.35 18.44L6.00 20.49L3.51 18.00L5.56 15.65L4.87 13.97L1.75 13.76L1.75 10.24L4.87 10.03L5.56 8.35L3.51 6.00L6.00 3.51L8.35 5.56L10.03 4.87L10.24 1.75L13.76 1.75L13.97 4.87L15.65 5.56L18.00 3.51L20.49 6.00L18.44 8.35ZM12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z"/></svg></button></nav>
     </div>
   </header>
 

@@ -21,7 +21,7 @@ const PORT = Number(process.env.PORT) || 4545;
 const PAGE = `http://localhost:${PORT}/`;
 const MAC = process.platform === 'darwin';
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
-const BAR = 36; // the height of the bar at the top; .titlebar in app.css
+const BAR = 46; // the height of the bar at the top; .titlebar in app.css
 const REPO = 'https://github.com/ChampsDJ/kandicut';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
 const WINDOW_DIR = path.join(DATA, 'window'); // Chromium's own files, and the window's size
@@ -146,6 +146,7 @@ async function pick({ kind, start, exts }) {
 let frame = {}; // the colors of the system's buttons
 let factor = 1; // the size of everything, from Settings
 const overlay = () => ({ ...frame, height: Math.round(BAR * factor) });
+const lights = () => ({ x: 14, y: Math.round((BAR * factor - 14) / 2) }); // a Mac's three buttons, in the middle of the bar
 
 const savedConfig = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { return {}; } }; // {}: the first start
 
@@ -168,7 +169,7 @@ function openWindow() {
     ...savedBounds(saved),
     // The page draws the bar at the top, with the menu in it. The system puts its own buttons on it.
     titleBarStyle: 'hidden',
-    ...(MAC ? {} : { titleBarOverlay: overlay() }),
+    ...(MAC ? { trafficLightPosition: lights() } : { titleBarOverlay: overlay() }),
     minWidth: 720,
     minHeight: 500,
     fullscreenable: false,
@@ -312,7 +313,7 @@ function listenToPage() {
   }));
   handle('shortcut', makeShortcut);
   on('menu', (id) => { const [m, i] = id.split('.').map(Number); if (!MAC) MENU[m]?.submenu[i]?.click?.(); });
-  const drawFrame = () => { if (!MAC) win.setTitleBarOverlay?.(overlay()); };
+  const drawFrame = () => { if (MAC) win.setWindowButtonPosition?.(lights()); else win.setTitleBarOverlay?.(overlay()); };
   on('frame', (colors) => { const c = frameColors(colors); if (!c) return; frame = c; win.setBackgroundColor(c.color); drawFrame(); });
   on('size', (size) => { factor = sizeFactor(size); win.webContents.setZoomFactor(factor); drawFrame(); });
   on('window', (what) => {
