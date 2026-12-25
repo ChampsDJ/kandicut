@@ -75,7 +75,12 @@ before(async () => {
   await page.initScript(`window.kandi = {
     start: async () => ({ mac: false, menus: [{ label: 'Help', items: [{ label: 'Check for Updates', keys: '' }] }] }),
     run: () => window.askPage({ what: 'update' }), onAsk: (fn) => { window.askPage = fn; }, frame() {}, size() {}, window() {}, answer() {}, shortcut() {},
-  };`);
+  };
+  { // counts what the page has saved in the settings
+    const real = window.fetch;
+    window.saved = 0;
+    window.fetch = async (at, how) => { const r = await real(at, how); if (how?.method === 'PUT') window.saved++; return r; };
+  }`);
 });
 after(async () => {
   await page?.close();
@@ -92,6 +97,12 @@ const title = () => page.evaluate(`document.querySelector('#dlg').open ? documen
 const asks = (words) => page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent.includes(${q(words)})`, { what: `the window "${words}"`, timeout: 30000 });
 const says = (words) => page.waitFor(`document.querySelector('#toasts').textContent.includes(${q(words)})`, { what: `the message "${words}"`, timeout: 30000 });
 const shut = async (button) => { await page.click(button); await page.waitFor(`!document.querySelector('#dlg').open`); await sleep(60); };
+/** Press Later or Never, and wait until that's saved: on a slow computer it could arrive in the middle of the next test. */
+const answer = async (button) => {
+  const before = await page.evaluate('window.saved');
+  await shut(button);
+  await page.waitFor(`window.saved > ${before}`, { what: 'the answer to be saved' });
+};
 const left = () => fs.readdirSync(HOME);
 
 /** Every test starts with an app that was just opened, and a GitHub that works. */
@@ -129,7 +140,7 @@ test('Help → Check for Updates does the same, and two clicks ask once', ready,
   await page.click('#menus [data-run]');
   await asks('Update to KandiCUT 9.0?');
   await page.evaluate(`askPage({ what: 'update' })`);
-  await shut('#dlg-cancel');
+  await answer('#dlg-cancel');
   await sleep(200);
   assert.equal(await title(), '', 'no second window waits behind it');
 });
@@ -144,7 +155,7 @@ test('a release that had no file for this computer yet is looked at again', read
   github.sum = crypto.createHash('sha256').update(github.data).digest('hex');
   await page.click('#update-badge');
   await asks('Update to KandiCUT 9.0?');
-  await shut('#dlg-cancel');
+  await answer('#dlg-cancel');
 });
 
 test('a damaged download is refused, says why, and can be tried again', ready, async () => {
@@ -206,7 +217,7 @@ test('Never: quiet about that version, also after opening the app again, but not
   await page.click('#update-badge');
   await asks('Update to KandiCUT 9.0?');
   assert.deepEqual(await page.evaluate(`['ok', 'cancel', 'other'].map((b) => document.querySelector('#dlg-' + b).textContent)`), ['Update', 'Later', 'Never']);
-  await shut('#dlg-other');
+  await answer('#dlg-other');
   await page.waitFor(`document.querySelector('#update-badge').hidden`, { what: 'the button to go' });
   await post('/api/app/check'); // what happens every hour
   await sleep(200);
@@ -228,20 +239,20 @@ test('Never: quiet about that version, also after opening the app again, but not
 test('Later: quiet until the app is opened again, and then it asks once by itself', ready, async () => {
   await page.click('#update-badge');
   await asks('Update to KandiCUT 9.0?');
-  await shut('#dlg-cancel');
+  await answer('#dlg-cancel');
   await page.waitFor(`document.querySelector('#update-badge').hidden`, { what: 'the button to go' });
   await post('/api/app/check');
   await sleep(200);
   assert.deepEqual([await quiet(), await title()], [true, ''], 'the hourly look says nothing');
   await again();
   await asks('Update to KandiCUT 9.0?');
-  await shut('#dlg-cancel');
+  await answer('#dlg-cancel');
   await post('/api/app/check');
   await sleep(300);
   assert.deepEqual([await quiet(), await title()], [true, ''], 'only once');
   await again();
   await asks('Update to KandiCUT 9.0?');
-  await shut('#dlg-other');
+  await answer('#dlg-other');
   await again();
   await sleep(300);
   assert.equal(await title(), '', 'Never after Later ends it');
