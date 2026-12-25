@@ -26,7 +26,7 @@ export function probe(ffprobe, file) {
       (err, stdout, stderr) => {
         if (err) {
           // "[mov @ 0000] moov atom not found" and the path say little to most people.
-          const why = err.code === 'ENOENT' ? "ffprobe wasn't found. Tools, in Settings, says where the app looks for it" : String(stderr).split(/\r?\n/)[0].replace(/^\[[^\]]*\]\s*/, '').replace(file, 'the file').trim() || 'ffprobe gave no answer';
+          const why = err.code === 'ENOENT' ? "ffprobe wasn't found" : String(stderr).split(/\r?\n/)[0].replace(/^\[[^\]]*\]\s*/, '').replace(file, 'the file').trim() || 'ffprobe gave no answer';
           return reject(new Error(`Couldn't read ${path.basename(file)} as a video (${why}).`));
         }
         try {

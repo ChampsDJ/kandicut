@@ -479,24 +479,13 @@
             </div>
             <div class="actions"><button type="button" id="update-now">Check for Updates</button><label class="check"><input type="checkbox" id="update-on"> Every Hour</label></div>
           </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
+          <div class="panel-head fixes" id="fixes" hidden>
             <div>
-              <h2>Tools</h2>
-              <p class="section-sub">The programs KandiCUT runs. Leave the plain names to use whatever is on PATH.</p>
+              <h3>Twitch or YouTube Stopped Working?</h3>
+              <p class="section-sub">Sites change now and then. This gets the newest streamlink and yt-dlp, which fetch their videos. <button type="button" class="link" id="fixes-undo" title="Go back to the ones that came with KandiCUT" hidden>Undo Fixes</button></p>
             </div>
-            <div class="actions"><button type="button" id="tools-update" hidden>Check for Updates</button><button type="button" id="tools-check">Check Again</button></div>
+            <div class="actions"><button type="button" id="fixes-get">Get Fixes</button></div>
           </div>
-          <table class="tool-table">
-            <tbody>
-              <tr><td>streamlink</td><td><input name="streamlinkPath"></td><td id="tool-streamlink" class="hint">Checking…</td></tr>
-              <tr><td>yt-dlp</td><td><input name="ytdlpPath"></td><td id="tool-ytdlp" class="hint">Checking…</td></tr>
-              <tr><td>ffmpeg</td><td><input name="ffmpegPath"></td><td id="tool-ffmpeg" class="hint">Checking…</td></tr>
-              <tr><td>ffprobe</td><td><input name="ffprobePath"></td><td id="tool-ffprobe" class="hint">Checking…</td></tr>
-            </tbody>
-          </table>
         </div>
 
         </div>

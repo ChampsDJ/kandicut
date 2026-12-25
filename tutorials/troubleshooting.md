@@ -17,19 +17,19 @@
   [Install](install.md#install).
 - **The stream was away for more than 3 minutes:** the capture has ended. Start a
   new one with another name, like `Neon Picnic Day 2b`, so the first part isn't replaced.
-- **Captures stop working after Twitch or YouTube changes something:** you may need a newer
-  streamlink or yt-dlp. Press **Check for Updates** in **Settings → Tools**.
+- **Captures stop working after Twitch or YouTube changes something:** press
+  **Get Fixes** in Settings, under **KandiCUT Updates**.
 - **No notifications:** press **Try One** in Settings. If nothing appears, your system hides them: look at its
   notification settings, and at Do Not Disturb or Focus.
 - **The watch list says anything other than "Not live":** that's what streamlink or yt-dlp answered. The app
   keeps trying every minute.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
   address for a while. Try later. The app can't sign in.
-- **A tool is "Not found on this computer":** check **Settings → Tools**
-  and press **Check Again**. On macOS and Linux the app also looks in the usual
-  Homebrew, pipx and snap folders. Some apps install a cut-down ffmpeg and put
-  it first on PATH. The app spots that and switches to a full build it finds
-  elsewhere, and tells you when it does.
+- **"streamlink isn't working", or ffmpeg, ffprobe or yt-dlp:** they come with the app, so a virus scanner may have
+  blocked or removed one. Allow it there and press **Check Again** or restart the app, or download KandiCUT again.
+- **The same, running from Git:** install them so they're on PATH, then press **Check Again**. On macOS and Linux the
+  app also looks in the usual Homebrew, pipx and snap folders. If the first ffmpeg on PATH is a cut-down one, it
+  switches to a full build it finds elsewhere, and tells you.
 - **A folder called `.kandicut-download-…` in the Recordings Folder:** a download that was cut
   short, because the computer or the app stopped in the middle of it. When nothing is
   downloading, you can delete it.

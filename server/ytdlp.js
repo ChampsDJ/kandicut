@@ -42,7 +42,7 @@ export function lookUp(cfg, url) {
       if (found.length > 1 || first?._type === 'url') return reject(new Error('That link is a list of videos. Open one of them and paste its link.'));
       if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: first.title || '', wentLive: /^(was|post)_live$/.test(first.live_status) && first.release_timestamp > 0 ? first.release_timestamp * 1000 : null });
       if (notLiveYet(stderr)) return resolve({ kind: 'soon', title: '' });
-      if (err?.code === 'ENOENT') return reject(new Error("yt-dlp isn't installed. Tools, in Settings, says where the app looks for it."));
+      if (err?.code === 'ENOENT') return reject(new Error("yt-dlp wasn't found on this computer."));
       if (err?.killed) return reject(new Error("yt-dlp got no answer about that link within a minute. Try again."));
       const why = String(stderr).split(/\r?\n/).filter((l) => l.startsWith('ERROR:')).at(-1)?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').replace(/;? please report this issue.*$/i, '');
       reject(new Error(why ? withoutAddresses(`yt-dlp can't use that link: ${why}`) : `yt-dlp can't use that link${err ? ` (${err.message.split('\n')[0]})` : ''}.`));

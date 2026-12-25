@@ -60,17 +60,16 @@ Do Not Disturb or Focus hides them.
 nothing is downloaded or installed before you press **Update**. **Check for Updates** looks right away.
 [Install and Update](install.md#update) has the rest.
 
-## Tools
+### Get Fixes
 
-streamlink and yt-dlp often need a new version when Twitch or YouTube changes something. **Check for Updates** in this
-part looks for one, and **Update** gets it. You don't have to wait for the next KandiCUT.
+Twitch and YouTube change something now and then, and recording stops working until streamlink or yt-dlp catches
+up. Those two fetch the videos for KandiCUT. **Get Fixes** gets their newest versions, so you don't have to wait for
+the next KandiCUT.
 
-- It comes from the makers' own pages (github.com or pypi.org), is compared with its published checksum, and has to start on your
-  computer before it's used. If anything is wrong, the old one stays.
-- It's kept with your settings. **Use the Built-In…** goes back to the one that came with the app.
+- They come from the makers' own pages (github.com or pypi.org), are compared with their published checksums, and have to start on your
+  computer before they're used. If anything is wrong, the old ones stay.
+- They're kept with your settings. **Undo Fixes** goes back to the ones that came with the app.
 - The app only looks when you click.
-- The button is there for the tools that came with your download. If you run your own streamlink or yt-dlp, update
-  it where you got it.
 
 ## File Names
 
@@ -100,9 +99,8 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | KandiCUT Updates | look every hour |
 | Colors | Dark |
 | Display Size | Normal |
-| Tools | `streamlink`, `yt-dlp`, `ffmpeg`, `ffprobe` (the ones that come with the download, else found on PATH) |
 
-All but the tools, notifications, updates, colors and display size belong to the preset you're using.
+All but the notifications, updates, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

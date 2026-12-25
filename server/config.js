@@ -13,7 +13,9 @@ import { THEMES } from '../public/js/themes.js';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // KANDI_DATA_DIR lets tests run the server with throwaway settings. A downloaded
 // app (with its own tools) keeps them in the user's folder, a copy from git in data/.
-const ownFolder = !process.env.KANDI_DATA_DIR && bundledDirs(ROOT).length > 0;
+/** A downloaded app has its own tools. */
+export const OWN_TOOLS = bundledDirs(ROOT).length > 0;
+const ownFolder = !process.env.KANDI_DATA_DIR && OWN_TOOLS;
 export const DATA_DIR = process.env.KANDI_DATA_DIR ? path.resolve(process.env.KANDI_DATA_DIR) : ownFolder ? userDataDir() : path.join(ROOT, 'data');
 export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 export const CACHE_DIR = path.join(DATA_DIR, 'cache');
@@ -52,7 +54,14 @@ for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR]) fs.mkdirSync(dir, { recur
 
 const EDITABLE = Object.keys(DEFAULTS).filter((k) => !['preset', 'presets'].includes(k));
 const FOLDERS = ['outputDir', 'setsDir', 'sitePath'];
-let current = load();
+let current = withOwnTools(load());
+
+/** A downloaded app always runs its own tools: older versions could be set to others, and nothing in Settings shows that anymore. */
+export function withOwnTools(cfg, own = OWN_TOOLS) {
+  if (!own) return cfg;
+  const { streamlinkPath, ytdlpPath, ffmpegPath, ffprobePath } = DEFAULTS;
+  return { ...cfg, streamlinkPath, ytdlpPath, ffmpegPath, ffprobePath };
+}
 
 function load() {
   let text;
@@ -141,7 +150,7 @@ function clean(key, value) {
 }
 
 function save(next) {
-  current = next;
+  current = withOwnTools(next);
   saveJson(CONFIG_FILE, current);
   return current;
 }

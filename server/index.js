@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { ROOT, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
+import { ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
 import { saveJson } from './save.js';
 import { JobManager, pushLog } from './jobs.js';
@@ -32,6 +32,7 @@ const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PLATFORM = platformInfo();
+if (OWN_TOOLS) PLATFORM.install = 'It comes with KandiCUT, so a virus scanner may have blocked or removed it. Allow it there, or download KandiCUT again.';
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 Object.assign(process.env, onlyFromPath());
 const systemPath = extendedPath(process.env.PATH);
@@ -110,7 +111,7 @@ const firstPage = new Promise((resolve) => { pageIsThere = resolve; });
 let tools = null;
 async function refreshTools(opts) {
   const card = tools?.gpu ?? null;
-  tools = { ...await checkTools(opts), gpu: card };
+  tools = { ...await checkTools(OWN_TOOLS ? { autoFix: false } : opts), gpu: card };
   for (const n of tools.notes) console.log(n);
   broadcast('tools', tools);
   // Nothing waits for this one.

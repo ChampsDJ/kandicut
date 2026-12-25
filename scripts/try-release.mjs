@@ -70,6 +70,9 @@ async function wholeShow({ command, tools }) {
         await new Promise((r) => setTimeout(r, 250));
       }
     }
+    // It has to use its own tools, also with settings from when others could be chosen (before 3.4.6).
+    const put = await fetch(`${url}/api/config`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: url }, body: JSON.stringify({ ffmpegPath: 'gone', streamlinkPath: 'gone' }) }).then((r) => r.json());
+    if (put.ffmpegPath !== 'ffmpeg' || put.streamlinkPath !== 'streamlink') throw new Error(`it would run other tools: ${put.ffmpegPath}, ${put.streamlinkPath}`);
     await walkthrough({ page, url, channel, site, dir: work, ffmpeg, ffprobe, say: (m) => console.log(`    ${m}`) });
   } catch (err) {
     throw new Error(`${err.message}\n${log.slice(-3000)}`);

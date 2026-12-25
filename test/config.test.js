@@ -10,7 +10,7 @@ import { ROOT, startServer, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('config-test');
 process.env.KANDI_DATA_DIR = path.join(tmp, 'data');
-const { DEFAULTS, fromSaved, updateConfig } = await import('../server/config.js');
+const { DEFAULTS, fromSaved, updateConfig, withOwnTools } = await import('../server/config.js');
 const { saveJson } = await import('../server/save.js');
 const { moveOldData } = await import('../server/platform.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
@@ -112,4 +112,11 @@ test('settings whose preset is missing from the list are still read at the start
     const { config } = await srv.state();
     assert.deepEqual([config.outputDir, config.preset, config.presets.some((p) => p.name === 'Lost Show')], [tmp, 'Lost Show', true]);
   } finally { await srv.stop(); }
+});
+
+test('a downloaded app only runs its own tools, whatever an older version saved', () => {
+  const old = fromSaved({ presets: [], ffmpegPath: '/old/ffmpeg', ffprobePath: '/old/ffprobe', streamlinkPath: '/old/streamlink', ytdlpPath: '/old/yt-dlp', theme: 'light' });
+  const tools = (c) => [c.streamlinkPath, c.ytdlpPath, c.ffmpegPath, c.ffprobePath, c.theme];
+  assert.deepEqual(tools(withOwnTools(old, true)), ['streamlink', 'yt-dlp', 'ffmpeg', 'ffprobe', 'light']);
+  assert.deepEqual(tools(withOwnTools(old, false)), ['/old/streamlink', '/old/yt-dlp', '/old/ffmpeg', '/old/ffprobe', 'light'], 'a copy from Git keeps them');
 });

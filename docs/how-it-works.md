@@ -39,9 +39,10 @@ keyframe first and starts the sound and the chapters there too.
 **The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
 that's live gets a normal capture.
 
-**Updates of the tools** (`updates.js`) go in the settings folder, and that folder goes first on PATH. On Windows they're the
+**Get Fixes** (`updates.js`) gets newer versions of streamlink and yt-dlp. They go in the settings folder, and that folder goes first on PATH. On Windows they're the
 makers' own ready-made folders. On macOS and Linux they're the packages from PyPI, run by the Python inside the app. When a new KandiCUT
-comes with the same version or a newer one, it uses its own again.
+comes with the same version or a newer one, it uses its own again. A downloaded app never runs any other copy of its tools. One
+from Git uses what it finds on PATH, or the paths in `data/config.json` (`ffmpegPath` and so on).
 
 **Updates of KandiCUT** (`app-update.js`) come from this project's releases on GitHub. The app knows its system and processor,
 takes only the file with that name, and compares it with the checksum GitHub has for it. It unpacks it in a folder next to the app,
@@ -123,7 +124,7 @@ public/
   js/clip.js     the window to make a clip
   js/undo.js     undo and redo
   js/watch-list.js  the watch list in the Source tab
-  js/tool-updates.js  updates of the tools in Settings
+  js/tool-updates.js  Get Fixes, in Settings
   js/app-update.js  a new KandiCUT: the button in the bar and its windows
   js/lineup.js   reads set times and finds them in a recording
   js/open-video.js  Open Video, in the Source tab

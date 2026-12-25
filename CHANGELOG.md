@@ -18,6 +18,8 @@ tagged afterward from the commit history, so `package.json` still says
 
 - The icon is a K and a C bead over a row of rainbow beads. The whole name was too small to read on the taskbar.
 - With no video open, Cut Sets shows the icon instead of a black box.
+- **Tools** is gone from Settings. A downloaded KandiCUT now always uses the tools it comes with, also if it was set to others before.
+- When Twitch or YouTube changes something, one button gets the newest streamlink and yt-dlp: **Get Fixes**, under **KandiCUT Updates** in Settings.
 
 ## [3.4.5] - 2026-12-24
 

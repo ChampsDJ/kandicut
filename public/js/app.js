@@ -140,6 +140,7 @@ async function loadState() {
   renderFiles();
   renderJobs();
   renderSourceSelect();
+  renderTools();
   updates.render();
   app.take(st.app);
   renderNotify();
@@ -767,7 +768,7 @@ for (const b of $$('[data-open-folder]')) {
 
 const setForm = $('#settings-form');
 function fillSettings() {
-  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate', 'streamlinkPath', 'ytdlpPath', 'ffmpegPath', 'ffprobePath']) setForm[k].value = S.config[k] ?? '';
+  for (const k of ['outputDir', 'setsDir', 'sitePath', 'captureName', 'setTemplate']) setForm[k].value = S.config[k] ?? '';
 }
 
 /** The preset in use, and what only shows for some presets. */
@@ -900,8 +901,6 @@ setForm.addEventListener('submit', async (e) => {
     renderPreset();
     refreshFiles();
     refreshAutoFilenames();
-    if (S.source) loadLoudness(true); // it may work now, with another ffmpeg
-    api('POST', '/api/tools/check', { autoFix: false }).catch(() => {});
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -910,15 +909,8 @@ setForm.addEventListener('submit', async (e) => {
 function renderTools() {
   const t = S.tools;
   if (!t) return;
-  const status = (info, extra = '') => (info.ok
-    ? `<span class="ok-text">✓ ${esc(info.version || 'found')}</span>${extra}`
-    : `<span class="bad-text">✗ ${/ENOENT/.test(info.error) ? 'Not found on this computer' : `Not working: ${esc(info.error || '')}`}</span>`);
-  $('#tool-streamlink').innerHTML = status(t.streamlink, updates.row('streamlink'));
-  $('#tool-ytdlp').innerHTML = status(t.ytdlp, updates.row('yt-dlp'));
   $('#ytdlp-missing').hidden = t.ytdlp.ok;
-  $('#ytdlp-missing').textContent = "yt-dlp isn't working on this computer. Tools, in Settings, says where the app looks for it.";
-  $('#tool-ffmpeg').innerHTML = status(t.ffmpeg, t.ffmpeg.ok && !t.ffmpeg.libx264 ? ' · <span class="hint">cut-down build; a full one is safer</span>' : '');
-  $('#tool-ffprobe').innerHTML = status(t.ffprobe);
+  $('#ytdlp-missing').textContent = `yt-dlp isn't working on this computer. ${S.platform.install}`;
   const problems = [];
   if (!t.streamlink.ok) problems.push('streamlink isn\'t working, so capture won\'t start.');
   if (!t.ffmpeg.ok) problems.push('ffmpeg isn\'t working, so converting and cutting won\'t work.');
@@ -926,9 +918,9 @@ function renderTools() {
   if (problems.length && S.platform.install) problems.push(S.platform.install);
   const warn = $('#tool-warn');
   warn.hidden = !problems.length;
-  warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" data-goto-settings>Open Settings</button>' : '');
+  warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" id="tools-check">Check Again</button>' : '');
 }
-const updates = toolUpdates({ S, renderTools });
+const updates = toolUpdates({ S });
 const app = appUpdate({ S });
 const watchList = watchPanel({ S });
 
@@ -955,7 +947,14 @@ $('#notify-try').addEventListener('click', async () => {
   renderNotify();
 });
 
-$('#tools-check').addEventListener('click', () => api('POST', '/api/tools/check', { autoFix: true }).catch((err) => toast(err.message, 'error')));
+$('#tool-warn').addEventListener('click', async (e) => {
+  if (e.target.id !== 'tools-check') return;
+  e.target.disabled = true; // the answer draws it again
+  try {
+    await api('POST', '/api/tools/check', { autoFix: true });
+    if (S.source) loadLoudness(true); // it may work now
+  } catch (err) { toast(err.message, 'error'); }
+});
 
 // ---------------------------------------------------------------------------
 // cutter: source

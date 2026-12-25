@@ -224,8 +224,43 @@ test('a notification can be tried, and turned off for good', ready, async () => 
   await page.waitFor(`window.told.includes('Recording Started')`, { what: 'the notification' });
   await page.click('#notify-on');
   await srv.waitFor(async () => (await srv.state()).config.notify === false, { what: 'it to be off' });
-  assert.equal(await page.evaluate(`document.querySelector('#tools-update').hidden`), true, 'no updates for tools that did not come with the app');
+  assert.equal(await page.evaluate(`document.querySelector('#fixes').hidden`), true, 'no updates for tools that did not come with the app');
   assert.deepEqual(page.errors, []);
+});
+
+test('Get Fixes gets what is newer, says what failed, and can be undone', ready, async () => {
+  const one = await openBrowser();
+  try {
+    await one.initScript(`{
+      const real = window.fetch;
+      const tool = (version, downloaded) => ({ mine: true, builtIn: '1.0', version, downloaded });
+      const updates = { streamlink: tool('1.0', false), 'yt-dlp': tool('1.0', false) };
+      window.asked = [];
+      window.fetch = async (url, opts) => {
+        const at = String(url);
+        if (at.startsWith('/api/state')) return Response.json({ ...await (await real(url, opts)).json(), updates });
+        if (!at.startsWith('/api/tools/')) return real(url, opts);
+        const { name } = JSON.parse(opts?.body || '{}');
+        window.asked.push([at.split('/').pop(), name].filter(Boolean).join(' '));
+        if (at.endsWith('newest')) return Response.json({ streamlink: { error: 'github.com is away.' }, 'yt-dlp': { newest: '2.0', newer: updates['yt-dlp'].version !== '2.0' } });
+        updates[name] = at.endsWith('update') ? tool('2.0', true) : tool('1.0', false);
+        return Response.json({ updates });
+      };
+    }`);
+    await one.goto(`${srv.url}/#settings`);
+    await one.waitFor(`!document.querySelector('#fixes').hidden`, { what: 'the button' });
+    await one.evaluate(`document.querySelector('#update-panel').hidden = false`); // a copy from Git has no updates of its own
+    assert.equal(await one.evaluate(`document.querySelector('#fixes-undo').hidden`), true, 'nothing to undo yet');
+    await one.click('#fixes-get');
+    await one.waitFor(`!document.querySelector('#fixes-undo').hidden && !document.querySelector('#fixes-get').disabled`, { what: 'the newer one' });
+    const said = await one.evaluate(`document.querySelector('#toasts').textContent`);
+    assert.match(said, /Got yt-dlp 2\.0/);
+    assert.match(said, /github\.com is away/);
+    await one.click('#fixes-undo');
+    await one.waitFor(`document.querySelector('#fixes-undo').hidden`, { what: 'the old one' });
+    assert.deepEqual(await one.evaluate('window.asked'), ['newest', 'update yt-dlp', 'builtin yt-dlp']);
+    assert.deepEqual(one.errors, []);
+  } finally { await one.close(); }
 });
 
 test('undo in numbers: typing is one step, and a new change ends redo', () => {
