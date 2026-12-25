@@ -10,12 +10,14 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.6.1] - 2026-12-25
 
-**The Jobs bar no longer moves the page while you click.**
+**Clicks don't miss anymore when the Jobs bar changes, and a slow start can't open a video without its sets.**
 
 ### Fixed
 
 - With the Jobs bar open, the page above it moved whenever a job ended or a video's sound was analyzed. A click at that moment could miss, like
   on **Save Settings**, or land on **Clear Finished**. An open Jobs bar now keeps its height, and only grows for a job you start.
+- Opening a video in the very first moment after a slow start could leave Cut Sets on *Loading…*, without your saved sets. Now the list of files
+  only shows once KandiCUT is ready.
 
 ## [3.6] - 2026-12-25
 

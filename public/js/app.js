@@ -190,6 +190,7 @@ function renderSetsTarget() {
 const folderNote = () => (S.setsDir && S.source && addons.now()?.folderNote?.()) || '';
 
 async function refreshFiles() {
+  if (!S.config) return; // still starting: loadState shows them, once everything they need is here
   takeFiles(await api('GET', '/api/files'));
   renderFiles();
   renderSourceSelect();
@@ -1038,7 +1039,7 @@ function closeSource() {
 }
 
 async function selectSource(name) {
-  if (!name || name === S.source) return;
+  if (!S.config || !name || name === S.source) return;
   flushSave();
   const was = S.closed;
   S.source = name;

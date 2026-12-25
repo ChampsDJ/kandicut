@@ -121,6 +121,19 @@ test('a click counts, also when the list of files is read again in the middle of
   } finally { await other.close(); fs.rmSync(older, { force: true }); }
 });
 
+test('a slow start: no video can be opened before the settings are here, and then it opens with everything', ready, async () => {
+  const other = await openBrowser({ width: 1500, height: 950 });
+  try {
+    await other.initScript(`{ const real = window.fetch; window.fetch = async (at, how) => { if (at === '/api/state') await new Promise((ok) => setTimeout(ok, 1000)); return real(at, how); }; }`);
+    await other.goto(`${srv.url}/?slow#files`);
+    await sleep(400);
+    assert.equal(await other.evaluate(`document.querySelectorAll('[data-open]').length`), 0, 'it would open without its saved sets, and the page can still move');
+    await other.click('[data-open="Neon-99.mp4"]');
+    await other.waitFor(`document.querySelector('#cut-event').value === '99' && document.querySelector('#src-info').textContent.includes('·')`, { what: 'the video with its event' });
+    assert.deepEqual(other.errors, []);
+  } finally { await other.close(); }
+});
+
 test('a set made before the saved ones are here isn\'t lost: it says to wait', ready, async () => {
   const early = await openBrowser();
   try {

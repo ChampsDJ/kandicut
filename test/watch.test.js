@@ -57,6 +57,7 @@ test('a channel on the watch list is recorded when it goes live, and not again a
   await srv.waitFor(async () => (await statusOf()) === 'offline', { what: 'the end of the stream' });
   fs.writeFileSync(path.join(LIVE, 'mossy'), '');
   await srv.waitFor(async () => (await srv.state()).captures.some((x) => x.status === 'recording'), { what: 'the next stream' });
+  await srv.waitFor(() => names().length > 1, { what: 'its file' }); // it's there a moment after the recording starts
   assert.deepEqual(names(), [`Mossy ${day} 2.ts`, `Mossy ${day} 3.ts`]);
 
   await set({ on: false, list: [{ name: 'Mossy', url, tool: 'streamlink' }] });
