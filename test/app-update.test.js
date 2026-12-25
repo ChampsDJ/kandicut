@@ -65,7 +65,8 @@ test('only a downloaded app can be updated, never a copy from Git', () => {
 
 test('the notes of one version, from the changelog in the app', () => {
   const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
-  assert.deepEqual(changesIn('3.4.1', log).map((p) => [p.title, p.items.length]), [['Fixed', 3]]);
+  assert.deepEqual(changesIn('3.4.1', log).map((p) => [p.title, p.items.length]), [['3.4.1 · Fixed', 3], ...changesIn('3.4', log).map((p) => [`3.4 · ${p.title}`, p.items.length])], 'with the version it fixes');
+  assert.ok(changesIn('3.4', log).length && changesIn('3.4', log).every((p) => !p.title.includes('·')), 'one version needs no number');
   assert.ok(changesIn(shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version), log).length, 'this version has some');
   assert.deepEqual(changesIn('9.9', log), []);
 });
@@ -83,13 +84,14 @@ test('what\'s new is read from the release notes, without the downloads and chec
 });
 
 /** A pretend GitHub. `change` can break its answer. */
-async function github(version, file, change = (r) => r) {
+async function github(version, file, change = (r) => r, older = null) {
   const name = fileFor(version);
   const data = file ? fs.readFileSync(file) : Buffer.from('nothing');
   const asked = [];
   const web = http.createServer((req, res) => {
     asked.push(req.url);
     if (req.url.endsWith('/releases/latest')) return res.end(JSON.stringify(change({ tag_name: `v${version}`, body: '- New', assets: [{ name, size: data.length, digest: `sha256:${crypto.createHash('sha256').update(data).digest('hex')}`, browser_download_url: 'https://evil.example/kandicut.zip' }] })));
+    if (older && req.url.endsWith('/releases?per_page=30')) return res.end(JSON.stringify(older));
     if (req.url === `/ChampsDJ/kandicut/releases/download/v${version}/${name}`) return res.end(data);
     res.writeHead(404).end();
   });
@@ -362,4 +364,16 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     await page.evaluate(`tell({ mine: false })`);
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); await srv.stop(); }
+});
+
+test('somebody who skipped versions reads about all of them', async () => {
+  const r = (v, more = {}) => ({ tag_name: `v${v}`, body: `## New\n\n- In ${v}\n\n## Downloads\n\n- no`, ...more });
+  const older = [r('3.10'), r('3.9'), r('3.8.1'), r('3.8'), r('3.9.1', { draft: true }), r('3.9.2', { prerelease: true }), r('4.0'), { tag_name: 'nightly' }];
+  const { sites } = await github('3.10', null, (x) => x, older);
+  const titles = async (current, at = sites) => (await newestApp({ sites: at, current })).news.map((p) => [p.title, ...p.items].join(': '));
+  assert.deepEqual(await titles('3.8'), ['3.10: New', '3.9 · New: In 3.9', '3.8.1 · New: In 3.8.1']);
+  assert.deepEqual(await titles('3.9'), [': New'], 'the only new one');
+  assert.deepEqual(await titles('3.10'), [': New'], 'nothing newer');
+  assert.deepEqual(await titles('3.8', (await github('3.10', null)).sites), [': New'], 'the others could not be read');
+  assert.deepEqual(await titles('3.8', (await github('3.10', null, (x) => x, { message: 'odd' })).sites), [': New'], 'an odd answer');
 });

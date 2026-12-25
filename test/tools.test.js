@@ -205,6 +205,14 @@ test('the watch list: add a channel, see how it is, turn it off, take it off', r
     await page.waitFor(`document.querySelector('#toasts').textContent.includes('${why}')`, { what: why });
   }
   assert.equal((await srv.state()).config.watch.list.length, 1);
+  // A capture of your own for it, that's still waiting: that isn't a recording.
+  const { watch } = (await srv.state()).config;
+  assert.equal((await srv.api('POST', '/api/capture/start', { event: 'Waiting', channelUrl: 'https://www.twitch.tv/offline' })).status, 200);
+  for (const on of [false, true]) await srv.api('PUT', '/api/config', { watch: { ...watch, on } }); // it looks again right away
+  await srv.waitFor(async () => (await srv.state()).watching[0].status === 'recording', { what: 'the watch list to leave it alone' });
+  await page.waitFor(`document.querySelector('#watch-list .hint').textContent === 'Waiting for the stream'`, { what: 'the list to say it is waiting' });
+  await srv.api('POST', '/api/capture/stop', {});
+  await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the capture to stop' });
   await page.click('#watch-on');
   await page.waitFor(`document.querySelector('#watch-list .hint').textContent === 'Off'`, { what: 'it to be off' });
   await page.click('[data-unwatch]');

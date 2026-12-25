@@ -6,7 +6,7 @@ const toolFor = (url) => (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.t
 
 function words({ status, note, checkedAt }) {
   const when = checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
-  return { off: 'Off', new: 'Checking…', offline: `Not live. ${when}`, recording: '● Recording', done: 'Live, but you stopped it. The next stream is recorded again', problem: note }[status] || '';
+  return { off: 'Off', waiting: 'Waiting for the stream', scheduled: 'Scheduled', new: 'Checking…', offline: `Not live. ${when}`, recording: '● Recording', done: 'Live, but you stopped it. The next stream is recorded again', problem: note }[status] || '';
 }
 
 export function watchPanel({ S }) {
@@ -21,7 +21,10 @@ export function watchPanel({ S }) {
     $('#watch-on').checked = on;
     $('#watch-on').disabled = !list.length;
     setRows($('#watch-list'), list.map((c, i) => {
-      const s = S.watching.find((w) => w.url === c.url) || { status: on ? 'new' : 'off' };
+      let s = S.watching.find((w) => w.url === c.url) || { status: on ? 'new' : 'off' };
+      // It leaves a channel alone that has a capture already, but that one may still be waiting.
+      const own = s.status === 'recording' && S.captures.find((x) => ['waiting', 'scheduled'].includes(x.status) && linkKey(x.url) === linkKey(c.url));
+      if (own) s = { ...s, status: own.status };
       return `<li class="${on ? s.status : 'off'}"><span class="dot" aria-hidden="true"></span><span class="who"><b>${esc(c.name || channelName(c.url))}</b><span class="hint">${esc(on ? words(s) : 'Off')}</span></span>
         <button type="button" class="small" data-unwatch="${i}" title="Take ${esc(c.name || c.url)} off the list" aria-label="Remove">✕</button></li>`;
     }));

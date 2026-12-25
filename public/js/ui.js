@@ -97,6 +97,7 @@ export function dialog({ first = false, ...question }) {
       asking = true;
       fillDialog(question);
       dlg.showModal();
+      if (document.activeElement?.tagName === 'A') $('#dlg-ok').focus(); // the first link isn't what a question is about
       question.onShow?.();
       dlg.addEventListener('close', () => {
         asking = false;

@@ -110,8 +110,9 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
 
-    // Settings → Add-Ons: off, and the app restarts by itself.
+    // The Add-Ons panel, hidden for now: off, and the app restarts by itself.
     await page.click('nav [data-view="settings"]');
+    await page.evaluate("document.querySelector('#addons-panel').hidden = false");
     await page.click('[data-addon-on="roof"]');
     await page.waitFor("/Off after a restart/.test(document.querySelector('#addon-list').textContent)", { what: 'the add-on to be turned off' });
     fs.rmSync(debugFile);

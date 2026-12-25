@@ -67,7 +67,7 @@ are made with web technology too. The difference is in the design.
 
 ## Ideas, Not Planned Yet
 
-- Ready-made add-ons for big festivals: every stage with its stream, the set times and the time zone filled in, so you only press
+- Ready-made presets for big festivals: every stage with its stream, the set times and the time zone filled in, so you only press
   **Start Capture**.
 - Record a live stream from its start. yt-dlp calls that experimental.
 - The artist's name on the picture of a clip.

@@ -84,39 +84,6 @@ test('several add-ons sit side by side, and one that is broken bothers nobody', 
   } finally { await srv.stop(); }
 });
 
-test('the example in the tutorial works as it is written there', findChrome() ? {} : { skip: 'needs Chrome' }, async () => {
-  const text = fs.readFileSync(path.join(ROOT, 'tutorials', 'add-ons.md'), 'utf8').replaceAll('\r\n', '\n');
-  const [addon, page, css] = [...text.matchAll(/```(?:js|css)\n([^]*?)```/g)].map((m) => m[1]);
-  const picnic = { 'addons/neon-picnic/addon.mjs': addon, 'addons/neon-picnic/public/page.js': page, 'addons/neon-picnic/public/page.css': css };
-  const srv = await startServer({ config: base, files: picnic });
-  const win = await openBrowser({ width: 1500, height: 900 });
-  let saved;
-  try {
-    assert.deepEqual((await srv.state()).addons.map((a) => [a.id, a.error]), [['neon-picnic', undefined]]);
-    const { json } = await srv.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
-    assert.deepEqual(json.streams.map((s) => [s.stage, s.tool]), [['Main Stage', 'streamlink'], ['Forest', 'streamlink'], ['Beach', 'yt-dlp']]);
-    assert.equal(json.timeZone, 'America/New_York');
-    await win.goto(`${srv.url}/#picnic-info`);
-    await win.waitFor(`document.querySelector('#picnic-count')?.getClientRects().length && document.querySelector('#picnic-count').textContent === 'Files in the Recordings Folder: 0'`, { what: 'its tab' });
-    assert.deepEqual(win.errors, []);
-    saved = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'config.json'), 'utf8'));
-  } finally { await win.close(); await srv.stop(); }
-
-  // Change It Later: the copy in the settings counts, until the preset is deleted without the add-on.
-  const changed = { ...picnic, 'addons/neon-picnic/addon.mjs': addon.replace("stage: 'Forest'", "stage: 'Lake'") };
-  const stages = async (config, more, act) => {
-    const s = await startServer({ config, files: more });
-    try {
-      if (act) assert.equal((await s.api('POST', '/api/preset', act)).status, 200);
-      return { stages: (await s.state()).config.streams.map((x) => x.stage), saved: JSON.parse(fs.readFileSync(path.join(s.dataDir, 'config.json'), 'utf8')) };
-    } finally { await s.stop(); }
-  };
-  const use = { action: 'use', name: 'Neon Picnic' };
-  assert.deepEqual((await stages(saved, changed, use)).stages, ['Main Stage', 'Forest', 'Beach']);
-  const without = await stages(saved, {}, { action: 'delete', name: 'Neon Picnic' });
-  assert.deepEqual((await stages(without.saved, changed, use)).stages, ['Main Stage', 'Lake', 'Beach']);
-});
-
 test('without its add-on a preset still works, and has everything again once the add-on is back', async () => {
   const settings = { captureName: 'Rooftop-{number}', roofPath: REC, outputDir: REC };
   const srv = await startServer({ config: { ...base, preset: 'Rooftop Radio', ...settings, presets: [{ name: 'Rooftop Radio', settings }] } });

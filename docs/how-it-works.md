@@ -76,10 +76,6 @@ works out:
   audio stops for good. Only silence that runs to the end of the file counts,
   so quiet moments mid-show don't.
 
-**Add-ons** (`addons.js`) are parts for one show that not everybody needs. KandiCUT comes with none, and never gets one by
-itself. Each is a folder in `addons` in KandiCUT's own folder, so they move along when you copy it, and updates take them along. See
-[Add-ons](#add-ons).
-
 ```
 server/
   guard.js       who may talk to the server
@@ -97,7 +93,7 @@ server/
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   addons.js      loads add-ons, their routes and their files
-  addon-files.js adds, turns off and removes them (Settings → Add-Ons)
+  addon-files.js adds, turns off and removes them (its panel in Settings is hidden for now)
   zip.js         reads a .zip
   layout.js      where things are in the app of each system
   presets.js     the preset that comes with the app, and settings from version 2
@@ -117,7 +113,7 @@ public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
   js/addons.js   what add-ons show in the window
-  js/addon-list.js  Add-Ons, in Settings
+  js/addon-list.js  their panel in Settings, hidden for now
   js/timeline.js the bead timelines
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
@@ -146,45 +142,6 @@ addons/          your own add-ons (git-ignored)
 scripts/         downloads, desktop shortcut, screenshots, icon
 data/            (git-ignored) settings, saved sets and audio cache of a copy from Git
 ```
-
-## Add-ons
-
-An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a tab, a button. All of it
-only shows while its preset is in use. [Add-Ons](../tutorials/add-ons.md) in the tutorials shows how to add one and make your own, step by step;
-this is the full list of what one can use. The one in `test/fixtures/addon` is a small example.
-
-They all sit in one place inside KandiCUT, each in a folder of its own (small letters, digits and `-`), and are read when it starts:
-
-| KandiCUT | Its add-ons |
-| --- | --- |
-| Windows | `KandiCUT\addons` |
-| macOS | `KandiCUT.app/Contents/Resources/addons` (right-click the app → **Show Package Contents**) |
-| Linux | `kandicut-app/addons` |
-| a copy from Git | `addons` (git ignores what's in it) |
-
-**Settings → Add-Ons** (`addon-files.js`) puts them there from a .zip or a folder. Because an add-on is a program, the server only takes one that was
-chosen in the system's own picker, never a path the page sends. It refuses links, names that lead out of the folder or don't work on every system,
-and anything over 100 MB, and runs nothing of it before the next start. The ones that are off are in `addonsOff` in the settings.
-
-An update copies them to the new version before it takes over. Two add-ons can't have the same preset name or the same extra setting: the second one is turned off.
-
-- **`addon.mjs`** runs in the server. It exports `api` (the version of this interface: `1`), `preset` (`{ name, settings }`)
-  and, if it needs them:
-  - `folders`: `{ key: name }`, folder settings that only this preset has.
-  - `fix(settings, { chosen })`: returns settings to change, each time they're saved. `chosen` is true when the preset was just picked.
-  - `routes(kit)`: `{ 'GET name': (req, url, res) => answer }`, at `/api/addons/<folder>/name`. The kit has `config()`, `dataDir`,
-    `jobs`, `readJson`, `saveJson`, `sendFile`, `SENT`, `HttpError`, `wasPicked(file)` (did somebody choose this picture in the picker?) and `hold(text)`
-    (something mustn't be cut short: returns the function to call when it's done).
-- **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html })`
-  and `kit.add(element, where, html)`. The kit also has `getState`, `exportable`, `recordingOf`, `showView` and `showWay`. It can return
-  `used()`, `show(view)`, `job(job)` and `folderNote()`, which are called when its preset is chosen, its tab opens, a job
-  changes, and before an export.
-
-The preset is copied into the settings the first time, and from then on that copy counts: later changes to `preset.settings` don't reach it. `fix` does.
-
-An add-on that doesn't load is turned off, and the app says why. Its preset and settings are kept.
-
-**An add-on is a program.** It can do everything KandiCUT can, with your files too. Only use one from somebody you trust.
 
 ## Safety
 
@@ -219,7 +176,7 @@ An add-on that doesn't load is turned off, and the app says why. Its preset and 
   only ask the window for what's in `desktop/preload.cjs`, like the size of
   everything. It has no developer tools. Links open in your browser.
 - An add-on's page can only be loaded from its own `public` folder, and its routes are behind the same checks as the rest. The add-on
-  itself isn't limited in any way: see [above](#add-ons).
+  itself isn't limited in any way.
 
 **What it doesn't protect against:** other programs and other people logged in on the same
 computer. They can reach `127.0.0.1` too, and there's no password. Don't leave it running on a

@@ -590,6 +590,7 @@ function renderCaptures() {
   if (S.config && ids !== wasRunning) { renderStreams(); loadSpace(); } // a row is locked while it records
   updateCapturePath();
   renderBusy();
+  watchList.render(); // it says whether a channel's capture is still waiting
   wasRunning = ids;
 
   const list = S.captures.length ? S.captures : [IDLE];

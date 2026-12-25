@@ -37,12 +37,6 @@ accident. Everything else starts plain.
 like `Artist - Event.mp4`. It never saves a stream's link, so its boxes start empty each time. For a show you record more often, make a
 preset: that one keeps its link.
 
-A show that needs more than a preset, like a tab of its own, can have an [add-on](add-ons.md).
-
-## Add-Ons
-
-Extras for one show that most people don't need. You add them, turn them off and remove them here. [Add-Ons](add-ons.md) has the rest.
-
 ## Colors & Layout
 
 ![Colors](../docs/images/colors.png)
@@ -98,13 +92,12 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Set File Name | `{artist} - {event}.mp4` |
 | Extras | Artist and Event |
 | Watch List | empty |
-| Add-Ons | none |
 | Notifications | on |
 | KandiCUT Updates | look every hour |
 | Colors | Dark |
 | Display Size | Normal |
 
-All but the add-ons, notifications, updates, colors and display size belong to the preset you're using.
+All but the notifications, updates, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

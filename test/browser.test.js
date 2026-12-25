@@ -798,6 +798,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     await app.click('#dlg-ok');
     await app.evaluate(`void askPage('about')`);
     await app.waitFor(`document.querySelector('#about-news')`, { what: 'About' });
+    assert.equal(await app.evaluate('document.activeElement.id'), 'dlg-ok', 'Close has the focus, not a link');
     assert.equal(await app.evaluate(`[...document.querySelectorAll('.about a')].find((a) => a.textContent === 'Report a Problem').href`), reportLink(version));
     await app.click('#about-news');
     await app.waitFor(news, { what: "What's New from About" });

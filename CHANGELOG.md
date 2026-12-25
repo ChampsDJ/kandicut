@@ -8,6 +8,21 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.6.3] - 2026-12-25
+
+**Nothing new is missed when you skip a version, and add-ons are out of sight for now.**
+
+### Changed
+
+- **Settings → Add-Ons** is hidden until there are add-ons for everybody. One you already have keeps working.
+- The update window lists what's new in every version since yours, not only in the newest. **What's New** also has the versions the one you
+  have builds on.
+
+### Fixed
+
+- The watch list said *Recording* about a channel whose capture was still waiting for the stream, or scheduled for later. Now it says so.
+- **About KandiCUT** opened with a thick frame around its first link.
+
 ## [3.6.2] - 2026-12-25
 
 **Updates are more patient with a slow connection.**
@@ -35,7 +50,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### New
 
 - **Settings → Add-Ons:** add one from a .zip or a folder, turn it off, or remove it. No more looking for the right folder. KandiCUT
-  restarts by itself when you say so. [Add-Ons](tutorials/add-ons.md) shows how.
+  restarts by itself when you say so.
 
 ### Changed
 
@@ -55,7 +70,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### New
 
-- A tutorial for [add-ons](tutorials/add-ons.md): adding one, taking one out, and making your own, step by step.
+- A tutorial for add-ons: adding one, taking one out, and making your own, step by step.
 
 ### Fixed
 
@@ -70,7 +85,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### New
 
 - **Add-ons:** a show with needs of its own can have its own preset, folders and tabs. They go in the `addons` folder inside KandiCUT, move
-  along when you copy it, and stay when it updates. KandiCUT comes with none. [How It Works](docs/how-it-works.md#add-ons) has the details.
+  along when you copy it, and stay when it updates. KandiCUT comes with none.
 
 ### Changed
 
@@ -752,6 +767,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.6.3]: https://github.com/ChampsDJ/kandicut/compare/v3.6.2...v3.6.3
 [3.6.2]: https://github.com/ChampsDJ/kandicut/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/ChampsDJ/kandicut/compare/v3.6...v3.6.1
 [3.6]: https://github.com/ChampsDJ/kandicut/compare/v3.5.1...v3.6

@@ -251,29 +251,6 @@ try {
       { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'top-right', desc: 'Pick a folder instead of typing it.' },
     ],
   });
-  // Settings → Add-Ons, with one that was just added. The button to restart is only in the app.
-  const picnic = path.join(srv.dataDir, 'addons', 'neon-picnic');
-  fs.mkdirSync(picnic, { recursive: true });
-  fs.writeFileSync(path.join(picnic, 'addon.mjs'), 'export const api = 1;');
-  await page.evaluate('window.kandi = {}');
-  for (const on of [false, true]) {
-    if (!on) await page.evaluate("fetch('/api/addons/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'neon-picnic', on: true }) }).then(() => {})");
-    await page.evaluate(`(async () => { const list = document.querySelector('#addon-list'); const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: ${on} }); box.dataset.addonOn = 'neon-picnic'; list.append(box); box.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await sleep(400);
-  }
-  await shot('add-ons', {
-    title: 'Settings → Add-Ons',
-    area: ['#addons-panel'],
-    callouts: [
-      { sel: '#addon-list .hint', label: 'Your Add-Ons', pos: 'inside-center', desc: 'Each with how it is: in use with its preset, off, waiting for a restart, or why it doesn\'t work.' },
-      { sel: '#addon-list .check', label: 'On', pos: 'top-right', desc: 'Untick to turn it off without removing it.' },
-      { sel: '[data-addon-remove]', label: 'Remove', pos: 'bottom-right', desc: 'Deletes its files after you confirm. Its preset and your settings stay.' },
-      { sel: '#addon-add', label: 'Add an Add-On', pos: 'bottom', desc: 'Choose the .zip you got, or its folder.' },
-      { sel: '#addon-restart-now', label: 'Restart Now', pos: 'bottom', desc: 'Shows after a change, because add-ons are read when KandiCUT starts.' },
-    ],
-  });
-  await page.evaluate('delete window.kandi');
-  fs.rmSync(picnic, { recursive: true });
   await page.click('#settings-form button[type="submit"]');
   await checkDemoSettings();
 

@@ -49,17 +49,36 @@ export function newsFrom(body) {
   return parts.filter((p) => !/^(downloads|checksums)/i.test(p.title)).map((p) => ({ title: p.title, items: p.items.map(plain).filter(Boolean) })).filter((p) => p.items.length);
 }
 
-/** The same for one version, from the changelog that comes with the app. */
+/** Notes of several versions in one list, newest first. With more than one, the titles say which. */
+const together = (list) => (list.length < 2 ? list[0]?.news ?? [] : list.flatMap(({ version, news }) => news.map((p) => ({ ...p, title: [version, p.title].filter(Boolean).join(' · ') }))));
+
+/** The same from the changelog that comes with the app: this version, and the ones it fixes (3.6.2, 3.6.1 and 3.6). */
 export function changesIn(version, changelog) {
   const parts = changelog.split(/^## \[([^\]]+)\].*$/m);
-  const at = parts.findIndex((p, i) => i % 2 && p === version);
-  return at < 0 ? [] : newsFrom(parts[at + 1]);
+  const line = (v) => v.split('.').slice(0, 2).join('.');
+  const versions = parts.filter((p, i) => i % 2 && line(p) === line(version) && !newer(p, version));
+  return versions.includes(version) ? together(versions.map((v) => ({ version: v, news: newsFrom(parts[parts.indexOf(v) + 1]) })).filter((v) => v.news.length)) : [];
 }
 
-/** The newest release: { version, file: { name, url, sha256, size }, news, page }. `file` is null if it has none for this computer. */
-export async function newestApp({ platform = process.platform, arch = realArch(platform), sites = sitesFrom() } = {}) {
+const versionOf = (release) => /^v(\d+\.\d+(?:\.\d+)?)$/.exec(release?.tag_name)?.[1];
+
+/** The notes of every version after `current`, up to `release`. If the others can't be read, only its own. */
+async function newsSince(current, release, sites) {
+  const version = versionOf(release);
+  const own = { version, news: newsFrom(release.body) };
+  if (!current || !newer(version, current)) return own.news;
+  try {
+    const all = await (await get(`${sites.api}/repos/${REPO}/releases?per_page=30`)).json();
+    const between = all.filter((r) => !r.draft && !r.prerelease && versionOf(r) && newer(versionOf(r), current) && newer(version, versionOf(r)))
+      .map((r) => ({ version: versionOf(r), news: newsFrom(r.body) })).sort((a, b) => (newer(a.version, b.version) ? -1 : 1));
+    return together([own, ...between].filter((v) => v.news.length));
+  } catch { return own.news; }
+}
+
+/** The newest release, for somebody who has `current`: { version, file: { name, url, sha256, size }, news, page }. `file` is null if it has none for this computer. */
+export async function newestApp({ current = '', platform = process.platform, arch = realArch(platform), sites = sitesFrom() } = {}) {
   const release = await (await get(`${sites.api}/repos/${REPO}/releases/latest`)).json();
-  const version = /^v(\d+\.\d+(?:\.\d+)?)$/.exec(release.tag_name)?.[1];
+  const version = versionOf(release);
   if (!version) throw new Error("GitHub's answer has no version in it. Try again later.");
   const name = fileFor(version, platform, arch);
   const asset = name && release.assets?.find((a) => a.name === name);
@@ -68,7 +87,7 @@ export async function newestApp({ platform = process.platform, arch = realArch(p
     version,
     // The address is made here and not taken from the answer, so it's always this project's own.
     file: sha256 ? { name, url: `${sites.web}/${REPO}/releases/download/v${version}/${name}`, sha256, size: Number(asset.size) || 0 } : null,
-    news: newsFrom(release.body),
+    news: await newsSince(current, release, sites),
     page: `https://github.com/${REPO}/releases/tag/v${version}`,
   };
 }
@@ -198,7 +217,7 @@ export class AppUpdate extends EventEmitter {
   async check() {
     if (!this.is.mine) throw new Error('This KandiCUT runs from Git. Update it with git pull.');
     if (this.is.phase) return this.status();
-    const found = await this.find();
+    const found = await this.find({ current: this.version });
     if (this.is.phase) return this.status();
     const is = newer(found.version, this.version);
     this.set({ looked: true, error: '', newest: is ? { version: found.version, size: found.file?.size || 0, news: found.news, page: found.page, here: Boolean(found.file) } : null });
@@ -211,7 +230,7 @@ export class AppUpdate extends EventEmitter {
     const stop = this.stop = new AbortController();
     this.set({ phase: 'getting', progress: 0, error: '' });
     (async () => {
-      const found = await this.find();
+      const found = await this.find({ current: this.version });
       if (!newer(found.version, this.version)) return this.set({ phase: '', newest: null });
       if (!found.file) throw byHand(`KandiCUT ${found.version} has no download for this computer yet.`);
       this.set({ newest: { version: found.version, size: found.file.size, news: found.news, page: found.page, here: true } });
