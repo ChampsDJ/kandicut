@@ -14,11 +14,12 @@ import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd } from './show.js';
-import { $, $$, esc, api, toast, dlg, dialog, copyText, once } from './ui.js';
+import { $, $$, esc, api, toast, dlg, dialog, copyText, newsCard, once } from './ui.js';
 import { closeMenu, dropDown } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
 import { addOns } from './addons.js';
+import { addonList } from './addon-list.js';
 
 // ---------------------------------------------------------------------------
 // state & helpers
@@ -111,7 +112,7 @@ function connect() {
   es.addEventListener('watch', (e) => { S.watching = JSON.parse(e.data); watchList.render(); });
   es.addEventListener('update', (e) => updates.progress(JSON.parse(e.data)));
   es.addEventListener('app', (e) => app.take(JSON.parse(e.data)));
-  es.addEventListener('notify', (e) => notify(JSON.parse(e.data)));
+  es.addEventListener('notify', (e) => newsCard(JSON.parse(e.data)));
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
     $('#conn').textContent = 'Not Responding';
@@ -134,6 +135,7 @@ async function loadState({ fresh = false } = {}) {
   S.captures = st.captures;
   S.watching = st.watching;
   S.updates = st.updates;
+  S.addonFiles = st.addonFiles;
   S.version = st.version;
   S.jobs = new Map(st.jobs.map((j) => [j.id, j]));
   takeFiles(st);
@@ -147,6 +149,7 @@ async function loadState({ fresh = false } = {}) {
   renderSourceSelect();
   renderTools();
   updates.render();
+  addonsHere.render();
   app.take(st.app);
   renderNotify();
   renderFolders();
@@ -930,31 +933,20 @@ function renderTools() {
 }
 const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay } });
 const updates = toolUpdates({ S });
+const addonsHere = addonList({ S });
 const app = appUpdate({ S });
 const watchList = watchPanel({ S });
 
-// ---- notifications: the app shows them itself; in a browser this page does, once you allow it ----
-function notify({ id, title, body }) {
-  if (window.kandi || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const n = new Notification(title, { body, icon: '/favicon.svg', tag: `kandicut-${id}` });
-  n.onclick = () => { window.focus(); n.close(); };
-}
+// ---- notifications: a message in here, and the app's icon blinks (desktop/main.mjs) ----
 function renderNotify() {
   $('#notify-on').checked = S.config.notify;
   $('#notify-try').hidden = !S.config.notify;
-  const blocked = !window.kandi && S.config.notify && window.Notification?.permission !== 'granted';
-  $('#notify-about').textContent = blocked ? 'When a recording starts, drops, ends or fails. Your browser asks you to allow them: click Try One.' : 'When a recording starts, drops, ends or fails.';
 }
 $('#notify-on').addEventListener('change', async (e) => {
   try { S.config = await api('PUT', '/api/config', { notify: e.target.checked }); } catch (err) { toast(err.message, 'error'); }
-  if (S.config.notify && !window.kandi) await window.Notification?.requestPermission();
   renderNotify();
 });
-$('#notify-try').addEventListener('click', async () => {
-  if (!window.kandi && await window.Notification?.requestPermission() !== 'granted') toast("Your browser doesn't let this page show them. Allow notifications for it in the browser's settings.", 'error', 9000);
-  else api('POST', '/api/notify/try').catch((err) => toast(err.message, 'error'));
-  renderNotify();
-});
+$('#notify-try').addEventListener('click', () => api('POST', '/api/notify/try').catch((err) => toast(err.message, 'error')));
 
 $('#tool-warn').addEventListener('click', async (e) => {
   if (e.target.id !== 'tools-check') return;

@@ -19,8 +19,6 @@
   new one with another name, like `Neon Picnic Day 2b`, so the first part isn't replaced.
 - **Captures stop working after Twitch or YouTube changes something:** press
   **Get Fixes** in Settings, under **KandiCUT Updates**.
-- **No notifications:** press **Try One** in Settings. If nothing appears, your system hides them: look at its
-  notification settings, and at Do Not Disturb or Focus.
 - **The watch list says anything other than "Not live":** that's what streamlink or yt-dlp answered. The app
   keeps trying every minute.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
@@ -44,7 +42,7 @@
 - **A cut is in the wrong place:** drag the edge on the zoomed timeline, or use **⤒ Merge Up**
   to undo the cut.
 - **"The add-on … doesn't work, so it's off":** only for people who added one. [Add-Ons](add-ons.md#when-it-doesnt-work) has
-  what each message means, and how to take one out. Its settings are kept.
+  what each message means, and how to turn one off. Its settings are kept.
 
 Still stuck? **Help → Report a Problem** starts an email to us, no account needed. If you have a GitHub account, you can
 also [open an issue](https://github.com/ChampsDJ/kandicut/issues).

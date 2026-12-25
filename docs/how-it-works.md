@@ -97,6 +97,8 @@ server/
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   addons.js      loads add-ons, their routes and their files
+  addon-files.js adds, turns off and removes them (Settings → Add-Ons)
+  zip.js         reads a .zip
   layout.js      where things are in the app of each system
   presets.js     the preset that comes with the app, and settings from version 2
   tools.js       finds working streamlink/yt-dlp/ffmpeg/ffprobe
@@ -115,6 +117,7 @@ public/
   index.html, css/app.css
   js/app.js      capture, files, cutter
   js/addons.js   what add-ons show in the window
+  js/addon-list.js  Add-Ons, in Settings
   js/timeline.js the bead timelines
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
@@ -158,6 +161,10 @@ They all sit in one place inside KandiCUT, each in a folder of its own (small le
 | macOS | `KandiCUT.app/Contents/Resources/addons` (right-click the app → **Show Package Contents**) |
 | Linux | `kandicut-app/addons` |
 | a copy from Git | `addons` (git ignores what's in it) |
+
+**Settings → Add-Ons** (`addon-files.js`) puts them there from a .zip or a folder. Because an add-on is a program, the server only takes one that was
+chosen in the system's own picker, never a path the page sends. It refuses links, names that lead out of the folder or don't work on every system,
+and anything over 100 MB, and runs nothing of it before the next start. The ones that are off are in `addonsOff` in the settings.
 
 An update copies them to the new version before it takes over. Two add-ons can't have the same preset name or the same extra setting: the second one is turned off.
 

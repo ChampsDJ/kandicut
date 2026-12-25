@@ -24,13 +24,20 @@ export const CACHE_DIR = path.join(DATA_DIR, 'cache');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 /** Extra parts for one show (addons.js). Each brings its own preset, and maybe a folder setting only that one has. */
-export const ADDONS = await loadAddons(process.env.KANDI_ADDONS_DIR || addonsFolder(ROOT)); // the variable is for the tests
+export const ADDONS_DIR = process.env.KANDI_ADDONS_DIR || addonsFolder(ROOT); // the variable is for the tests
+const isId = (id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
+/** Which are turned off. They have to be known before the settings can be read, because add-ons have a say in those. */
+function offNow() { try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).addonsOff.filter(isId); } catch { return []; } }
+export const ADDONS = await loadAddons(ADDONS_DIR, offNow());
 const addonOf = (name) => ADDONS.find((a) => a.preset?.name === name);
 /** The folder settings of add-ons: { key: what it's called }. */
 export const ADDON_FOLDERS = Object.assign({}, ...ADDONS.map((a) => a.folders));
 const KEYS = [...PRESET_KEYS, ...Object.keys(ADDON_FOLDERS)];
 /** What a preset doesn't have: the folders of other presets' add-ons. */
 const notOwn = (name) => Object.fromEntries(Object.keys(ADDON_FOLDERS).filter((k) => !(k in (addonOf(name)?.folders || {}))).map((k) => [k, '']));
+
+/** Any Show is for no show in particular, so the links typed there are never saved: its boxes start empty. */
+const forget = (name, settings) => (name === DEFAULT_PRESET ? { ...settings, channelUrl: '', streams: [] } : settings);
 
 export const DEFAULTS = {
   outputDir: defaultFolders().outputDir,
@@ -43,6 +50,7 @@ export const DEFAULTS = {
   setTemplate: '{artist} - {event}.mp4',
   autoRemux: true,
   theme: THEMES[0].id,
+  addonsOff: [], // the add-ons that are turned off (addon-files.js)
   notify: true, // say when a recording starts, drops, ends or fails
   appUpdates: true, // look for a new KandiCUT every hour
   skippedUpdate: '', // the version you said Never to: the bar stays quiet until there's a newer one
@@ -104,9 +112,11 @@ export function fromSaved(saved) {
   for (const k of Object.keys(ADDON_FOLDERS)) if (!(k in saved)) cfg[k] = cfg.presets.find((p) => p.name === cfg.preset).settings[k] || '';
   Object.assign(cfg, notOwn(cfg.preset));
   for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k, v]) => known(k, v))), ...notOwn(p.name) };
+  for (const p of cfg.presets) p.settings = forget(p.name, p.settings);
+  Object.assign(cfg, forget(cfg.preset, cfg));
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   fix(cfg);
-  for (const key of ['theme', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
+  for (const key of ['theme', 'addonsOff', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -158,6 +168,7 @@ function clean(key, value) {
   if (key === 'timeZone') return isZone(value) ? value : '';
   for (const [tool, k] of Object.entries(QUALITY_KEYS)) if (key === k) return qualityOr(tool, value);
   if (key === 'skippedUpdate' || key === 'laterUpdate') return /^\d+\.\d+(\.\d+)?$/.test(value) ? value : '';
+  if (key === 'addonsOff') return Array.isArray(value) ? [...new Set(value.filter(isId))].slice(0, 200) : [];
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.min(3600, Math.max(1, Number(value) || DEFAULTS.retrySeconds));
@@ -168,7 +179,7 @@ function clean(key, value) {
 
 function save(next) {
   current = withOwnTools(next);
-  saveJson(CONFIG_FILE, current);
+  saveJson(CONFIG_FILE, forget(current.preset, current)); // until the app closes or another preset is chosen, they're only in memory
   return current;
 }
 
@@ -180,7 +191,7 @@ export function updateConfig(patch) {
   else if ('channelUrl' in patch) next.streams = [{ stage: '', tool: 'streamlink', ...current.streams[0], url: next.channelUrl }, ...current.streams.slice(1)];
   Object.assign(next, notOwn(next.preset));
   fix(next);
-  next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: { ...p.settings, ...pick(next) } } : p));
+  next.presets = current.presets.map((p) => (p.name === current.preset ? { ...p, settings: forget(p.name, { ...p.settings, ...pick(next) }) } : p));
   return save(next);
 }
 
@@ -191,7 +202,7 @@ const find = (name) => current.presets.find((p) => p.name === name) || fail(`The
 
 /** Use a preset. Folders it doesn't name stay as they are. */
 export function usePreset(name) {
-  const settings = { ...BEST, ...find(name).settings };
+  const settings = forget(name, { ...BEST, ...find(name).settings });
   const next = { ...current, preset: name };
   for (const key of KEYS) {
     if (!(key in settings) || (FOLDERS.includes(key) && settings[key] === null)) continue;

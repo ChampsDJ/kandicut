@@ -129,7 +129,7 @@ test('Windows and macOS pickers get the start folder as data, never inside the s
   assert.equal(win.bin, 'powershell.exe');
   assert.equal(win.env.KANDI_START_DIR, nasty);
   assert.ok(!win.stdin.includes(nasty));
-  for (const [kind, verb] of [['folder', 'choose folder'], ['image', 'choose file'], ['video', 'choose file']]) {
+  for (const [kind, verb] of [['folder', 'choose folder'], ['image', 'choose file'], ['video', 'choose file'], ['addon', 'choose file']]) {
     const mac = pickerCommand(kind, nasty, { platform: 'darwin' });
     assert.equal(mac.bin, 'osascript');
     assert.equal(mac.args.at(-1), nasty);
@@ -185,7 +185,7 @@ test('pickers start in the nearest folder that exists', () => {
 });
 
 test('the Windows picker scripts are valid PowerShell', { skip: !WIN && 'Windows only' }, () => {
-  for (const kind of ['folder', 'image', 'video']) {
+  for (const kind of ['folder', 'image', 'video', 'addon']) {
     const script = pickerCommand(kind, '', { platform: 'win32' }).stdin;
     execFileSync('powershell.exe', ['-NoProfile', '-Command', '[void][scriptblock]::Create($env:KANDI_SCRIPT)'], { env: { ...process.env, KANDI_SCRIPT: script }, stdio: 'pipe' });
   }

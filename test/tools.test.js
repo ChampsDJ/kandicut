@@ -213,14 +213,39 @@ test('the watch list: add a channel, see how it is, turn it off, take it off', r
   assert.deepEqual([channelName('https://www.youtube.com/@neonpicnic/live'), channelName('https://www.twitch.tv/mossy?a=1'), channelName('x')], ['neonpicnic', 'mossy', '']);
 });
 
-test('a notification can be tried, and turned off for good', ready, async () => {
-  await page.evaluate(`window.told = []; window.Notification = class { constructor(title) { window.told.push(title); } close() {} static permission = 'default'; static async requestPermission() { return (this.permission = 'granted'); } }`);
+test('a notification shows in the page until you looked, and can be turned off for good', ready, async () => {
+  const card = '#toasts .news';
+  const there = () => page.evaluate(`document.querySelectorAll('${card}').length`);
+  const look = (yes) => page.evaluate(`document.hasFocus = () => ${yes}`);
+  await page.evaluate("window.Notification = class { constructor() { throw new Error('not one of the system'); } }");
   await page.click('nav [data-view="settings"]');
+  await look(false);
   await page.click('#notify-try');
-  await page.waitFor(`window.told.includes('Recording Started')`, { what: 'the notification' });
+  await page.waitFor(`document.querySelector('${card} b')?.textContent === 'Recording Started'`, { what: 'the message' });
+  await page.click('#notify-try');
+  await sleep(500);
+  assert.equal(await there(), 1, 'the newest takes the place of the one before');
+  assert.equal(await page.evaluate(`getComputedStyle(document.querySelector('${card}')).pointerEvents`), 'none', 'never in the way of a click');
+  await sleep(11500);
+  assert.equal(await there(), 1, 'nobody looked yet');
+  await look(true);
+  await sleep(5000);
+  assert.equal(await there(), 1, 'there is time to read it');
+  await page.waitFor(`!document.querySelector('${card}')`, { what: 'it to go' });
+  await page.click('#notify-try');
+  await page.waitFor(`document.querySelector('${card}')`);
+  await page.click(`${card} button`);
+  assert.equal(await there(), 0);
+
+  // A real one, with a file name that has code in it.
+  await page.evaluate("import('/js/ui.js').then((ui) => ui.newsCard({ id: 7, title: 'The Stream Dropped', body: '<img src=x onerror=window.bad=1>.ts', level: 'error' }))");
+  assert.deepEqual(await page.evaluate(`[document.querySelector('${card}.error span').textContent, document.querySelectorAll('${card} img').length].join()`), '<img src=x onerror=window.bad=1>.ts,0');
+  await page.click(`${card} button`);
+
   await page.click('#notify-on');
   await srv.waitFor(async () => (await srv.state()).config.notify === false, { what: 'it to be off' });
-  assert.equal(await page.evaluate(`document.querySelector('#fixes').hidden`), true, 'no updates for tools that did not come with the app');
+  assert.equal(await page.evaluate("document.querySelector('#notify-try').hidden"), true);
+  assert.equal(await page.evaluate("document.querySelector('#fixes').hidden"), true, 'no updates for tools that did not come with the app');
   assert.deepEqual(page.errors, []);
 });
 

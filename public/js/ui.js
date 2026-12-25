@@ -39,6 +39,29 @@ export function toast(text, level = 'info', ms = 5000) {
   setTimeout(() => el.remove(), ms);
 }
 
+const LOOKED = 10; // seconds
+/**
+ * News about a recording. You may be doing something else, so unlike a toast it stays until this window was in front for a
+ * while, or you close it. Newer news about the same thing (`id`) takes its place.
+ */
+export function newsCard({ id, title, body, level = 'ok' }) {
+  const el = document.createElement('div');
+  el.className = `toast news ${level}`;
+  el.dataset.news = id;
+  el.innerHTML = '<b></b><button type="button" class="small" title="Close" aria-label="Close">✕</button><span></span>';
+  $('b', el).textContent = title;
+  $('span', el).textContent = body;
+  for (const old of $$('#toasts [data-news]')) if (old.dataset.news === String(id)) old.remove();
+  $('#toasts').append(el);
+  let left = LOOKED;
+  const timer = setInterval(() => {
+    if (document.hasFocus() && !document.hidden) left -= 1;
+    if (left <= 0) el.remove();
+    if (!el.isConnected) clearInterval(timer);
+  }, 1000);
+  $('button', el).addEventListener('click', () => el.remove());
+}
+
 export const dlg = $('#dlg');
 let asking = false; // until its answer is handled, which is a moment after the window closes
 const waiting = [];

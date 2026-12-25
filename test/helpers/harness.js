@@ -60,10 +60,11 @@ export const SHOW_PRESET = { channelUrl: 'https://www.twitch.tv/neonpicnic', cap
 
 /**
  * Start the server with `config` as its saved settings.
+ * `desktop`: like in the app's window. It gets the server's messages, and what it returns for a `pick` was chosen.
  * `files`: more files for the settings folder, { 'recordings.json': 'text' }. Helpers:
  * api(method, url, body), raw(path, {host}), state(), waitJobs(ids), waitFor(fn), stop().
  */
-export async function startServer({ config, env = {}, cwd, files = {} }) {
+export async function startServer({ config, env = {}, cwd, files = {}, desktop = null }) {
   const dataDir = path.join(tempDir('data'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   const own = Object.fromEntries(Object.entries(config).filter(([k]) => PRESET_KEYS.includes(k)));
@@ -82,9 +83,10 @@ export async function startServer({ config, env = {}, cwd, files = {} }) {
   const port = await freePort();
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
     cwd,
-    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
+    stdio: ['ignore', 'pipe', 'pipe', ...(desktop ? ['ipc'] : [])],
   });
+  if (desktop) proc.on('message', (m) => { const path = desktop(m); if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, path: path || null }); });
   let log = '';
   proc.stdout.on('data', (c) => { log += c; });
   proc.stderr.on('data', (c) => { log += c; });

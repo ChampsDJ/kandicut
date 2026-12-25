@@ -109,6 +109,18 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await hasAddon();
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
+
+    // Settings → Add-Ons: off, and the app restarts by itself.
+    await page.click('nav [data-view="settings"]');
+    await page.click('[data-addon-on="roof"]');
+    await page.waitFor("/Off after a restart/.test(document.querySelector('#addon-list').textContent)", { what: 'the add-on to be turned off' });
+    fs.rmSync(debugFile);
+    await page.click('#addon-restart-now');
+    await page.close();
+    page = null;
+    await until(async () => { const s = await state(); return s && !s.addons.length && s.addonFiles.list[0]?.on === false && !s.addonFiles.restart; }, 'the app to restart without the add-on');
+    page = await show();
+    say('turned an add-on off and restarted');
   } catch (err) {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 'none'; } };
     throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);

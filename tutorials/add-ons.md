@@ -9,31 +9,46 @@ If you only want other folders, links or file names, make a [preset](settings.md
 
 ## Add One
 
-An add-on is a folder with a file called `addon.mjs` in it.
+It's all in **Settings**, under **Add-Ons**.
 
-1. Close KandiCUT.
-2. Open the `addons` folder inside KandiCUT:
+![Settings → Add-Ons](../docs/images/add-ons.png)
 
-   | System | Where it is |
-   | --- | --- |
-   | Windows | `KandiCUT\addons` |
-   | macOS | right-click **KandiCUT** in Applications → **Show Package Contents**, then `Contents/Resources/addons` |
-   | Linux | `kandicut-app/addons` |
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **Your Add-Ons** | Each with how it is: in use with its preset, off, waiting for a restart, or why it doesn't work. |
+| 2 | **On** | Untick to turn it off without removing it. |
+| 3 | **Remove** | Deletes its files after you confirm. Its preset and your settings stay. |
+| 4 | **Add an Add-On** | Choose the .zip you got, or its folder. |
+| 5 | **Restart Now** | Shows after a change, because add-ons are read when KandiCUT starts. |
 
-3. Put the add-on's folder in it, so you get `addons/neon-picnic/addon.mjs`. If it came as a .zip, unpack it first, and
-   check that there isn't a second folder in between.
-4. Open KandiCUT and choose the add-on's preset in the **Preset** menu at the top right.
+1. Press **+ Add an Add-On…** and choose the .zip you got. If it's unpacked already, choose its folder.
+2. Check its name and press **Add**. Nothing of it runs before that.
+3. Press **Restart Now**. If something is being recorded or exported, let that finish first.
+4. Choose the add-on's preset in the **Preset** menu at the top right.
 5. Look at the folders in [Settings](settings.md#folders). Unless the add-on sets its own, they're the ones you were using.
 
 What the add-on brings only shows while its preset is in use. With *Any Show*, KandiCUT looks as it always does.
 
-You can have several add-ons, each in its own folder. They stay when KandiCUT updates itself, and come along when you copy its folder. If you
-[update by hand](install.md#by-hand), copy the `addons` folder over yourself.
+You can have several add-ons. They stay when KandiCUT updates itself, and come along when you copy its folder. For a newer version of
+one, add it the same way: KandiCUT asks before it replaces the old one.
 
-## Take One Out
+## Turn One Off or Take It Out
 
-Close KandiCUT, take the add-on's folder out of `addons`, and open KandiCUT again. Its preset stays, with your settings, and works like any other. You can
-delete it in Settings now, or put the add-on back later and go on where you were.
+Untick **On** to turn an add-on off, or press ✕ to remove it. Both need a restart. Its preset stays, with your settings, and works like
+any other. You can delete it in Settings then, or bring the add-on back later and go on where you were.
+
+## By Hand
+
+An add-on is just a folder with a file called `addon.mjs` in it. Close KandiCUT, and put that folder in `addons` inside KandiCUT, so you get
+`addons/neon-picnic/addon.mjs`:
+
+| System | Where `addons` is |
+| --- | --- |
+| Windows | `KandiCUT\addons` |
+| macOS | right-click **KandiCUT** in Applications → **Show Package Contents**, then `Contents/Resources/addons` |
+| Linux | `kandicut-app/addons` |
+
+If you [update by hand](install.md#by-hand), copy the `addons` folder over yourself.
 
 ## Make Your Own
 
@@ -41,7 +56,7 @@ You need a text editor. A preset takes a few lines, and a tab a little JavaScrip
 
 ### 1. A Preset for a Festival
 
-Make a folder in `addons`. Its name can only have small letters, digits and `-`, like `neon-picnic`. Put a file called `addon.mjs` in it:
+Make a folder in [`addons`](#by-hand), or anywhere and add it in Settings. Its name can only have small letters, digits and `-`, like `neon-picnic`. Put a file called `addon.mjs` in it:
 
 ```js
 export const api = 1;
@@ -115,16 +130,16 @@ everything it can use, and
 Changes to a tab are there the next time you open KandiCUT. **The preset is different:** KandiCUT copies it into your settings the first time, and
 from then on your copy counts. That way an add-on never undoes what you chose. To start again from what's in `addon.mjs`:
 
-1. [Take the add-on out](#take-one-out), open KandiCUT and delete the preset in **Settings → Presets**.
-2. Close KandiCUT, put the add-on back, and open it again.
+1. [Turn the add-on off](#turn-one-off-or-take-it-out), restart, and delete the preset in **Settings → Presets**.
+2. Turn it on again, and restart.
 
 ### 4. Share It
 
-Zip the whole folder, like `neon-picnic`, and send people this page. Don't put passwords or anything private in it: whoever gets it can read it all.
+Zip the whole folder, like `neon-picnic`, and send people the .zip and this page. Don't put passwords or anything private in it: whoever gets it can read it all.
 
 ## When It Doesn't Work
 
-An add-on with a mistake in it is turned off, and KandiCUT works without it. A message says why:
+An add-on with a mistake in it doesn't run, and KandiCUT works without it. A message says why, and so does the list in Settings:
 
 | It says | What to do |
 | --- | --- |
@@ -134,7 +149,7 @@ An add-on with a mistake in it is turned off, and KandiCUT works without it. A m
 | *the setting … is somebody else's* | Its extra folder has the name of another setting. Choose another one. |
 | something else | Usually a typing mistake in the code, like a missing comma or quote. |
 
-**Nothing happens at all?** Then KandiCUT didn't find it. Check that `addon.mjs` is directly in the add-on's folder, that the folder's name has no
+**It isn't in the list?** If you put it there by hand, check that `addon.mjs` is directly in the add-on's folder, that the folder's name has no
 capitals or spaces, and that you closed KandiCUT completely and opened it again.
 
 [All tutorials](README.md)

@@ -48,7 +48,7 @@ export function savedBounds(saved) {
 }
 
 /**
- * Windows takes the taskbar's icon from the Start menu shortcut, which Electron makes for the first notification.
+ * Windows takes the taskbar's icon from the Start menu shortcut, which Electron made for the first notification of KandiCUT 3.3 to 3.5.1.
  * If that copy of the app is gone, so is the icon: point it to this one. Any other shortcut stays as it is.
  */
 export function repairShortcut(link, program, { shell, exists }) {
@@ -57,4 +57,11 @@ export function repairShortcut(link, program, { shell, exists }) {
   try { old = shell.readShortcutLink(link).target; } catch { return false; }
   if (!old || exists(old)) return false;
   return shell.writeShortcutLink(link, 'update', { target: program, cwd: path.dirname(program), icon: program, iconIndex: 0 });
+}
+
+/** Blink the app's icon (on a Mac it jumps) until somebody looks, unless they already do. The same on every system. */
+export function blink(win) {
+  if (!win || win.isDestroyed() || win.isFocused()) return false;
+  win.flashFrame(true);
+  return true;
 }

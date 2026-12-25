@@ -9,12 +9,13 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { blink, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
 import { reportLink } from '../public/js/links.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
-import { readZip } from '../scripts/zip.mjs';
+import { readZip } from '../server/zip.js';
+import { makeZip } from './helpers/zip.js';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { FFMPEG, FFPROBE, ROOT, makeClip, needsMedia, sleep, tempDir } from './helpers/harness.js';
 
@@ -169,13 +170,24 @@ test('what an add-on is in the middle of is finished before the app closes', asy
   assert.equal(await d.exited, 0);
 });
 
-test('notifications go through the window, and a watch list keeps the computer awake', async () => {
+test('the icon only blinks when nobody is looking', () => {
+  const win = (focused, gone = false) => { const w = { calls: [], isDestroyed: () => gone, isFocused: () => focused, flashFrame: (on) => w.calls.push(on) }; return w; };
+  const [away, here, closed] = [win(false), win(true), win(false, true)];
+  assert.deepEqual([blink(away), blink(here), blink(closed), blink(null)], [true, false, false, false]);
+  assert.deepEqual([away.calls, here.calls, closed.calls], [[true], [], []]);
+  const main = fs.readFileSync(path.join(ROOT, 'desktop', 'main.mjs'), 'utf8');
+  assert.match(main, /win\.on\('focus', \(\) => win\.flashFrame\(false\)\)/, 'and stops once you do');
+  assert.doesNotMatch(main, /\bNotification\b/, 'nothing goes through the system');
+});
+
+test('a notification makes the icon blink, and a watch list keeps the computer awake', async () => {
   const d = await asDesktop({ config: { preset: 'Any Show', presets: [{ name: 'Any Show', settings: {} }], watch: { on: true, list: [{ name: 'a', url: 'http://127.0.0.1:1/a' }] } } });
   try {
     await d.message((m) => m.type === 'ready', 'ready');
     await d.api('/api/notify/try', {});
-    const said = await d.message((m) => m.type === 'notify', 'the notification');
-    assert.equal(said.title, 'Recording Started');
+    await d.message((m) => m.type === 'blink', 'the icon to blink');
+    await sleep(5500);
+    assert.equal(d.got.filter((m) => m.type === 'blink').length, 2, 'once more, when you had time to go to another window');
     const status = await d.message((m) => m.type === 'status' && m.watching, 'the watch list');
     assert.equal(status.capturing, false, 'quitting asks nothing for it');
   } finally {
@@ -237,40 +249,6 @@ test('when KandiCUT already runs, the window is told instead of failing', async 
 });
 
 // ---- putting the app together ----------------------------------------------------
-
-/** A small zip: [{ name, data, mode, link }]. */
-function makeZip(file, entries) {
-  const locals = [];
-  const central = [];
-  let at = 0;
-  for (const { name, data = '', mode = 0o644, link } of entries) {
-    const body = Buffer.from(link ?? data);
-    const packed = link ? body : zlib.deflateRawSync(body);
-    const n = Buffer.from(name);
-    const l = Buffer.alloc(30);
-    l.writeUInt32LE(0x04034b50, 0);
-    l.writeUInt16LE(n.length, 26);
-    const c = Buffer.alloc(46);
-    c.writeUInt32LE(0x02014b50, 0);
-    c.writeUInt16LE(link ? 0 : 8, 10);
-    c.writeUInt32LE(zlib.crc32(body), 16);
-    c.writeUInt32LE(packed.length, 20);
-    c.writeUInt32LE(body.length, 24);
-    c.writeUInt16LE(n.length, 28);
-    c.writeUInt32LE((((link ? 0o120000 : 0o100000) | mode) << 16) >>> 0, 38);
-    c.writeUInt32LE(at, 42);
-    locals.push(l, n, packed);
-    central.push(c, n);
-    at += 30 + n.length + packed.length;
-  }
-  const dir = Buffer.concat(central);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(dir.length, 12);
-  end.writeUInt32LE(at, 16);
-  fs.writeFileSync(file, Buffer.concat([...locals, dir, end]));
-}
 
 const PLIST = `<plist><dict>${['CFBundleDisplayName', 'CFBundleName', 'CFBundleIdentifier', 'CFBundleIconFile', 'CFBundleShortVersionString', 'CFBundleVersion', 'LSApplicationCategoryType', 'CFBundleExecutable'].map((k) => `\n\t<key>${k}</key>\n\t<string>Electron</string>`).join('')}
 \t<key>ElectronAsarIntegrity</key>

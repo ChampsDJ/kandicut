@@ -4,7 +4,7 @@ import path from 'node:path';
 import { VIDEO_EXTS } from './open-video.js';
 import { findOnPath } from './platform.js';
 
-// Shows the system's own "choose a folder" (or image, or video) window and resolves with
+// Shows the system's own "choose a folder" (or image, video or .zip) window and resolves with
 // the chosen path, or null if it was canceled. A web page can't learn real
 // folder paths on its own, so the local server opens the window for it.
 //
@@ -14,8 +14,8 @@ import { findOnPath } from './platform.js';
 // The starting folder is passed as an argument or environment variable, never
 // pasted into a script, so no path can inject code.
 
-const TITLES = { folder: 'Choose a Folder for KandiCUT', image: 'Choose the Cover Image (the Main Lineup Flyer)', video: 'Choose a Video to Cut' };
-const FILES = { image: { name: 'Images', exts: ['jpg', 'jpeg', 'png', 'webp'] }, video: { name: 'Videos', exts: VIDEO_EXTS } };
+const TITLES = { folder: 'Choose a Folder for KandiCUT', image: 'Choose the Cover Image (the Main Lineup Flyer)', video: 'Choose a Video to Cut', addon: 'Choose the Add-On' };
+const FILES = { image: { name: 'Images', exts: ['jpg', 'jpeg', 'png', 'webp'] }, video: { name: 'Videos', exts: VIDEO_EXTS }, addon: { name: 'Add-Ons', exts: ['zip'] } };
 
 const windowsFile = (kind) => `$d = New-Object Windows.Forms.OpenFileDialog
 $d.Title = '${TITLES[kind]}'
@@ -31,6 +31,7 @@ if ($env:KANDI_START_DIR) { $d.SelectedPath = $env:KANDI_START_DIR }
 if ($d.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }`,
   image: windowsFile('image'),
   video: windowsFile('video'),
+  addon: windowsFile('addon'),
 };
 
 const windowsScript = (kind) => `
@@ -49,11 +50,13 @@ ${WINDOWS_DIALOG[kind]}
 $owner.Close()
 `;
 
+const MAC_TYPES = { image: ['public.jpeg', 'public.png', 'org.webmproject.webp'], video: ['public.movie', ...VIDEO_EXTS], addon: ['public.zip-archive', 'zip'] };
+
 // error -128 is "User canceled".
 const macScript = (kind) => {
   const choose = kind === 'folder'
     ? `choose folder with prompt "${TITLES.folder}"`
-    : `choose file with prompt "${TITLES[kind]}" of type {${(kind === 'image' ? ['public.jpeg', 'public.png', 'org.webmproject.webp'] : ['public.movie', ...VIDEO_EXTS]).map((t) => `"${t}"`).join(', ')}}`;
+    : `choose file with prompt "${TITLES[kind]}" of type {${MAC_TYPES[kind].map((t) => `"${t}"`).join(', ')}}`;
   return `on run argv
   set startDir to item 1 of argv
   try
@@ -137,4 +140,5 @@ export function runPicker(cmd) {
 
 export const pickFolder = async (start) => runPicker(pickerCommand('folder', nearestFolder(start)));
 export const pickVideo = async (start) => runPicker(pickerCommand('video', nearestFolder(start)));
+export const pickAddon = async (start) => runPicker(pickerCommand('addon', nearestFolder(start)));
 export const pickImage = async (start) => runPicker(pickerCommand('image', nearestFolder(start)));

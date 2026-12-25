@@ -8,6 +8,22 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.6] - 2026-12-25
+
+**Add-ons from Settings, and notifications inside KandiCUT.**
+
+### New
+
+- **Settings → Add-Ons:** add one from a .zip or a folder, turn it off, or remove it. No more looking for the right folder. KandiCUT
+  restarts by itself when you say so. [Add-Ons](tutorials/add-ons.md) shows how.
+
+### Changed
+
+- **Notifications are in KandiCUT itself** instead of your system's. If you're in another window, KandiCUT's icon blinks until you look, and the
+  message waits for you. So they also work when your system's notifications are off. Until now, **Try One** did nothing then.
+- ***Any Show* never saves a stream's link.** Its boxes start empty each time. Presets you make yourself keep theirs, so if you relied on
+  *Any Show* for one channel, make a preset for it.
+
 ## [3.5.1] - 2026-12-25
 
 **What you're typing stays, and a tutorial for add-ons.**
@@ -711,6 +727,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.6]: https://github.com/ChampsDJ/kandicut/compare/v3.5.1...v3.6
 [3.5.1]: https://github.com/ChampsDJ/kandicut/compare/v3.5...v3.5.1
 [3.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.5
 [3.4.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.4...v3.4.5

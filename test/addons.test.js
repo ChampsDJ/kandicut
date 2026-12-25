@@ -170,6 +170,19 @@ test('in the window, an add-on only shows with its own preset', findChrome() ? {
     await page.click('#preset-menu [data-preset="Any Show"]');
     await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show' && !document.querySelector('#view-capture').hidden`, { what: 'Source instead' });
     assert.deepEqual([await seen('.tabs [data-view="roof"]'), await seen('#roof')], [false, false]);
+    // Any Show starts with empty boxes, and the add-on's preset with its own channel.
+    const links = () => page.evaluate(`JSON.stringify([...document.querySelectorAll('.stream [name="channelUrl"]')].map((b) => [b.value, b.placeholder]))`).then(JSON.parse);
+    const empty = [['', 'https://www.twitch.tv/…'], ['', 'https://www.youtube.com/…']];
+    assert.deepEqual(await links(), empty);
+    await page.type('.stream [name="channelUrl"]', 'https://www.twitch.tv/forestradio');
+    await page.evaluate('document.activeElement.blur()');
+    await srv.waitFor(async () => (await srv.state()).config.channelUrl.endsWith('forestradio'), { what: 'the link to be used' });
+    for (const [name, first] of [['Rooftop Radio', 'https://example.com/rooftop'], ['Any Show', '']]) {
+      await page.click('#preset');
+      await page.click(`#preset-menu [data-preset="${name}"]`);
+      await page.waitFor(`document.querySelector('#preset .name').textContent === '${name}' && document.querySelector('.stream [name="channelUrl"]').value === '${first}'`, { what: `the link of ${name}` });
+    }
+    assert.deepEqual(await links(), empty);
     await page.click('#gear');
     assert.equal(await seen('[name="roofPath"]'), false);
     await page.goto(`${srv.url}/?again#roof`);

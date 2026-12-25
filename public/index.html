@@ -291,6 +291,17 @@
           <button type="button" id="preset-add" class="accent">+ New Preset</button>
         </div>
 
+        <div class="panel" id="addons-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Add-Ons</h2>
+              <p class="section-sub">Extras for one show, like a tab of its own. Most people need none. <a href="https://github.com/ChampsDJ/kandicut/blob/main/tutorials/add-ons.md" target="_blank" rel="noopener">More About Add-Ons</a></p>
+            </div>
+          </div>
+          <ul id="addon-list" class="preset-list"></ul>
+          <div class="actions"><button type="button" id="addon-add">+ Add an Add-On…</button><span id="addon-restart" class="actions" hidden><button type="button" class="accent" id="addon-restart-now">Restart Now</button><span class="hint" id="addon-restart-text"></span></span></div>
+        </div>
+
         <div class="panel" id="folders-panel">
           <div class="panel-head">
             <div>
@@ -359,7 +370,7 @@
           <div class="panel-head">
             <div>
               <h2>Notifications</h2>
-              <p class="section-sub" id="notify-about">When a recording starts, drops, ends or fails.</p>
+              <p class="section-sub" id="notify-about">When a recording starts, drops, ends or fails: a message in KandiCUT, and its icon blinks until you look.</p>
             </div>
             <div class="actions"><button type="button" id="notify-try">Try One</button><label class="check"><input type="checkbox" id="notify-on"> On</label></div>
           </div>

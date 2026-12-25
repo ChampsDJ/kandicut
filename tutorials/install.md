@@ -89,7 +89,7 @@ Your settings and saved sets aren't in that folder, so they stay:
 | Linux | `~/.config/kandicut` |
 
 Coming from 2.1.0 or older, when the app had another name? Your settings and saved sets are copied over
-the first time KandiCUT starts, into the *Any Show* preset. The old settings folder stays as it was.
+the first time KandiCUT starts, into the *Any Show* preset. Only the stream's link isn't, because that preset never saves one. The old settings folder stays as it was.
 
 Check the *Upgrade notes* in the [changelog](../CHANGELOG.md) for anything to do
 by hand.

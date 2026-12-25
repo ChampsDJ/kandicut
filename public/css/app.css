@@ -455,6 +455,7 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .segments input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: var(--shine); }
 .segments input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 2px; }
 .preset-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.preset-list:empty { display: none; }
 .preset-list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 52px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; }
 .preset-list li.on { border-color: var(--link); --c: #5aaed0; }
 .preset-list .bead { width: 18px; height: 22px; border-radius: 7px; flex: none; }
@@ -503,6 +504,10 @@ kbd { font: 12px var(--mono); background: var(--panel-2); border: 1px solid var(
 .toast { background: var(--panel-2); border: 1px solid var(--line); border-color: var(--link); padding: 12px 16px; border-radius: 14px; max-width: 460px; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.4); white-space: pre-line; }
 .toast.error { border-color: var(--red); }
 .toast.ok { border-color: var(--green); }
+/* Clicks go through it, except on its button: it can be there for a while. */
+.toast.news { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; min-width: 300px; border-width: 2px; overflow-wrap: anywhere; }
+.toast.news span { grid-column: 1 / -1; }
+.toast.news button { pointer-events: auto; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); max-width: 1000px; width: 92vw; padding: 0; overflow: hidden; font-size: 15px; }
 /* Only what's between the title and the buttons scrolls, so the buttons are always in view. */
 dialog[open] { display: flex; }

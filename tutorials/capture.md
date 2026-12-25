@@ -76,7 +76,7 @@ give them all a **Stage Name** and paste their links. **Start 3 Captures** then 
 - Each has its own **Stop** button, and stopping one leaves the others running.
 - You can add another while the first ones record.
 - The streams are saved in the [preset](settings.md#presets), so they're there again
-  the next day.
+  the next day. Only *Any Show* never saves links: its boxes start empty.
 - Every stream needs its own share of your internet speed and disk space.
 
 ## YouTube and Finished Videos
@@ -117,8 +117,9 @@ what fits, and warns you once more in the last hour.
 
 ## Notifications
 
-Your computer tells you when a recording starts, when the stream drops or comes back, and when it ends or fails. You can
-turn that off in [Settings](settings.md#notifications).
+KandiCUT tells you when a recording starts, when the stream drops or comes back, and when it ends or fails. The message is in
+KandiCUT itself, and if you're in another window, its icon blinks until you look. You can turn that off in
+[Settings](settings.md#notifications).
 
 ## Good to Know
 

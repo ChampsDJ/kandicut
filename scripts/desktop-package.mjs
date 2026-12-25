@@ -2,7 +2,7 @@
 // our name and icon, with the app's files and tools inside. Used by package.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { readZip } from './zip.mjs';
+import { readZip } from '../server/zip.js';
 import { shortVersion } from '../public/js/time.js';
 
 /** Files of ours that go into the app (from git). */

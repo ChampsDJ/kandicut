@@ -35,8 +35,26 @@ test('settings from version 2 become the default preset, with the same file name
   assert.equal(cfg.foldersConfirmed, false, 'asks to check the Exports Folder, now that sets go exactly there');
   assert.equal(fromSaved({ setsDir: tmp, foldersConfirmed: true }).foldersConfirmed, false, 'also when the Episode Folder was never changed, so it is not in the file');
   assert.equal(fromSaved({ setsDir: tmp, episodeFolder: '', foldersConfirmed: true }).foldersConfirmed, true, 'not when sets already went straight in the folder');
-  assert.deepEqual(cfg.presets.map((p) => [p.name, p.settings.channelUrl, p.settings.outputDir, p.settings.captureName]), [['Any Show', 'https://x.test', tmp, 'Neon-{number}']]);
+  assert.deepEqual(cfg.presets.map((p) => [p.name, p.settings.channelUrl, p.settings.outputDir, p.settings.captureName]), [['Any Show', '', tmp, 'Neon-{number}']]);
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
+});
+
+test('Any Show never keeps a link, and other presets do', async () => {
+  const link = { channelUrl: 'https://old.test/x', streams: [{ stage: 'Stage 1', url: 'https://old.test/x', tool: 'streamlink' }, { stage: '', url: 'https://old.test/y', tool: 'yt-dlp' }] };
+  const presets = [{ name: 'Any Show', settings: { ...link } }, { name: 'Mine', settings: { ...link } }];
+  const srv = await startServer({ config: { outputDir: tmp, preset: 'Any Show', ...link, presets } });
+  const now = async () => { const { channelUrl, streams } = (await srv.state()).config; return [channelUrl, streams.map((s) => s.url)]; };
+  const file = () => fs.readFileSync(path.join(srv.dataDir, 'config.json'), 'utf8');
+  try {
+    assert.deepEqual(await now(), ['', ['']], 'one saved by an older version is gone');
+    await srv.api('PUT', '/api/config', { streams: [{ stage: '', url: 'https://typed.test', tool: 'streamlink' }] });
+    assert.deepEqual(await now(), ['https://typed.test', ['https://typed.test']], 'it stays while you work with it');
+    assert.doesNotMatch(file(), /typed\.test/, 'but is never written down');
+    await srv.api('POST', '/api/preset', { action: 'use', name: 'Mine' });
+    assert.deepEqual(await now(), ['https://old.test/x', ['https://old.test/x', 'https://old.test/y']]);
+    await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+    assert.deepEqual(await now(), ['', ['']]);
+  } finally { await srv.stop(); }
 });
 
 test('removed settings go, and an unknown theme is the usual one', () => {
@@ -61,7 +79,7 @@ test('the default preset is always there, on top, and keeps its own settings', (
   const p = (name) => ({ name, settings: { channelUrl: `https://${name.length}.test` } });
   assert.deepEqual(names([p('Neon Picnic'), p('Any Show')]), ['Neon Picnic', 'Any Show', 'Neon Picnic'], 'the one in use stays in use');
   assert.deepEqual(names([p('Neon Picnic')]), ['Neon Picnic', 'Any Show', 'Neon Picnic']);
-  assert.equal(fromSaved({ preset: 'Neon Picnic', presets: [p('Neon Picnic'), p('Any Show')] }).presets[0].settings.channelUrl, 'https://8.test');
+  assert.equal(fromSaved({ preset: 'Neon Picnic', presets: [p('Neon Picnic'), p('Any Show')] }).presets[0].settings.channelUrl, '', 'but no link');
 });
 
 test('settings are never half saved, and a broken file is kept', () => {

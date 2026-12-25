@@ -1,7 +1,7 @@
 // The KandiCUT app: the page in its own window.
 // It starts server/index.js, shows its page, and stops it again on quit.
 // Runs in Electron, which scripts/package.mjs puts around it.
-import { app, BrowserWindow, Menu, Notification, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { frameColors, isOwnPage, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { blink, frameColors, isOwnPage, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -63,7 +63,8 @@ function startServer() {
       if (m.type === 'ready') { server = proc; resolve(); }
       if (m.type === 'port-in-use') resolve(checkRunning());
       if (m.type === 'status') setStatus(m);
-      if (m.type === 'notify') notify(m);
+      if (m.type === 'blink' && !process.env.KANDI_HIDDEN) blink(win);
+      if (m.type === 'restart') { startAgain = true; leave().then(() => { startAgain = leaving; }); } // not if you'd rather stay
       if (m.type === 'swap') { swap = m; leave(); }
       if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, ...await pick(m) });
     });
@@ -104,18 +105,6 @@ async function watchOther() {
   } catch (err) { fail(err); }
 }
 
-const shown = new Set(); // or they're gone before anyone clicks them
-/** A message from the system, also when the window is behind others. */
-function notify({ title, body }) {
-  if (process.env.KANDI_HIDDEN || !Notification.isSupported()) return; // a check must not leave a Start menu shortcut behind
-  const n = new Notification({ title, body, icon: path.join(ROOT, 'assets', 'icon-256.png') });
-  shown.add(n);
-  n.on('click', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
-  for (const e of ['click', 'close', 'failed']) n.on(e, () => shown.delete(n));
-  if (shown.size > 20) shown.delete([...shown][0]);
-  n.show();
-}
-
 function setStatus({ capturing = false, working = false, held = [], watching = false }) {
   status = { capturing, working, held };
   // Don't let the computer go to sleep in the middle of a show.
@@ -133,7 +122,9 @@ async function pick({ kind, start, exts }) {
         ? { title: 'Choose a Folder', properties: ['openDirectory', 'createDirectory'] }
         : kind === 'video'
           ? { title: 'Choose a Video to Cut', properties: ['openFile'], filters: [{ name: 'Videos', extensions: exts }] }
-          : { title: 'Choose the Cover Image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }),
+          : kind === 'addon'
+            ? { title: 'Choose the Add-On', properties: ['openFile'], filters: [{ name: 'Add-Ons', extensions: ['zip'] }] }
+            : { title: 'Choose the Cover Image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }),
     });
     return { path: r.canceled ? null : r.filePaths[0] };
   } catch (err) {
@@ -181,6 +172,7 @@ function openWindow() {
   const page = win.webContents;
   if (saved?.maximized) win.maximize();
   if (!process.env.KANDI_HIDDEN) win.once('ready-to-show', () => win.show());
+  win.on('focus', () => win.flashFrame(false));
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
 
   // Only our own page opens in here. Links to the web go to the browser, and the report to the email program.

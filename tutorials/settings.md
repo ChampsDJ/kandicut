@@ -34,9 +34,14 @@ folders you use now and warns you about that, so two shows don't end up together
 accident. Everything else starts plain.
 
 *Any Show* comes with the app: you start on it, it's always on top, and it can't be deleted. It names sets
-like `Artist - Event.mp4`. If you only record one show, it's all you need.
+like `Artist - Event.mp4`. It never saves a stream's link, so its boxes start empty each time. For a show you record more often, make a
+preset: that one keeps its link.
 
 A show that needs more than a preset, like a tab of its own, can have an [add-on](add-ons.md).
+
+## Add-Ons
+
+Extras for one show that most people don't need. You add them, turn them off and remove them here. [Add-Ons](add-ons.md) has the rest.
 
 ## Colors & Layout
 
@@ -49,9 +54,8 @@ the whole app changes right away. It's the same for every preset.
 
 ## Notifications
 
-A message on your screen when a recording starts, drops, ends or fails, also while you do something else.
-**Try One** shows you what it looks like. If nothing appears, look at your system's own notification settings:
-Do Not Disturb or Focus hides them.
+A message in KandiCUT when a recording starts, drops, ends or fails. If you're in another window, KandiCUT's icon blinks until you
+look, and the message waits for you. **Try One** shows you what it looks like: go to another window within a few seconds to see the icon blink.
 
 ## KandiCUT Updates
 
@@ -94,12 +98,13 @@ A set's name follows the pattern of the preset you're using, unless you typed on
 | Set File Name | `{artist} - {event}.mp4` |
 | Extras | Artist and Event |
 | Watch List | empty |
+| Add-Ons | none |
 | Notifications | on |
 | KandiCUT Updates | look every hour |
 | Colors | Dark |
 | Display Size | Normal |
 
-All but the notifications, updates, colors and display size belong to the preset you're using.
+All but the add-ons, notifications, updates, colors and display size belong to the preset you're using.
 
 They're saved in `config.json` ([where](install.md#update)).
 

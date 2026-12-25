@@ -9,10 +9,10 @@ import { DEFAULT_PRESET, PRESET_KEYS } from './presets.js';
 /** Goes up when an add-on made for this version wouldn't work in the next. */
 export const ADDON_API = 1;
 
-/** Every add-on there is: { id, dir, preset, folders, fix, routes, page }, or { id, error } for one that doesn't work. */
-export async function loadAddons(home) {
+/** Every add-on that's on (`off` has the ids of the others): { id, dir, preset, folders, fix, routes, page }, or { id, error } for one that doesn't work. */
+export async function loadAddons(home, off = []) {
   let ids = [];
-  try { ids = fs.readdirSync(home).filter((n) => /^[a-z0-9-]+$/.test(n) && fs.existsSync(path.join(home, n, 'addon.mjs'))).sort(); } catch { /* none */ }
+  try { ids = fs.readdirSync(home).filter((n) => /^[a-z0-9-]+$/.test(n) && !off.includes(n) && fs.existsSync(path.join(home, n, 'addon.mjs'))).sort(); } catch { /* none */ }
   const list = [];
   for (const id of ids) {
     const dir = path.join(home, id);

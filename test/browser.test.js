@@ -821,7 +821,8 @@ test("a file that isn't a video says so in plain words, once", ready, async () =
     assert.equal(status, 500);
     assert.match(json.error, /^Couldn't read Broken\.mp4 as a video \([^[\]\\/]+\)\.$/, 'no codes, no path');
     await page.goto(`${srv.url}/?broken=1#files`);
-    await page.click('[data-open="Broken.mp4"]');
+    // On a slow Mac the click once missed, as if the page had moved under it: a person would click again.
+    for (let i = 0; i < 3 && await visible('#view-files'); i++) { await page.click('[data-open="Broken.mp4"]'); await sleep(1000); }
     await page.waitFor(`document.querySelector('#toasts').textContent.includes("Couldn't read Broken.mp4")`, { what: 'the message' });
     await sleep(500);
     assert.doesNotMatch(await text('#toasts'), /Audio analysis/);

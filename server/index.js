@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { ADDON_FOLDERS, ADDONS, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
+import { ADDON_FOLDERS, ADDONS, ADDONS_DIR, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
 import { saveJson } from './save.js';
 import { JobManager, pushLog } from './jobs.js';
@@ -22,10 +22,11 @@ import { AppUpdate, changesIn } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
-import { nearestFolder, pickFolder, pickImage, pickVideo } from './pick-folder.js';
+import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
 import { addonFile, addonRoutes } from './addons.js';
+import { AddonFiles } from './addon-files.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
@@ -73,9 +74,10 @@ captures.on('state', (state) => {
   const news = newsOf(state);
   if (news && getConfig().notify && !closing) notify({ ...news, id: state.id });
 });
-/** A message on the screen: from the app window, or from the page in a browser. */
+/** A message in the page. The app's icon blinks too, if its window isn't in front. */
 function notify(news) {
-  if (inDesktop) tellDesktop({ type: 'notify', ...news }); else broadcast('notify', news);
+  broadcast('notify', news);
+  tellDesktop({ type: 'blink' });
 }
 
 const watch = new Watch({
@@ -126,6 +128,10 @@ async function refreshTools(opts) {
 const SENT = Symbol('response already sent');
 // Images chosen in the picker. Only these are ever shown, not any file a web page asks for.
 const pickedImages = new Set();
+
+/** Add-ons are programs, so only one that was chosen in the picker can be added, never a path a page asks for. */
+const pickedAddons = new Set();
+const addonFiles = new AddonFiles({ home: ADDONS_DIR, loaded: ADDONS, off: () => getConfig().addonsOff, setOff: (addonsOff) => updateConfig({ addonsOff }) });
 
 /** Pictures an <img> can show. */
 const isImagePath = (p) => /\.(jpe?g|png|webp)$/i.test(p);
@@ -467,11 +473,15 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error }) => ({ id, preset: preset?.name, page, error })), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error }) => ({ id, preset: preset?.name, page, error })), addonFiles: addonFiles.status(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
-  'POST /api/notify/try': () => { notify({ id: 'try', title: 'Recording Started', body: 'This is how KandiCUT tells you.' }); return { ok: true }; },
+  'POST /api/notify/try': () => { 
+    notify({ id: 'try', title: 'Recording Started', body: `This is how KandiCUT tells you.${inDesktop ? ' Go to another window now, and its icon blinks in a few seconds.' : ''}` });
+    setTimeout(() => tellDesktop({ type: 'blink' }), 5000).unref(); // time to go to another window
+    return { ok: true };
+  },
 
   /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking every hour. */
   'GET /api/app': () => appUpdate.status(),
@@ -556,6 +566,32 @@ const routes = {
     const picked = await (inDesktop ? pickInDesktop('image', nearestFolder(body.start || '')) : pickImage(body.start || ''));
     if (picked) pickedImages.add(pathKey(picked));
     return { path: picked };
+  },
+
+  // Settings → Add-Ons. Each answers with the list as it is now.
+  'POST /api/addons/pick': async (req) => {
+    const kind = (await readJson(req)).kind === 'folder' ? 'folder' : 'addon';
+    const picked = await (inDesktop ? pickInDesktop(kind, '') : kind === 'folder' ? pickFolder('') : pickAddon(''));
+    if (!picked) return { path: null };
+    const found = addonFiles.look(picked);
+    pickedAddons.add(pathKey(picked));
+    return { path: picked, ...found };
+  },
+  'POST /api/addons/add': async (req) => {
+    const { path: from, replace } = await readJson(req);
+    if (typeof from !== 'string' || !pickedAddons.has(pathKey(from))) throw new HttpError(403, 'Choose the add-on first.');
+    addonFiles.add(from, { replace: replace === true });
+    pickedAddons.delete(pathKey(from));
+    return addonFiles.status();
+  },
+  'POST /api/addons/set': async (req) => { const { id, on } = await readJson(req); addonFiles.set(id, on === true); return addonFiles.status(); },
+  'POST /api/addons/remove': async (req) => { addonFiles.remove((await readJson(req)).id); return addonFiles.status(); },
+  'POST /api/addons/restart': () => {
+    if (!inDesktop) throw new HttpError(409, 'Close KandiCUT and start it again.');
+    const why = appBusy() || (appUpdate.status().phase === 'getting' ? 'A new KandiCUT is being downloaded. Restart once that\'s done.' : '');
+    if (why) throw new HttpError(409, why);
+    tellDesktop({ type: 'restart' });
+    return { ok: true };
   },
 
   /** Keep a picture as the cover of this preset's sets. */
