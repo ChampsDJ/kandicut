@@ -702,7 +702,9 @@ test('a theme is used at once and stays', ready, async () => {
 });
 
 test('the open Jobs drawer keeps its height when a job starts by itself or ends, so nothing moves under the mouse', ready, async () => {
+  await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the jobs of earlier tests' });
   await srv.api('POST', '/api/jobs/clear', {});
+  await page.waitFor(`!document.querySelector('#jobs-list li')`, { what: 'an empty list to start with' });
   await page.evaluate(`document.querySelector('#jobs').classList.contains('open') || document.querySelector('#jobs-toggle').click()`);
   await sleep(400);
   const height = () => page.evaluate(`document.querySelector('#jobs').offsetHeight`);
