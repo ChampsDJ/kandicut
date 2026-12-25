@@ -1,5 +1,5 @@
-// Builds assets/kandicut.ico from assets/icon.svg (24 px and up) and
-// assets/icon-small.svg (16 and 20 px, just the letters: the beads turn to mush there), using headless Chrome or Edge to render.
+// Builds assets/kandicut.ico from assets/icon.svg (20 px and up) and
+// assets/icon-small.svg (16 px, just the letters: the row of beads turns to mush there), using headless Chrome or Edge to render.
 // Usage: node scripts/build-icon.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'assets');
 const SIZES = [
-  ...[16, 20].map((size) => [size, 'icon-small.svg']), ...[24, 32, 40, 48, 64, 128, 256].map((size) => [size, 'icon.svg']),
+  [16, 'icon-small.svg'], ...[20, 24, 32, 40, 48, 64, 128, 256].map((size) => [size, 'icon.svg']),
 ];
 
 const browsers = [

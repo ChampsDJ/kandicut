@@ -13,6 +13,13 @@ looks and feels.
 
 Each version waits for feedback on the one before it.
 
+## Before 4.0: One Preset for Everyone
+
+KandiCUT comes with two presets: *Any Show*, and *MNL* for the monthly show the app was first made for.
+MNL means nothing to anyone else, so it's moving out: a new install only has *Any Show*, and no Episode
+Page. That show keeps its preset and its page as an add-on on its own computer, with the same
+app and the same updates as everyone.
+
 ## 4.0: A Real App
 
 The next big one. Today everything under the header still looks and acts like a web page: boxes

@@ -315,6 +315,11 @@ table.files { width: 100%; border-collapse: collapse; font-size: 15px; }
 .cut-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 43vw, 860px); gap: 18px; align-items: start; }
 .player-wrap { background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; max-height: 68vh; width: 100%; border: 1px solid var(--line); }
 video { width: 100%; height: 100%; display: block; }
+/* No video open: the icon instead of a black box. */
+.player-wrap { position: relative; }
+.player-wrap:has(#video:not([src])) { background: var(--panel); }
+.no-video { position: absolute; inset: 0; margin: auto; height: 46%; aspect-ratio: 1; pointer-events: none; }
+#video[src] + .no-video { display: none; }
 .player-col { container-type: inline-size; }
 .transport { display: flex; gap: 8px; align-items: center; margin: 14px 0; }
 .transport button, .transport select { flex: none; }

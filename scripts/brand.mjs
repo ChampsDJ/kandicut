@@ -41,37 +41,23 @@ function stretched(d, sx, sy) {
 }
 
 /**
- * The icon: the logo in two lines, KANDI above CUT, as big as they go.
- * `small` (16 and 20 pixels) leaves out everything but the letters, so they stay readable.
+ * The icon: a K and a C bead, over a row of rainbow beads. Two letters, because
+ * the whole name can't be read at the size of a taskbar.
+ * `small` (16 pixels) leaves the row out, so the letters get all the room.
  */
 function icon({ small = false } = {}) {
-  const bead = (cx, cy, w, h, letter, lit) => {
-    const [sx, sy] = [(w - (small ? 13 : 19)) / 40, (h - (small ? 26 : 38)) / 48]; // the letter fills its bead
-    return `<g transform="translate(${n(cx)} ${n(cy)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${small ? 10 : 15}" fill="url(#${lit ? 'cut' : 'white'})"/>`
-      + (small ? '' : `<rect x="${n(-w / 2 + 11)}" y="${n(-h / 2 + 5)}" width="${n(w - 22)}" height="6" rx="3" fill="#fff" opacity="${lit ? 0.6 : 0.95}"/>`)
-      + `<path transform="translate(0 ${small ? 0 : 3})" d="${stretched(LETTERS[letter], sx, sy)}" fill="none" stroke="${lit ? '#fff' : '#25104d'}" stroke-width="${lit ? (small ? 16 : 11.5) : small ? 11 : 9.5}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-  };
-  const [edge, gap] = small ? [6, 5] : [13, 4];
-  const wide = (256 - 2 * edge - 4 * gap) / 5;
-  const top = [...'KANDI'].map((l, i) => bead(edge + wide / 2 + i * (wide + gap), small ? 65 : 72, wide, small ? 120 : 104, l, false));
-  const pw = small ? 0 : 17, cw = (256 - 2 * edge - 4 * pw - (small ? 2 : 6) * gap) / 3;
-  const bottom = [];
-  let x = edge;
-  [...'CUT'].forEach((l, i) => {
-    if (pw) { bottom.push(pony(x + pw / 2, 184, pw, 74, `b${[0, 2, 4][i]}`)); x += pw + gap; }
-    bottom.push(bead(x + cw / 2, small ? 191 : 184, cw, small ? 120 : 104, l, true));
-    x += cw + gap;
-  });
-  if (pw) bottom.push(pony(x + pw / 2, 184, pw, 74, 'b6'));
+  const [w, h, top] = small ? [122, 244, 6] : [114, 166, 14];
+  const bead = (x, letter, lit) => `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="${small ? 34 : 30}" fill="url(#${lit ? 'cut' : 'white'})"/>`
+    + (small ? '' : `<rect x="${n(x + w * 0.22)}" y="${top + 5}" width="${n(w * 0.56)}" height="6" rx="3" fill="#fff" opacity="${lit ? 0.6 : 0.95}"/>`)
+    + `<path transform="translate(${x + w / 2} ${top + h / 2 + (small ? 0 : 3)})" d="${stretched(LETTERS[letter], (w - 50) / 40, (h - (small ? 92 : 62)) / 48)}" fill="none" stroke="${lit ? '#fff' : '#25104d'}" stroke-width="${small ? 29 : 25}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const row = small ? [] : [0, 1, 2, 4, 6, 7];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
     <radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#4a1c86"/><stop offset=".6" stop-color="#26104f"/><stop offset="1" stop-color="#140a2e"/></radialGradient>
-    ${WHITE}
-    ${CUT}
-    ${pw ? [0, 2, 4, 6].map((i) => gradient(`b${i}`, COLORS[i])).join('\n    ') : ''}
+    ${[WHITE, CUT, ...row.map((c) => gradient(`b${c}`, COLORS[c]))].join('\n    ')}
   </defs>
-  <rect width="256" height="256" rx="${small ? 34 : 48}" fill="url(#bg)"/>
-  ${[...top, ...bottom].join('\n  ')}
+  <rect width="256" height="256" rx="44" fill="url(#bg)"/>
+  ${[bead(small ? 4 : 10, 'K', false), bead(small ? 130 : 132, 'C', true), ...row.map((c, i) => pony(28 + i * 40, 217, 32, 50, `b${c}`))].join('\n  ')}
 </svg>
 `;
 }
@@ -122,7 +108,9 @@ export const drawings = () => ({
 });
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const dir = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets'));
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const dir = path.resolve(process.argv[2] || path.join(root, 'assets'));
+  if (!process.argv[2]) fs.writeFileSync(path.join(root, 'public', 'favicon.svg'), icon()); // the page's own copy
   for (const [name, svg] of Object.entries(drawings())) fs.writeFileSync(path.join(dir, name), svg);
   console.log(`Wrote ${Object.keys(drawings()).join(', ')} to ${dir}`);
 }

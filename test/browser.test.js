@@ -623,6 +623,8 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     await one.click('#cut-close'); // right away: the new set isn't saved yet
     const empty = () => one.evaluate(`JSON.stringify([document.querySelector('#cut-source').value, document.querySelector('#video').hasAttribute('src'), document.querySelectorAll('#sets .set').length, document.querySelector('#cut-event').value, document.querySelector('#cut-close').disabled])`).then(JSON.parse);
     assert.deepEqual(await empty(), ['', false, 0, '', true]);
+    const icon = () => one.evaluate(`{ const i = document.querySelector('.no-video'), a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); JSON.stringify([i.naturalWidth > 0 && a.width > 50, Math.abs(a.left + a.right - b.left - b.right) < 3 && Math.abs(a.top + a.bottom - b.top - b.bottom) < 3]) }`).then(JSON.parse);
+    assert.deepEqual(await icon(), [true, true], 'the icon is in the middle instead');
     await one.click('nav [data-view="files"]');
     await one.click('nav [data-view="cut"]');
     await sleep(400);
@@ -632,6 +634,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     await one.evaluate(`{ const s = document.querySelector('#cut-source'); s.value = 'EDCMNL-99.mp4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
     await open();
     assert.equal(await sets(), before + 1, 'the sets are back');
+    assert.equal(await one.evaluate(`getComputedStyle(document.querySelector('.no-video')).display`), 'none', 'and the icon is gone');
     assert.equal(await one.evaluate(`[...document.querySelectorAll('#cut-source option')].some((o) => !o.value)`), false);
     assert.equal(await one.evaluate(`document.querySelector('#conn').hidden`), true, 'nothing to say about the connection');
     assert.deepEqual(one.errors, []);

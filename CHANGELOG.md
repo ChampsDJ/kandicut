@@ -8,6 +8,17 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.6] - 2026-12-25
+
+*Not released yet: this version is still being tried.*
+
+**An icon you can read.**
+
+### Changed
+
+- The icon is a K and a C bead over a row of rainbow beads. The whole name was too small to read on the taskbar.
+- With no video open, Cut Sets shows the icon instead of a black box.
+
 ## [3.4.5] - 2026-12-24
 
 **A new header.**
@@ -703,6 +714,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.6]: https://github.com/ChampsDJ/kandicut/compare/v3.4.5...v3.4.6
 [3.4.5]: https://github.com/ChampsDJ/kandicut/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/ChampsDJ/kandicut/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/ChampsDJ/kandicut/compare/v3.4.2...v3.4.3
