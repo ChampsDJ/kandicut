@@ -13,6 +13,7 @@ import { installLinux } from '../scripts/shortcut-files.mjs';
 import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
+import { startPage, warmUp } from './warm.mjs';
 import { frameColors, isOwnPage, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -146,11 +147,20 @@ let frame = {}; // the colors of the system's buttons
 let factor = 1; // the size of everything, from Settings
 const overlay = () => ({ ...frame, height: Math.round(BAR * factor) });
 
+const savedConfig = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { return {}; } }; // {}: the first start
+
+/** On a slow disk: a small window with the logo, until the real one is there. */
+function showStarting() {
+  const { colors } = themeOf(savedConfig().theme);
+  const small = new BrowserWindow({ show: !process.env.KANDI_HIDDEN, width: 480, height: 200, frame: false, resizable: false, center: true, backgroundColor: colors.bg, title: 'KandiCUT', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, devTools: false } });
+  small.loadURL(startPage({ colors, logo: fs.readFileSync(path.join(ROOT, 'public', 'logo.svg')) })).catch(() => {});
+  return small;
+}
+
 function openWindow() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(BOUNDS, 'utf8')); } catch { /* first start */ }
-  let config = {};
-  try { config = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { /* first start */ }
+  const config = savedConfig();
   const { colors } = themeOf(config.theme);
   frame = { color: colors.panel, symbolColor: colors.ink };
   factor = sizeFactor(config.size);
@@ -332,8 +342,12 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
     listenToPage();
+    let small = null;
+    await warmUp(process.execPath, { onSlow: () => { small = showStarting(); } });
     await startServer();
-    await openWindow();
+    const there = openWindow();
+    if (small) win.once('ready-to-show', () => { if (!small.isDestroyed()) small.destroy(); });
+    await there;
     // After an update: tells desktop/swap.mjs that this version works. Without it, the old one comes back.
     if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');
     delete process.env.KANDI_UPDATED;

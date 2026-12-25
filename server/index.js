@@ -104,6 +104,9 @@ const appUpdate = new AppUpdate({
 });
 appUpdate.on('change', (status) => broadcast('app', status));
 
+let pageIsThere;
+const firstPage = new Promise((resolve) => { pageIsThere = resolve; });
+
 let tools = null;
 async function refreshTools(opts) {
   const card = tools?.gpu ?? null;
@@ -940,6 +943,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write(`event: hello\ndata: {}\n\n`);
     clients.add(res);
+    pageIsThere();
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clearInterval(ping); clients.delete(res); });
     return;
@@ -1018,7 +1022,9 @@ server.listen(PORT, HOST, () => {
   try { tidyCovers([getConfig().extras, ...getConfig().presets.map((p) => p.settings.extras)].map((x) => x?.cover)); } catch (err) { console.error(`Couldn't tidy up covers: ${err.message}`); }
   watch.refresh();
   appUpdate.begin();
-  refreshTools({ autoFix: true }).catch((err) => console.error('Tool check failed:', err.message));
+  // In the app they're checked once the page is up: on a hard disk, all of them starting at once would hold it back.
+  const quiet = inDesktop ? Promise.race([firstPage.then(() => new Promise((r) => setTimeout(r, 700))), new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve();
+  quiet.then(() => closing || refreshTools({ autoFix: true })).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });
 });

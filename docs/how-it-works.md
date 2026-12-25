@@ -110,6 +110,7 @@ desktop/
   preload.cjs    the few things the page may ask of the window
   logic.mjs      its decisions, kept apart so the tests can check them
   swap.mjs       the last step of an update, once the app has closed
+  warm.mjs       a quicker start from a hard disk
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter

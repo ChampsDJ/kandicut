@@ -8,6 +8,18 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.4.4] - 2026-12-24
+
+*Not released yet: this version is still being tried.*
+
+**A quicker start from a hard disk.**
+
+### Changed
+
+- The first start from a hard disk took about half a minute. Now it's about a third shorter, and a small window shows that KandiCUT is
+  starting. From an SSD it was quick already, and still is.
+- The tools are checked once the window is there, so they no longer hold it back.
+
 ## [3.4.3] - 2026-12-24
 
 **Later or Never for updates, and a button to close a video.**
@@ -683,6 +695,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.4.4]: https://github.com/ChampsDJ/kandicut/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/ChampsDJ/kandicut/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/ChampsDJ/kandicut/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/ChampsDJ/kandicut/compare/v3.4...v3.4.1
