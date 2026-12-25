@@ -87,10 +87,12 @@ export async function startServer({ config, env = {}, cwd, files = {} }) {
     await sleep(50);
   }
 
+  // Every call has its own connection. A test that stands still for 5 s (ffmpeg making a video) doesn't notice that the
+  // server closed an idle one, and using that again fails with "other side closed".
   async function api(method, url, body, headers = {}) {
     const res = await fetch(`http://localhost:${port}${url}`, {
       method,
-      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+      headers: { Connection: 'close', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
     const text = await res.text();

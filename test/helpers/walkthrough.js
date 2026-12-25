@@ -22,7 +22,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=purple:s=64x80', '-frames:v', '1', cover]);
 
   const q = JSON.stringify;
-  const state = () => fetch(`${url}/api/state`).then((r) => r.json());
+  const state = () => fetch(`${url}/api/state`, { headers: { Connection: 'close' } }).then((r) => r.json());
   const text = (sel) => page.evaluate(`document.querySelector(${q(sel)}).textContent`);
   const tab = async (name) => {
     await page.click(`nav [data-view="${name}"]`);
@@ -160,7 +160,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-start')`, { what: 'Paste Set Times' });
   assert.match(await text('.lineup .fields .field-hint'), /The app kept this/);
   // A set at the second whole minute after the start. The stream was away for a moment before that, which isn't in the video.
-  const kept = await (await fetch(`${url}/api/recording?file=EDCMNL-51.mp4`)).json();
+  const kept = await (await fetch(`${url}/api/recording?file=EDCMNL-51.mp4`, { headers: { Connection: 'close' } })).json();
   assert.ok(kept.drops.length === 1 && kept.drops[0].seconds > 0, `the drop is remembered: ${JSON.stringify(kept)}`);
   const at = (Math.floor(kept.startedAt / 60000) + 2) * 60000;
   const starts = formatTime(positionAt(at, kept.startedAt, kept.drops));
@@ -170,7 +170,7 @@ export async function walkthrough({ page, url, channel, site, dir, ffmpeg, ffpro
   await page.click('#dlg-cancel');
 
   // Every format, with the ffmpeg and the graphics card there are: 3 seconds each.
-  const send = async (method, route, body) => { const r = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await r.json(); assert.ok(r.ok, json.error); return json; };
+  const send = async (method, route, body) => { const r = await fetch(`${url}${route}`, { method, headers: { Connection: 'close', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await r.json(); assert.ok(r.ok, json.error); return json; };
   const formats = FORMATS.filter((f) => !['original', 'custom'].includes(f.id));
   for (const f of formats) {
     await send('PUT', '/api/config', { exportAs: { format: f.id } });
