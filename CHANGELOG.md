@@ -10,8 +10,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.4.3] - 2026-12-24
 
-*Not released yet: this version is still being tried.*
-
 **Later or Never for updates, and a button to close a video.**
 
 ### New
