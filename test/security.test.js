@@ -266,8 +266,9 @@ test('nothing private is in the repo', inGit ? {} : { skip: 'not a git copy' }, 
 });
 
 test('the downloads only take the app\'s own files', inGit ? {} : { skip: 'not a git copy' }, () => {
-  for (const f of ['data/config.json', 'data/projects/x.json', 'CLAUDE.md', 'CLAUDE.local.md', '.env', '.git/config', 'dist/x.zip', 'test/helpers/harness.js', 'scripts/package.mjs']) {
+  for (const f of ['data/config.json', 'data/projects/x.json', 'addons/mine/addon.mjs', 'CLAUDE.md', 'CLAUDE.local.md', '.env', '.git/config', 'dist/x.zip', 'test/helpers/harness.js', 'scripts/package.mjs']) {
     assert.doesNotMatch(f, DESKTOP_FILES);
   }
+  assert.deepEqual(inGit.filter((f) => f.startsWith('addons/')), ['addons/README.txt'], 'your own add-ons stay yours');
   for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\.|CLAUDE/, `${f} doesn't belong in git`);
 });

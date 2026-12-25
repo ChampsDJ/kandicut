@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundledDirs, defaultFolders, expandHome, moveOldData, userDataDir } from './platform.js';
 import { loadAddons } from './addons.js';
+import { addonsFolder } from './layout.js';
 import { BEST, builtInPresets, DEFAULT_PRESET, fromVersion2, FRESH, isLeftover, PRESET_KEYS } from './presets.js';
 import { saveJson } from './save.js';
 import { cleanExtras } from '../public/js/extras.js';
@@ -23,7 +24,7 @@ export const CACHE_DIR = path.join(DATA_DIR, 'cache');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 /** Extra parts for one show (addons.js). Each brings its own preset, and maybe a folder setting only that one has. */
-export const ADDONS = await loadAddons(path.join(DATA_DIR, 'addons'));
+export const ADDONS = await loadAddons(process.env.KANDI_ADDONS_DIR || addonsFolder(ROOT)); // the variable is for the tests
 const addonOf = (name) => ADDONS.find((a) => a.preset?.name === name);
 /** The folder settings of add-ons: { key: what it's called }. */
 export const ADDON_FOLDERS = Object.assign({}, ...ADDONS.map((a) => a.folders));
@@ -95,14 +96,14 @@ export function fromSaved(saved) {
   // The default one is always there, on top.
   const [any] = builtInPresets();
   cfg.presets = [cfg.presets.find((p) => p.name === any.name) || any, ...cfg.presets.filter((p) => p.name !== any.name)];
-  // Settings that no longer exist go, also from the presets. Not while an add-on doesn't work: its show's would be lost.
-  const known = (k) => KEYS.includes(k) || ADDONS.some((a) => a.error);
+  // Settings of older versions go, also from the presets. Others may belong to an add-on that isn't there right now, so they stay.
+  const known = (k, v) => KEYS.includes(k) || (v !== '' && !/^(ding|episodePage$|oneStream$)/.test(k));
   cfg.presets = cfg.presets.filter((p) => p.name === cfg.preset || addonOf(p.name) || !isLeftover(p));
   for (const { preset } of ADDONS) if (preset && !cfg.presets.some((p) => p.name === preset.name)) cfg.presets.push(structuredClone({ name: preset.name, settings: preset.settings }));
   // Kept with the preset while its add-on didn't work.
   for (const k of Object.keys(ADDON_FOLDERS)) if (!(k in saved)) cfg[k] = cfg.presets.find((p) => p.name === cfg.preset).settings[k] || '';
   Object.assign(cfg, notOwn(cfg.preset));
-  for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k]) => known(k))), ...notOwn(p.name) };
+  for (const p of cfg.presets) p.settings = { ...Object.fromEntries(Object.entries(p.settings).filter(([k, v]) => known(k, v))), ...notOwn(p.name) };
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   fix(cfg);
   for (const key of ['theme', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);

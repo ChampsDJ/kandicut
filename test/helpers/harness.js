@@ -52,6 +52,9 @@ function freePort() {
   });
 }
 
+// Nothing in the tests sees the add-ons of whoever runs them, unless it says so.
+process.env.KANDI_ADDONS_DIR = path.join(os.tmpdir(), 'kandi-no-addons');
+
 /** The show in most tests: numbered recordings, and sets in small letters. */
 export const SHOW_PRESET = { channelUrl: 'https://www.twitch.tv/neonpicnic', captureName: 'Neon-{number}', setTemplate: '{artist_slug}_mix_neon_picnic_vol{number}.mp4' };
 
@@ -79,7 +82,7 @@ export async function startServer({ config, env = {}, cwd, files = {} }) {
   const port = await freePort();
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
     cwd,
-    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, ...env },
+    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

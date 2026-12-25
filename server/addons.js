@@ -1,9 +1,10 @@
-// Add-ons: extra parts for one show, that only the people who need them have. Each is a folder in "addons" in the
-// settings folder, with an addon.mjs for the server and, if it likes, a public/page.js for the window. An add-on is a
-// program: it can do whatever KandiCUT can. Nothing here ever downloads one. What it may use is in docs/how-it-works.md.
+// Add-ons: extra parts for one show, that only the people who need them have. Each is a folder in "addons" in
+// KandiCUT's own folder (layout.js), with an addon.mjs for the server and, if it likes, a public/page.js for the window. An
+// add-on is a program: it can do whatever KandiCUT can. Nothing here ever downloads one. What it may use is in docs/how-it-works.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DEFAULT_PRESET, PRESET_KEYS } from './presets.js';
 
 /** Goes up when an add-on made for this version wouldn't work in the next. */
 export const ADDON_API = 1;
@@ -19,6 +20,10 @@ export async function loadAddons(home) {
       const { api, preset, folders = {}, fix, routes } = await import(pathToFileURL(path.join(dir, 'addon.mjs')));
       if (api !== ADDON_API) throw new Error("it's made for another version of KandiCUT");
       if (!preset?.name || !preset.settings) throw new Error('it has no preset');
+      const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+      if ([DEFAULT_PRESET, ...list.map((a) => a.preset?.name || '')].some((n) => same(n, preset.name))) throw new Error(`there's already a preset called ${preset.name}`);
+      const taken = Object.keys(folders).find((k) => PRESET_KEYS.includes(k) || list.some((a) => a.folders && k in a.folders));
+      if (taken) throw new Error(`the setting ${taken} is somebody else's`);
       list.push({ id, dir, preset, folders, fix, routes, page: fs.existsSync(path.join(dir, 'public', 'page.js')) });
     } catch (err) { list.push({ id, dir, error: err.message }); }
   }

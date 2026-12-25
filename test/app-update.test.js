@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { AppUpdate, appFolder, fileFor, lastUpdate, layoutOf, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
+import { AppUpdate, fileFor, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
+import { addonsFolder, appFolder, layoutOf } from '../server/layout.js';
 import { shortVersion } from '../public/js/time.js';
 import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
 import { findChrome, openBrowser } from './helpers/browser.js';
@@ -55,6 +56,9 @@ test('only a downloaded app can be updated, never a copy from Git', () => {
   const folder = path.join(tmp, 'is it');
   const root = fakeApp(folder, '1.0.0');
   assert.equal(appFolder(root), folder);
+  // Add-ons are always inside the one folder people move or copy.
+  assert.equal(addonsFolder(root), path.join(folder, ...L.addons));
+  assert.equal(addonsFolder(ROOT), path.join(ROOT, 'addons'), 'and in the copy from Git');
   fs.rmSync(path.join(root, 'files.txt'));
   assert.equal(appFolder(root), null, 'nothing says which files are the app\'s');
 });
@@ -180,6 +184,31 @@ test('the new version takes the old one\'s place, starts, and the old one goes',
   assert.deepEqual([lastUpdate(s.state).done, lastUpdate(s.state).error], [true, undefined]);
   assert.ok(tidyUpdate(s.state, s.folder));
   assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
+});
+
+test('add-ons come along, whether the new version works or not', async () => {
+  const put = (s) => { const dir = path.join(s.folder, ...L.addons, 'mine', 'public'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, '..', 'addon.mjs'), 'mine'); fs.writeFileSync(path.join(dir, 'page.js'), 'page'); };
+  const read = (s) => ['addon.mjs', 'public/page.js'].map((f) => fs.readFileSync(path.join(s.folder, ...L.addons, 'mine', f), 'utf8'));
+  await Promise.all([['kept', `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`, 1, '2.0.0'], ['kept after all', 'process.exit(3)', 2, '1.0.0']].map(async ([name, script, opens, version]) => {
+    const s = await scene(name);
+    const { plan } = await prepare({ ...s, file: await s.file });
+    put(s); // also one that came after the update was got
+    assert.deepEqual(strangers(s.folder, s.root), [], 'an add-on is no reason not to update');
+    await swap(s, plan, script, {}, { opens });
+    assert.equal(versionOf(s), version);
+    assert.deepEqual(read(s), ['mine', 'page'], name);
+  }));
+});
+
+test('add-ons that can\'t be copied stop the update, and nothing is lost', async () => {
+  const s = await scene('stuck');
+  const { plan } = await prepare({ ...s, file: await s.file });
+  const { fresh } = JSON.parse(fs.readFileSync(plan, 'utf8'));
+  fs.mkdirSync(path.join(s.folder, ...L.addons, 'mine'), { recursive: true });
+  fs.writeFileSync(path.join(fresh, ...L.addons), 'a file where the folder should go');
+  assert.deepEqual(await swap(s, plan, ''), ['1.0.0'], 'the old version opens again');
+  assert.match(lastUpdate(s.state).error, /add-ons couldn't be copied, so nothing was changed/);
+  assert.ok(fs.existsSync(path.join(s.folder, ...L.addons, 'mine')));
 });
 
 test('a new version that quits or hangs is replaced by the old one again', async () => {

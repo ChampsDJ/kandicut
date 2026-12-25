@@ -77,7 +77,7 @@ works out:
   so quiet moments mid-show don't.
 
 **Add-ons** (`addons.js`) are parts for one show that not everybody needs. KandiCUT comes with none, and never gets one by
-itself. Each is a folder in `addons` in the [settings folder](../tutorials/install.md#update), so updates leave it alone. See
+itself. Each is a folder in `addons` in KandiCUT's own folder, so they move along when you copy it, and updates take them along. See
 [Add-ons](#add-ons).
 
 ```
@@ -97,6 +97,7 @@ server/
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
   addons.js      loads add-ons, their routes and their files
+  layout.js      where things are in the app of each system
   presets.js     the preset that comes with the app, and settings from version 2
   tools.js       finds working streamlink/yt-dlp/ffmpeg/ffprobe
   platform.js    everything that differs between Windows, macOS and Linux
@@ -138,6 +139,7 @@ public/
 start.cmd        starts a copy from Git on Windows
 start.sh         starts a copy from Git on macOS and Linux
 test/            see development.md
+addons/          your own add-ons (git-ignored)
 scripts/         downloads, desktop shortcut, screenshots, icon
 data/            (git-ignored) settings, saved sets and audio cache of a copy from Git
 ```
@@ -146,6 +148,17 @@ data/            (git-ignored) settings, saved sets and audio cache of a copy fr
 
 An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a tab, a button. All of it
 only shows while its preset is in use. The one in `test/fixtures/addon` is a small example.
+
+They all sit in one place inside KandiCUT, each in a folder of its own (small letters, digits and `-`), and are read when it starts:
+
+| KandiCUT | Its add-ons |
+| --- | --- |
+| Windows | `KandiCUT\addons` |
+| macOS | `KandiCUT.app/Contents/Resources/addons` (right-click the app → **Show Package Contents**) |
+| Linux | `kandicut-app/addons` |
+| a copy from Git | `addons` (git ignores what's in it) |
+
+An update copies them to the new version before it takes over. Two add-ons can't have the same preset name or the same extra setting: the second one is turned off.
 
 - **`addon.mjs`** runs in the server. It exports `api` (the version of this interface: `1`), `preset` (`{ name, settings }`)
   and, if it needs them:

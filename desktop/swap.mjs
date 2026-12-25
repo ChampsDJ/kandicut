@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const pids = process.argv.slice(3).map(Number).filter((n) => n > 0);
-const { folder, fresh, work, start, args = [], started, state, from, version, wait = 90000 } = plan;
+const { folder, fresh, work, addons, start, args = [], started, state, from, version, wait = 90000 } = plan;
 const old = path.join(work, 'old');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const running = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
@@ -45,6 +45,17 @@ async function close(proc) {
 async function main() {
   for (const end = Date.now() + 90000; pids.some(running); await sleep(200)) {
     if (Date.now() > end) return tell({ error: "KandiCUT didn't close, so nothing was changed." });
+  }
+  // The user's add-ons go along. Copied, not moved: if the new version doesn't work, the old one still has them.
+  const mine = addons && path.join(folder, addons);
+  try {
+    for (const name of mine && fs.existsSync(mine) ? fs.readdirSync(mine) : []) {
+      const to = path.join(fresh, addons, name);
+      if (!fs.existsSync(to)) fs.cpSync(path.join(mine, name), to, { recursive: true, verbatimSymlinks: true });
+    }
+  } catch (err) {
+    tell({ error: `The add-ons couldn't be copied, so nothing was changed (${err.code || err.message}).` });
+    return open();
   }
   try { await move(folder, old); } catch (err) {
     tell({ error: `Another program uses KandiCUT's folder, so nothing was changed (${err.code || err.message}).` });

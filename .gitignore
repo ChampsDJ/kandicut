@@ -6,3 +6,6 @@ dist/
 Thumbs.db
 CLAUDE.md
 CLAUDE.local.md
+# Your own add-ons are never part of KandiCUT, also not of its downloads.
+addons/*
+!addons/README.txt

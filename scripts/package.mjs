@@ -138,6 +138,8 @@ exec "$here/../python/bin/python${PY}" -I -m yt_dlp "$@"
 `;
 
 /** Where the app keeps the list of its own files, which an update compares with (server/app-update.js). */
+/** The only thing of the add-ons folder in a download: never an add-on that's on this computer. */
+const ADDONS_README = 'addons/README.txt';
 export const filesTxt = (os) => (os === 'darwin' ? 'Contents/Resources/app/files.txt' : 'resources/app/files.txt');
 export const fileList = (names, under = '') => names.map((n) => `${n.slice(under.length)}\n`).sort().join('');
 
@@ -269,6 +271,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
   if (t.os === 'darwin') {
     const icon = fs.readFileSync(path.join(ROOT, 'assets', 'icon-256.png'));
     const entries = macApp(electron, { version, icon, ours: files(inner, '') });
+    entries.push({ name: `KandiCUT.app/Contents/Resources/${ADDONS_README}`, mode: 0o644, data: fs.readFileSync(path.join(ROOT, ADDONS_README)) });
     const list = `KandiCUT.app/${filesTxt(t.os)}`;
     entries.push({ name: list, mode: 0o644, data: Buffer.from(fileList([...entries.map((e) => e.name), list], 'KandiCUT.app/')) });
     out = await pack(`kandicut-${shown}-${id}.tar.gz`, (part) => writeTarGz(part, entries));
@@ -285,6 +288,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
       await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
     }
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
+    put(path.join(ROOT, ADDONS_README), path.join(dir, ADDONS_README));
     fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList([...walk(dir), filesTxt(t.os)]));
     if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
     if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });

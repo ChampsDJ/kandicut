@@ -113,7 +113,7 @@ button.link:hover { background: none; text-decoration: underline; }
 @keyframes flow { from { background-position: 200% 0; } to { background-position: 0 0; } }
 .brand { height: 42px; width: auto; display: block; flex: none; }
 /* The tabs are big beads on a string, with a small one between them. Each has its color; the open one is lit. */
-.tabs { --gap: 30px; flex: 1; display: flex; gap: var(--gap); min-width: 0; }
+.tabs { --gap: 36px; flex: 1; display: flex; gap: var(--gap); min-width: 0; }
 .tabs button, .preset-pick > button, #gear {
   --b: #e87aa6; position: relative; min-height: 44px; color: var(--ink);
   border-color: color-mix(in srgb, var(--b) 45%, var(--line));
@@ -127,8 +127,11 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs button:not(:first-child)::before { /* the string */
   content: ""; position: absolute; left: calc(-1 * var(--gap) - 1px); width: var(--gap); top: calc(50% - 1px); height: 2px; background: var(--ink-faint); }
 .tabs button:not(:first-child)::after { /* the small bead on it */
-  content: ""; position: absolute; left: calc(var(--gap) / -2 - 7px); width: 12px; top: calc(50% - 13px); height: 26px; border-radius: 5px;
-  background: linear-gradient(color-mix(in srgb, var(--b) 65%, #fff), var(--b) 45%, color-mix(in srgb, var(--b) 70%, #000)); box-shadow: var(--shine); }
+  --s: #4d8df0; content: ""; position: absolute; left: calc(var(--gap) / -2 - 10px); width: 18px; top: calc(50% - 15px); height: 30px; border-radius: 6px;
+  background: linear-gradient(color-mix(in srgb, var(--s) 65%, #fff), var(--s) 45%, color-mix(in srgb, var(--s) 70%, #000)); box-shadow: var(--shine); }
+/* Colors that no tab has, so they stand out. */
+.tabs button:nth-child(3)::after { --s: #f5823c; }
+.tabs button:nth-child(4)::after { --s: #e5484d; }
 .tabs button:not([aria-selected="true"]):hover, .preset-pick > button:hover:not(:disabled), #gear:not([aria-current="page"]):hover { background-color: color-mix(in srgb, var(--b) 38%, var(--panel-2)); border-color: var(--b); }
 .tabs button[aria-selected="true"], #gear[aria-current="page"] {
   color: #1c1f26; border-color: transparent;

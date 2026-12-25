@@ -8,9 +8,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { fileFor, layoutOf } from '../../server/app-update.js';
+import { fileFor } from '../../server/app-update.js';
+import { layoutOf } from '../../server/layout.js';
 import { attach } from './browser.js';
-import { sleep } from './harness.js';
+import { ROOT, sleep } from './harness.js';
 
 /** { folder: the unpacked app, dir: a throwaway folder, env: for the app, port, tar } */
 export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} }) {
@@ -21,6 +22,12 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   for (const d of [data, recordings, env.HOME]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: recordings, foldersConfirmed: true, appUpdates: false, presets: [] }));
 
+  // Somebody's add-on in the app's folder. It isn't in the new versions, and has to be there after each update.
+  const addon = path.join(folder, ...l.addons, 'roof');
+  assert.deepEqual(fs.readdirSync(path.dirname(addon)), ['README.txt'], 'a download has no add-ons');
+  fs.cpSync(path.join(ROOT, 'test', 'fixtures', 'addon'), addon, { recursive: true });
+  const hasAddon = async () => { const { config, addons } = await state(); assert.deepEqual([addons.map((a) => a.id + (a.error || '')), config.presets.map((p) => p.name)], [['roof'], ['Any Show', 'Rooftop Radio']]); };
+
   // A copy of the app with another version, packed without compressing: that's quicker.
   function pack(version, change = () => {}) {
     const files = ['package.json', 'desktop/main.mjs'].map((f) => path.join(own, f));
@@ -29,7 +36,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     try {
       fs.writeFileSync(files[0], JSON.stringify({ ...JSON.parse(before[0]), version: `${version}.0` }));
       change(files[1]);
-      execFileSync(tar, [...(process.platform === 'win32' ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', out, '-C', path.dirname(folder), path.basename(folder)], { maxBuffer: 16 << 20 });
+      execFileSync(tar, [...(process.platform === 'win32' ? ['-a', '--options', 'zip:compression=store'] : []), '--exclude', '*/addons/roof', '-cf', out, '-C', path.dirname(folder), path.basename(folder)], { maxBuffer: 16 << 20 });
     } finally { files.forEach((f, i) => fs.writeFileSync(f, before[i])); }
     return { version, out, size: fs.statSync(out).size, sha256: crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex') };
   }
@@ -69,6 +76,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   let page;
   try {
     const { version: old } = await until(state, 'the app');
+    await hasAddon();
     release = pack('98.0', (main) => fs.writeFileSync(main, 'process.exit(3);\n')); // starts as a program, but never opens
     page = await show();
     const update = async () => {
@@ -85,6 +93,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await update();
     await Promise.race([gone, sleep(180000).then(() => { throw new Error('the app didn\'t close for the update'); })]);
     await until(async () => (await state())?.version === old, 'the old version to come back');
+    await hasAddon();
     page = await show();
     assert.match(await about(page), /The update to 98\.0 didn't work, so you still have/);
     await until(() => !leftovers().length, 'the leftovers of the failed update to go');
@@ -97,8 +106,9 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     assert.match(await about(page), /KandiCUT is now version 99\.0/);
     assert.equal((await state()).config.outputDir, recordings, 'the settings are still there');
     assert.ok(fs.existsSync(starts), 'the app is where it was');
+    await hasAddon();
     await until(() => !leftovers().length, 'the old version to go');
-    say('updated itself, restarted, and kept the settings');
+    say('updated itself, restarted, and kept the settings and an add-on');
   } catch (err) {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 'none'; } };
     throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);

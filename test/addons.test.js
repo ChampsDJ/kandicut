@@ -47,6 +47,61 @@ test('an add-on brings its preset, a folder only that one has, and its own route
   } finally { await srv.stop(); }
 });
 
+/** One more add-on, as small as they get. */
+const small = (name, more = '') => `export const api = 1; export const preset = { name: '${name}', settings: { captureName: '${name} {number}', channelUrl: 'https://example.com/${name}' } }; ${more}`;
+
+test('several add-ons sit side by side, and one that is broken bothers nobody', async () => {
+  const srv = await startServer({ config: base, files: {
+    ...files,
+    'addons/README.txt': 'not an add-on',
+    'addons/empty/notes.txt': 'not one either',
+    'addons/big-fest/addon.mjs': `export const api = 1; export const preset = { name: 'Big Fest', settings: { streams: ['Main', 'Forest', 'Beach', 'Tent'].map((stage) => ({ stage, url: 'https://example.com/' + stage })) } };`,
+    'addons/fest-a/addon.mjs': small('Fest A', "export const folders = { aPath: 'A folder' }; export const routes = () => ({ 'GET name': () => ({ name: 'A' }) });"),
+    'addons/fest-b/addon.mjs': small('Fest B', "export const folders = { bPath: 'B folder' }; export const routes = () => ({ 'GET name': () => ({ name: 'B' }) });"),
+    'addons/x1-broken/addon.mjs': 'throw new Error("rain")',
+    'addons/x2-default/addon.mjs': small('any show'),
+    'addons/x3-double/addon.mjs': small('Fest A'),
+    'addons/x4-takes/addon.mjs': small('Taker', "export const folders = { outputDir: 'mine now' };"),
+    'addons/x5-too/addon.mjs': small('Too', "export const folders = { aPath: 'mine too' };"),
+  } });
+  try {
+    const { addons, config } = await srv.state();
+    assert.deepEqual(addons.filter((a) => !a.error).map((a) => a.id), ['big-fest', 'fest-a', 'fest-b', 'roof']);
+    assert.deepEqual(addons.filter((a) => a.error).map((a) => a.id + ': ' + a.error), [
+      'x1-broken: rain', "x2-default: there's already a preset called any show", "x3-double: there's already a preset called Fest A",
+      "x4-takes: the setting outputDir is somebody else's", "x5-too: the setting aPath is somebody else's",
+    ]);
+    assert.deepEqual(config.presets.map((p) => p.name), ['Any Show', 'Big Fest', 'Fest A', 'Fest B', 'Rooftop Radio']);
+    const use = async (name) => (await srv.api('POST', '/api/preset', { action: 'use', name })).json;
+    assert.deepEqual((await use('Big Fest')).streams.map((s) => s.stage), ['Main', 'Forest', 'Beach', 'Tent'], 'four stages, ready to go');
+    await use('Fest A');
+    const a = (await srv.api('PUT', '/api/config', { aPath: REC, bPath: REC, roofPath: REC })).json;
+    assert.deepEqual([a.aPath, a.bPath, a.roofPath], [REC, '', ''], 'each only has its own folder');
+    const b = await use('Fest B');
+    assert.deepEqual([b.aPath, b.bPath, b.captureName], ['', '', 'Fest B {number}']);
+    assert.equal((await use('Fest A')).aPath, REC);
+    for (const [id, name] of [['fest-a', 'A'], ['fest-b', 'B']]) assert.deepEqual((await srv.api('GET', `/api/addons/${id}/name`)).json, { name });
+  } finally { await srv.stop(); }
+});
+
+test('without its add-on a preset still works, and has everything again once the add-on is back', async () => {
+  const settings = { captureName: 'Rooftop-{number}', roofPath: REC, outputDir: REC };
+  const srv = await startServer({ config: { ...base, preset: 'Rooftop Radio', ...settings, presets: [{ name: 'Rooftop Radio', settings }] } });
+  let saved;
+  try {
+    await srv.api('PUT', '/api/config', { retrySeconds: 7 });
+    await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+    assert.equal((await srv.api('POST', '/api/preset', { action: 'use', name: 'Rooftop Radio' })).json.captureName, 'Rooftop-{number}');
+    await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
+    saved = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'config.json'), 'utf8'));
+  } finally { await srv.stop(); }
+  const again = await startServer({ config: saved, files });
+  try {
+    const { roofPath, retrySeconds } = (await again.api('POST', '/api/preset', { action: 'use', name: 'Rooftop Radio' })).json;
+    assert.deepEqual([roofPath, retrySeconds], [REC, 7]);
+  } finally { await again.stop(); }
+});
+
 test('an add-on that does not work is off, says why, and its settings are kept', async () => {
   const mine = { name: 'Rooftop Radio', settings: { captureName: 'Rooftop-{number}', roofPath: REC, outputDir: REC } };
   const config = { ...base, preset: 'Rooftop Radio', presets: [mine], roofPath: REC, captureName: 'Rooftop-{number}' };

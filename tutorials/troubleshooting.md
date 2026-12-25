@@ -44,7 +44,7 @@
 - **A cut is in the wrong place:** drag the edge on the zoomed timeline, or use **⤒ Merge Up**
   to undo the cut.
 - **"The add-on … doesn't work, so it's off":** only for people who added one. Get a newer one, or take its folder out of
-  `addons` in the [settings folder](install.md#update). Its settings are kept.
+  `addons` in [KandiCUT's folder](../docs/how-it-works.md#add-ons). Its settings are kept.
 
 Still stuck? **Help → Report a Problem** starts an email to us, no account needed. If you have a GitHub account, you can
 also [open an issue](https://github.com/ChampsDJ/kandicut/issues).

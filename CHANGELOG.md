@@ -10,20 +10,19 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.5] - 2026-12-25
 
-*Not released yet: this version is still being tried.*
-
 **One preset for everyone, and an icon you can read.**
 
 ### New
 
-- **Add-ons:** a show with needs of its own can have its extra parts in the settings folder, where updates leave them alone.
-  KandiCUT comes with none. [How It Works](docs/how-it-works.md#add-ons) has the details.
+- **Add-ons:** a show with needs of its own can have its own preset, folders and tabs. They go in the `addons` folder inside KandiCUT, move
+  along when you copy it, and stay when it updates. KandiCUT comes with none. [How It Works](docs/how-it-works.md#add-ons) has the details.
 
 ### Changed
 
 - **KandiCUT starts with one preset, *Any Show*.** The second one was made for one particular show and only confused everybody
   else, so it's gone, with its extra tab. If you did use it, it's still in your presets.
 
+- The beads between the tabs are thicker, in colors of their own.
 - The icon is a K and a C bead over a row of rainbow beads. The whole name was too small to read on the taskbar.
 - With no video open, Cut Sets shows the icon instead of a black box.
 - **Tools** is gone from Settings. A downloaded KandiCUT now always uses the tools it comes with, also if it was set to others before.

@@ -1,7 +1,7 @@
 // Downloads a published release for this computer, starts it, and does a whole
-// show in it: a test stream recorded with the streamlink inside, cut, exported and
-// published to a throwaway website (test/helpers/walkthrough.js). Then it updates
-// itself from a pretend GitHub (test/helpers/try-update.js).
+// show in it: a test stream recorded with the streamlink inside, cut and exported
+// (test/helpers/walkthrough.js). Then it updates itself from a pretend GitHub, with an
+// add-on in its folder (test/helpers/try-update.js).
 // Used by the "Check a release" workflow on real Mac, Linux and Windows machines.
 // Usage: node scripts/try-release.mjs 3.2 [folder] [show|update]   (a folder: the downloads in there, like dist/, before they're published)
 import crypto from 'node:crypto';
@@ -63,7 +63,7 @@ async function wholeShow({ command, tools }) {
         await new Promise((r) => setTimeout(r, 250));
       }
     }
-    // It has to use its own tools, also with settings from when others could be chosen (before 3.4.6).
+    // It has to use its own tools, also with settings from when others could be chosen (before 3.5).
     const put = await fetch(`${url}/api/config`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: url }, body: JSON.stringify({ ffmpegPath: 'gone', streamlinkPath: 'gone' }) }).then((r) => r.json());
     if (put.ffmpegPath !== 'ffmpeg' || put.streamlinkPath !== 'streamlink') throw new Error(`it would run other tools: ${put.ffmpegPath}, ${put.streamlinkPath}`);
     await walkthrough({ page, url, channel, dir: work, ffmpeg, ffprobe, say: (m) => console.log(`    ${m}`) });

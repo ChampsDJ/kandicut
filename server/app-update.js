@@ -6,6 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { shortVersion } from '../public/js/time.js';
+import { appFolder, layoutOf } from './layout.js';
 import { saveJson } from './save.js';
 import { download, get, newer, run } from './updates.js';
 
@@ -17,22 +18,6 @@ const SITES = { api: 'https://api.github.com', web: 'https://github.com' };
 export function sitesFrom(env = process.env) {
   const own = env.KANDI_UPDATE_SITE;
   return /^http:\/\/127\.0\.0\.1:\d+$/.test(own || '') ? { api: own, web: own } : SITES;
-}
-
-/** What's where in the app of each system. `runs`: the program itself, which can also run a script. `start`: what opens the app. */
-const LAYOUT = {
-  win32: { up: 2, runs: ['KandiCUT.exe'], start: ['KandiCUT.exe'], app: ['resources', 'app'] },
-  darwin: { up: 3, runs: ['Contents', 'MacOS', 'Electron'], start: ['Contents', 'MacOS', 'Electron'], app: ['Contents', 'Resources', 'app'] },
-  linux: { up: 2, runs: ['kandicut-app'], start: ['kandicut'], app: ['resources', 'app'] },
-};
-export const layoutOf = (platform = process.platform) => LAYOUT[platform] || null;
-
-/** The folder of the downloaded app that `root` (our own files) is in, or null: a copy from Git, or a system there's no app for. */
-export function appFolder(root, platform = process.platform) {
-  const l = layoutOf(platform);
-  if (!l) return null;
-  const folder = path.resolve(root, ...Array(l.up).fill('..'));
-  return path.join(folder, ...l.app) === path.resolve(root) && fs.existsSync(path.join(folder, ...l.runs)) && fs.existsSync(path.join(root, 'files.txt')) ? folder : null;
 }
 
 /** The processor this computer really has: an Intel app also runs on Apple Silicon, but it shouldn't stay the Intel one. */
@@ -93,11 +78,15 @@ export function listAll(dir, under = '') {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listAll(path.join(dir, e.name), `${under}${e.name}/`) : [`${under}${e.name}`]));
 }
 
-/** Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any. */
-export function strangers(folder, root) {
+/**
+ * Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any.
+ * Add-ons are the exception: the swap takes them along.
+ */
+export function strangers(folder, root, platform = process.platform) {
+  const addons = `${layoutOf(platform).addons.join('/')}/`;
   const own = new Set(fs.readFileSync(path.join(root, 'files.txt'), 'utf8').split(/\r?\n/));
   // What Python and the system leave behind isn't anyone's.
-  return listAll(folder).filter((f) => !own.has(f) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
+  return listAll(folder).filter((f) => !own.has(f) && !f.startsWith(addons) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
 }
 
 const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
@@ -107,7 +96,7 @@ const byHand = (what) => new Error(`${what} You can still download it yourself a
 export async function prepare({ folder, root, from, version, file, state, platform = process.platform, signal, onProgress = () => {} }) {
   const l = layoutOf(platform);
   if (folder.includes('/AppTranslocation/')) throw new Error('macOS runs KandiCUT from a hidden, read-only place until you move it. Quit, drag KandiCUT into Applications, start it there, and update again.');
-  const mine = strangers(folder, root);
+  const mine = strangers(folder, root, platform);
   if (mine.length) throw new Error(`There are files in KandiCUT's own folder that didn't come with it, like ${mine[0]}. An update replaces that folder, so move them somewhere else first.`);
   let work;
   try { work = fs.mkdtempSync(path.join(path.dirname(folder), WORK)); } catch { throw byHand(`KandiCUT isn't allowed to change the folder it's in (${path.dirname(folder)}).`); }
@@ -145,7 +134,7 @@ export async function prepare({ folder, root, from, version, file, state, platfo
     }
     signal?.throwIfAborted();
     const plan = path.join(work, 'plan.json');
-    saveJson(plan, { folder, fresh, work, start: path.join(folder, ...l.start), started: path.join(work, 'started'), state, from, version });
+    saveJson(plan, { folder, fresh, work, addons: path.join(...l.addons), start: path.join(folder, ...l.start), started: path.join(work, 'started'), state, from, version });
     onProgress(1);
     return { runtime, script: path.join(helper, 'swap.mjs'), plan };
   } catch (err) {

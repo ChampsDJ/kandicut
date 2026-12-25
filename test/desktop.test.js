@@ -114,7 +114,7 @@ async function asDesktop({ config = {}, port, env = {}, addon } = {}) {
   if (addon) fs.cpSync(addon, path.join(data, 'addons', 'roof'), { recursive: true });
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ outputDir: data, ffmpegPath: FFMPEG || 'none', ffprobePath: FFPROBE || 'none', streamlinkPath: 'none', ...config }));
   port ||= await freePort();
-  const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: data, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const proc = fork(path.join(ROOT, 'server', 'index.js'), [], { env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: data, KANDI_ADDONS_DIR: path.join(data, 'addons'), ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   started.add(proc);
   proc.once('exit', () => started.delete(proc));
   const got = [];
