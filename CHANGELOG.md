@@ -10,8 +10,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [3.4.4] - 2026-12-24
 
-*Not released yet: this version is still being tried.*
-
 **A quicker start from a hard disk.**
 
 ### Changed
