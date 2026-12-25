@@ -27,6 +27,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
 | `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, and every window about it |
 | `update-button.test.js` | the update button pressed for real, against the real server and a pretend GitHub: a new version, none, a damaged or slow download, canceling, files of your own, and waiting for a capture |
+| `warm.test.js` | The quicker start from a hard disk: only there, and never in the way of starting |
 | `watch.test.js` | the watch list with a fake streamlink, what notifications say, and updates of the tools from a pretend website |
 | `open-video.test.js` | a video from your computer: opened at once, copied or re-encoded, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
