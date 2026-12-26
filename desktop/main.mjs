@@ -14,7 +14,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, frameColors, isOwnPage, mayOpen, opener, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -47,6 +47,8 @@ app.setPath('userData', WINDOW_DIR);
 if (process.platform === 'win32' && !process.env.KANDI_HIDDEN) {
   try { repairShortcut(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KandiCUT.lnk'), OPENER, { shell, exists: fs.existsSync }); } catch (err) { console.error(err.message); }
 }
+const language = electronLanguage(app.getPreferredSystemLanguages());
+if (language) app.commandLine.appendSwitch('lang', language);
 // For the packaging check: lets it look at the page.
 if (process.env.KANDI_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.KANDI_DEBUG_PORT);
 
@@ -253,7 +255,7 @@ async function leave() {
     // It waits until we're gone, puts the new version in our place and starts it.
     const { KANDI_UPDATED, ...env } = process.env;
     spawn(swap.runtime, [swap.script, swap.plan, ...pids.map(String)], { cwd: os.tmpdir(), detached: true, stdio: 'ignore', windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
-  } else if (startAgain) app.relaunch({ execPath: OPENER });
+  } else if (startAgain) app.relaunch(...relaunchWith(OPENER));
   app.exit(0);
 }
 

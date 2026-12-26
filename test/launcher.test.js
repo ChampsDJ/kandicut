@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { buildLauncher } from '../scripts/desktop-package.mjs';
 import { programTarget } from '../scripts/package.mjs';
-import { opener } from '../desktop/logic.mjs';
+import { opener, relaunchWith } from '../desktop/logic.mjs';
 import { ROOT, sleep, tempDir } from './helpers/harness.js';
 
 const only = { skip: process.platform !== 'win32' && 'Windows only' };
@@ -37,7 +37,8 @@ function open(env = {}) {
   const proc = spawn(exe(asApp), [], { stdio: 'ignore', env: { ...clean, KANDI_DATA_DIR: tmp, KANDI_SPLASH_LOG: log, APP_WAIT: '700', APP_LIFE: '1500', ...env } });
   const gone = new Promise((r) => proc.once('exit', (code) => r({ code, ms: Date.now() - from })));
   const until = async (check, what) => { for (let i = 0; !check(); i++) { if (i > 300) throw new Error(`timed out waiting for ${what}`); await sleep(50); } };
-  return { proc, gone, log, until, said: () => read(log), app: () => read(`${log}.app`) };
+  const close = async () => { fs.writeFileSync(`${log}.close`, ''); await until(() => read(`${log}.app`).includes('closed'), 'the app to close'); };
+  return { proc, gone, log, until, close, said: () => read(log), app: () => read(`${log}.app`) };
 }
 
 test('it is a small program for 64-bit Windows', only, () => {
@@ -70,7 +71,7 @@ test('without the app next to it, it says so', only, () => {
 });
 
 test('a click: the splash screen first, then the app, and it goes when the window is there', only, async () => {
-  const a = open();
+  const a = open({ APP_LIFE: '' });
   await a.until(() => a.said().length, 'the splash screen');
   assert.match(a.said()[0], /^shown /);
   await a.until(() => a.said().includes('started'), 'the app to be started');
@@ -78,18 +79,18 @@ test('a click: the splash screen first, then the app, and it goes when the windo
   const { code } = await a.gone;
   assert.deepEqual([code, a.said().slice(1), a.app()], [0, ['started', 'done'], ['app 1', 'window']], 'only the app is left, and it knows about the splash screen');
   assert.ok(fs.statSync(`${a.log}.png`).size > 5000, 'something is drawn');
-  await a.until(() => a.app().includes('closed'), 'the app to close');
+  await a.close();
 });
 
 test('clicked again while the window is open: no splash screen', only, async () => {
-  const a = open({ APP_LIFE: '6000' });
+  const a = open({ APP_LIFE: '' });
   await a.gone;
   const b = open({ APP_EXIT: '1', APP_WAIT: '0' });
   assert.equal((await b.gone).code, 0);
   assert.ok(!a.app().includes('closed'), 'the first one is still open');
   await b.until(() => b.app().length, 'the app, which brings its window to the front');
   assert.deepEqual(b.said(), []);
-  await a.until(() => a.app().includes('closed'), 'the first one to close');
+  await a.close();
 });
 
 test('an app that stops right away takes the splash screen with it', only, async () => {
@@ -130,4 +131,9 @@ test('shortcuts and restarts open KandiCUT.exe, not the app behind it', () => {
   assert.equal(opener('F:\\K\\KandiCUT-app.exe', { platform: 'win32', exists: there }), 'F:\\K\\KandiCUT.exe');
   assert.equal(opener('F:\\K\\electron.exe', { platform: 'win32', exists: () => false }), 'F:\\K\\electron.exe');
   for (const platform of ['darwin', 'linux']) assert.equal(opener('/k/kandicut-app', { platform, exists: there }), '/k/kandicut-app');
+});
+
+test('a restart goes through the splash screen on Windows, and keeps the options it was started with elsewhere', () => {
+  assert.deepEqual(relaunchWith('F:\\K\\KandiCUT.exe', 'win32'), [{ execPath: 'F:\\K\\KandiCUT.exe' }]);
+  for (const platform of ['darwin', 'linux']) assert.deepEqual(relaunchWith('/k/kandicut-app', platform), [], 'Electron repeats --no-sandbox by itself then');
 });

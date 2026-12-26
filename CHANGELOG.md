@@ -8,6 +8,21 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.8] - 2026-12-25
+
+**A smaller KandiCUT, and updates that say so when they worked.**
+
+### Changed
+
+- KandiCUT takes about 70 MB less room on Windows and about 45 MB less on Linux. Parts of Electron that it never used are gone: 50 languages, and on
+  Windows a graphics part. Dates and times still look the way you're used to: the American way in the US, day first and 24 hours elsewhere.
+
+### Fixed
+
+- After an update, KandiCUT could say *The update to 3.7 didn't work, so you still have 3.7*. It had worked: only the old version couldn't be
+  deleted yet, because a program was still using it. Now that isn't reported as a failure, and the old version is deleted later.
+- On some Linux systems, KandiCUT 3.7 closed and didn't open again when it had to restart.
+
 ## [3.7] - 2026-12-25
 
 **KandiCUT shows a splash screen as soon as you open it.**
@@ -785,6 +800,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.8]: https://github.com/ChampsDJ/kandicut/compare/v3.7...v3.8
 [3.7]: https://github.com/ChampsDJ/kandicut/compare/v3.6.3...v3.7
 [3.6.3]: https://github.com/ChampsDJ/kandicut/compare/v3.6.2...v3.6.3
 [3.6.2]: https://github.com/ChampsDJ/kandicut/compare/v3.6.1...v3.6.2

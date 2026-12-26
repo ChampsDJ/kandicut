@@ -65,6 +65,21 @@ export function opener(program, { platform = process.platform, exists }) {
   return exists(own) ? own : program;
 }
 
+/**
+ * What app.relaunch() is called with. Only Windows needs another program, for the splash screen. With one named, Electron leaves out the options the app
+ * was started with, and without --no-sandbox it doesn't start on some Linux systems (3.7 didn't come back there).
+ */
+export const relaunchWith = (own, platform = process.platform) => (platform === 'win32' ? [{ execPath: own }] : []);
+
+/**
+ * The language for Electron, or null for its own choice. The app is in English, so on Windows and Linux only two of Electron's languages come along
+ * (trimElectron in scripts/desktop-package.mjs). They still decide how dates and times look: outside the US that's the British way, day first and 24 hours.
+ */
+export function electronLanguage(preferred, platform = process.platform) {
+  const first = preferred?.[0] || 'en-US';
+  return platform === 'darwin' || /^en$|[-_]US\b/i.test(first) ? null : 'en-GB';
+}
+
 /** Blink the app's icon (on a Mac it jumps) until somebody looks, unless they already do. The same on every system. */
 export function blink(win) {
   if (!win || win.isDestroyed() || win.isFocused()) return false;

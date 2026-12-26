@@ -9,9 +9,9 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { blink, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
 import { reportLink } from '../public/js/links.js';
-import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp } from '../scripts/desktop-package.mjs';
+import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
 import { readZip } from '../server/zip.js';
@@ -338,4 +338,21 @@ test('the Linux app starts from any folder, and its shortcut needs no terminal',
   const entry = desktopEntry('/opt/app/resources/app', { start: '/opt/app/kandicut', terminal: false });
   assert.match(entry, /^Exec=\/bin\/sh "\/opt\/app\/kandicut"$/m);
   assert.match(entry, /^Terminal=false$/m);
+});
+
+test('dates and times look right with only two of Electron\'s languages', () => {
+  for (const us of [['en-US'], ['en-US', 'nl-NL'], ['es-US'], ['en'], [], undefined]) assert.equal(electronLanguage(us, 'win32'), null, String(us));
+  for (const other of ['nl-NL', 'de', 'en-GB', 'en-AU', 'es-419', 'ru-RU']) for (const os of ['win32', 'linux']) assert.equal(electronLanguage([other, 'en-US'], os), 'en-GB', other);
+  assert.equal(electronLanguage(['nl-NL'], 'darwin'), null, 'a Mac has all of them');
+});
+
+test('the parts of Electron that are never used are left out, and nothing else', () => {
+  const dir = path.join(tmp, 'trim');
+  fs.mkdirSync(path.join(dir, 'locales'), { recursive: true });
+  const stay = ['locales/en-GB.pak', 'locales/en-US.pak', 'resources.pak', 'vk_swiftshader.dll', 'vulkan-1.dll'];
+  for (const f of [...stay, 'dxcompiler.dll', 'locales/de.pak', 'locales/en-US_FEMININE.pak']) fs.writeFileSync(path.join(dir, f), 'x');
+  trimElectron(dir);
+  assert.deepEqual(fs.readdirSync(dir, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f !== 'locales').sort(), stay);
+  fs.rmSync(path.join(dir, 'locales', 'en-GB.pak'));
+  assert.throws(() => trimElectron(dir), /en-GB\.pak/);
 });

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { shortVersion } from '../public/js/time.js';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
-import { DESKTOP_FILES, appPackageJson, buildLauncher, macApp, renameElectron } from './desktop-package.mjs';
+import { DESKTOP_FILES, appPackageJson, buildLauncher, macApp, renameElectron, trimElectron } from './desktop-package.mjs';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -279,6 +279,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
     const folder = win ? 'KandiCUT' : 'kandicut-app';
     const dir = await unpack(electron, path.join(work, folder));
     renameElectron(dir, win);
+    trimElectron(dir);
     const program = path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app'); // what the user opens
     const app = path.join(dir, 'KandiCUT-app.exe');
     if (win) {

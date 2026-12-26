@@ -21,8 +21,10 @@ static class SplashApp {
     f.Location = new Point(-9000, -9000);
     f.Shown += delegate { File.AppendAllText(log + ".app", "window\n"); };
     System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
-    t.Interval = Number("APP_LIFE");
-    t.Tick += delegate { f.Close(); };
+    // Without APP_LIFE it stays until the test says so: a busy computer can take long.
+    int life = Number("APP_LIFE");
+    t.Interval = life > 0 ? life : 50;
+    t.Tick += delegate { if (life > 0 || File.Exists(log + ".close")) f.Close(); };
     t.Start();
     Application.Run(f);
     File.AppendAllText(log + ".app", "closed\n");

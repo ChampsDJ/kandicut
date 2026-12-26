@@ -73,6 +73,19 @@ export function buildLauncher(out) {
     '/r:System.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', path.join(ROOT, 'desktop', 'launcher.cs')], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true });
 }
 
+/**
+ * Leave out what the app never uses of Electron, on Windows and Linux: 50 languages (it's in English; the British one is for dates and times outside
+ * the US, see electronLanguage in desktop/logic.mjs) and the compiler for WebGPU. vk_swiftshader and vulkan-1 stay: they help out without a graphics driver.
+ * A Mac's Electron stays whole, because its framework is signed.
+ */
+export function trimElectron(dir) {
+  const locales = path.join(dir, 'locales');
+  const keep = ['en-US.pak', 'en-GB.pak'];
+  for (const f of keep) if (!fs.existsSync(path.join(locales, f))) throw new Error(`Electron has no ${f} anymore`);
+  for (const f of fs.readdirSync(locales)) if (!keep.includes(f)) fs.rmSync(path.join(locales, f));
+  for (const f of ['dxcompiler.dll', 'dxil.dll']) fs.rmSync(path.join(dir, f), { force: true });
+}
+
 /** Rename Electron's program in an unpacked Windows or Linux folder, and drop its demo app. */
 export function renameElectron(dir, win) {
   fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'KandiCUT-app.exe' : 'kandicut-app'));
