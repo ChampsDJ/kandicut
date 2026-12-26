@@ -18,10 +18,10 @@ net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** ffmpeg (with libx264) or ffprobe: $FFMPEG/$FFPROBE, or the first good one on PATH. null if none. */
+/** ffmpeg (with libx264) or ffprobe: $FFMPEG/$FFPROBE, KandiCUT's own in .ffmpeg/, or the first good one on PATH. null if none. */
 export function findTool(name) {
   const env = process.env[name.toUpperCase()];
-  const candidates = [env, ...findOnPath(name)].filter(Boolean);
+  const candidates = [env, path.join(ROOT, '.ffmpeg', process.platform === 'win32' ? `${name}.exe` : name), ...findOnPath(name)].filter(Boolean);
   for (const c of candidates) {
     try {
       const out = execFileSync(c, name === 'ffmpeg' ? ['-hide_banner', '-encoders'] : ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

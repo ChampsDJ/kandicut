@@ -36,23 +36,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Install ffmpeg
+      - name: Get the release's own ffmpeg
         run: |
           case "$RUNNER_OS" in
-            macOS)
-              # From our own download: Homebrew can take over 20 minutes on Intel.
-              name="kandicut-$VERSION-macos-$(uname -m | sed s/x86_64/x64/).tar.gz"
-              cd "$RUNNER_TEMP"
-              curl -fsSLO "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/$name"
-              curl -fsSL "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
-              tar -xzf "$name"
-              echo "$RUNNER_TEMP/KandiCUT.app/Contents/Resources/app/tools/ffmpeg" >> "$GITHUB_PATH" ;;
-            Linux)
-              sudo apt-get update -q && sudo apt-get install -yq ffmpeg xvfb
-              # Google makes no Chrome for this one, so the page is tested in Chromium.
-              command -v google-chrome || sudo snap install chromium ;;
-            Windows) choco install ffmpeg -y --no-progress ;;
+            macOS) name="macos-$(uname -m | sed s/x86_64/x64/).tar.gz" ;;
+            Linux) name="linux-$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/').tar.gz" ;;
+            Windows) name="windows-x64.zip" ;;
           esac
+          name="kandicut-$VERSION-$name"
+          mkdir "$RUNNER_TEMP/own" && cd "$RUNNER_TEMP/own"
+          curl -fsSLO "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/$name"
+          curl -fsSL "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
+          if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf "$name"; else tar -xzf "$name"; fi
+          mkdir "$GITHUB_WORKSPACE/.ffmpeg"
+          cp "$(find . -type d -path '*/tools/ffmpeg')"/* "$GITHUB_WORKSPACE/.ffmpeg/"
+          "$GITHUB_WORKSPACE/.ffmpeg/ffmpeg" -version | head -1
+      - name: Install a screen and a browser
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb
+          # Google makes no Chrome for this one, so the page is tested in Chromium.
+          command -v google-chrome || sudo snap install chromium
       - name: Tests
         run: npm test
       - name: Start the release

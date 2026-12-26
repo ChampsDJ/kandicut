@@ -1,6 +1,8 @@
 node_modules/
 data/
 dist/
+# KandiCUT's own ffmpeg, for the tests.
+.ffmpeg/
 *.log
 .DS_Store
 Thumbs.db

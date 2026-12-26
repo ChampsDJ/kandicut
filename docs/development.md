@@ -51,7 +51,8 @@ folders, so your real settings, recordings and sets are never touched:
 | `time.test.js` | the smaller pieces |
 
 The media tests make short test videos, so they need an ffmpeg build with
-libx264 (on PATH, or set `FFMPEG` / `FFPROBE`). The page
+libx264: put the ones from a downloaded KandiCUT (`tools/ffmpeg`) in a folder `.ffmpeg` here, so the
+tests use what people have. Without that it's the ones on PATH, or in `FFMPEG` / `FFPROBE`. The page
 tests need Chrome, Edge or Chromium (or set `CHROME`), and the whole show needs
 streamlink (or set `STREAMLINK`). Without them those
 tests are skipped. Nothing runs on its own when you push, so run them
