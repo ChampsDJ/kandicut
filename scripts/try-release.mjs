@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { layoutOf } from '../server/layout.js';
 import { stopProcess } from '../server/platform.js';
 import { attach } from '../test/helpers/browser.js';
 import { startChannel } from '../test/helpers/live-channel.js';
@@ -87,13 +88,13 @@ try {
   fs.writeFileSync(file, data);
   execFileSync(TAR, ['-xf', file, '-C', dir]);
   fs.rmSync(file);
-  const [folder, program, root] = {
-    win32: ['KandiCUT', 'KandiCUT.exe', 'resources/app'],
-    darwin: ['KandiCUT.app', 'Contents/MacOS/Electron', 'Contents/Resources/app'],
-    linux: ['kandicut-app', 'kandicut', 'resources/app'],
+  const [folder, program] = {
+    win32: ['KandiCUT', 'KandiCUT.exe'],
+    darwin: ['KandiCUT.app', 'Contents/MacOS/Electron'],
+    linux: ['kandicut-app', 'kandicut'],
   }[process.platform].map((p, i) => (i ? p : path.join(dir, p)));
   const start = path.join(folder, program);
-  const app = path.join(folder, root);
+  const app = path.join(folder, ...layoutOf(process.platform, folder).app); // either layout
   if (process.platform === 'darwin') {
     // Marked as downloaded, then trusted with the command from the tutorial.
     execFileSync('xattr', ['-w', 'com.apple.quarantine', '0081;00000000;Safari;', folder]);

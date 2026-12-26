@@ -10,12 +10,13 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileFor } from '../../server/app-update.js';
 import { layoutOf, layoutsOf } from '../../server/layout.js';
+import { changeLayout } from '../../scripts/tidy-folder.mjs';
 import { attach } from './browser.js';
 import { ROOT, sleep } from './harness.js';
 
 /** { folder: the unpacked app, dir: a throwaway folder, env: for the app, port, tar } */
 export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} }) {
-  const l = layoutOf();
+  const l = layoutOf(process.platform, folder); // a download can have either
   const own = path.join(folder, ...l.app);
   const data = path.join(dir, 'settings');
   const recordings = path.join(dir, 'my recordings');
@@ -45,18 +46,16 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     } finally { files.forEach((f, i) => fs.writeFileSync(f, before[i])); }
   }
 
-  /** The same with everything but the starter and the add-ons in app/ (server/layout.js). */
-  function packApart(version, to) {
-    const top = path.join(dir, 'apart', path.basename(folder));
-    const mine = (f) => f === l.start[0] || f === `${l.addons[0]}/README.txt`;
-    fs.cpSync(folder, path.join(top, 'app'), { recursive: true, verbatimSymlinks: true, filter: (f) => path.relative(folder, f) !== l.addons[0] && path.relative(folder, f) !== l.start[0] });
-    for (const f of [l.start[0], `${l.addons[0]}/README.txt`]) { fs.mkdirSync(path.dirname(path.join(top, f)), { recursive: true }); fs.copyFileSync(path.join(folder, f), path.join(top, f)); }
-    const inside = path.join(top, ...to.app);
-    fs.writeFileSync(path.join(inside, 'files.txt'), fs.readFileSync(path.join(inside, 'files.txt'), 'utf8').split('\n').map((f) => (!f || mine(f) ? f : `app/${f}`)).join('\n'));
-    fs.writeFileSync(path.join(inside, 'package.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(inside, 'package.json'), 'utf8')), version: `${version}.0` }));
-    const made = archive(version, top);
-    fs.rmSync(path.join(dir, 'apart'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-    return made;
+  /** The same in the other layout (server/layout.js). */
+  function packOther(version, to) {
+    const made = path.join(dir, 'other', path.basename(folder));
+    changeLayout(folder, made, { tidy: to === layoutsOf()[1] });
+    fs.rmSync(path.join(made, ...to.addons, 'roof'), { recursive: true, force: true });
+    const pkg = path.join(made, ...to.app, 'package.json');
+    fs.writeFileSync(pkg, JSON.stringify({ ...JSON.parse(fs.readFileSync(pkg, 'utf8')), version: `${version}.0` }));
+    const out = archive(version, made);
+    fs.rmSync(path.join(dir, 'other'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    return out;
   }
 
   let release;
@@ -128,18 +127,19 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
 
-    const [, apart] = layoutsOf(); // macOS has only one
-    if (apart) {
-      release = packApart('100.0', apart);
+    const other = layoutsOf().find((x) => x !== l); // macOS has only one
+    if (other) {
+      release = packOther('100.0', other);
       await update();
       await until(async () => (await state())?.version === '100.0', 'the version in the other layout', 180);
       page = await show();
       assert.match(await about(page), /KandiCUT is now version 100\.0/);
       assert.equal((await state()).config.outputDir, recordings);
       await hasAddon();
-      assert.deepEqual(fs.readdirSync(folder).sort(), ['addons', 'app', l.start[0]].sort(), 'a tidy folder');
+      assert.equal(layoutOf(process.platform, folder), other);
+      if (other === layoutsOf()[1]) assert.deepEqual(fs.readdirSync(folder).sort(), ['addons', 'app', l.start[0]].sort(), 'a tidy folder');
       await until(() => !leftovers().length, 'the version before it to go');
-      say('updated to a version with its files in app/');
+      say(other === layoutsOf()[1] ? 'updated to a version with its files in app/' : 'updated to a version without app/');
     }
 
     // The Add-Ons panel, hidden for now: off, and the app restarts by itself.
