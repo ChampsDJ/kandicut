@@ -8,6 +8,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { portTaken } from '../../server/already-running.js';
 import { findOnPath } from '../../server/platform.js';
 import { PRESET_KEYS } from '../../server/presets.js';
 
@@ -64,10 +65,11 @@ export const SHOW_PRESET = { channelUrl: 'https://www.twitch.tv/neonpicnic', cap
 /**
  * Start the server with `config` as its saved settings.
  * `desktop`: like in the app's window. It gets the server's messages, and what it returns for a `pick` was chosen.
+ * `firstPort`: the port to try first.
  * `files`: more files for the settings folder, { 'recordings.json': 'text' }. Helpers:
  * api(method, url, body), raw(path, {host}), state(), waitJobs(ids), waitFor(fn), stop().
  */
-export async function startServer({ config, env = {}, cwd, files = {}, desktop = null }) {
+export async function startServer({ config, env = {}, cwd, files = {}, desktop = null, firstPort = 0 }) {
   const dataDir = path.join(tempDir('data'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   const own = Object.fromEntries(Object.entries(config).filter(([k]) => PRESET_KEYS.includes(k)));
@@ -83,20 +85,29 @@ export async function startServer({ config, env = {}, cwd, files = {}, desktop =
     fs.mkdirSync(path.dirname(path.join(dataDir, name)), { recursive: true });
     fs.writeFileSync(path.join(dataDir, name), text);
   }
-  const port = await freePort();
-  const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-    cwd,
-    env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
-    stdio: ['ignore', 'pipe', 'pipe', ...(desktop ? ['ipc'] : [])],
-  });
-  if (desktop) proc.on('message', (m) => { const path = desktop(m); if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, path: path || null }); });
-  let log = '';
-  proc.stdout.on('data', (c) => { log += c; });
-  proc.stderr.on('data', (c) => { log += c; });
-  const t0 = Date.now();
-  while (!log.includes('running at')) {
-    if (Date.now() - t0 > 15000 || proc.exitCode !== null) throw new Error(`server didn't start:\n${log}`);
-    await sleep(50);
+  // Another test running at the same time can get the same free port, and be quicker. Then this one takes another.
+  let port, proc, log;
+  for (let tries = 1; ; tries++) {
+    port = (tries === 1 && firstPort) || await freePort();
+    let taken = false;
+    proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
+      cwd,
+      env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
+      stdio: ['ignore', 'pipe', 'pipe', ...(desktop ? ['ipc'] : [])],
+    });
+    if (desktop) proc.on('message', (m) => { if (m.type === 'port-in-use') taken = true; const path = desktop(m); if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, path: path || null }); });
+    log = '';
+    proc.stdout.on('data', (c) => { log += c; });
+    proc.stderr.on('data', (c) => { log += c; });
+    const t0 = Date.now();
+    while (!/KandiCUT running at|already running at/.test(log)) {
+      taken ||= log.includes(portTaken(port)) || (desktop && proc.exitCode === 0); // the message can come after the exit
+      if (taken) break;
+      if (Date.now() - t0 > 15000 || proc.exitCode !== null) throw new Error(`server didn't start:\n${log}`);
+      await sleep(50);
+    }
+    if (!taken && !log.includes('already running at')) break;
+    if (tries === 5) throw new Error(`no free port:\n${log}`);
   }
 
   // Every call has its own connection. A test that stands still for 5 s (ffmpeg making a video) doesn't notice that the

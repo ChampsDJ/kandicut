@@ -8,14 +8,15 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [3.9]
+## [3.9] - 2026-12-25
 
-*Not released yet.*
+**A tidy folder, on Windows and Linux.**
 
 ### Changed
 
 - KandiCUT's folder is tidy now on Windows and Linux: only the program you open and your add-ons, with everything else in `app`. It moves its own
   files the first time you open this version, and opens again by itself. Shortcuts, settings, recordings and sets stay as they are.
+- If you have files of your own in KandiCUT's folder, nothing moves until you put them somewhere else.
 
 ## [3.8.1] - 2026-12-25
 
@@ -825,6 +826,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.9]: https://github.com/ChampsDJ/kandicut/compare/v3.8.1...v3.9
 [3.8.1]: https://github.com/ChampsDJ/kandicut/compare/v3.8...v3.8.1
 [3.8]: https://github.com/ChampsDJ/kandicut/compare/v3.7...v3.8
 [3.7]: https://github.com/ChampsDJ/kandicut/compare/v3.6.3...v3.7
