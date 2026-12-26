@@ -18,7 +18,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Changed
 
-- Fewer explanations on Source, in Cut Sets and in the windows. What a button or box already says isn't said twice. The [tutorials](tutorials/) have the details.
+- Fewer explanations on Source, in Cut Sets and in the windows. What a button or box already says isn't said twice. The [tutorials](https://github.com/ChampsDJ/kandicut/tree/v3.10/tutorials) have the details.
 - This is the last version for Macs with an Intel processor and for Linux on ARM. It keeps working, and no longer looks for new versions there. **Get Fixes** in
   Settings still gets newer versions of streamlink, yt-dlp and ffmpeg.
 - **Help → Tutorials** opens the tutorials of the version you have, also when there are newer ones.
