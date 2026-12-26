@@ -13,7 +13,7 @@ import { execFileSync, fork } from 'node:child_process';
 import { AppUpdate, fileFor } from '../server/app-update.js';
 import { layoutOf, listAll } from '../server/layout.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
-import { ROOT, sleep, tempDir } from './helpers/harness.js';
+import { CAN_STOP, stopTree, ROOT, sleep, tempDir } from './helpers/harness.js';
 
 const ready = findChrome() ? {} : { skip: 'needs Chrome (or Edge/Chromium)' };
 const WIN = process.platform === 'win32';
@@ -67,7 +67,7 @@ before(async () => {
   const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
   url = `http://localhost:${port}`;
   fs.writeFileSync(path.join(DATA, 'config.json'), q({ outputDir: REC, foldersConfirmed: true, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), presets: [] }));
-  proc = fork(path.join(root, 'server', 'index.js'), [], { cwd: tmp, env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: DATA, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  proc = fork(path.join(root, 'server', 'index.js'), [], { execArgv: CAN_STOP, cwd: tmp, env: { ...process.env, KANDI_DESKTOP: '1', PORT: String(port), KANDI_DATA_DIR: DATA, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   proc.on('message', (m) => sent.push(m));
   for (let i = 0; i < 200 && !sent.some((m) => m.type === 'ready'); i++) await sleep(50);
   page = await openBrowser({ width: 1500, height: 950 });
@@ -84,7 +84,7 @@ before(async () => {
 });
 after(async () => {
   await page?.close();
-  if (proc?.exitCode === null) { const gone = new Promise((r) => proc.once('exit', r)); proc.kill(); await gone; }
+  if (proc) await stopTree(proc);
   web.closeAllConnections();
   web.close();
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -305,13 +305,11 @@ test('during a capture the update waits; after it, one click restarts into it', 
 
 test('with the newest version, checking says so', ready, async () => {
   // Another start: the last test left an update ready.
-  const gone = new Promise((r) => proc.once('exit', r));
-  proc.kill();
-  await gone;
+  await stopTree(proc);
   github.version = '3.4';
   const env = { ...process.env, KANDI_DESKTOP: '1', PORT: new URL(url).port, KANDI_DATA_DIR: DATA, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` };
   sent.length = 0;
-  proc = fork(path.join(root, 'server', 'index.js'), [], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  proc = fork(path.join(root, 'server', 'index.js'), [], { execArgv: CAN_STOP, cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   proc.on('message', (m) => sent.push(m));
   for (let i = 0; i < 200 && !sent.some((m) => m.type === 'ready'); i++) await sleep(50);
   await page.goto(`${url}/?again#settings`);

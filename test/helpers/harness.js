@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { portTaken } from '../../server/already-running.js';
 import { findOnPath } from '../../server/platform.js';
 import { PRESET_KEYS } from '../../server/presets.js';
@@ -50,6 +50,22 @@ export function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `kandi-${prefix}-`));
 }
 
+/** Lets a server stop when stopTree() asks. Goes before the script's name. */
+export const CAN_STOP = ['--import', pathToFileURL(path.join(ROOT, 'test', 'helpers', 'can-stop.mjs')).href];
+
+/**
+ * Stop a server that was started with CAN_STOP and an 'ipc' channel. It stops by itself: when it's killed on Windows while
+ * it's just starting a program, that program stays there forever, frozen (two on 2026-12-25). What it started goes with it.
+ */
+export async function stopTree(proc) {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const gone = new Promise((r) => proc.once('exit', r));
+  const late = setTimeout(() => proc.kill(), 5000);
+  if (proc.connected) proc.send({ type: 'stop-the-test' }, () => {}); else proc.kill();
+  await gone;
+  clearTimeout(late);
+}
+
 function freePort() {
   return new Promise((resolve) => {
     const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
@@ -90,10 +106,10 @@ export async function startServer({ config, env = {}, cwd, files = {}, desktop =
   for (let tries = 1; ; tries++) {
     port = (tries === 1 && firstPort) || await freePort();
     let taken = false;
-    proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
+    proc = spawn(process.execPath, [...CAN_STOP, path.join(ROOT, 'server', 'index.js')], {
       cwd,
       env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
-      stdio: ['ignore', 'pipe', 'pipe', ...(desktop ? ['ipc'] : [])],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     if (desktop) proc.on('message', (m) => { if (m.type === 'port-in-use') taken = true; const path = desktop(m); if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, path: path || null }); });
     log = '';
@@ -164,10 +180,7 @@ export async function startServer({ config, env = {}, cwd, files = {}, desktop =
   }
 
   async function stop() {
-    if (proc.exitCode === null && proc.signalCode === null) {
-      proc.kill();
-      await new Promise((r) => proc.once('exit', r));
-    }
+    await stopTree(proc);
     fs.rmSync(path.dirname(dataDir), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
