@@ -112,7 +112,7 @@ Rules that keep it honest:
 
 ## Make a Release
 
-1. Add a section to the top of `CHANGELOG.md` (New, Changed, Fixed, and
+1. Add a section to the top of `docs/CHANGELOG.md` (New, Changed, Fixed, and
    Upgrade notes if there's something to do by hand) and its link at the
    bottom.
 2. Set the same version in `package.json` and the README. It's `3.2`, or `3.2.1` when it only

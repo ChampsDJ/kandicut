@@ -50,8 +50,8 @@ test('the Help menu: what to read first, then About and Check for Updates', () =
 });
 
 test('Tutorials opens the ones of this version, also when there are newer ones', () => {
-  assert.equal(tutorialsLink('3.10', true), 'https://github.com/ChampsDJ/kandicut/tree/v3.10/tutorials');
-  assert.equal(tutorialsLink('3.10', false), 'https://github.com/ChampsDJ/kandicut/tree/main/tutorials');
+  assert.equal(tutorialsLink('3.10', true), 'https://github.com/ChampsDJ/kandicut/tree/v3.10/docs/tutorials');
+  assert.equal(tutorialsLink('3.10', false), 'https://github.com/ChampsDJ/kandicut/tree/main/docs/tutorials');
 });
 
 test('a Start menu shortcut to a copy that is gone gets the running one, any other is left alone', () => {
@@ -351,8 +351,8 @@ test('the icon file is a valid icns with a 256 pixel PNG', () => {
 });
 
 test('each download gets the right files', () => {
-  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'desktop/swap.mjs', 'CHANGELOG.md', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
-  for (const f of ['test/desktop.test.js', 'start.cmd', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
+  for (const f of ['desktop/main.mjs', 'desktop/logic.mjs', 'desktop/swap.mjs', 'docs/CHANGELOG.md', 'server/index.js', 'server/desktop.js', 'public/index.html', 'scripts/shortcut-files.mjs', 'assets/icon-256.png']) assert.match(f, DESKTOP_FILES);
+  for (const f of ['test/desktop.test.js', 'scripts/start.cmd', 'docs/ROADMAP.md', 'docs/tutorials/install.md', 'CLAUDE.md', 'data/config.json', 'scripts/package.mjs']) assert.doesNotMatch(f, DESKTOP_FILES);
   for (const f of ['kandicut', 'kandicut-app', 'chrome_crashpad_handler', 'resources/app/tools/ffmpeg/ffmpeg', 'resources/app/tools/python/bin/python3.13']) assert.ok(isProgram(f), f);
   assert.ok(!isProgram('resources/app/server/index.js'));
   const pkg = JSON.parse(appPackageJson('2.0.0'));

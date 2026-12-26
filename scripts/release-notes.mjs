@@ -31,7 +31,7 @@ export function releaseNotes(changelog, version, checksums = '') {
     text.slice(0, start).trim(),
     '## Downloads',
     `| Computer | Download |\n| --- | --- |\n${DOWNLOADS.map(([who, file]) => `| ${who} | [${file}](https://github.com/${REPO}/releases/download/v${version}/kandicut-${version}-${file}) |`).join('\n')}`,
-    `How to unpack and start it is in the [install guide](https://github.com/${REPO}/blob/v${version}/tutorials/install.md).
+    `How to unpack and start it is in the [install guide](https://github.com/${REPO}/blob/v${version}/docs/tutorials/install.md).
 The app isn't signed: on Windows press **More info → Run anyway**, on a Mac follow the
 Mac step in that guide.`,
     text.slice(start).replace(/^### /gm, '## '),
@@ -43,5 +43,5 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   const version = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
   const [arg] = process.argv.slice(2);
   if (arg === '--version') console.log(version);
-  else process.stdout.write(releaseNotes(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'), version, arg ? fs.readFileSync(arg, 'utf8') : ''));
+  else process.stdout.write(releaseNotes(fs.readFileSync(path.join(ROOT, 'docs', 'CHANGELOG.md'), 'utf8'), version, arg ? fs.readFileSync(arg, 'utf8') : ''));
 }

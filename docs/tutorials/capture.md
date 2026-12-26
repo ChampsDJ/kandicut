@@ -3,7 +3,7 @@
 This is **Capture**, on the **Source** tab. For a file you already have, use
 [Open Video](open-video.md) next to it.
 
-![Source: Capture](../docs/images/capture.png)
+![Source: Capture](../images/capture.png)
 
 | # | Control | What it does |
 | --- | --- | --- |

@@ -72,7 +72,7 @@ makes an `.mp4`, copying the video and the sound if they can stay as they are.
 exists while the app runs.
 
 **The audio analysis** decodes the recording's audio once to 8 kHz mono
-through ffmpeg, and the result is cached with your [settings](../tutorials/install.md#update). From it, the app
+through ffmpeg, and the result is cached with your [settings](tutorials/install.md#update). From it, the app
 works out:
 
 - **Levels**: one loudness value per second, to find where the show starts and ends.
@@ -154,11 +154,10 @@ public/
   js/menu.js     menus: under a button, on a right-click, and the app's own lists
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
-start.cmd        starts a copy from Git on Windows
-start.sh         starts a copy from Git on macOS and Linux
 test/            see development.md
 addons/          your own add-ons (git-ignored)
-scripts/         downloads, desktop shortcut, screenshots, icon
+scripts/         downloads, desktop shortcut, screenshots, icon; start.cmd (Windows) and start.sh start a copy from Git
+docs/            the tutorials, the changelog, the roadmap, and this
 data/            (git-ignored) settings, saved sets and audio cache of a copy from Git
 ```
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts KandiCUT on macOS or Linux and opens it in your browser.
 # Windows: use start.cmd.
-cd "$(dirname "$0")" || exit 1
+cd "$(dirname "$0")/.." || exit 1
 
 # The major version of a node program; 0 if it doesn't run.
 major() {

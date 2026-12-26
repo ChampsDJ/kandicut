@@ -16,4 +16,4 @@ Then, when you need them:
 The numbers on each picture match the table under it. The pictures show a made-up
 festival.
 
-[Back to the front page](../README.md)
+[Back to the front page](../../README.md)

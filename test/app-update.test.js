@@ -82,7 +82,7 @@ test('only a downloaded app can be updated, never a copy from Git', () => {
 });
 
 test('the notes of one version, from the changelog in the app', () => {
-  const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+  const log = fs.readFileSync(path.join(ROOT, 'docs', 'CHANGELOG.md'), 'utf8');
   assert.deepEqual(changesIn('3.4.1', log).map((p) => [p.title, p.items.length]), [['3.4.1 · Fixed', 3], ...changesIn('3.4', log).map((p) => [`3.4 · ${p.title}`, p.items.length])], 'with the version it fixes');
   assert.ok(changesIn('3.4', log).length && changesIn('3.4', log).every((p) => !p.title.includes('·')), 'one version needs no number');
   assert.ok(changesIn(shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version), log).length, 'this version has some');

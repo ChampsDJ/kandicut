@@ -1,6 +1,6 @@
 # Settings, Presets and Colors
 
-![Settings → Presets and Folders](../docs/images/settings-folders.png)
+![Settings → Presets and Folders](../images/settings-folders.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ preset: that one keeps its link.
 
 ## Colors & Layout
 
-![Colors](../docs/images/colors.png)
+![Colors](../images/colors.png)
 
 Dark and light, and six more: Ocean, Forest, Cocoa, Berry, Sky and Peach. Click one and
 the whole app changes right away. It's the same for every preset.

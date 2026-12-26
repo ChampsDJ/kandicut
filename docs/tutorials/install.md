@@ -49,7 +49,7 @@
    suggests or press **Browse…**, then **Save Folders**. You can change them in
    [Settings](settings.md#folders) any time.
 
-![The first start](../docs/images/first-start.png)
+![The first start](../images/first-start.png)
 
 | # | Control | What it does |
 | --- | --- | --- |

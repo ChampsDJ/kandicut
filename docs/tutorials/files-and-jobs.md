@@ -2,7 +2,7 @@
 
 ## Files
 
-![Files](../docs/images/files.png)
+![Files](../images/files.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ sits at the bottom of every tab and says what's going on, captures included: whe
 still waiting for the stream or recording. Its rainbow line only moves while something
 records or a job runs.
 
-![The Jobs bar](../docs/images/jobs.png)
+![The Jobs bar](../images/jobs.png)
 
 | # | Control | What it does |
 | --- | --- | --- |

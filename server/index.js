@@ -563,7 +563,7 @@ const routes = {
   /** A new KandiCUT: look for one, get it, and restart into it. Each only when you click, apart from looking every hour. */
   'GET /api/app': () => appUpdate.status(),
   /** What's new in the version that's running. Works offline. */
-  'GET /api/news': () => ({ version: VERSION, news: changesIn(VERSION, fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8')) }),
+  'GET /api/news': () => ({ version: VERSION, news: changesIn(VERSION, fs.readFileSync(path.join(ROOT, 'docs', 'CHANGELOG.md'), 'utf8')) }),
   'POST /api/app/check': () => appUpdate.check().catch((err) => { throw new HttpError(502, err.message); }),
   'POST /api/app/update': () => appUpdate.start(),
   'POST /api/app/cancel': () => appUpdate.cancel(),

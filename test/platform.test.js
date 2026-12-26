@@ -207,14 +207,14 @@ const needsSh = { skip: !SH && 'needs sh (Git for Windows has one)' };
 test('start.sh and the macOS shortcut start the app from a folder with spaces and quotes', needsSh, () => {
   const root = path.join(tmp, "DJ's $HOME app");
   const bin = path.join(tmp, 'fakebin');
-  fs.mkdirSync(root, { recursive: true });
+  fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
   fs.mkdirSync(bin, { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'start.sh'), path.join(root, 'start.sh'));
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'start.sh'), path.join(root, 'scripts', 'start.sh'));
   fs.writeFileSync(path.join(bin, 'node'), '#!/bin/sh\n[ "$1" = -p ] && { echo 22; exit; }\necho "node $*"\nbasename "$PWD"\nexit 7\n', { mode: 0o755 });
   const shortcut = path.join(tmp, 'KandiCUT.command');
   fs.writeFileSync(shortcut, macCommand(root.replaceAll('\\', '/')));
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-  for (const script of [path.join(root, 'start.sh'), shortcut]) {
+  for (const script of [path.join(root, 'scripts', 'start.sh'), shortcut]) {
     let out;
     try { execFileSync(SH, [script.replaceAll('\\', '/')], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) { out = err; }
     assert.equal(out?.status, 7, `node's exit code is passed on: ${out?.stderr}`);
@@ -232,7 +232,7 @@ test('start.sh skips a node that is too old and takes the newest one nvm has', n
   fake(old, 12);
   const run = () => {
     const env = { ...process.env, HOME: home, PATH: `${old}${path.delimiter}${process.env.PATH}` };
-    return execFileSync(SH, [path.join(ROOT, 'start.sh').replaceAll('\\', '/')], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync(SH, [path.join(ROOT, 'scripts', 'start.sh').replaceAll('\\', '/')], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   };
   for (const v of [9, 998, 999, 99]) fake(path.join(home, '.nvm', 'versions', 'node', `v${v}.1.0`, 'bin'), v);
   assert.equal(run(), 'started 999\n');
@@ -240,13 +240,13 @@ test('start.sh skips a node that is too old and takes the newest one nvm has', n
 
 test('the Linux desktop entry quotes odd folder names', () => {
   const plain = desktopEntry('/home/dj/kandicut');
-  assert.match(plain, /^Exec=\/bin\/sh "\/home\/dj\/kandicut\/start\.sh"$/m);
+  assert.match(plain, /^Exec=\/bin\/sh "\/home\/dj\/kandicut\/scripts\/start\.sh"$/m);
   assert.match(plain, /^Icon=\/home\/dj\/kandicut\/assets\/icon-256\.png$/m);
   assert.match(plain, /^Terminal=true$/m);
-  assert.match(desktopEntry('/home/dj/100% "Neon" $x'), /^Exec=\/bin\/sh "\/home\/dj\/100%% \\\\"Neon\\\\" \\\\\$x\/start\.sh"$/m);
+  assert.match(desktopEntry('/home/dj/100% "Neon" $x'), /^Exec=\/bin\/sh "\/home\/dj\/100%% \\\\"Neon\\\\" \\\\\$x\/scripts\/start\.sh"$/m);
 });
 
 test('the launchers have the line endings their systems need', () => {
-  assert.ok(!fs.readFileSync(path.join(ROOT, 'start.sh'), 'utf8').includes('\r'));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'scripts', 'start.sh'), 'utf8').includes('\r'));
   assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'icon-256.png')));
 });

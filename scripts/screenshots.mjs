@@ -1,4 +1,4 @@
-// Makes the labeled screenshots in docs/images/, and the tables under them in tutorials/.
+// Makes the labeled screenshots in docs/images/, and the tables under them in docs/tutorials/.
 //
 //   npm run screenshots
 //
@@ -562,11 +562,11 @@ try {
 
 // ---- the tables in the tutorials --------------------------------------------------
 
-const DOCS = path.join(ROOT, 'tutorials');
+const DOCS = path.join(ROOT, 'docs', 'tutorials');
 for (const file of fs.readdirSync(DOCS)) {
   let text = fs.readFileSync(path.join(DOCS, file), 'utf8');
   for (const { name, rows } of legends.filter((l) => l.rows.length)) {
-    const at = text.indexOf(`](../docs/images/${name}.png)\n`);
+    const at = text.indexOf(`](../images/${name}.png)\n`);
     if (at < 0) continue;
     const table = ['| # | Control | What it does |', '| --- | --- | --- |', ...rows.map(([n, label, desc]) => `| ${n} | **${label}** | ${desc} |`)].join('\n');
     text = text.slice(0, at) + text.slice(at).replace(/\n\n\|(.*\n)(\|.*\n)*/, () => `\n\n${table}\n`);

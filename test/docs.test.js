@@ -10,10 +10,10 @@ import { shortVersion } from '../public/js/time.js';
 
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const readme = read('README.md');
-const guides = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'tutorials')).map((f) => [`tutorials/${f}`, read('tutorials', f)]));
-const docs = { 'README.md': readme, 'ROADMAP.md': read('ROADMAP.md'), ...guides, 'docs/how-it-works.md': read('docs', 'how-it-works.md'), 'docs/development.md': read('docs', 'development.md') };
+const guides = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'docs', 'tutorials')).map((f) => [`docs/tutorials/${f}`, read('docs', 'tutorials', f)]));
+const docs = { 'README.md': readme, 'docs/ROADMAP.md': read('docs', 'ROADMAP.md'), ...guides, 'docs/how-it-works.md': read('docs', 'how-it-works.md'), 'docs/development.md': read('docs', 'development.md') };
 const guide = [readme, ...Object.values(guides)].join('\n');
-const changelog = read('CHANGELOG.md');
+const changelog = read('docs', 'CHANGELOG.md');
 const shots = read('scripts', 'screenshots.mjs');
 const app = ['public/index.html', ...fs.readdirSync(path.join(ROOT, 'public', 'js')).map((f) => `public/js/${f}`)].map((f) => read(f)).join('\n').replaceAll('&amp;', '&');
 /** While 4.0 is being built the tutorials still show 3.10, where these had other names. Goes when they're redone. */
@@ -32,7 +32,7 @@ test('every picture in the guide has the table that matches its labels', () => {
   const all = pictures();
   assert.ok(all.length >= 9, 'found the pictures');
   for (const { name, rows } of all) {
-    const at = guide.lastIndexOf(`docs/images/${name}.png)`);
+    const at = guide.lastIndexOf(`images/${name}.png)`);
     assert.ok(at > 0, `${name}.png is in the README or a tutorial`);
     assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'images', `${name}.png`)), `${name}.png exists`);
     if (!rows.length) continue;
@@ -67,7 +67,7 @@ test('links inside the docs go somewhere', () => {
       if (part) assert.ok(anchors(fs.readFileSync(target, 'utf8')).has(part), `${file}: no heading for ${a || b}`);
     }
   }
-  for (const f of Object.keys(guides).filter((f) => !f.endsWith('README.md'))) for (const index of [readme, guides['tutorials/README.md']]) assert.ok(index.includes(path.basename(f)), `${f} is listed`);
+  for (const f of Object.keys(guides).filter((f) => !f.endsWith('README.md'))) for (const index of [readme, guides['docs/tutorials/README.md']]) assert.ok(index.includes(path.basename(f)), `${f} is listed`);
 });
 
 test('the version is the same everywhere', () => {

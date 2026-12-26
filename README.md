@@ -6,9 +6,9 @@
 
 <p align="center">
 <a href="https://github.com/ChampsDJ/kandicut/releases/latest">Download</a> ·
-<a href="tutorials/README.md">Tutorials</a> ·
-<a href="CHANGELOG.md">What's New</a> ·
-<a href="ROADMAP.md">Roadmap</a>
+<a href="docs/tutorials/README.md">Tutorials</a> ·
+<a href="docs/CHANGELOG.md">What's New</a> ·
+<a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
 ![Cut Sets in KandiCUT](docs/images/overview.png)
@@ -57,7 +57,7 @@ needs is inside.
 3.10 is the last version for Intel Macs and Linux on ARM. It keeps working there.
 
 Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you the
-first time: [Install and Update](tutorials/install.md) shows how to get past that. It
+first time: [Install and Update](docs/tutorials/install.md) shows how to get past that. It
 also covers updating.
 
 ## Your First Show
@@ -73,13 +73,13 @@ also covers updating.
 
 | Tutorial | For |
 | --- | --- |
-| [Install and Update](tutorials/install.md) | every system, step by step |
-| [Record a Stream](tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
-| [Open a Video You Already Have](tutorials/open-video.md) | cutting a file from your own computer |
-| [Cut and Export Sets](tutorials/cut-sets.md) | the player, the timelines, exporting |
-| [Files and Jobs](tutorials/files-and-jobs.md) | converting, deleting, and what's running |
-| [Settings, Presets and Colors](tutorials/settings.md) | folders, file names, a preset per show |
-| [Troubleshooting](tutorials/troubleshooting.md) | when something doesn't work |
+| [Install and Update](docs/tutorials/install.md) | every system, step by step |
+| [Record a Stream](docs/tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
+| [Open a Video You Already Have](docs/tutorials/open-video.md) | cutting a file from your own computer |
+| [Cut and Export Sets](docs/tutorials/cut-sets.md) | the player, the timelines, exporting |
+| [Files and Jobs](docs/tutorials/files-and-jobs.md) | converting, deleting, and what's running |
+| [Settings, Presets and Colors](docs/tutorials/settings.md) | folders, file names, a preset per show |
+| [Troubleshooting](docs/tutorials/troubleshooting.md) | when something doesn't work |
 
 ## Good to Know
 

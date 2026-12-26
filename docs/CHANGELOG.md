@@ -49,6 +49,10 @@ tagged afterward from the commit history, so `package.json` still says
 - Twitch is only recorded with streamlink, and YouTube with yt-dlp. For other sites you can still choose.
 - Times on the timeline are always written in full, like `01:05:00`.
 
+### Upgrade notes
+
+- Only if you run a copy from Git: `start.cmd` and `start.sh` are in `scripts` now. Run `npm run shortcut` again to make a new desktop shortcut.
+
 ### Fixed
 
 - Opening a very large video sat at 100% for minutes. It's ready sooner now, and says *Finishing…* while the file is closed.
@@ -98,7 +102,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### Upgrade notes
 
 - 3.8.1 and 3.9 update by themselves, as usual. **3.8 and older on Windows and Linux can't update to this version:** they say the download isn't what it
-  should be, and keep working. [Update by hand](https://github.com/ChampsDJ/kandicut/blob/main/tutorials/install.md#by-hand) once, and after that it goes by itself again.
+  should be, and keep working. [Update by hand](https://github.com/ChampsDJ/kandicut/blob/v3.10/tutorials/install.md#by-hand) once, and after that it goes by itself again.
   Your settings, recordings and sets stay as they are.
 
 ## [3.9] - 2026-12-25

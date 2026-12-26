@@ -3,7 +3,7 @@
 For a show that's already on your computer: from a camera, a screen recording, or a download.
 This is **Open Video**, on the **Source** tab, next to Capture.
 
-![Open Video](../docs/images/open-video.png)
+![Open Video](../images/open-video.png)
 
 | # | Control | What it does |
 | --- | --- | --- |

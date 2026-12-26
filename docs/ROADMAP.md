@@ -1,7 +1,7 @@
 # Roadmap
 
 Where the app is going. Nothing on this page exists yet: the
-[README](README.md) describes the app as it is today, and the
+[README](../README.md) describes the app as it is today, and the
 [changelog](CHANGELOG.md) what each version changed. Plans can change.
 
 **The goal:** one app that records a live stream, or downloads a video, and

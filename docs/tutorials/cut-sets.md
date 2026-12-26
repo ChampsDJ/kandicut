@@ -8,7 +8,7 @@ minute or two for a full show.
 
 ## The Player and Timelines
 
-![Cut Sets: the player and timelines](../docs/images/cut-player.png)
+![Cut Sets: the player and timelines](../images/cut-player.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ These work when you're not typing in a box.
 
 ## Making Sets
 
-![Cut Sets: one set](../docs/images/cut-set.png)
+![Cut Sets: one set](../images/cut-set.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ These work when you're not typing in a box.
 
 Festivals post their set times. **Paste Set Times** turns them into sets, with the artists' names.
 
-![Paste Set Times](../docs/images/lineup.png)
+![Paste Set Times](../images/lineup.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ Festivals post their set times. **Paste Set Times** turns them into sets, with t
 
 ## Exporting
 
-![Cut Sets: exporting](../docs/images/cut-export.png)
+![Cut Sets: exporting](../images/cut-export.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 **Export All Sets** shows what it's about to do first:
 
-![Export All Sets: the check before it starts](../docs/images/export-dialog.png)
+![Export All Sets: the check before it starts](../images/export-dialog.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 **Change Format** has the choices, with what each is for.
 
-![Export Format](../docs/images/format.png)
+![Export Format](../images/format.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 **Extras**, next to **Change Format**, adds something to what you export.
 
-![Extras](../docs/images/extras.png)
+![Extras](../images/extras.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ whole recording or the one file with all sets: the times are different.
 
 Stop at a good moment and press **Make a Clip**, or C.
 
-![Make a Clip](../docs/images/clip.png)
+![Make a Clip](../images/clip.png)
 
 | # | Control | What it does |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ $link = Join-Path $desktop 'KandiCUT.lnk'
 
 $shell = New-Object -ComObject WScript.Shell
 $s = $shell.CreateShortcut($link)
-$s.TargetPath = Join-Path $root 'start.cmd'
+$s.TargetPath = Join-Path $PSScriptRoot 'start.cmd'
 $s.WorkingDirectory = $root
 $s.IconLocation = (Join-Path $root 'assets\kandicut.ico') + ',0'
 $s.Description = 'Record a live stream and cut it into sets'

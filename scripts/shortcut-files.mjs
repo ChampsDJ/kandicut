@@ -7,11 +7,11 @@ import { execFileSync } from 'node:child_process';
 
 /** macOS: a double-clickable script that opens in Terminal. */
 export function macCommand(root) {
-  return `#!/bin/sh\nexec /bin/sh '${path.posix.join(root, 'start.sh').replaceAll("'", "'\\''")}'\n`;
+  return `#!/bin/sh\nexec /bin/sh '${path.posix.join(root, 'scripts', 'start.sh').replaceAll("'", "'\\''")}'\n`;
 }
 
 /** Linux: a desktop entry. Quoting rules: https://specifications.freedesktop.org/desktop-entry-spec/latest/exec-variables.html */
-export function desktopEntry(root, { start = path.posix.join(root, 'start.sh'), terminal = true } = {}) {
+export function desktopEntry(root, { start = path.posix.join(root, 'scripts', 'start.sh'), terminal = true } = {}) {
   const string = (s) => s.replaceAll('\\', '\\\\'); // every value is unescaped once…
   const arg = (s) => string(`"${s.replace(/["`$\\]/g, '\\$&').replaceAll('%', '%%')}"`); // …and Exec's quotes once more
   return `[Desktop Entry]
