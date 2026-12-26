@@ -1149,9 +1149,17 @@ function selectedSeg() {
   return S.segments.find((s) => s.id === S.selected);
 }
 
+/** Says so when no video is open, and what to do about it. `then` is what the button is for. */
+function noVideo(then) {
+  if (S.source) return false;
+  toast(`No video is open. Choose one under Source Video first, then ${then}.`, 'info', 7000);
+  return true;
+}
+const stillReading = () => toast('The video is still being read. Try again in a moment.', 'info');
+
 /** New set at the playhead. If the playhead is inside a set, that set now ends here. */
 function addSetAtPlayhead() {
-  if (!S.source) return toast('Open a video first', 'info');
+  if (noVideo('add your sets')) return;
   if (S.opening) return toast('The saved sets are still being read. Try again in a moment.', 'info');
   const t = Math.round(playhead() * 10) / 10;
   const dur = S.duration || video.duration || t + 3600;
@@ -1170,8 +1178,9 @@ $('#set-add').addEventListener('click', addSetAtPlayhead);
 
 /** Sets from a lineup that somebody posted: the app knows when the recording started. */
 $('#lineup').addEventListener('click', once(async () => {
+  if (noVideo('paste your set times')) return;
   const name = S.source;
-  if (!S.duration || S.loading) return toast('The video is still being read. Try again in a moment.', 'info');
+  if (!S.duration || S.loading) return stillReading();
   const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
   const answer = await askLineup({ start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
   if (!answer || S.source !== name) return;
@@ -1405,6 +1414,7 @@ $('#extras-change').addEventListener('click', async () => {
 });
 
 $('#copy-tracklist').addEventListener('click', () => {
+  if (noVideo('add your sets')) return;
   const sets = exportable();
   if (!sets.length) return toast('Add at least one set first', 'error');
   showTracklist({ sets, oneFile: S.config.extras.oneFile });
@@ -1412,7 +1422,8 @@ $('#copy-tracklist').addEventListener('click', () => {
 
 // ---- clips ----
 const makeClip = once(async () => {
-  if (!S.source || !S.duration) return toast('Open a video first', 'info');
+  if (noVideo('make a clip')) return;
+  if (!S.duration) return stillReading();
   const [source, event] = [S.source, S.event];
   video.pause();
   await refreshFiles().catch(() => {});
@@ -1455,6 +1466,7 @@ function exportable() {
 }
 
 $('#export').addEventListener('click', once(async () => {
+  if (noVideo('add your sets')) return;
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   const { extras, exportAs } = S.config;
@@ -1497,6 +1509,7 @@ $('#export-browse').addEventListener('click', async () => {
 });
 
 $('#copy-cmds').addEventListener('click', async () => {
+  if (noVideo('add your sets')) return;
   const segments = exportable();
   if (!segments.length) return toast('Add at least one set first', 'error');
   try {
@@ -1538,6 +1551,7 @@ function showTime() {
 
 $('#play').addEventListener('click', togglePlay);
 function togglePlay() {
+  if (noVideo('play it')) return;
   if (!video.src) return;
   if (video.paused) video.play().catch((err) => toast(err.message, 'error'));
   else video.pause();

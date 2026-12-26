@@ -690,6 +690,12 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos to choose from' });
     await sleep(500);
     assert.deepEqual(await look(), nothing, 'at the start');
+    for (const [button, then] of Object.entries({ lineup: 'paste your set times', 'set-add': 'add your sets', clip: 'make a clip', export: 'add your sets', 'copy-tracklist': 'add your sets', 'copy-cmds': 'add your sets', play: 'play it' })) {
+      await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.querySelector('#${button}').click()`);
+      assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), `No video is open. Choose one under Source Video first, then ${then}.`, button);
+      assert.equal(await one.evaluate(`document.querySelector('#dlg').open`), false, button);
+    }
+    assert.deepEqual(await look(), nothing, 'after every button');
     await one.click('nav [data-view="files"]');
     await one.click('nav [data-view="cut"]');
     await sleep(300);

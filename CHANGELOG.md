@@ -16,6 +16,11 @@ tagged afterward from the commit history, so `package.json` still says
 
 - **Cut Sets** no longer opens a video by itself. It starts empty, and you choose one there or with **Open in Cutter** on Files.
 
+### Fixed
+
+- Without a video open, **Paste Set Times** said that the video was still being read. It and the other buttons on Cut Sets now say
+  that no video is open, and where to choose one.
+
 ## [3.8] - 2026-12-25
 
 **A smaller KandiCUT, and updates that say so when they worked.**
