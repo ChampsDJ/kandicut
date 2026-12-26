@@ -127,6 +127,7 @@ function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel
     setTimeout(() => ta.select(), 0);
   }
   $('#dlg-ok').textContent = ok;
+  $('#dlg-ok').hidden = !ok; // only with `must`: whoever asked closes it
   $('#dlg-ok').className = danger ? 'danger-solid' : 'primary';
   $('#dlg-cancel').textContent = cancel;
   $('#dlg-cancel').hidden = !cancel;

@@ -6,7 +6,8 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { shortVersion } from '../public/js/time.js';
-import { appFolder, layoutOf } from './layout.js';
+import { changeLayout } from './change-layout.js';
+import { appFolder, layoutOf, layoutsOf, listAll, strangers } from './layout.js';
 import { saveJson } from './save.js';
 import { download, get, newer, run } from './updates.js';
 
@@ -92,24 +93,53 @@ export async function newestApp({ current = '', platform = process.platform, arc
   };
 }
 
-/** Every file in a folder, with / between the names. Links count as files. */
-export function listAll(dir, under = '') {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listAll(path.join(dir, e.name), `${under}${e.name}/`) : [`${under}${e.name}`]));
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+const byHand = (what) => new Error(`${what} You can still download it yourself and replace the app.`);
+
+/** Try a folder that's ready, and put next to it what desktop/swap.mjs needs to give it the app's place. */
+async function handOver({ l, fresh, work, folder, root, from, version, state, tidy = false, platform = process.platform, signal }) {
+  // Does it start here at all?
+  const runs = path.join(fresh, ...l.runs);
+  await run(runs, ['-e', '0'], { signal, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).catch((err) => { throw byHand(`KandiCUT ${version} doesn't start on this computer, so it isn't used (${err.message}).`); });
+  const helper = path.join(work, 'helper');
+  fs.mkdirSync(helper);
+  fs.copyFileSync(path.join(root, 'desktop', 'swap.mjs'), path.join(helper, 'swap.mjs'));
+  let runtime = runs;
+  if (platform === 'win32') {
+    // Windows doesn't rename a folder while a program in it runs, so the swap gets a copy of its own to run on.
+    const dir = path.dirname(runs);
+    for (const f of fs.readdirSync(dir)) if (/\.(exe|dll|bin|dat)$/i.test(f)) await fs.promises.copyFile(path.join(dir, f), path.join(helper, f));
+    runtime = path.join(helper, path.basename(runs));
+  }
+  signal?.throwIfAborted();
+  const plan = path.join(work, 'plan.json');
+  saveJson(plan, { folder, fresh, work, addons: path.join(...l.addons), start: path.join(folder, ...l.start), started: path.join(work, 'started'), state, from, version, tidy });
+  return { runtime, script: path.join(helper, 'swap.mjs'), plan };
 }
 
 /**
- * Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any.
- * Add-ons are the exception: the swap takes them along.
+ * Get the app in `folder` ready in the tidy layout (layout.js), as if it were an update to itself. That's how everybody gets there: a download that
+ * already has it would be refused by versions up to 3.8.
  */
-export function strangers(folder, root, platform = process.platform) {
-  const addons = `${layoutOf(platform).addons.join('/')}/`;
-  const own = new Set(fs.readFileSync(path.join(root, 'files.txt'), 'utf8').split(/\r?\n/));
-  // What Python and the system leave behind isn't anyone's.
-  return listAll(folder).filter((f) => !own.has(f) && !f.startsWith(addons) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
+export async function prepareTidy({ folder, root, from, version, state, onProgress = () => {} }) {
+  const work = fs.mkdtempSync(path.join(path.dirname(folder), WORK));
+  try {
+    saveJson(state, { work, from, version, tidy: true });
+    const size = listAll(folder).reduce((sum, f) => sum + fs.lstatSync(path.join(folder, f)).size, 0);
+    const { bavail, bsize } = await fs.promises.statfs(work);
+    if (Number(bavail) * Number(bsize) < size * 1.8) throw new Error('There isn\'t enough free room.');
+    const fresh = path.join(work, 'new', path.basename(folder));
+    const l = await changeLayout(folder, fresh, { onProgress: (p) => onProgress(p * 0.95) });
+    return await handOver({ l, fresh, work, folder, root, from, version, state, tidy: true });
+  } catch (err) {
+    dropWork(work, state);
+    throw err;
+  }
 }
-
-const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-const byHand = (what) => new Error(`${what} You can still download it yourself and replace the app.`);
+/** Nothing comes of it: delete what was made for it. If a program still holds something, the next start tries again (tidyUpdate). */
+function dropWork(work, state) {
+  try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); fs.rmSync(state, { force: true }); } catch { /* the next start */ }
+}
 
 /** Get a version ready next to the app, without touching the app itself. Resolves with the plan for desktop/swap.mjs. */
 export async function prepare({ folder, root, from, version, file, state, platform = process.platform, signal, onProgress = () => {} }) {
@@ -131,32 +161,27 @@ export async function prepare({ folder, root, from, version, file, state, platfo
     onProgress(0.92);
     await run(TAR, ['-xf', packed, '-C', made], { signal });
     fs.rmSync(packed);
-    onProgress(0.97);
+    onProgress(0.95);
     const inside = fs.readdirSync(made);
-    const fresh = path.join(made, inside[0] || '');
-    const l = layoutOf(platform, fresh); // the new version's, which may be another one than ours
+    let fresh = path.join(made, inside[0] || '');
+    let l = layoutOf(platform, fresh); // the new version's, which may be another one than ours
     const app = path.join(fresh, ...l.app);
     let is = '';
     try { is = shortVersion(JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).version); } catch { /* not an app */ }
     if (inside.length !== 1 || is !== version) throw byHand("The download isn't what it should be, so it isn't used.");
-    // Does it start here at all?
-    const runs = path.join(fresh, ...l.runs);
-    await run(runs, ['-e', '0'], { signal, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).catch((err) => { throw byHand(`KandiCUT ${version} doesn't start on this computer, so it isn't used (${err.message}).`); });
-    const helper = path.join(work, 'helper');
-    fs.mkdirSync(helper);
-    fs.copyFileSync(path.join(root, 'desktop', 'swap.mjs'), path.join(helper, 'swap.mjs'));
-    let runtime = runs;
-    if (platform === 'win32') {
-      // Windows doesn't rename a folder while a program in it runs, so the swap gets a copy of its own to run on.
-      const from = path.dirname(runs);
-      for (const f of fs.readdirSync(from)) if (/\.(exe|dll|bin|dat)$/i.test(f)) fs.copyFileSync(path.join(from, f), path.join(helper, f));
-      runtime = path.join(helper, path.basename(runs));
+    // An app with tidy files gives the new version the same, so it restarts only once. If that doesn't work, the new version does it itself (tidyUp).
+    const [, tidy] = layoutsOf(platform);
+    if (tidy && l !== tidy && layoutOf(platform, folder) === tidy) {
+      try {
+        const to = path.join(work, 'tidy', inside[0]);
+        l = await changeLayout(fresh, to, { platform, onProgress: (p) => onProgress(0.95 + p * 0.04) });
+        await fs.promises.rm(made, { recursive: true, force: true }).catch(() => {}); // room for the rest
+        fresh = to;
+      } catch (err) { console.error(`The new version stays as it was downloaded: ${err.message}`); }
     }
-    signal?.throwIfAborted();
-    const plan = path.join(work, 'plan.json');
-    saveJson(plan, { folder, fresh, work, addons: path.join(...l.addons), start: path.join(folder, ...l.start), started: path.join(work, 'started'), state, from, version });
+    const plan = await handOver({ l, fresh, work, folder, root, from, version, state, platform, signal });
     onProgress(1);
-    return { runtime, script: path.join(helper, 'swap.mjs'), plan };
+    return plan;
   } catch (err) {
     await fs.promises.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     fs.rmSync(state, { force: true });
@@ -186,8 +211,9 @@ export class AppUpdate extends EventEmitter {
     super();
     Object.assign(this, { root, version, wanted, busy, swap, every, find });
     this.state = path.join(dataDir, 'app-update.json');
+    this.gaveUp = path.join(dataDir, 'layout.json'); // the version that couldn't get the tidy layout here
     this.folder = appFolder(root);
-    // phase: '' | 'getting' | 'ready' | 'restarting'
+    // phase: '' | 'tidying' | 'getting' | 'ready' | 'restarting'
     this.is = { mine: Boolean(this.folder), current: version, newest: null, looked: false, phase: '', progress: 0, error: '', last: null };
   }
 
@@ -201,7 +227,19 @@ export class AppUpdate extends EventEmitter {
     const justNow = Boolean(process.env.KANDI_UPDATED); // started by the swap, which still watches whether that works
     // This is the new version, so the update worked. Up to 3.7 the swap said it hadn't when it couldn't delete the old one.
     const worked = last?.version === this.version;
-    if (last && (last.error || justNow)) this.is.last = { from: last.from, version: last.version, error: worked ? '' : last.error || '' };
+    if (last?.tidy && last.error) this.giveUp(last.error); // it was only about the layout, and the old one is back
+    let news = null;
+    if (last && (last.error || justNow) && !(last.tidy && last.from === this.version)) news = { from: last.from, version: last.version, error: worked ? '' : last.error || '' };
+    if (this.untidy()) {
+      this.is.phase = 'tidying'; // from the first moment, so nobody has started anything yet
+      this.tidyUp({ last, justNow, from: news && !news.error ? news.from : this.version }).catch((err) => {
+        console.error(`The files stay where they are: ${err.message}`);
+        this.set({ phase: '', progress: 0, last: news });
+        this.later();
+      });
+      return;
+    }
+    this.is.last = news;
     if (last) {
       let tries = 0;
       const timer = setInterval(() => {
@@ -212,9 +250,43 @@ export class AppUpdate extends EventEmitter {
       }, 5000);
       timer.unref();
     }
+    this.later();
+  }
+
+  /** Look for a new version, soon and then every hour. */
+  later() {
     const look = () => { if (this.wanted()) this.check().catch(() => {}); }; // not online: the next time
     setTimeout(look, 4000).unref();
     setInterval(look, this.every).unref();
+  }
+
+  /** Is this app still in the layout it was downloaded in, and may it change that? */
+  untidy() {
+    const [flat, tidy] = layoutsOf();
+    if (!tidy || process.env.KANDI_KEEP_LAYOUT || layoutOf(process.platform, this.folder) !== flat || !fs.existsSync(path.join(this.folder, ...flat.start))) return false;
+    try { if (JSON.parse(fs.readFileSync(this.gaveUp, 'utf8')).version === this.version) return false; } catch { /* it never did */ }
+    return !strangers(this.folder, this.root).length; // somebody's own files are never moved
+  }
+  /** Not again with this version, or every start would try it. */
+  giveUp(error) { try { saveJson(this.gaveUp, { version: this.version, error }); } catch { /* then it does */ } }
+
+  /** Put the app's files in order (layout.js) and restart in the new layout. Nobody is asked: it's a part of the update, or of the first start. */
+  async tidyUp({ last, justNow, from }) {
+    // The update that brought this version may still be deleting the one before it.
+    for (const end = Date.now() + 60000; last; await new Promise((r) => setTimeout(r, 300))) {
+      const now = lastUpdate(this.state);
+      if (!now || ((!justNow || now.done || now.error) && tidyUpdate(this.state, this.folder))) break;
+      if (Date.now() > end) throw new Error('the last update isn\'t finished yet');
+    }
+    let shown = 0;
+    try {
+      this.plan = await prepareTidy({ folder: this.folder, root: this.root, from, version: this.version, state: this.state, onProgress: (p) => { const now = Math.round(p * 100); if (now !== shown) this.set({ progress: shown = now }); } });
+    } catch (err) { this.giveUp(err.message); throw err; }
+    this.is.phase = 'ready';
+    try { this.restart(); } catch (err) { // something started by itself, like a capture of the watch list: the next start does it
+      dropWork(lastUpdate(this.state)?.work || '', this.state);
+      throw err;
+    }
   }
 
   async check() {

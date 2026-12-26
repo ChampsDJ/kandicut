@@ -58,10 +58,8 @@ are made with web technology too. The difference is in the design.
 - Its own icons, sliders, switches and empty screens, all in the same style.
 - Short, quick movement that shows what changed, and none on things you do a hundred times.
 
-**A tidy folder, and signed**
+**Signed**
 
-- On Windows and Linux, KandiCUT's folder only shows the program you open and your add-ons. Everything else goes into a folder of its own.
-  The app can already update to that since 3.8.1.
 - Look into signing, so Windows and macOS warn less about the download.
 
 **How we get there**

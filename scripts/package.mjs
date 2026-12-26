@@ -2,7 +2,8 @@
 // the newest Electron, ffmpeg, streamlink and yt-dlp inside. Everything is checked
 // against published SHA-256 sums.
 // Usage: npm run package [-- windows-x64 linux-x64 …]   (default: all)
-// With --tidy, the Windows and Linux ones have everything but the starter and the add-ons in app/. That's for 4.0 (server/layout.js).
+// With --tidy, the Windows and Linux ones have everything but the starter and the add-ons in app/ (server/layout.js).
+// Versions up to 3.8 can't update to those, so releases don't use it: the app moves its files itself.
 // Needs Python with pip (to fetch streamlink's parts for the other systems).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { shortVersion } from '../public/js/time.js';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
-import { changeLayout } from './tidy-folder.mjs';
+import { changeLayout } from '../server/change-layout.js';
 import { DESKTOP_FILES, appPackageJson, buildLauncher, macApp, renameElectron, trimElectron } from './desktop-package.mjs';
 
 const run = promisify(execFile);
@@ -309,7 +310,7 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
       const flat = path.join(work, 'flat');
       fs.renameSync(dir, flat);
       dir = path.join(work, folder);
-      const l = changeLayout(flat, dir, { platform: t.os });
+      const l = await changeLayout(flat, dir, { platform: t.os });
       program = path.join(dir, ...(win ? l.start : l.runs));
       app = path.join(dir, ...l.runs);
     }
@@ -332,10 +333,10 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
 
 export const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
-/** An environment with nothing but the system's own programs on PATH, and settings in a throwaway folder. */
+/** An environment with nothing but the system's own programs on PATH, and settings in a throwaway folder. The app stays in the layout it has. */
 export function bareEnv(home, extra) {
   const PATH = process.platform === 'win32' ? ['', 'System32', 'System32\\WindowsPowerShell\\v1.0'].map((d) => path.join(process.env.SystemRoot, d)).join(';') : '/usr/bin:/bin';
-  return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|kandi_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, ...extra };
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|kandi_.*|electron_.*)$/i.test(k))), PATH, HOME: home, APPDATA: home, XDG_CONFIG_HOME: home, KANDI_KEEP_LAYOUT: '1', ...extra };
 }
 
 /** Does a link really reach the yt-dlp inside? This one leads nowhere, and yt-dlp has to be the one to say so. */

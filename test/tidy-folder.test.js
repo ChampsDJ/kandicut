@@ -1,4 +1,4 @@
-// Moving KandiCUT's files into app/, for 4.0 (scripts/tidy-folder.mjs): nothing gets lost, doubled or changed, add-ons stay
+// Moving KandiCUT's files into app/ (server/change-layout.js): nothing gets lost, doubled or changed, add-ons stay
 // where they are, and there's a way back. For Windows and Linux on every system. The swap between the two layouts is in
 // app-update.test.js, and the real app does it in scripts/try-release.mjs.
 
@@ -7,10 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { listAll, strangers } from '../server/app-update.js';
-import { addonsFolder, appFolder, layoutOf, layoutsOf } from '../server/layout.js';
+import { changeLayout, placeIn } from '../server/change-layout.js';
+import { addonsFolder, appFolder, layoutOf, layoutsOf, listAll, strangers } from '../server/layout.js';
 import { fileList, isProgram } from '../scripts/package.mjs';
-import { changeLayout, placeIn } from '../scripts/tidy-folder.mjs';
 import { ROOT, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('tidy ünï');
@@ -37,12 +36,12 @@ function download(name, platform) {
 }
 const contents = (folder) => Object.fromEntries(listAll(folder).sort().map((f) => [f, fs.readFileSync(path.join(folder, f), 'utf8')]));
 
-test('every file goes to one new place, unchanged, and the app and its add-ons are found there', () => {
+test('every file goes to one new place, unchanged, and the app and its add-ons are found there', async () => {
   for (const platform of BOTH) {
     const from = download('from', platform);
     const before = contents(from);
     const to = path.join(tmp, `to ${platform}`);
-    const l = changeLayout(from, to, { platform });
+    const l = await changeLayout(from, to, { platform });
     assert.deepEqual(contents(from), before, 'the original is only read');
     assert.deepEqual(fs.readdirSync(to).sort(), ['addons', 'app', l.start[0]].sort(), 'a tidy folder');
     const now = contents(to);
@@ -62,20 +61,20 @@ test('every file goes to one new place, unchanged, and the app and its add-ons a
   }
 });
 
-test('and back again: exactly what it was', () => {
+test('and back again: exactly what it was', async () => {
   for (const platform of BOTH) {
     const from = download('there', platform);
     const [tidy, back] = ['tidy', 'back'].map((n) => path.join(tmp, `${n} ${platform}`));
-    changeLayout(from, tidy, { platform });
-    assert.equal(changeLayout(tidy, back, { tidy: false, platform }), layoutOf(platform));
+    await changeLayout(from, tidy, { platform });
+    assert.equal(await changeLayout(tidy, back, { tidy: false, platform }), layoutOf(platform));
     assert.deepEqual(contents(back), contents(from));
   }
 });
 
-test('programs can still be started after the move', { skip: process.platform === 'win32' && 'Windows has no such permission' }, () => {
+test('programs can still be started after the move', { skip: process.platform === 'win32' && 'Windows has no such permission' }, async () => {
   const from = download('runs', 'linux');
   const to = path.join(tmp, 'runs tidy');
-  changeLayout(from, to, { platform: 'linux' });
+  await changeLayout(from, to, { platform: 'linux' });
   for (const f of listAll(from)) assert.equal(fs.statSync(path.join(to, placeIn(f, { tidy: true, platform: 'linux' }))).mode, fs.statSync(path.join(from, f)).mode, f);
 });
 
@@ -86,28 +85,28 @@ test('the downloads mark the same programs in both layouts', () => {
   for (const f of ['app/icudtl.dat', 'app/resources/app/server/index.js', 'app/app/kandicut-app']) assert.ok(!isProgram(f), f);
 });
 
-test('anything that isn\'t right is refused, and nothing is left behind or changed', () => {
+test('anything that isn\'t right is refused, and nothing is left behind or changed', async () => {
   for (const platform of BOTH) {
     const from = download('refused', platform);
     const before = contents(from);
     const to = path.join(tmp, `refused to ${platform}`);
-    const refuses = (why, a = from, b = to, more = {}) => { assert.throws(() => changeLayout(a, b, { platform, ...more }), why); };
-    refuses(/that layout already/, from, to, { tidy: false });
-    refuses(/inside the old one/, from, path.join(from, 'new'));
-    refuses(/isn't a downloaded KandiCUT/, tmp);
-    refuses(/isn't a downloaded KandiCUT/, ROOT);
+    const refuses = (why, a = from, b = to, more = {}) => assert.rejects(changeLayout(a, b, { platform, ...more }), why);
+    await refuses(/that layout already/, from, to, { tidy: false });
+    await refuses(/inside the old one/, from, path.join(from, 'new'));
+    await refuses(/isn't a downloaded KandiCUT/, tmp);
+    await refuses(/isn't a downloaded KandiCUT/, ROOT);
     fs.mkdirSync(to);
     fs.writeFileSync(path.join(to, 'mine.txt'), 'mine');
-    refuses(/is there already/);
+    await refuses(/is there already/);
     assert.deepEqual(contents(to), { 'mine.txt': 'mine' }, 'whatever is there stays');
     fs.rmSync(to, { recursive: true });
     fs.writeFileSync(path.join(from, 'Day 1.mp4'), 'the only copy');
-    refuses(/didn't come with KandiCUT, like Day 1\.mp4/);
+    await refuses(/didn't come with KandiCUT, like Day 1\.mp4/);
     fs.rmSync(path.join(from, 'Day 1.mp4'));
     assert.deepEqual(contents(from), before);
     assert.ok(!fs.existsSync(to));
   }
-  assert.throws(() => changeLayout(tmp, path.join(tmp, 'mac'), { platform: 'darwin' }), /only one layout/);
+  await assert.rejects(changeLayout(tmp, path.join(tmp, 'mac'), { platform: 'darwin' }), /only one layout/);
 });
 
 test('from the command line it says what it did, or why not', { skip: layoutsOf().length < 2 && 'this system has one layout' }, () => {

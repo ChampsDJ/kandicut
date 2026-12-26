@@ -40,7 +40,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `names.test.js` | file names: any show's are allowed on every system |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `jobs.test.js` | the job queue: finishing, failing, canceling, closing |
-| `tidy-folder.test.js` | the other layout of the app's folder, for 4.0: every file in its place, add-ons untouched, and the way back |
+| `tidy-folder.test.js` | the other layout of the app's folder: every file in its place, add-ons untouched, and the way back |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | the README and tutorials against the app: screenshot tables, button names, links and versions |
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
@@ -76,7 +76,7 @@ checked: do they run with only their own programs, does the window show the page
 and play H.264, does everything stop when it closes? For the other systems it
 checks that every program is built for the right one. It needs Python with pip,
 and Windows for the Windows app. Add a name like `-- windows-x64` to build one
-system. With `-- --tidy`, everything but the program you open and the add-ons is in `app/`: that's for 4.0. `scripts/tidy-folder.mjs`
+system. With `-- --tidy`, everything but the program you open and the add-ons is in `app/` already. Releases don't use that (see *What an Update Relies On*). `scripts/tidy-folder.mjs`
 makes such a copy of an unpacked app, and back.
 
 The icon and logo are drawn by `node scripts/brand.mjs`, bead by bead.
@@ -140,8 +140,10 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
 - the names of the downloads, and the folder inside them (`KandiCUT`, `KandiCUT.app`, `kandicut-app`),
 - where `package.json`, `files.txt` and the program are in it,
 - that `KandiCUT.exe` runs a script like Node does when `ELECTRON_RUN_AS_NODE` is set: versions up to 3.6.3 update with it,
-- what opens the app and the `addons` folder, in both layouts of `server/layout.js`. Downloads still have the first one. Since 3.8.1 the app can also update to
-  the second, with everything else in `app/`. Versions up to 3.8 can't: they'd say that the download isn't what it should be, and stay as they are,
+- the first layout of `server/layout.js` in the downloads: versions up to 3.8 refuse one that has the second already, with everything in `app/`.
+  So the app moves its own files at its first start (`tidyUp` in `server/app-update.js`), as if it were an update to itself: with the same swap, and the same way back.
+  An app that's tidy already does it to the new version before the swap, so later updates restart once,
 - that a version started with `KANDI_UPDATED` writes that file once its window is open.
 
-`KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer.
+`KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer. With `KANDI_KEEP_LAYOUT` the app
+leaves its files where they are: the release scripts use it, because they look at the download as it is.

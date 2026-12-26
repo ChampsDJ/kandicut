@@ -8,6 +8,15 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.9]
+
+*Not released yet.*
+
+### Changed
+
+- KandiCUT's folder is tidy now on Windows and Linux: only the program you open and your add-ons, with everything else in `app`. It moves its own
+  files the first time you open this version, and opens again by itself. Shortcuts, settings, recordings and sets stay as they are.
+
 ## [3.8.1] - 2026-12-25
 
 **Cut Sets starts empty, and its buttons say what they need.**

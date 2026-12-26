@@ -4,8 +4,8 @@ import path from 'node:path';
 
 /**
  * What's where in the app of each system. `runs`: the program itself, which can also run a script. `start`: what opens the app. `addons`: the user's own.
- * The first one is what downloads have now. The second, with everything but the starter and the add-ons in app/, is for later (4.0): since 3.8.1
- * the app can update to it and run in it. `start` and `addons` have to be the same in both, because an update goes from one to the other, or back.
+ * The first one is what downloads have now. The second, with everything but the starter and the add-ons in app/, is what the app
+ * makes of itself at its first start (app-update.js). Versions up to 3.8 can't update to a download that has it already, 3.8.1 and later can. `start` and `addons` have to be the same in both, because an update goes from one to the other, or back.
  */
 const LAYOUTS = {
   win32: [
@@ -42,4 +42,20 @@ export function appFolder(root, platform = process.platform) {
 export function addonsFolder(root, platform = process.platform) {
   const folder = appFolder(root, platform);
   return folder ? path.join(folder, ...layoutOf(platform).addons) : path.join(root, 'addons');
+}
+
+/** Every file in a folder, with / between the names. Links count as files. */
+export function listAll(dir, under = '') {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listAll(path.join(dir, e.name), `${under}${e.name}/`) : [`${under}${e.name}`]));
+}
+
+/**
+ * Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any.
+ * Add-ons are the exception: the swap takes them along.
+ */
+export function strangers(folder, root, platform = process.platform) {
+  const addons = `${layoutOf(platform).addons.join('/')}/`;
+  const own = new Set(fs.readFileSync(path.join(root, 'files.txt'), 'utf8').split(/\r?\n/));
+  // What Python and the system leave behind isn't anyone's.
+  return listAll(folder).filter((f) => !own.has(f) && !f.startsWith(addons) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
 }

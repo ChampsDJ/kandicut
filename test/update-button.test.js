@@ -10,8 +10,8 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { execFileSync, fork } from 'node:child_process';
-import { AppUpdate, fileFor, listAll } from '../server/app-update.js';
-import { layoutOf } from '../server/layout.js';
+import { AppUpdate, fileFor } from '../server/app-update.js';
+import { layoutOf, listAll } from '../server/layout.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { ROOT, sleep, tempDir } from './helpers/harness.js';
 

@@ -10,14 +10,13 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileFor } from '../../server/app-update.js';
 import { layoutOf, layoutsOf } from '../../server/layout.js';
-import { changeLayout } from '../../scripts/tidy-folder.mjs';
+import { changeLayout } from '../../server/change-layout.js';
 import { attach } from './browser.js';
 import { ROOT, sleep } from './harness.js';
 
 /** { folder: the unpacked app, dir: a throwaway folder, env: for the app, port, tar } */
 export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} }) {
-  const l = layoutOf(process.platform, folder); // a download can have either
-  const own = path.join(folder, ...l.app);
+  let l = layoutOf(process.platform, folder); // a download can have either
   const data = path.join(dir, 'settings');
   const recordings = path.join(dir, 'my recordings');
   for (const d of [data, recordings, env.HOME]) fs.mkdirSync(d, { recursive: true });
@@ -37,7 +36,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
 
   // A copy of the app with another version, packed without compressing: that's quicker.
   function pack(version, change = () => {}) {
-    const files = ['package.json', 'desktop/main.mjs'].map((f) => path.join(own, f));
+    const files = ['package.json', 'desktop/main.mjs'].map((f) => path.join(folder, ...l.app, f));
     const before = files.map((f) => fs.readFileSync(f));
     try {
       fs.writeFileSync(files[0], JSON.stringify({ ...JSON.parse(before[0]), version: `${version}.0` }));
@@ -47,9 +46,9 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   }
 
   /** The same in the other layout (server/layout.js). */
-  function packOther(version, to) {
+  async function packOther(version, to) {
     const made = path.join(dir, 'other', path.basename(folder));
-    changeLayout(folder, made, { tidy: to === layoutsOf()[1] });
+    await changeLayout(folder, made, { tidy: to === layoutsOf()[1] });
     fs.rmSync(path.join(made, ...to.addons, 'roof'), { recursive: true, force: true });
     const pkg = path.join(made, ...to.app, 'package.json');
     fs.writeFileSync(pkg, JSON.stringify({ ...JSON.parse(fs.readFileSync(pkg, 'utf8')), version: `${version}.0` }));
@@ -88,12 +87,25 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   const leftovers = () => fs.readdirSync(path.dirname(folder)).filter((f) => f.startsWith('.kandicut-update-'));
 
   const starts = path.join(folder, ...l.start);
-  const app = spawn(starts, [], { env: { ...env, PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: '0', KANDI_DATA_DIR: data, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: 'ignore' });
+  const { KANDI_KEEP_LAYOUT, ...free } = env; // this one may move its files
+  const [flat, tidy] = layoutsOf(); // macOS has only one
+  const app = spawn(starts, [], { env: { ...free, PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: '0', KANDI_DATA_DIR: data, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: 'ignore' });
   const gone = new Promise((r) => app.once('exit', r));
   let page;
   try {
     const { version: old } = await until(state, 'the app');
     await hasAddon();
+    const tidied = async (what) => {
+      await until(async () => layoutOf(process.platform, folder) === tidy && (await state())?.app.phase === '', what, 300);
+      assert.deepEqual(fs.readdirSync(folder).sort(), ['addons', 'app', tidy.start[0]].sort(), 'a tidy folder');
+      l = tidy;
+      await hasAddon();
+      await until(() => !leftovers().length, 'what the move left to go');
+    };
+    if (tidy && l === flat) {
+      await tidied('the app to move its files at its first start');
+      say('moved its own files into app/ at the first start');
+    }
     release = pack('98.0', (main) => fs.writeFileSync(main, 'process.exit(3);\n')); // starts as a program, but never opens
     page = await show();
     const update = async () => {
@@ -127,19 +139,17 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
 
-    const other = layoutsOf().find((x) => x !== l); // macOS has only one
-    if (other) {
-      release = packOther('100.0', other);
+    // What releases look like: the old layout, which every version can update to. A tidy app makes it tidy before it restarts.
+    if (tidy) {
+      release = await packOther('100.0', flat);
       await update();
-      await until(async () => (await state())?.version === '100.0', 'the version in the other layout', 180);
+      await until(async () => (await state())?.version === '100.0', 'the version in the old layout', 180);
+      assert.equal(layoutOf(process.platform, folder), tidy, 'tidy from its first start');
+      await tidied('the version before it to go');
       page = await show();
       assert.match(await about(page), /KandiCUT is now version 100\.0/);
       assert.equal((await state()).config.outputDir, recordings);
-      await hasAddon();
-      assert.equal(layoutOf(process.platform, folder), other);
-      if (other === layoutsOf()[1]) assert.deepEqual(fs.readdirSync(folder).sort(), ['addons', 'app', l.start[0]].sort(), 'a tidy folder');
-      await until(() => !leftovers().length, 'the version before it to go');
-      say(other === layoutsOf()[1] ? 'updated to a version with its files in app/' : 'updated to a version without app/');
+      say('updated to a download in the old layout, and stayed tidy with one restart');
     }
 
     // The Add-Ons panel, hidden for now: off, and the app restarts by itself.

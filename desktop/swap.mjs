@@ -7,13 +7,13 @@ import { execFileSync, spawn } from 'node:child_process';
 
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const pids = process.argv.slice(3).map(Number).filter((n) => n > 0);
-const { folder, fresh, work, addons, start, args = [], started, state, from, version, wait = 90000 } = plan;
+const { folder, fresh, work, addons, start, args = [], started, state, from, version, tidy = false, wait = 90000 } = plan;
 const old = path.join(work, 'old');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const running = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
 
 function tell(more) {
-  const text = JSON.stringify({ work, from, version, ...more });
+  const text = JSON.stringify({ work, from, version, tidy, ...more });
   try { fs.writeFileSync(`${state}.tmp`, text); fs.renameSync(`${state}.tmp`, state); } catch { /* only a message is lost */ }
 }
 

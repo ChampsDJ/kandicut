@@ -8,6 +8,7 @@ export const newsHtml = (news) => `<div class="news">${news.map((p) => `${p.titl
 export function appUpdate({ S }) {
   let u = { mine: false };
   let watching = false; // the window with the progress is open
+  let tidying = false; // the window about the files is open
   const bar = () => $('#app-progress');
 
   let quiet = ''; // the version you said Later to since the app was opened
@@ -15,13 +16,14 @@ export function appUpdate({ S }) {
 
   function render() {
     const badge = $('#update-badge');
-    badge.hidden = !u.mine || (!u.phase && (!u.newest || said())); // Later: quiet until the next start. Never: until the next version.
+    badge.hidden = !u.mine || tidying || (!u.phase && (!u.newest || said())); // Later: quiet until the next start. Never: until the next version.
     badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
     $('#update-panel').hidden = !u.mine;
     $('#update-on').checked = Boolean(S.config?.appUpdates);
     $('#update-about').textContent = u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version every hour. Nothing is installed before you say so.`;
     $('#update-now').textContent = u.phase ? badge.textContent : u.newest ? `Update to ${u.newest.version}` : 'Check for Updates';
     $('#update-now').classList.toggle('accent', Boolean(u.newest));
+    if (tidying && $('#tidy-progress')) $('#tidy-progress').style.width = `${u.phase === 'tidying' ? u.progress : 100}%`;
     if (watching && bar()) {
       bar().style.width = `${u.progress}%`;
       $('#app-step').textContent = u.progress < 91 ? `${u.progress}% of ${formatBytes(u.newest?.size || 0)}` : 'Unpacking it and trying it…';
@@ -71,6 +73,22 @@ export function appUpdate({ S }) {
     if (!keep) await api('POST', '/api/app/cancel').catch((err) => toast(err.message, 'error'));
   }
 
+  /** The app moves its own files, once, and restarts. There's nothing to choose, and nothing else to do in the meantime. */
+  async function showTidying() {
+    tidying = true;
+    await dialog({
+      title: 'Putting KandiCUT\'s Files in Order',
+      html: '<div class="bar"><i id="tidy-progress" style="width:0"></i></div><p>This happens once and takes a minute or two. KandiCUT opens again by itself. Your settings, recordings and sets stay as they are.</p>',
+      ok: '',
+      cancel: '',
+      must: true,
+      slim: true,
+      onShow: () => { render(); if (!u.phase) dlg.close(''); },
+    });
+    tidying = false;
+    render();
+  }
+
   async function restart() {
     try { await api('POST', '/api/app/restart'); } catch (err) { toast(err.message, 'info', 9000); }
   }
@@ -108,7 +126,9 @@ export function appUpdate({ S }) {
     async take(now) {
       const before = u;
       u = now;
+      if (u.phase === 'tidying' && !tidying) showTidying();
       render();
+      if (tidying && !u.phase && $('#tidy-progress') && dlg.open) dlg.close('');
       if (u.last && !before.last) {
         const { version, error } = u.last;
         toast(error ? `The update to ${version} didn't work, so you still have ${u.current}. ${error}` : `KandiCUT is now version ${u.current}.`, error ? 'error' : 'ok', error ? 15000 : 8000);

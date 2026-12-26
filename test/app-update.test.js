@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { AppUpdate, fileFor, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
-import { addonsFolder, appFolder, layoutOf, layoutsOf } from '../server/layout.js';
+import { AppUpdate, fileFor, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, tidyUpdate } from '../server/app-update.js';
+import { addonsFolder, appFolder, layoutOf, layoutsOf, strangers } from '../server/layout.js';
 import { shortVersion } from '../public/js/time.js';
 import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
 import { findChrome, openBrowser } from './helpers/browser.js';
@@ -22,7 +22,7 @@ const L = layoutOf();
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 /** A folder that looks like the app, with Node.js in place of Electron. */
-function fakeApp(folder, version, { extra = [], program = true, layout: L = layoutOf() } = {}) {
+function fakeApp(folder, version, { extra = [], program = true, layout: L = layoutOf(), starter = L !== layoutOf() } = {}) {
   const root = path.join(folder, ...L.app);
   fs.mkdirSync(path.join(root, 'desktop'), { recursive: true });
   const runs = path.join(folder, ...L.runs);
@@ -30,8 +30,8 @@ function fakeApp(folder, version, { extra = [], program = true, layout: L = layo
   if (program) fs.copyFileSync(process.execPath, runs); else fs.writeFileSync(runs, 'not a program', { mode: 0o755 });
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
   fs.copyFileSync(path.join(ROOT, 'desktop', 'swap.mjs'), path.join(root, 'desktop', 'swap.mjs'));
-  if (L !== layoutOf()) fs.writeFileSync(path.join(folder, ...L.start), 'the starter');
-  const names = [L.runs.join('/'), ...(L === layoutOf() ? [] : [L.start.join('/')]), ...['package.json', 'desktop/swap.mjs', 'files.txt'].map((f) => `${L.app.join('/')}/${f}`)];
+  if (starter) fs.writeFileSync(path.join(folder, ...L.start), 'the starter');
+  const names = [L.runs.join('/'), ...(starter ? [L.start.join('/')] : []), ...['package.json', 'desktop/swap.mjs', 'files.txt'].map((f) => `${L.app.join('/')}/${f}`)];
   fs.writeFileSync(path.join(root, 'files.txt'), fileList(names));
   for (const f of extra) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), 'x'); }
   return root;
@@ -123,12 +123,12 @@ test('your own files in the app\'s folder stop an update; what the system leaves
 });
 
 /** An app, a newer one packed as a download, and a GitHub that has it. */
-async function scene(name, { version = '2.0', inside = '2.0.0', program = true, change, layouts = [] } = {}) {
+async function scene(name, { version = '2.0', inside = '2.0.0', program = true, change, layouts = [], starter } = {}) {
   const dir = path.join(tmp, name);
   const folder = path.join(dir, WIN ? 'KandiCUT' : process.platform === 'darwin' ? 'KandiCUT.app' : 'kandicut-app');
   const root = fakeApp(folder, '1.0.0', { layout: layouts[0] });
   const next = path.join(tmp, `${name} next`);
-  fakeApp(path.join(next, path.basename(folder)), inside, { program, layout: layouts[1] });
+  fakeApp(path.join(next, path.basename(folder)), inside, { program, layout: layouts[1], starter });
   const file = path.join(tmp, `${name}${WIN ? '.zip' : '.tar.gz'}`);
   execFileSync(WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [...(WIN ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', file, '-C', next, path.basename(folder)]);
   fs.rmSync(next, { recursive: true });
@@ -231,6 +231,122 @@ test('a version with its files in app/ takes the place of one without, and the o
   // Somebody's folder that's called app is no layout.
   const folder = path.join(tmp, 'named', 'app');
   assert.equal(appFolder(fakeApp(folder, '1.0.0')), folder);
+});
+
+const TWO = { skip: layoutsOf().length < 2 && 'this system has one layout' };
+/** An app in the old layout that was just opened, with an add-on. `gone` resolves with the plan when it would close. */
+function justOpened(name, { last = null, busy = () => '', extra = [], program = true } = {}) {
+  const [flat, tidy] = layoutsOf();
+  const s = { dir: path.join(tmp, name), folder: path.join(tmp, name, 'KandiCUT') };
+  s.root = fakeApp(s.folder, '4.0.0', { starter: true, program });
+  for (const f of ['addons/mine/addon.mjs', ...extra]) { fs.mkdirSync(path.dirname(path.join(s.folder, f)), { recursive: true }); fs.writeFileSync(path.join(s.folder, f), 'mine'); }
+  s.data = path.join(tmp, `${name} data`);
+  fs.mkdirSync(s.data);
+  s.state = path.join(s.data, 'app-update.json');
+  if (last) fs.writeFileSync(s.state, JSON.stringify(last(s)));
+  s.roots = [flat, tidy].map((l) => path.join(s.folder, ...l.app, 'package.json'));
+  s.phases = [];
+  /** `updated`: opened by the swap of an update. */
+  s.open = ({ root = s.root, updated = false } = {}) => {
+    let close;
+    const gone = new Promise((r) => { close = r; });
+    const u = new AppUpdate({ root, version: '4.0', dataDir: s.data, wanted: () => false, busy, swap: (plan) => close(plan) });
+    u.on('change', (now) => s.phases.push(now.phase));
+    if (updated) process.env.KANDI_UPDATED = 'yes';
+    try { u.begin(); } finally { delete process.env.KANDI_UPDATED; }
+    return { u, gone, until: async (check) => { for (let i = 0; !check(u.is); i++) { if (i > 400) throw new Error(`timed out: ${JSON.stringify(u.is)}`); await sleep(50); } } };
+  };
+  s.next = () => fs.readdirSync(s.dir);
+  return s;
+}
+const WORKS = `if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`;
+
+test('a tidy app gives a download in the old layout the same one, so it restarts once', TWO, async () => {
+  const [flat, tidy] = layoutsOf();
+  const s = await scene('stays tidy', { layouts: [tidy, flat], starter: true });
+  s.roots = [flat, tidy].map((l) => path.join(s.folder, ...l.app, 'package.json'));
+  const { plan } = await prepare({ ...s, file: await s.file });
+  assert.equal(layoutOf(process.platform, JSON.parse(fs.readFileSync(plan, 'utf8')).fresh), tidy);
+  assert.deepEqual(await swap(s, plan, WORKS), ['2.0.0 after an update']);
+  assert.deepEqual(fs.readdirSync(s.folder).sort(), ['app', tidy.start[0]].sort());
+  assert.equal(versionOf(s), '2.0.0');
+  assert.deepEqual(strangers(s.folder, s.root), [], 'the next update can have it');
+  assert.ok(tidyUpdate(s.state, s.folder));
+  assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)]);
+});
+
+test('at its first start the app moves its own files, without asking, and restarts once', TWO, async () => {
+  const [, tidy] = layoutsOf();
+  // It came with an update from 3.8, which has just finished.
+  const s = justOpened('moves', { last: (x) => ({ work: path.join(x.dir, '.kandicut-update-before'), from: '3.8', version: '4.0', done: true }) });
+  fs.mkdirSync(path.join(s.dir, '.kandicut-update-before', 'old'), { recursive: true });
+  const { u, gone } = s.open({ updated: true });
+  assert.equal(u.status().phase, 'tidying', 'from the first moment');
+  assert.equal(u.status().last, null, 'that it was updated is said after the restart');
+  assert.equal(u.start().phase, 'tidying', 'no update in the middle of it');
+  const { plan, runtime } = await gone;
+  assert.ok(fs.existsSync(runtime));
+  assert.equal(appFolder(s.root), s.folder, 'so far nothing has changed');
+  assert.deepEqual(await swap(s, plan, WORKS), ['4.0.0 after an update']);
+  assert.deepEqual(fs.readdirSync(s.folder).sort(), ['addons', 'app', tidy.start[0]].sort());
+  assert.equal(fs.readFileSync(path.join(s.folder, 'addons', 'mine', 'addon.mjs'), 'utf8'), 'mine');
+  // The app that opens now.
+  const after = s.open({ root: path.join(s.folder, ...tidy.app), updated: true });
+  assert.equal(after.u.status().phase, '', 'once is enough');
+  assert.deepEqual(after.u.status().last, { from: '3.8', version: '4.0', error: '' }, 'it says that the update worked');
+  assert.ok(tidyUpdate(s.state, s.folder));
+  assert.deepEqual(s.next(), ['KandiCUT'], 'nothing is left behind');
+});
+
+test('a new download does the same, and has nothing to say about an update', TWO, async () => {
+  const s = justOpened('new here');
+  const { gone } = s.open();
+  await swap(s, (await gone).plan, WORKS);
+  assert.equal(s.open({ root: path.join(s.folder, ...layoutsOf()[1].app), updated: true }).u.status().last, null);
+});
+
+test('the moved app doesn\'t start: the old folder comes back, and it isn\'t tried at every start', TWO, async () => {
+  const s = justOpened('comes back', { last: (x) => ({ work: path.join(x.dir, '.kandicut-update-before'), from: '3.8', version: '4.0', done: true }) });
+  const before = fs.readdirSync(s.folder).sort();
+  const { gone } = s.open({ updated: true });
+  assert.deepEqual(await swap(s, (await gone).plan, 'if (process.env.KANDI_UPDATED) process.exit(3);', {}, { opens: 2 }), ['4.0.0 after an update', '4.0.0']);
+  assert.deepEqual(fs.readdirSync(s.folder).sort(), before);
+  const again = s.open();
+  assert.equal(again.u.status().phase, '');
+  assert.deepEqual(again.u.status().last, { from: '3.8', version: '4.0', error: '' }, 'the update itself did work');
+  assert.ok(tidyUpdate(s.state, s.folder));
+  assert.equal(s.open().u.status().phase, '', 'nor at the start after that');
+  assert.deepEqual(s.next(), ['KandiCUT']);
+});
+
+test('when it can\'t or shouldn\'t move, everything stays as it was', TWO, async () => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const files = justOpened('own files', { extra: ['Day 1.mp4'] });
+    assert.equal(files.open().u.status().phase, '', 'somebody\'s recording is in the folder');
+
+    const kept = justOpened('kept');
+    process.env.KANDI_KEEP_LAYOUT = '1';
+    try { assert.equal(kept.open().u.status().phase, ''); } finally { delete process.env.KANDI_KEEP_LAYOUT; }
+
+    // A capture started by itself in the meantime. It isn't interrupted, and the next start tries again.
+    let busy = 'A capture is running (Day 1.ts).';
+    const s = justOpened('busy then', { busy: () => busy });
+    const first = s.open();
+    await first.until((is) => !is.phase);
+    assert.deepEqual([s.next(), fs.existsSync(s.state)], [['KandiCUT'], false]);
+    assert.equal(s.phases.at(-1), '', 'the page hears that it\'s over');
+    busy = '';
+    assert.ok((await s.open().gone).plan, 'the next start');
+
+    // It can't run here: noted, and not tried again with this version.
+    const bad = justOpened('cannot run', { program: false });
+    await bad.open().until((is) => !is.phase);
+    assert.deepEqual(bad.next(), ['KandiCUT']);
+    assert.equal(bad.open().u.status().phase, '');
+    assert.ok(fs.existsSync(path.join(bad.folder, ...layoutOf().runs)));
+  } finally { console.error = quiet; }
 });
 
 test('add-ons that can\'t be copied stop the update, and nothing is lost', async () => {
@@ -411,6 +527,24 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     await page.waitFor(`document.querySelector('#dlg-title').textContent === 'Restart Now?'`);
     await page.click('#dlg-ok');
     await page.waitFor(`asked.some((u) => u.endsWith('restart'))`);
+
+    // The app moves its own files: a window without a way around it, until the restart, or until it's off.
+    const shows = () => page.evaluate(`JSON.stringify([document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent, ...['ok', 'cancel', 'other'].map((b) => document.querySelector('#dlg-' + b).getClientRects().length)])`).then(JSON.parse);
+    await answered();
+    await page.evaluate(`tell({ phase: '' }), document.querySelector('#toasts').replaceChildren(), tell({ phase: 'tidying', progress: 0, newest: null })`);
+    assert.deepEqual(await shows(), ["Putting KandiCUT's Files in Order", 0, 0, 0]);
+    await page.key('Escape');
+    await page.key('Escape');
+    await page.evaluate('tell({ progress: 42 })');
+    assert.deepEqual(await shows(), ["Putting KandiCUT's Files in Order", 0, 0, 0], 'Escape changes nothing, and there is one window');
+    assert.equal(await page.evaluate(`document.querySelector('#tidy-progress').style.width`), '42%');
+    assert.ok(await page.evaluate(`document.querySelector('#update-badge').hidden`));
+    await page.evaluate(`tell({ phase: 'restarting' })`);
+    assert.ok((await shows())[0], 'it stays until the app closes');
+    await page.evaluate(`tell({ phase: '', progress: 0 })`);
+    await page.waitFor(`!document.querySelector('#dlg').open`);
+    assert.equal(await toasts(), '', 'nothing to say if it stays as it was');
+    await page.evaluate(`tell({ newest: { version: '3.5', size: 3e8, news: [], page: 'https://github.com/x', here: true } })`);
 
     // Canceled, failed, and the messages after a restart.
     await page.evaluate(`asked.length = 0, tell({ phase: '' })`);
