@@ -168,7 +168,7 @@ data/            (git-ignored) settings, saved sets and audio cache of a copy fr
   and exports folders, and deletes only after you confirm in the page. The exceptions are a cover
   image and a video you choose yourself: those are only read.
 - It goes online for what you ask: recording and downloading, and looking at the channels on your watch list. It asks
-  github.com or pypi.org for updates of its tools only when you click, over HTTPS. An update is only
+  github.com, pypi.org or (for a Mac's ffmpeg) ffmpeg.martin-riedl.de for updates of its tools only when you click, over HTTPS. An update is only
   used if it matches its published checksum and starts, and nothing about you is sent along.
 - Every hour it asks github.com whether there's a new KandiCUT. You can turn that off. It's only downloaded when you say so, always
   from this project's own releases. The app isn't signed, so what an update can be trusted with is the GitHub account it comes from.

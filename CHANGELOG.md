@@ -8,9 +8,9 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [3.10]
+## [3.10] - 2026-12-26
 
-*Not released yet.*
+**Fewer words, fewer bugs, and tools that all stay up to date.**
 
 ### New
 
@@ -21,9 +21,21 @@ tagged afterward from the commit history, so `package.json` still says
 - Fewer explanations on Source, in Cut Sets and in the windows. What a button or box already says isn't said twice. The [tutorials](tutorials/) have the details.
 - This is the last version for Macs with an Intel processor and for Linux on ARM. It keeps working, and no longer looks for new versions there. **Get Fixes** in
   Settings still gets newer versions of streamlink, yt-dlp and ffmpeg.
+- **Help → Tutorials** opens the tutorials of the version you have, also when there are newer ones.
+- A download can take as long as it needs on a slow line. It only gives up when nothing comes in for a minute.
 
 ### Fixed
 
+- In **Cut Sets**, clicking a button right after typing a time or a file name took what you typed, but not always the click.
+- If you closed a video before its sets were read, after changing the format with no video open, its saved sets could be lost.
+- With no video open, the arrow keys no longer move the time, and I and O say that you have to choose a video first. Closing a video sets the time back to zero.
+- Holding down N, C, I, O or Space does it once.
+- Text you select in a capture's log stays selected while it records.
+- A clip without a file name gets the usual one.
+- If the tracklist can't be copied, it stays on the screen so you can copy it yourself.
+- On a Mac, the hints on the Undo and Redo buttons have the Mac's keys.
+- A virus scanner that looks at a new download at the wrong moment no longer makes an update or **Get Fixes** fail.
+- Your own ffmpeg options (*Custom*) can't point x264 or x265 to other files in two more ways.
 - On Linux, KandiCUT sometimes left its folder as it was when it should have tidied it, because one of its tools was starting at that moment.
 
 ## [3.9.1] - 2026-12-25
@@ -858,6 +870,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.10]: https://github.com/ChampsDJ/kandicut/compare/v3.9.1...v3.10
 [3.9.1]: https://github.com/ChampsDJ/kandicut/compare/v3.9...v3.9.1
 [3.9]: https://github.com/ChampsDJ/kandicut/compare/v3.8.1...v3.9
 [3.8.1]: https://github.com/ChampsDJ/kandicut/compare/v3.8...v3.8.1

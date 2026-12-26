@@ -14,7 +14,9 @@
    | Linux | `linux-x64.tar.gz` |
    | Linux on ARM | `linux-arm64.tar.gz` |
 
-   For a Mac with an Intel processor and Linux on ARM, 3.10 is the last version. It keeps working, and doesn't look for newer ones.
+   For a Mac with an Intel processor and Linux on ARM, 3.10 is the last version. It keeps working and doesn't look for newer ones, and
+   its downloads stay on [its own page](https://github.com/ChampsDJ/kandicut/releases/tag/v3.10).
+   [Get Fixes](settings.md#get-fixes) still gets it newer versions of streamlink, yt-dlp and ffmpeg.
 
 2. Unpack it somewhere it can stay.
    - **Windows:** right-click the .zip and choose **Extract All**; don't run it

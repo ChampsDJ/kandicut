@@ -81,7 +81,7 @@ test('settings of a downloaded app live in the user\'s own folder', () => {
 
 test('programs that come with the app are used first; a copy from git has none', () => {
   assert.deepEqual(bundledDirs(ROOT), []);
-  assert.equal(bundledTool('ffmpeg', ROOT), 'ffmpeg');
+  assert.equal(bundledTool('ffmpeg', bundledDirs(ROOT)), 'ffmpeg');
   const root = path.join(tmp, 'app');
   const file = path.join(root, 'tools', 'ffmpeg', WIN ? 'ffmpeg.exe' : 'ffmpeg');
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -89,8 +89,12 @@ test('programs that come with the app are used first; a copy from git has none',
   fs.mkdirSync(path.join(root, 'tools', 'yt-dlp'), { recursive: true });
   fs.writeFileSync(file, '', { mode: 0o755 });
   assert.deepEqual(bundledDirs(root), ['ffmpeg', path.join('streamlink', 'bin'), 'yt-dlp'].map((d) => path.join(root, 'tools', d)));
-  assert.equal(bundledTool('ffmpeg', root), file, 'copied commands name it in full: it isn\'t on the terminal\'s PATH');
-  assert.equal(bundledTool('/my/own/ffmpeg', root), '/my/own/ffmpeg');
+  assert.equal(bundledTool('ffmpeg', bundledDirs(root)), file, 'copied commands name it in full: it isn\'t on the terminal\'s PATH');
+  const newer = path.join(tmp, 'newer');
+  fs.mkdirSync(newer);
+  fs.copyFileSync(file, path.join(newer, path.basename(file)));
+  assert.equal(bundledTool('ffmpeg', [newer, ...bundledDirs(root)]), path.join(newer, path.basename(file)), 'the one from Get Fixes goes first, as in an export');
+  assert.equal(bundledTool('/my/own/ffmpeg', bundledDirs(root)), '/my/own/ffmpeg');
 });
 
 test('the notes of a release come from the changelog, and not from a version that is still being tried', () => {

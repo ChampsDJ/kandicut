@@ -9,7 +9,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Watch } from '../server/watch.js';
 import { captureNews } from '../server/notify.js';
-import { builtIn, downloaded, install, launcher, newer, newest, tryFfmpeg, updatedDirs, useBuiltIn } from '../server/updates.js';
+import { builtIn, download, downloaded, get, install, launcher, newer, newest, tryFfmpeg, updatedDirs, useBuiltIn } from '../server/updates.js';
+import { ENCODERS, encodeArgs } from '../server/encode.js';
+import { cleanExport, FORMATS } from '../public/js/formats.js';
 import { builtInPresets } from '../server/presets.js';
 import { FFMPEG, startServer, makeClip, needsMedia as media, ROOT, sleep, tempDir } from './helpers/harness.js';
 
@@ -223,6 +225,33 @@ test('ffmpeg: the same builds as in the app, for every system', async () => {
     probe = '10.1';
     await assert.rejects(ask('darwin', 'arm64'), /just being published/);
   } finally { web.close(); }
+});
+
+test('a download may be slow, but not stand still, and only comes over a safe line', async () => {
+  const data = Buffer.from('0123456789');
+  let stops = false;
+  const web = http.createServer((req, res) => {
+    let i = 0;
+    const more = setInterval(() => { if (stops && i === 3) return; res.write(data.subarray(i, i + 1)); if (++i === data.length) { clearInterval(more); res.end(); } }, 60);
+    res.on('close', () => clearInterval(more));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  const file = { name: 'tool.zip', url: `http://localhost:${web.address().port}/`, sha256: crypto.createHash('sha256').update(data).digest('hex') };
+  const to = path.join(tmp, 'slow.zip');
+  try {
+    let got = 0;
+    await download(file, to, (n) => { got += n; }, { quiet: 0.4 }); // longer than that altogether
+    assert.deepEqual([got, fs.readFileSync(to, 'utf8')], [10, '0123456789']);
+    stops = true;
+    await assert.rejects(download(file, to, () => {}, { quiet: 0.4 }), /download of tool\.zip stopped halfway/);
+  } finally { web.closeAllConnections(); web.close(); }
+  await assert.rejects(get('http://example.com/tool.zip'), /isn't a safe address/);
+});
+
+test('a new ffmpeg has to have every encoder an export uses', () => {
+  const info = { video: { width: 1920, height: 1080, fps: 30 }, audio: { codec: 'pcm_s16le' } };
+  const used = new Set(FORMATS.filter((f) => !['copy', 'custom'].includes(f.kind)).flatMap(({ id }) => { const { args } = encodeArgs(cleanExport({ format: id }), { info }); return args.filter((_, i) => /^-c:[av]$/.test(args[i - 1])); }));
+  assert.deepEqual([...used].sort(), [...ENCODERS].sort());
 });
 
 test('a new ffmpeg has to finish an export first, and Undo goes back', { skip: (process.platform !== 'win32' || !FFMPEG || !FFMPEG.includes('.ffmpeg')) && 'uses a Windows program' }, async () => {

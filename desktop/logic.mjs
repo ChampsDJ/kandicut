@@ -16,6 +16,9 @@ export function isWebLink(url) {
 /** What may leave the window: links to the web, and the one email that reports a problem. */
 export const mayOpen = (url, version) => isWebLink(url) || url === reportLink(version);
 
+/** The tutorials of this version: the ones on main are about the newest, which not every computer can have. A copy from Git may have no tag yet. */
+export const tutorialsLink = (version, released) => `https://github.com/ChampsDJ/kandicut/tree/${released ? `v${version}` : 'main'}/tutorials`;
+
 /** Colors for the window's buttons, if the page sent real ones. */
 export function frameColors({ color, symbolColor } = {}) {
   return [color, symbolColor].every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? { color, symbolColor } : null;

@@ -9,7 +9,7 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from '../desktop/logic.mjs';
+import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf, tutorialsLink } from '../desktop/logic.mjs';
 import { reportLink } from '../public/js/links.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
@@ -46,6 +46,11 @@ test('the Help menu: what to read first, then About and Check for Updates', () =
   const help = main.slice(main.indexOf("label: 'Help'"), main.indexOf('/** What the page may ask'));
   const labels = [...help.replaceAll("\\'", '’').matchAll(/label: '([^']*)'|^\s*(LINE),$|\[(about)\]/gm)].map((m) => m[1] ?? m[2] ?? m[3]);
   assert.deepEqual(labels, ['Help', 'Tutorials', 'What’s New', 'Report a Problem', 'LINE', 'about', 'Check for Updates']);
+});
+
+test('Tutorials opens the ones of this version, also when there are newer ones', () => {
+  assert.equal(tutorialsLink('3.10', true), 'https://github.com/ChampsDJ/kandicut/tree/v3.10/tutorials');
+  assert.equal(tutorialsLink('3.10', false), 'https://github.com/ChampsDJ/kandicut/tree/main/tutorials');
 });
 
 test('a Start menu shortcut to a copy that is gone gets the running one, any other is left alone', () => {

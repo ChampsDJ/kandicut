@@ -74,5 +74,6 @@ export async function showTracklist({ sets, oneFile }) {
   });
   $('#dlg-body').onchange = null;
   if (!ok) return;
-  try { await navigator.clipboard.writeText($('#tracklist').value); toast('Copied to clipboard', 'ok', 2500); } catch { toast("Couldn't copy it. Select the text and press Ctrl+C.", 'error'); }
+  const text = $('#tracklist').value;
+  try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { await dialog({ title: "It Couldn't Be Copied. Copy It Here", text, ok: 'Close', cancel: '', slim: true }); }
 }

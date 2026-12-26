@@ -74,6 +74,47 @@ test('undo and redo: every change, a typed word at once, and a text box keeps it
   await srv.waitFor(async () => (await srv.api('GET', '/api/project?source=Vol%207.mp4')).json.project.segments.length === 2, { what: 'the sets to be saved again' });
 });
 
+test('leaving a time box for a button: the time is taken, and the click counts', ready, async () => {
+  const row = '#sets .set:nth-child(2)';
+  await page.type(`${row} [data-f="start"]`, '0:41.5');
+  await page.click(`${row} [data-act="go-start"]`);
+  assert.equal(await value(`${row} [data-f="start"]`), '00:00:41.5');
+  await page.waitFor("document.querySelector('#video').currentTime === 41.5", { what: 'the click on Go', timeout: 3000 });
+  await page.type('#sets .set input.fn', 'other.mp4');
+  await page.click('#sets .set [data-f="enabled"]');
+  assert.deepEqual([await value('#sets .set input.fn'), await page.evaluate("document.querySelector('#sets .set').classList.contains('off')")], ['other.mp4', true]);
+  await blur();
+  for (let i = 0; i < 3; i++) await page.click('#undo');
+  assert.deepEqual([await value(`${row} [data-f="start"]`), await value('#sets .set input.fn'), await page.evaluate("document.querySelector('#undo').disabled")], ['00:00:30', 'Mossy - Vol 7.mp4', true]);
+});
+
+test('with no video open nothing is changed, moved or saved', ready, async () => {
+  const other = await openBrowser({ width: 1500, height: 950 });
+  const all = (sel) => other.evaluate(`document.querySelector('${sel}').textContent`);
+  const saved = async () => (await srv.api('GET', '/api/project?source=Vol%207.mp4')).json.project.segments.length;
+  try {
+    // The saved sets take a moment, and the video is put away before they're here.
+    await other.initScript("{ const real = window.fetch; window.fetch = async (u, o) => { if (String(u).startsWith('/api/project?')) await new Promise((r) => setTimeout(r, 1500)); return real(u, o); }; }");
+    await other.goto(`${srv.url}/?none#cut`);
+    await other.waitFor("document.querySelector('#cut-source option')");
+    for (const k of ['ArrowRight', 'ArrowUp', 'i']) await other.key(k);
+    assert.equal(await other.evaluate("document.querySelector('#timecode').value"), '00:00:00');
+    assert.match(await all('#toasts'), /No video is open/);
+    await other.click('#format-change');
+    await other.waitFor("document.querySelector('#dlg').open");
+    await other.click('#dlg-ok');
+    await other.waitFor("!document.querySelector('#dlg').open");
+    await sleep(900); // it would save by now
+    assert.deepEqual([await all('#cut-saved'), await other.evaluate("document.querySelector('#undo').disabled")], ['', true]);
+    const before = await saved();
+    await other.chooseVideo('Vol 7.mp4');
+    await other.click('#cut-close');
+    await sleep(500);
+    assert.deepEqual([before > 0, await saved()], [true, before], 'the saved sets are still there');
+    assert.deepEqual(other.errors, []);
+  } finally { await other.close(); }
+});
+
 test('another format is no step to undo, and never gets in the way of one', ready, async () => {
   const format = async (id) => { await page.click('#format-change'); await open(); await page.evaluate(`document.querySelector('.format input[value="${id}"]').click()`); await shut('#dlg-ok'); await page.waitFor(`document.querySelector('#sets input.fn').value.endsWith('.${id === 'mp3' ? 'mp3' : 'mp4'}')`, { what: id }); };
   await page.type('#sets .set input.fn', 'mine.mp4');
@@ -264,7 +305,7 @@ test('Get Fixes gets what is newer, says what failed, and can be undone', ready,
     await one.initScript(`{
       const real = window.fetch;
       const tool = (version, downloaded) => ({ mine: true, builtIn: '1.0', version, downloaded });
-      const updates = { streamlink: tool('1.0', false), 'yt-dlp': tool('1.0', false) };
+      const updates = { streamlink: tool('1.0', false), 'yt-dlp': tool('1.0', false), ffmpeg: tool('1.0', false) };
       window.asked = [];
       window.fetch = async (url, opts) => {
         const at = String(url);
@@ -272,7 +313,7 @@ test('Get Fixes gets what is newer, says what failed, and can be undone', ready,
         if (!at.startsWith('/api/tools/')) return real(url, opts);
         const { name } = JSON.parse(opts?.body || '{}');
         window.asked.push([at.split('/').pop(), name].filter(Boolean).join(' '));
-        if (at.endsWith('newest')) return Response.json({ streamlink: { error: 'github.com is away.' }, 'yt-dlp': { newest: '2.0', newer: updates['yt-dlp'].version !== '2.0' } });
+        if (at.endsWith('newest')) return Response.json({ streamlink: { error: 'github.com is away.' }, 'yt-dlp': { newest: '2.0', newer: true }, ffmpeg: { newest: '2.0', newer: true } });
         updates[name] = at.endsWith('update') ? tool('2.0', true) : tool('1.0', false);
         return Response.json({ updates });
       };
@@ -284,11 +325,11 @@ test('Get Fixes gets what is newer, says what failed, and can be undone', ready,
     await one.click('#fixes-get');
     await one.waitFor(`!document.querySelector('#fixes-undo').hidden && !document.querySelector('#fixes-get').disabled`, { what: 'the newer one' });
     const said = await one.evaluate(`document.querySelector('#toasts').textContent`);
-    assert.match(said, /Got yt-dlp 2\.0/);
+    assert.match(said, /Got yt-dlp 2\.0 and ffmpeg 2\.0\./);
     assert.match(said, /github\.com is away/);
     await one.click('#fixes-undo');
     await one.waitFor(`document.querySelector('#fixes-undo').hidden`, { what: 'the old one' });
-    assert.deepEqual(await one.evaluate('window.asked'), ['newest', 'update yt-dlp', 'builtin yt-dlp']);
+    assert.deepEqual(await one.evaluate('window.asked'), ['newest', 'update yt-dlp', 'update ffmpeg', 'builtin yt-dlp', 'builtin ffmpeg']);
     assert.deepEqual(one.errors, []);
   } finally { await one.close(); }
 });

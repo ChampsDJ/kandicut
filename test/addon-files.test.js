@@ -123,7 +123,7 @@ test('in Settings: add a .zip, restart, turn it off, replace it and remove it', 
   const row = () => page.evaluate("document.querySelector('#addon-list')?.textContent.replace(/\\s+/g, ' ').trim()");
   const shows = (re, what) => page.waitFor(`${re}.test(document.querySelector('#addon-list').textContent)`, { what });
   const ask = (re) => page.waitFor(`document.querySelector('#dlg').open && ${re}.test(document.querySelector('#dlg-title').textContent)`, { what: `the question ${re}` });
-  const open = async () => { await page.goto(`${srv.url}/?${Math.random()}#settings`); await page.waitFor("document.querySelector('#preset .name')"); assert.equal(await page.evaluate("document.querySelector('#addons-panel').hidden"), true, 'nobody sees it for now'); await page.evaluate("document.querySelector('#addons-panel').hidden = false"); };
+  const open = async () => { await page.goto(`${srv.url}/?${Math.random()}#settings`); await page.waitFor("document.querySelector('#preset .name') && !document.querySelector('#tool-warn').hidden", { what: 'the page, with its warning, which pushes everything down' }); assert.equal(await page.evaluate("document.querySelector('#addons-panel').hidden"), true, 'nobody sees it for now'); await page.evaluate("document.querySelector('#addons-panel').hidden = false"); };
   /** Close it and start it again, with the same settings and add-ons. */
   const restart = async () => {
     const files = {};

@@ -62,7 +62,7 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     requestAnimationFrame(() => {
       queued = false;
       draw();
-      if (!video.paused) requestDraw();
+      if (!video.paused && !hidden()) requestDraw(); // on another tab nobody sees it
     });
   }
 

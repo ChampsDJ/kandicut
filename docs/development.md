@@ -117,8 +117,8 @@ Rules that keep it honest:
    fixes things; only `package.json` always needs three numbers (`3.2.0`). While a version is only being
    tried, its changelog section starts with *Not released yet*, the README keeps the last
    released one, and new things in the guide say which version they're in. Take those notes out now.
-3. Run `npm test`, also with the ffmpeg from `npm run package` first on PATH: it's newer than most, and
-   can behave differently. When everything passes, commit and push.
+3. Run `npm test` with KandiCUT's own ffmpeg in `.ffmpeg`: that's the one people have, and another version can
+   behave differently. When everything passes, commit and push.
 4. On GitHub, open **Actions → Build a release → Run workflow**, tick *publish* and give it a title (`A Smaller App`). GitHub
    builds all the downloads from `main`, tags that commit `v3.2`, and makes a *pre-release*, which the app doesn't offer to anybody.
    The notes come from the changelog (`scripts/release-notes.mjs`): the logo with the icon below it, like the README, the downloads,

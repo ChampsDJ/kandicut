@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DATA_DIR } from './config.js';
-import { AAC } from './encode.js';
+import { AAC, ENCODERS } from './encode.js';
 import { saveJson } from './save.js';
 
 // Node.js gives each address of a site only a quarter of a second to answer. That's short for a slow connection.
@@ -85,6 +85,8 @@ export function updatedDirs(root, { home = HOME, platform = process.platform, ti
 // ---- finding and getting them ---------------------------------------------------------
 
 export async function get(url, { signal, minutes = 20, redirect = 'follow' } = {}) {
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname)) throw new Error(`${hostname} isn't a safe address, so nothing is downloaded from it.`);
   let res;
   const slow = AbortSignal.timeout(minutes * 60000);
   try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, redirect, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch (err) { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`, { cause: err }); }
@@ -116,7 +118,7 @@ async function newestFfmpegFor(platform, arch, sites) {
     const to = (await get(at, { redirect: 'manual' })).headers.get('location') || '';
     const url = new URL(to, sites.mac);
     const version = /_([\d.]+)\/ff\w+\.zip$/.exec(url.pathname)?.[1];
-    if (!version || url.origin !== new URL(sites.mac).origin) throw new Error("The newest ffmpeg can't be used here. Get the next KandiCUT instead.");
+    if (!version || url.origin !== new URL(sites.mac).origin) throw new Error("The newest ffmpeg can't be used here, so the old one stays in use.");
     const sha256 = /^[0-9a-f]{64}(?=\s)/.exec(await (await get(`${url.href}.sha256`)).text())?.[0];
     if (!sha256) throw new Error("The newest ffmpeg has no checksum to compare with, so it isn't used.");
     return { version, file: { name: `${name}.zip`, url: url.href, sha256, size: 28e6 } }; // about
@@ -141,10 +143,10 @@ export async function newest(name, { platform = process.platform, arch = process
   for (const pack of packages) {
     // What goes with it has to be the version it asks for.
     const pin = pack === packages[0] ? '' : new RegExp(`^${pack}\\s*==\\s*([\\w.]+)`).exec(needs.find((n) => n.startsWith(pack)) || '')?.[1];
-    if (pin === undefined) throw new Error(`The newest ${name} needs a newer KandiCUT.`);
+    if (pin === undefined) throw new Error(`The newest ${name} can't be used in this KandiCUT, so the old one stays in use.`);
     const about = await (await get(`${sites.pypi}/pypi/${pack}/${pin ? `${pin}/` : ''}json`)).json();
     const wheel = about.urls?.find((u) => /-py3-none-any\.whl$/.test(u.filename));
-    if (!/^[0-9a-f]{64}$/.test(wheel?.digests?.sha256 || '')) throw new Error(`The newest ${name} can't be used here. Get the next KandiCUT instead.`);
+    if (!/^[0-9a-f]{64}$/.test(wheel?.digests?.sha256 || '')) throw new Error(`The newest ${name} can't be used here, so the old one stays in use.`);
     version ??= about.info.version;
     needs = about.info.requires_dist || [];
     files.push({ name: wheel.filename, url: wheel.url, sha256: wheel.digests.sha256, size: wheel.size });
@@ -152,15 +154,33 @@ export async function newest(name, { platform = process.platform, arch = process
   return { version, files };
 }
 
-/** Download { name, url, sha256 }. One that doesn't match its checksum is an error. */
-export async function download(file, to, onBytes, { signal } = {}) {
+/** Download { name, url, sha256 }. One that doesn't match its checksum is an error. A slow line may take hours, but not `quiet` seconds without anything. */
+export async function download(file, to, onBytes, { signal, quiet = 60 } = {}) {
   const hash = crypto.createHash('sha256');
-  const count = new Transform({ transform(chunk, _, next) { hash.update(chunk); onBytes(chunk.length); next(null, chunk); } });
-  await pipeline(Readable.fromWeb((await get(file.url, { signal, minutes: signal ? 180 : 20 })).body), count, fs.createWriteStream(to));
+  const stuck = new AbortController();
+  const timer = setTimeout(() => stuck.abort(), quiet * 1000);
+  const count = new Transform({ transform(chunk, _, next) { timer.refresh(); hash.update(chunk); onBytes(chunk.length); next(null, chunk); } });
+  const stop = signal ? AbortSignal.any([signal, stuck.signal]) : stuck.signal;
+  try {
+    await pipeline(Readable.fromWeb((await get(file.url, { signal: stop, minutes: 360 })).body), count, fs.createWriteStream(to));
+  } catch (err) {
+    if (stuck.signal.aborted && !signal?.aborted) throw new Error(`The download of ${file.name} stopped halfway. Try again.`, { cause: err });
+    throw err;
+  } finally { clearTimeout(timer); }
   if (hash.digest('hex') !== file.sha256) throw new Error(`${file.name} doesn't match its checksum, so it isn't used. Try again.`);
 }
 
 export const run = (bin, args, opts = {}) => new Promise((resolve, reject) => execFile(bin, args, { windowsHide: true, timeout: 5 * 60000, maxBuffer: 16 << 20, ...opts }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr).trim().split('\n').at(-1) || err.message)) : resolve(`${stdout}${stderr}`))));
+
+/** A virus scanner can hold on to files that are new or just ran. Try for a few seconds. */
+async function moveDir(from, to) {
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(from, to); } catch (err) {
+      if (i === 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
 
 /** Take ffmpeg and ffprobe, with what they need, out of what was unpacked. */
 function gatherFfmpeg(made, to, exe) {
@@ -180,7 +200,7 @@ export async function tryFfmpeg(dir, exe, { seconds = 60 } = {}) {
   const bad = (err) => { throw new Error(`The new ffmpeg doesn't start here, so the old one stays in use (${err.message}).`); };
   await run(ffprobe, ['-version']).catch(bad);
   const has = await run(ffmpeg, ['-hide_banner', '-encoders']).catch(bad);
-  const missing = ['libx264', 'libx265', 'libsvtav1', 'prores_ks', 'dnxhd', 'libmp3lame', 'libopus', 'flac'].filter((e) => !has.includes(` ${e} `));
+  const missing = ENCODERS.filter((e) => !has.includes(` ${e} `));
   if (missing.length) throw new Error(`The new ffmpeg can't make every format (${missing.join(', ')}), so the old one stays in use.`);
   const out = path.join(dir, 'try.mp4');
   try {
@@ -188,7 +208,9 @@ export async function tryFfmpeg(dir, exe, { seconds = 60 } = {}) {
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...AAC, '-t', '4', out], { timeout: seconds * 1000 });
     const long = Number(await run(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]));
     if (!(long > 3.8 && long < 4.3)) throw new Error('wrong length');
-  } catch { throw new Error("The new ffmpeg didn't manage a test export, so the old one stays in use."); } finally { fs.rmSync(out, { force: true }); }
+  } catch { throw new Error("The new ffmpeg didn't manage a test export, so the old one stays in use."); } finally {
+    try { fs.rmSync(out, { force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a small file more */ }
+  }
 }
 
 /** Get a version, try it, and only then use it. `onProgress` gets 0 to 1. */
@@ -205,7 +227,7 @@ export async function install(name, { version, files }, { root, home = HOME, pla
       const zip = path.join(work, `${i}.zip`);
       await download(file, zip, (n) => { got += n; onProgress(Math.min(0.9, (0.9 * got) / total)); });
       if (platform === 'win32') await run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', made]);
-      else await run(ownPython(root), ['-I', '-m', /\.zip$|\.whl$/.test(file.name) ? 'zipfile' : 'tarfile', '-e', zip, name === 'ffmpeg' ? made : path.join(made, 'site')]);
+      else await run(ownPython(root), ['-I', '-m', ...(/\.zip$|\.whl$/.test(file.name) ? ['zipfile'] : ['tarfile', '--filter', 'data']), '-e', zip, name === 'ffmpeg' ? made : path.join(made, 'site')]);
     }
     let from = made;
     const exe = platform === 'win32' ? '.exe' : '';
@@ -222,7 +244,7 @@ export async function install(name, { version, files }, { root, home = HOME, pla
     // The same version may be there already, and recording right now: leave that one alone and use another folder.
     for (let i = 2; fs.existsSync(path.join(home, name, folder)); i++) folder = `${folderOf(version)}-${i}`;
     const dir = path.join(home, name, folder);
-    fs.renameSync(from, dir);
+    await moveDir(from, dir);
     if (platform !== 'win32' && name !== 'ffmpeg') writeLauncher(name, dir, root); // it has its folder in it
     saveJson(path.join(home, name, 'current.json'), { version, folder });
     return version;

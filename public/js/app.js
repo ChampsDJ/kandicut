@@ -15,7 +15,7 @@ import { THEMES } from './themes.js';
 import { COLORS, createTimeline } from './timeline.js';
 import { findShowStart, findShowEnd } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText, newsCard, once, setRows } from './ui.js';
-import { closeMenu, dropDown } from './menu.js';
+import { closeMenu, dropDown, menuIsOpen } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
 import { addOns } from './addons.js';
@@ -164,7 +164,7 @@ function renderPlatform() {
   if (S.platform.os === 'darwin') {
     $('#alt-key').textContent = 'Option';
     for (const el of $$('.ctrl-key')) el.textContent = '⌘';
-    for (const el of $$('[title*="Alt+"]')) el.title = el.title.replace('Alt+', 'Option+');
+    for (const el of $$('[title*="Alt+"], [title*="Ctrl+"]')) el.title = el.title.replace('Alt+', 'Option+').replace('Ctrl+', '⌘');
   }
 }
 
@@ -617,7 +617,8 @@ function renderCaptures() {
     $('[data-stop]', el).disabled = c.status === 'stopping';
     const log = $('.log', el);
     const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
-    log.textContent = c.log.join('\n');
+    const lines = c.log.join('\n');
+    if (log.textContent !== lines) log.textContent = lines; // or what's selected in it is let go
     $('details', el).hidden = !c.log.length;
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
@@ -994,8 +995,9 @@ function renderSourceSelect() {
   const full = files.filter((f) => S.files.some((ts) => ts.name === f.name.replace(/\.[^.]+$/, '.ts')) || eventFromFile(S.config.captureName.replace('{event}', ''), f.name));
   const other = files.filter((f) => !full.includes(f));
   const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
-  sel.innerHTML = (S.source ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
+  const html = (S.source ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
     + (other.length ? `<optgroup label="Other Videos">${other.map(opt).join('')}</optgroup>` : '');
+  if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; } // an open list would jump
   if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
 }
 
@@ -1019,6 +1021,8 @@ function closeSource() {
   renderHistory();
   video.removeAttribute('src');
   video.load();
+  wanted = null;
+  $('#timecode').value = formatTime(0);
   $('#src-info').textContent = '';
   $('#cut-saved').textContent = '';
   $('#cut-close').disabled = $('#cut-event').disabled = $('#play').disabled = true;
@@ -1050,6 +1054,7 @@ async function selectSource(name) {
   history.reset();
   renderHistory();
   wanted = null;
+  $('#timecode').value = formatTime(0);
   video.src = `/media/${encodeURIComponent(name)}`;
   $('#src-info').textContent = 'Loading…';
   renderSets();
@@ -1194,6 +1199,7 @@ $('#lineup').addEventListener('click', once(async () => {
 }));
 
 function setEdge(seg, edge, t) {
+  if (noVideo('add your sets')) return;
   if (!seg) return toast('Select a set first (or press N to add one)', 'info', 2500);
   t = Math.max(0, Math.min(S.duration || t, Math.round(t * 1000) / 1000));
   if (edge === 'start') seg.start = t; else seg.end = t;
@@ -1207,6 +1213,37 @@ function changed() {
   scheduleSave();
 }
 
+/** One set. What depends on its place or its choices is filled in by renderSets(). */
+const setRow = (id) => `<li class="set" data-id="${id}">
+      <div class="set-row">
+        <span class="num bead"></span>
+        <input class="name" data-f="name" placeholder="Artist">
+        <label class="include" title="Include this set when exporting"><input type="checkbox" data-f="enabled"> Export</label>
+        <button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>
+        <button class="ic del" data-act="del" title="Delete this set">✕</button>
+      </div>
+      <div class="edges">
+       <div class="edge">
+        <span class="edge-label">Start</span>
+        <input class="t" data-f="start" title="Start time">
+        <button class="ic" data-act="set-start" title="Move the start to the playhead (I)">⤓ Use Playhead</button>
+        <button class="ic" data-act="go-start" title="Jump to the start">▶ Go</button>
+       </div>
+       <div class="edge">
+        <span class="edge-label">End</span>
+        <input class="t" data-f="end" title="End time">
+        <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
+        <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
+       </div>
+      </div>
+      <div class="set-row">
+        <input class="fn" data-f="filename" title="Output file name">
+        <span class="len" title="Length of the set"></span>
+        <button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺ Auto</button>
+      </div>
+    </li>`;
+
+/** Rows are changed in place, never made again: leaving a time box draws the list, and the button you left it for has to be there still when the click ends. */
 function renderSets() {
   const list = $('#sets');
   if (!S.segments.length) {
@@ -1214,46 +1251,34 @@ function renderSets() {
     renderWarnings();
     return;
   }
-  // Re-render without stealing focus from a field being typed in.
   const focused = document.activeElement;
-  const focusKey = focused?.closest?.('.set') ? `${focused.closest('.set').dataset.id}:${focused.dataset.f}` : null;
-  list.innerHTML = S.segments.map((s, i) => {
-    const color = COLORS[i % COLORS.length];
-    s.color = color;
-    return `<li class="set ${s.id === S.selected ? 'selected' : ''} ${s.enabled === false ? 'off' : ''}" data-id="${s.id}" style="--c:${color}">
-      <div class="set-row">
-        <span class="num bead">${i + 1}</span>
-        <input class="name" data-f="name" placeholder="Artist" value="${esc(s.name)}">
-        <label class="include" title="Include this set when exporting"><input type="checkbox" data-f="enabled" ${s.enabled === false ? '' : 'checked'}> Export</label>
-        ${i > 0 ? '<button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>' : ''}
-        <button class="ic del" data-act="del" title="Delete this set">✕</button>
-      </div>
-      <div class="edges">
-       <div class="edge">
-        <span class="edge-label">Start</span>
-        <input class="t" data-f="start" value="${formatTime(s.start, true)}" title="Start time">
-        <button class="ic" data-act="set-start" title="Move the start to the playhead (I)">⤓ Use Playhead</button>
-        <button class="ic" data-act="go-start" title="Jump to the start">▶ Go</button>
-       </div>
-       <div class="edge">
-        <span class="edge-label">End</span>
-        <input class="t" data-f="end" value="${formatTime(s.end, true)}" title="End time">
-        <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
-        <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
-       </div>
-      </div>
-      <div class="set-row">
-        <input class="fn" data-f="filename" value="${esc(s.filename)}" title="Output file name">
-        <span class="len" title="Length of the set">${formatTime(Math.max(0, s.end - s.start))}</span>
-        ${s.customFile ? '<button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺ Auto</button>' : ''}
-      </div>
-    </li>`;
-  }).join('');
-  if (focusKey) {
-    const [id, f] = focusKey.split(':');
-    const el = $(`.set[data-id="${id}"] [data-f="${f}"]`);
-    if (el && el !== focused) { el.focus(); if (el.setSelectionRange && el.type !== 'checkbox') el.setSelectionRange(el.value.length, el.value.length); }
-  }
+  const old = new Map([...list.children].map((li) => [li.dataset.id, li]));
+  S.segments.forEach((s, i) => {
+    s.color = COLORS[i % COLORS.length];
+    let li = old.get(String(s.id));
+    old.delete(String(s.id));
+    if (!li) {
+      const box = document.createElement('template');
+      box.innerHTML = setRow(s.id);
+      li = box.content.firstElementChild;
+    }
+    const off = s.enabled === false;
+    li.classList.toggle('selected', s.id === S.selected);
+    li.classList.toggle('off', off);
+    li.style.setProperty('--c', s.color);
+    $('.num', li).textContent = i + 1;
+    for (const [f, value] of Object.entries({ name: s.name, start: formatTime(s.start, true), end: formatTime(s.end, true), filename: s.filename })) {
+      const el = $(`[data-f="${f}"]`, li);
+      if (el.value !== value) el.value = value;
+    }
+    $('[data-f="enabled"]', li).checked = !off;
+    $('[data-act="merge"]', li).hidden = i === 0;
+    $('[data-act="auto-fn"]', li).hidden = !s.customFile;
+    $('.len', li).textContent = formatTime(Math.max(0, s.end - s.start));
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
+  });
+  for (const li of old.values()) li.remove();
+  if (focused !== document.activeElement && focused.isConnected) focused.focus(); // its row moved
   renderWarnings();
 }
 
@@ -1381,7 +1406,7 @@ const isText = (el) => el?.matches?.('textarea, input:not([type="checkbox"], [ty
 // ---- saving ----
 let saveTimer = null;
 function scheduleSave() {
-  if (S.loading) return;
+  if (S.loading || !S.source) return; // without a video there's nothing to save, or to undo
   const box = isText(document.activeElement) ? document.activeElement : null;
   const field = box?.id === 'cut-event' ? 'event' : box?.closest('.set') ? `${box.closest('.set').dataset.id}:${box.dataset.f}` : null;
   history.record(snapshot(), field);
@@ -1528,6 +1553,7 @@ let wanted = null;
 const playhead = () => wanted ?? video.currentTime;
 
 function seek(t) {
+  if (!S.source) return;
   const dur = S.duration || video.duration || 0;
   wanted = Math.max(0, Math.min(dur || t, t));
   nextSeek();
@@ -1586,7 +1612,7 @@ video.addEventListener('volumechange', () => {
 video.volume = 0.7;
 
 document.addEventListener('keydown', (e) => {
-  if ($('#view-cut').hidden || dlg.open) return;
+  if ($('#view-cut').hidden || dlg.open || menuIsOpen()) return;
   if (e.target.matches('input, select, textarea')) {
     if (e.key === 'Escape') e.target.blur();
     if (isText(e.target) || !(e.ctrlKey || e.metaKey)) return; // a text box has its own undo
@@ -1598,6 +1624,7 @@ document.addEventListener('keydown', (e) => {
     if (key === 'y' || e.shiftKey) redo(); else undo();
     return;
   }
+  if (e.repeat && !e.key.startsWith('Arrow')) return e.preventDefault(); // held down: once is enough
   const step = e.shiftKey ? 10 : e.altKey ? 1 : 5;
   const keys = {
     ' ': togglePlay,
@@ -1728,7 +1755,7 @@ new ResizeObserver(() => {
   $('#jobs-toggle').setAttribute('aria-expanded', $('#jobs').classList.contains('open'));
 }).observe($('#jobs'));
 new ResizeObserver(() => requestDraw()).observe($('.player-col'));
-$('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear'));
+$('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear').catch((err) => toast(err.message, 'error')));
 
 function eta(j) {
   if (j.status !== 'running' || !j.startedAt || j.progress < 0.01) return '';

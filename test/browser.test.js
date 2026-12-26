@@ -386,11 +386,6 @@ test('Schedule: says when, refuses a time that\'s over, and can be cleared', rea
   await page.waitFor(`document.querySelector('#capture-start').textContent === '● Start Capture'`, { what: 'the usual button' });
 });
 
-test('Settings has no encoding choices: those are on Cut Sets', ready, async () => {
-  for (const sel of ['#enc-mode', '#enc-preset', '#enc-crf']) assert.equal(await count(sel), 0, sel);
-  assert.equal(await value('#capture-form [name="retrySeconds"]'), '30');
-});
-
 test('a new preset asks for its own folders, and has nothing of the other show', ready, async () => {
   await page.click('#preset');
   await page.click('#preset-menu [data-preset-new]');

@@ -91,10 +91,10 @@ export function bundledDirs(root) {
   return [['ffmpeg'], ['streamlink', 'bin'], ['yt-dlp']].map((d) => path.join(root, 'tools', ...d)).filter((d) => fs.existsSync(d));
 }
 
-/** The full path of a program that comes with the app; anything else is returned as it is. */
-export function bundledTool(bin, root) {
+/** The full path of a program in one of these folders of the app; anything else is returned as it is. */
+export function bundledTool(bin, dirs) {
   if (path.basename(bin) !== bin) return bin;
-  return findOnPath(bin, { env: { PATH: bundledDirs(root).join(path.delimiter) } })[0] || bin;
+  return findOnPath(bin, { env: { PATH: dirs.join(path.delimiter) } })[0] || bin;
 }
 
 /** Every copy of a program on PATH, first match first. */

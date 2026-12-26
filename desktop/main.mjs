@@ -15,7 +15,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, sizeFactor, statusOf, tutorialsLink } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -23,7 +23,6 @@ const PAGE = `http://localhost:${PORT}/`;
 const MAC = process.platform === 'darwin';
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 const BAR = 46; // the height of the bar at the top; .titlebar in app.css
-const REPO = 'https://github.com/ChampsDJ/kandicut';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
 const WINDOW_DIR = path.join(DATA, 'window'); // Chromium's own files, and the window's size
 const SPLASH = path.join(WINDOW_DIR, 'splash.txt'); // the theme's colors, for launcher.cs
@@ -303,7 +302,7 @@ const MENU = [
     edit('Cut', 'Ctrl+X', (p) => p.cut()), edit('Copy', 'Ctrl+C', (p) => p.copy()), edit('Paste', 'Ctrl+V', (p) => p.paste()), edit('Select All', 'Ctrl+A', (p) => p.selectAll()),
   ] },
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
-    { label: 'Tutorials', click: () => shell.openExternal(`${REPO}/tree/main/tutorials`) },
+    { label: 'Tutorials', click: () => shell.openExternal(tutorialsLink(VERSION, fs.existsSync(path.join(ROOT, 'tools')))) },
     { label: 'What\'s New', click: ask('news') },
     { label: 'Report a Problem', click: () => goOut(reportLink(VERSION)) },
     LINE,

@@ -168,7 +168,7 @@ export async function prepare({ folder, root, from, version, file, state, platfo
     fs.mkdirSync(made);
     onProgress(0.92);
     await run(TAR, ['-xf', packed, '-C', made], { signal });
-    fs.rmSync(packed);
+    await fs.promises.rm(packed, { force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {}); // a virus scanner can still be reading it
     onProgress(0.95);
     const inside = fs.readdirSync(made);
     let fresh = path.join(made, inside[0] || '');

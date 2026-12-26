@@ -57,6 +57,8 @@ look, and the message waits for you. **Try One** shows you what it looks like: g
 nothing is downloaded or installed before you press **Update**. **Check for Updates** looks right away.
 [Install and Update](install.md#update) has the rest.
 
+On a Mac with an Intel processor and on Linux on ARM, 3.10 is the last version, so these two aren't there. **Get Fixes** is, and keeps working.
+
 ### Get Fixes
 
 Twitch and YouTube change something now and then, and recording stops working until streamlink or yt-dlp catches

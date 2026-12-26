@@ -792,8 +792,9 @@ const routes = {
     const segs = setsToExport(cfg, body, 0);
     const dir = setsDir();
     const event = String(body.event ?? '');
+    const ffmpeg = bundledTool(cfg.ffmpegPath, [downloaded('ffmpeg', ROOT)?.dir, ...bundledDirs(ROOT)].filter(Boolean)); // the one that Export uses
     const lines = segs.map((s, i) =>
-      [bundledTool(cfg.ffmpegPath, ROOT), ...cutArgs({ input, output: path.join(dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true, encode: encodeSet(cfg, info, s, tagsFor(s, i, segs, event)) })]
+      [ffmpeg, ...cutArgs({ input, output: path.join(dir, s.filename), start: s.start, end: s.end, overwrite: false, forDisplay: true, encode: encodeSet(cfg, info, s, tagsFor(s, i, segs, event)) })]
         .map((a) => quoteArg(a)).join(' '));
     if (!fs.existsSync(dir)) lines.unshift(makeFolderCommand(dir)); // ffmpeg won't make it
     // These need a look at the recording first, which a line to paste can't do.

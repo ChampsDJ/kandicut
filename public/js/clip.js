@@ -104,5 +104,5 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
   if (!ok) return null;
   const { start: from, ...choices } = x;
   Object.assign(usual, choices);
-  return { ...choices, start: from, name: $('#clip-name').value.trim() };
+  return { ...choices, start: from, name: $('#clip-name').value.trim() || nameFor(from) };
 }

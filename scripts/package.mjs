@@ -130,9 +130,9 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 1
 exec "$here/../python/bin/python${PY}" -I -m yt_dlp "$@"
 `;
 
-/** Where the app keeps the list of its own files, which an update compares with (server/app-update.js). */
 /** The only thing of the add-ons folder in a download: never an add-on that's on this computer. */
 const ADDONS_README = 'addons/README.txt';
+/** Where the app keeps the list of its own files, which an update compares with (server/app-update.js). */
 export const filesTxt = (os) => (os === 'darwin' ? 'Contents/Resources/app/files.txt' : 'resources/app/files.txt');
 export const fileList = (names, under = '') => names.map((n) => `${n.slice(under.length)}\n`).sort().join('');
 

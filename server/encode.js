@@ -5,6 +5,8 @@ import { AUDIO_EXTS, bitrate, extOf, formatOf, resultOf, SOUND, VIDEO_SOUND } fr
 const AAC_CODER = ['-aac_coder', 'twoloop'];
 export const AAC = ['-c:a', 'aac', ...AAC_CODER];
 const CPU = { h264: 'libx264', h265: 'libx265', av1: 'libsvtav1' };
+/** Every encoder an export can need, graphics cards aside. A new ffmpeg has to have them (server/updates.js). */
+export const ENCODERS = [...Object.values(CPU), 'prores_aw', 'dnxhd', 'aac', 'libmp3lame', 'libopus', 'flac', 'pcm_s16le'];
 const LEVEL = { // lower is better; every encoder has its own scale
   libx264: { high: 18, normal: 21, small: 26 },
   libx265: { high: 20, normal: 24, small: 28 },
@@ -55,7 +57,7 @@ const WITH_VALUE = ('c codec vcodec acodec b vb ab q qscale crf cq qp qmin qmax 
   + 'threads metadata disposition strict max_muxing_queue_size reservoir joint_stereo realtime allow_sw prio_speed').split(' ');
 const FILTERS = ('scale fps crop pad setsar setdar format yadif bwdif eq hue unsharp hqdn3d nlmeans deband gradfun cas transpose hflip vflip rotate fade tonemap zscale colorspace colorbalance colorlevels vibrance minterpolate tpad '
   + 'null trim setpts volume loudnorm dynaudnorm acompressor alimiter agate afade aresample highpass lowpass equalizer bass treble pan aformat atempo asetpts atrim adelay stereowiden stereotools crossfeed extrastereo anull').split(' ');
-const TOUCHES_FILES = /file|stats|csv|dump|recon|analysis|input|output|save|load|path|rpu|dhdr10|scaling-list|fgs-table|\bpass\b/i;
+const TOUCHES_FILES = /file|stats|csv|dump|recon|analysis|input|output|save|load|path|rpu|dhdr10|scaling-list|fgs-table|clbin|abr-ladder|\bpass\b/i;
 
 /** Split a line like a terminal does: spaces, and quotes around a value with spaces. */
 function words(text) {
@@ -86,7 +88,8 @@ export function customArgs(text) {
       }
       if (TOUCHES_FILES.test(value)) throw new Error("Filters that read or write other files can't be used here.");
     }
-    if (name.endsWith('-params') && TOUCHES_FILES.test(value)) throw new Error(`${word} can't read or write other files here.`);
+    // x265's film grain is a file, SVT-AV1's is a number.
+    if (name.endsWith('-params') && (TOUCHES_FILES.test(value) || (name === 'x265-params' && /film-grain/i.test(value)))) throw new Error(`${word} can't read or write other files here.`);
   }
   return list;
 }
