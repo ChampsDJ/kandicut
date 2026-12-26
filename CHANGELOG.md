@@ -8,6 +8,20 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.9.1] - 2026-12-25
+
+**New downloads come with a tidy folder.**
+
+### Changed
+
+- On Windows and Linux, a new download is tidy from the start, so KandiCUT no longer has to move its files and restart the first time you open it.
+
+### Upgrade notes
+
+- 3.8.1 and 3.9 update by themselves, as usual. **3.8 and older on Windows and Linux can't update to this version:** they say the download isn't what it
+  should be, and keep working. [Update by hand](https://github.com/ChampsDJ/kandicut/blob/main/tutorials/install.md#by-hand) once, and after that it goes by itself again.
+  Your settings, recordings and sets stay as they are.
+
 ## [3.9] - 2026-12-25
 
 **A tidy folder, on Windows and Linux.**
@@ -826,6 +840,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.9.1]: https://github.com/ChampsDJ/kandicut/compare/v3.9...v3.9.1
 [3.9]: https://github.com/ChampsDJ/kandicut/compare/v3.8.1...v3.9
 [3.8.1]: https://github.com/ChampsDJ/kandicut/compare/v3.8...v3.8.1
 [3.8]: https://github.com/ChampsDJ/kandicut/compare/v3.7...v3.8

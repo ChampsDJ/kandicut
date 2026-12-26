@@ -72,7 +72,7 @@ start on your computer, the old one comes back by itself. It needs about 1.5 GB 
 
 ### By Hand
 
-For 3.3.1 and older, or when the app isn't allowed to change its own folder: close the app
+For 3.3.1 and older, for 3.8 and older on Windows and Linux, or when the app isn't allowed to change its own folder: close the app
 (not during a capture or export), and replace its folder, or on a
 Mac the app itself, with the one from the new release. Keep it in the same place
 so your shortcut still works. On a Mac, do step 3 again.

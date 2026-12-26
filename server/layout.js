@@ -4,8 +4,8 @@ import path from 'node:path';
 
 /**
  * What's where in the app of each system. `runs`: the program itself, which can also run a script. `start`: what opens the app. `addons`: the user's own.
- * The first one is what downloads have now. The second, with everything but the starter and the add-ons in app/, is what the app
- * makes of itself at its first start (app-update.js). Versions up to 3.8 can't update to a download that has it already, 3.8.1 and later can. `start` and `addons` have to be the same in both, because an update goes from one to the other, or back.
+ * The first one is what downloads had up to 3.9. The second has everything but the starter and the add-ons in app/: all downloads since 3.9.1. An app that
+ * still has the first moves its own files (app-update.js). Versions up to 3.8 can't update to the second, 3.8.1 and later can. `start` and `addons` have to be the same in both, because an update goes from one to the other, or back.
  */
 const LAYOUTS = {
   win32: [

@@ -1,6 +1,6 @@
 // Makes a copy of KandiCUT's folder in the other layout (layout.js): with everything but the program you open and the
 // add-ons in app/, or the way it was before that. The original is only read. Used by the app itself (app-update.js),
-// for the downloads (npm run package -- --tidy) and by hand (scripts/tidy-folder.mjs).
+// for the downloads (scripts/package.mjs) and by hand (scripts/tidy-folder.mjs).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

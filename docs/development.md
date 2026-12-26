@@ -77,8 +77,8 @@ checked: do they run with only their own programs, does the window show the page
 and play H.264, does everything stop when it closes? For the other systems it
 checks that every program is built for the right one. It needs Python with pip,
 and Windows for the Windows app. Add a name like `-- windows-x64` to build one
-system. With `-- --tidy`, everything but the program you open and the add-ons is in `app/` already. Releases don't use that (see *What an Update Relies On*). `scripts/tidy-folder.mjs`
-makes such a copy of an unpacked app, and back.
+system. On Windows and Linux, everything but the program you open and the add-ons is in `app/`. `scripts/tidy-folder.mjs`
+makes a copy of an unpacked app the way it was before that (`flat`), or the other way around.
 
 The icon and logo are drawn by `node scripts/brand.mjs`, bead by bead.
 `node scripts/build-icon.mjs` makes `assets/kandicut.ico` from them.
@@ -141,9 +141,9 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
 - the names of the downloads, and the folder inside them (`KandiCUT`, `KandiCUT.app`, `kandicut-app`),
 - where `package.json`, `files.txt` and the program are in it,
 - that `KandiCUT.exe` runs a script like Node does when `ELECTRON_RUN_AS_NODE` is set: versions up to 3.6.3 update with it,
-- the first layout of `server/layout.js` in the downloads: versions up to 3.8 refuse one that has the second already, with everything in `app/`.
-  So the app moves its own files at its first start (`tidyUp` in `server/app-update.js`), as if it were an update to itself: with the same swap, and the same way back.
-  An app that's tidy already does it to the new version before the swap, so later updates restart once,
+- one of the layouts in `server/layout.js`. Since 3.9.1, downloads have the second one, with everything in `app/`. 3.8.1 and 3.9 can update to that; 3.8 and older can't,
+  and say that you can download it yourself. An app that still has the first layout moves its own files when it starts (`tidyUp` in `server/app-update.js`), as if it were an
+  update to itself: with the same swap, and the same way back,
 - that a version started with `KANDI_UPDATED` writes that file once its window is open.
 
 `KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer. With `KANDI_KEEP_LAYOUT` the app

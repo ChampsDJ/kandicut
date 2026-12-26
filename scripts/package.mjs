@@ -2,8 +2,7 @@
 // the newest Electron, ffmpeg, streamlink and yt-dlp inside. Everything is checked
 // against published SHA-256 sums.
 // Usage: npm run package [-- windows-x64 linux-x64 …]   (default: all)
-// With --tidy, the Windows and Linux ones have everything but the starter and the add-ons in app/ (server/layout.js).
-// Versions up to 3.8 can't update to those, so releases don't use it: the app moves its files itself.
+// The Windows and Linux ones have everything but the starter and the add-ons in app/ (server/layout.js).
 // Needs Python with pip (to fetch streamlink's parts for the other systems).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -176,7 +175,7 @@ async function sha256(file) {
 
 const programs = []; // the .exe files inside the Windows app, for the release notes
 
-async function build(id, sources, version, tidy) {
+async function build(id, sources, version) {
   const shown = shortVersion(version);
   const t = TARGETS[id];
   const win = t.os === 'win32';
@@ -306,14 +305,13 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     put(path.join(ROOT, ADDONS_README), path.join(dir, ADDONS_README));
     fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList([...walk(dir), filesTxt(t.os)]));
-    if (tidy) {
-      const flat = path.join(work, 'flat');
-      fs.renameSync(dir, flat);
-      dir = path.join(work, folder);
-      const l = await changeLayout(flat, dir, { platform: t.os });
-      program = path.join(dir, ...(win ? l.start : l.runs));
-      app = path.join(dir, ...l.runs);
-    }
+    // Put together the way Electron comes, then everything in its place.
+    const flat = path.join(work, 'flat');
+    fs.renameSync(dir, flat);
+    dir = path.join(work, folder);
+    const l = await changeLayout(flat, dir, { platform: t.os });
+    program = path.join(dir, ...(win ? l.start : l.runs));
+    app = path.join(dir, ...l.runs);
     const own = walk(dir);
     if (native) {
       await tryDesktop(program, { ffVersion, slVersion, ytVersion });
@@ -425,7 +423,7 @@ async function main() {
   for (const f of fs.readdirSync(DIST)) if (/^(kandicut-.*\.(zip|tar\.gz)|SHA256SUMS\.txt|CHECKSUMS\.md)$/.test(f)) fs.rmSync(path.join(DIST, f));
   const wanted = ids.length ? ids : Object.keys(TARGETS);
   const failed = [];
-  const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version, process.argv.includes('--tidy')).catch((err) => { failed.push(`${id}: ${err.message}`); })));
+  const buildAll = (list) => Promise.all(list.map((id) => build(id, sources, version).catch((err) => { failed.push(`${id}: ${err.message}`); })));
   const outs = [...await buildAll(wanted.filter((id) => !isNative(TARGETS[id]))), ...await buildAll(wanted.filter((id) => isNative(TARGETS[id])))].filter(Boolean);
   if (failed.length) throw new Error(failed.join('\n✖ '));
   const files = [];

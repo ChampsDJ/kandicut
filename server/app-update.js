@@ -118,8 +118,8 @@ async function handOver({ l, fresh, work, folder, root, from, version, state, ti
 }
 
 /**
- * Get the app in `folder` ready in the tidy layout (layout.js), as if it were an update to itself. That's how everybody gets there: a download that
- * already has it would be refused by versions up to 3.8.
+ * Get the app in `folder` ready in the tidy layout (layout.js), as if it were an update to itself. Only 3.9's downloads still need it:
+ * since 3.9.1 they come that way.
  */
 export async function prepareTidy({ folder, root, from, version, state, onProgress = () => {} }) {
   const work = fs.mkdtempSync(path.join(path.dirname(folder), WORK));

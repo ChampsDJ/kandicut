@@ -89,6 +89,14 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   const starts = path.join(folder, ...l.start);
   const { KANDI_KEEP_LAYOUT, ...free } = env; // this one may move its files
   const [flat, tidy] = layoutsOf(); // macOS has only one
+  // Start as a folder from 3.9 or older, which the app has to put in order.
+  if (l === tidy) {
+    const before = path.join(dir, 'before', path.basename(folder));
+    await changeLayout(folder, before, { tidy: false });
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    fs.renameSync(before, folder);
+    l = flat;
+  }
   const app = spawn(starts, [], { env: { ...free, PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: '0', KANDI_DATA_DIR: data, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: 'ignore' });
   const gone = new Promise((r) => app.once('exit', r));
   let page;
@@ -139,7 +147,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
 
-    // What releases look like: the old layout, which every version can update to. A tidy app makes it tidy before it restarts.
+    // A download in the old layout, like the ones up to 3.9: a tidy app makes it tidy before it restarts.
     if (tidy) {
       release = await packOther('100.0', flat);
       await update();
