@@ -95,5 +95,9 @@ test('the GitHub checks are readable, and only ever start by hand or by each oth
     // GitHub refuses the whole file for a colon in a text without quotes.
     for (const line of text.match(/^ *(?:- )?(?:name|description): .*$/gm) || []) assert.doesNotMatch(line.replace(/^ *(?:- )?\w+: /, ''), /^[^"'].*: /, `${f}: ${line.trim()} needs quotes`);
   }
+  const build = read('.github', 'workflows', 'build-release.yml');
+  assert.match(build, /gh release create [^\n]*--prerelease/, 'nobody is offered a version before it was checked');
+  assert.doesNotMatch(build, /--latest|run: .*\$\{\{ inputs/);
+  assert.match(build, /gh workflow run check-release\.yml/);
   assert.match(read('.github', 'workflows', 'check-release.yml'), /needs\.check\.result != 'success'[^]*retry-check\.yml/, 'a check that fails is tried again');
 });

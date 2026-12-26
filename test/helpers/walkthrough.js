@@ -187,7 +187,9 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 4`, { what: 'the set to be back' });
   const { cover: art } = await send('POST', '/api/cover', { path: cover });
   await send('PUT', '/api/config', { extras: { cover: art, fadeOut: 2 } });
-  await page.evaluate('location.reload()');
+  await page.evaluate('window.before = true, location.reload()');
+  await page.waitFor(`!window.before && document.readyState === 'complete'`, { what: 'the page to be reloaded' });
+  await page.chooseVideo('Neon-51.mp4'); // nothing opens by itself
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 4 && document.querySelector('#format-now').textContent.includes('cover')`, { what: 'the sets after reloading' });
   await page.click('#extras-change');
   await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#extra-cover-img').naturalWidth`, { what: 'the extras, with the cover' });

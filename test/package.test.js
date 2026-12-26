@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { TARGETS, checksumNotes, fileList, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
+import { releaseNotes } from '../scripts/release-notes.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { bundledDirs, bundledTool, userDataDir } from '../server/platform.js';
 import { ROOT, tempDir } from './helpers/harness.js';
@@ -89,4 +90,16 @@ test('programs that come with the app are used first; a copy from git has none',
   assert.deepEqual(bundledDirs(root), ['ffmpeg', path.join('streamlink', 'bin'), 'yt-dlp'].map((d) => path.join(root, 'tools', d)));
   assert.equal(bundledTool('ffmpeg', root), file, 'copied commands name it in full: it isn\'t on the terminal\'s PATH');
   assert.equal(bundledTool('/my/own/ffmpeg', root), '/my/own/ffmpeg');
+});
+
+test('the notes of a release come from the changelog, and not from a version that is still being tried', () => {
+  const log = '# Changelog\n\n## [3.9] - 2027-01-02\n\n**In short.**\n\n### New\n\n- A thing.\n\n## [3.8.1]\n\n*Not released yet.*\n\n### Fixed\n\n- Old.\n\n## [3.8] - 2026-12-25\n\nOnly words.\n\n[3.9]: https://example.com\n';
+  const notes = releaseNotes(log, '3.9', '## Checksums (SHA-256)\n');
+  const order = ['logo.svg', 'icon-256.png', '**In short.**', '## Downloads', '## New', '- A thing.', '## Checksums'].map((t) => notes.indexOf(t));
+  assert.ok(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1)), order.join());
+  assert.doesNotMatch(notes, /Old\.|### |example\.com/);
+  for (const id of Object.keys(TARGETS)) assert.ok(notes.includes(`/v3.9/kandicut-3.9-${id}.${id.startsWith('windows') ? 'zip' : 'tar.gz'})`), id);
+  assert.throws(() => releaseNotes(log, '3.8.1'), /not released yet/);
+  assert.throws(() => releaseNotes(log, '3.8'), /what changed/);
+  assert.throws(() => releaseNotes(log, '4.0'), /nothing about/);
 });

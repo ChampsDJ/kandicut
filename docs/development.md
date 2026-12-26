@@ -115,16 +115,15 @@ Rules that keep it honest:
    released one, and new things in the guide say which version they're in. Take those notes out now.
 3. Run `npm test`, also with the ffmpeg from `npm run package` first on PATH: it's newer than most, and
    can behave differently. When everything passes, commit and push.
-4. Run `npm run package`. It includes the newest Electron, ffmpeg,
-   streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
-   the one for your computer, and updates it. Use it yourself for a while before you publish.
-5. Tag that commit `v3.2`, push the tag, and create the GitHub release, first as a *pre-release* (the app doesn't offer those), with
-   the logo (`assets/logo.svg`) on top and the icon (`assets/icon-256.png`) below it, like the README, the changelog section plus `dist/CHECKSUMS.md` as its notes (no screenshots), and the `.zip`, `.tar.gz` and
-   `SHA256SUMS.txt` files from `dist/` attached.
-   The app finds updates by these names, and only in the release marked *Latest*, so don't rename a
+4. On GitHub, open **Actions → Build a release → Run workflow**, tick *publish* and give it a title (`A Smaller App`). GitHub
+   builds all the downloads from `main`, tags that commit `v3.2`, and makes a *pre-release*, which the app doesn't offer to anybody.
+   The notes come from the changelog (`scripts/release-notes.mjs`): the logo with the icon below it, like the README, the downloads,
+   the changelog section and the checksums. Without *publish* it only builds, and the downloads are kept with that run for five days.
+   The same on your own computer: `npm run package`, and `node scripts/try-release.mjs 3.2 dist` for a whole show in it.
+   The app finds updates by the names of the downloads, and only in the release marked *Latest*, so don't rename a
    download or leave one out.
-6. On GitHub, open **Actions → Check a release → Run workflow** and type the
-   version. It runs the tests, then does a whole show in the release's app and
+5. That starts **Check a release** by itself (or start it there and type the
+   version). It runs the tests, then does a whole show in the release's app and
    updates it, on real Mac, Linux and Windows machines. For just your
    computer: `node scripts/try-release.mjs 3.2`. Machines that fail, or that GitHub has none
    of at the moment, are tried again every 10 minutes until they pass, up to 50 times

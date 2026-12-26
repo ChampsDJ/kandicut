@@ -1,0 +1,91 @@
+# Builds the downloads for every system from what's on main. Only when started by hand:
+# Actions → Build a release → Run workflow. With "publish" they become a pre-release, which the
+# app doesn't offer to anybody, and check-release.yml tries it on real machines.
+name: Build a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish them as a pre-release and check it (off: only build, to download from this run)"
+        type: boolean
+        default: false
+      title:
+        description: "What the release is about, for its title: A Smaller App (only to publish)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: build-release
+
+jobs:
+  build:
+    # Windows, because KandiCUT.exe is made with the C# compiler that's in it.
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: version
+        run: echo "version=$(node scripts/release-notes.mjs --version)" >> "$GITHUB_OUTPUT"
+      - name: Can this be published?
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.title }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Only main can be published"; exit 1; }
+          [ -n "$TITLE" ] || { echo "::error::It needs a title"; exit 1; }
+          node scripts/release-notes.mjs > /dev/null
+          [ -z "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ] || { echo "::error::v$VERSION is already there"; exit 1; }
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # only to ask GitHub for the newest versions more often
+        run: npm run package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: downloads
+          path: |
+            dist/kandicut-*
+            dist/SHA256SUMS.txt
+            dist/CHECKSUMS.md
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  # On its own, so nothing that was downloaded for the build runs where it could change the repo.
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+      TITLE: ${{ inputs.title }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+          path: dist
+      - name: Publish the pre-release
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS.txt && [ "$(ls kandicut-* | wc -l)" = 5 ])
+          node scripts/release-notes.mjs dist/CHECKSUMS.md > notes.md
+          gh release create "v$VERSION" --prerelease --target "$GITHUB_SHA" --title "KandiCUT $VERSION: $TITLE" --notes-file notes.md dist/kandicut-* dist/SHA256SUMS.txt
+      - name: Try it on real machines
+        run: gh workflow run check-release.yml -f version="$VERSION"
