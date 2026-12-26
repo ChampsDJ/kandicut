@@ -30,11 +30,11 @@ before(() => {
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }));
 
 /** Open the pretend app like a click does. `said()`: what the splash wrote down; `app()`: what the app did. */
-function open(env = {}) {
+function open(env = {}, dir = asApp) {
   const log = path.join(tmp, `log ${++count}`);
   const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim().split('\n'); } catch { return []; } };
   const from = Date.now();
-  const proc = spawn(exe(asApp), [], { stdio: 'ignore', env: { ...clean, KANDI_DATA_DIR: tmp, KANDI_SPLASH_LOG: log, APP_WAIT: '700', APP_LIFE: '1500', ...env } });
+  const proc = spawn(exe(dir), [], { stdio: 'ignore', env: { ...clean, KANDI_DATA_DIR: tmp, KANDI_SPLASH_LOG: log, APP_WAIT: '700', APP_LIFE: '1500', ...env } });
   const gone = new Promise((r) => proc.once('exit', (code) => r({ code, ms: Date.now() - from })));
   const until = async (check, what) => { for (let i = 0; !check(); i++) { if (i > 300) throw new Error(`timed out waiting for ${what}`); await sleep(50); } };
   const close = async () => { fs.writeFileSync(`${log}.close`, ''); await until(() => read(`${log}.app`).includes('closed'), 'the app to close'); };
@@ -126,9 +126,23 @@ test('the splash screen has the colors of the theme, or the usual ones', only, a
   }
 });
 
+test('it also finds the app in app/, and reads its big files there', only, async () => {
+  const top = path.join(tmp, 'apart');
+  fs.cpSync(asApp, path.join(top, 'app'), { recursive: true });
+  fs.renameSync(path.join(top, 'app', 'KandiCUT.exe'), exe(top));
+  fs.writeFileSync(path.join(top, 'wrong.dll'), 'x');
+  const a = open({ KANDI_SPLASH_SLOW: '1' }, top);
+  assert.equal((await a.gone).code, 0);
+  assert.deepEqual(a.said().filter((l) => l.startsWith('read ')), ['read KandiCUT-app.exe', 'read ffmpeg.dll', 'read icudtl.dat']);
+  await a.until(() => a.app().includes('closed'), 'the app to close');
+});
+
 test('shortcuts and restarts open KandiCUT.exe, not the app behind it', () => {
   const there = () => true;
   assert.equal(opener('F:\\K\\KandiCUT-app.exe', { platform: 'win32', exists: there }), 'F:\\K\\KandiCUT.exe');
+  const apart = (f) => f === 'F:\\K\\KandiCUT.exe';
+  assert.equal(opener('F:\\K\\app\\KandiCUT-app.exe', { platform: 'win32', exists: apart }), 'F:\\K\\KandiCUT.exe', 'with the app in app/');
+  assert.equal(opener('F:\\K\\other\\KandiCUT-app.exe', { platform: 'win32', exists: apart }), 'F:\\K\\other\\KandiCUT-app.exe');
   assert.equal(opener('F:\\K\\electron.exe', { platform: 'win32', exists: () => false }), 'F:\\K\\electron.exe');
   for (const platform of ['darwin', 'linux']) assert.equal(opener('/k/kandicut-app', { platform, exists: there }), '/k/kandicut-app');
 });

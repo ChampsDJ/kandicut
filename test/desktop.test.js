@@ -335,6 +335,10 @@ test('the Linux app starts from any folder, and its shortcut needs no terminal',
   fs.writeFileSync(path.join(dir, 'kandicut-app'), '#!/bin/sh\necho "started $*"\n', { mode: 0o755 });
   const out = execFileSync(WIN ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh', [path.join(dir, 'kandicut').replaceAll('\\', '/'), 'x'], { encoding: 'utf8' });
   assert.match(out, /^started (--no-sandbox )?x\n$/);
+  // Also with everything else in app/ (server/layout.js).
+  fs.mkdirSync(path.join(dir, 'app'));
+  fs.renameSync(path.join(dir, 'kandicut-app'), path.join(dir, 'app', 'kandicut-app'));
+  assert.match(execFileSync(WIN ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh', [path.join(dir, 'kandicut').replaceAll('\\', '/'), 'y'], { encoding: 'utf8' }), /^started (--no-sandbox )?y\n$/);
   const entry = desktopEntry('/opt/app/resources/app', { start: '/opt/app/kandicut', terminal: false });
   assert.match(entry, /^Exec=\/bin\/sh "\/opt\/app\/kandicut"$/m);
   assert.match(entry, /^Terminal=false$/m);

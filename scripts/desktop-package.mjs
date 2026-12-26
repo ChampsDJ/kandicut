@@ -20,6 +20,7 @@ export const appPackageJson = (version) => JSON.stringify({ name: 'kandicut', pr
  */
 export const LINUX_START = `#!/bin/sh
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd) || exit 1
+[ -x "$here/app/kandicut-app" ] && here=$here/app # see server/layout.js
 limited=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)
 if [ "$limited" != 1 ] && unshare -Ur true 2>/dev/null; then
   exec "$here/kandicut-app" "$@"

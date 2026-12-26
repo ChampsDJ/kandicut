@@ -15,6 +15,8 @@ tagged afterward from the commit history, so `package.json` still says
 ### Changed
 
 - **Cut Sets** no longer opens a video by itself. It starts empty, and you choose one there or with **Open in Cutter** on Files.
+- The app can now update to a version with a tidier folder: only the program you open and your add-ons, with everything else in a folder of its own.
+  That's for later. Nothing moves yet.
 
 ### Fixed
 

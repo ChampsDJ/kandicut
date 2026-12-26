@@ -138,6 +138,8 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
 - the names of the downloads, and the folder inside them (`KandiCUT`, `KandiCUT.app`, `kandicut-app`),
 - where `package.json`, `files.txt` and the program are in it,
 - that `KandiCUT.exe` runs a script like Node does when `ELECTRON_RUN_AS_NODE` is set: versions up to 3.6.3 update with it,
+- what opens the app and the `addons` folder, in both layouts of `server/layout.js`. Downloads still have the first one. Since 3.8.1 the app can also update to
+  the second, with everything else in `app/`. Versions up to 3.8 can't: they'd say that the download isn't what it should be, and stay as they are,
 - that a version started with `KANDI_UPDATED` writes that file once its window is open.
 
 `KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer.

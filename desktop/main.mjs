@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { portTaken, runningState } from '../server/already-running.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
+import { appFolder } from '../server/layout.js';
 import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
@@ -272,7 +273,7 @@ function fail(err) {
 
 /** Returns { exists: true } instead of replacing one without being told to. */
 function makeShortcut(replace) {
-  if (process.platform !== 'win32') return installLinux(ROOT, { start: path.join(path.dirname(process.execPath), 'kandicut'), terminal: false }), {};
+  if (process.platform !== 'win32') return installLinux(ROOT, { start: path.join(appFolder(ROOT) || path.dirname(process.execPath), 'kandicut'), terminal: false }), {};
   const link = path.join(app.getPath('desktop'), 'KandiCUT.lnk');
   if (fs.existsSync(link) && !replace) return { exists: true };
   if (!shell.writeShortcutLink(link, 'create', { target: OPENER, cwd: path.dirname(OPENER), description: 'Record live streams and cut them into sets', appUserModelId: 'ChampsDJ.KandiCUT' })) throw new Error('Windows refused to write it.');

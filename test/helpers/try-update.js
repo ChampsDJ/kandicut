@@ -9,7 +9,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileFor } from '../../server/app-update.js';
-import { layoutOf } from '../../server/layout.js';
+import { layoutOf, layoutsOf } from '../../server/layout.js';
 import { attach } from './browser.js';
 import { ROOT, sleep } from './harness.js';
 
@@ -28,17 +28,35 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   fs.cpSync(path.join(ROOT, 'test', 'fixtures', 'addon'), addon, { recursive: true });
   const hasAddon = async () => { const { config, addons } = await state(); assert.deepEqual([addons.map((a) => a.id + (a.error || '')), config.presets.map((p) => p.name)], [['roof'], ['Any Show', 'Rooftop Radio']]); };
 
+  function archive(version, from) {
+    const out = path.join(dir, fileFor(version));
+    execFileSync(tar, [...(process.platform === 'win32' ? ['-a', '--options', 'zip:compression=store'] : []), '--exclude', '*/addons/roof', '-cf', out, '-C', path.dirname(from), path.basename(from)], { maxBuffer: 16 << 20 });
+    return { version, out, size: fs.statSync(out).size, sha256: crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex') };
+  }
+
   // A copy of the app with another version, packed without compressing: that's quicker.
   function pack(version, change = () => {}) {
     const files = ['package.json', 'desktop/main.mjs'].map((f) => path.join(own, f));
     const before = files.map((f) => fs.readFileSync(f));
-    const out = path.join(dir, fileFor(version));
     try {
       fs.writeFileSync(files[0], JSON.stringify({ ...JSON.parse(before[0]), version: `${version}.0` }));
       change(files[1]);
-      execFileSync(tar, [...(process.platform === 'win32' ? ['-a', '--options', 'zip:compression=store'] : []), '--exclude', '*/addons/roof', '-cf', out, '-C', path.dirname(folder), path.basename(folder)], { maxBuffer: 16 << 20 });
+      return archive(version, folder);
     } finally { files.forEach((f, i) => fs.writeFileSync(f, before[i])); }
-    return { version, out, size: fs.statSync(out).size, sha256: crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex') };
+  }
+
+  /** The same with everything but the starter and the add-ons in app/ (server/layout.js). */
+  function packApart(version, to) {
+    const top = path.join(dir, 'apart', path.basename(folder));
+    const mine = (f) => f === l.start[0] || f === `${l.addons[0]}/README.txt`;
+    fs.cpSync(folder, path.join(top, 'app'), { recursive: true, verbatimSymlinks: true, filter: (f) => path.relative(folder, f) !== l.addons[0] && path.relative(folder, f) !== l.start[0] });
+    for (const f of [l.start[0], `${l.addons[0]}/README.txt`]) { fs.mkdirSync(path.dirname(path.join(top, f)), { recursive: true }); fs.copyFileSync(path.join(folder, f), path.join(top, f)); }
+    const inside = path.join(top, ...to.app);
+    fs.writeFileSync(path.join(inside, 'files.txt'), fs.readFileSync(path.join(inside, 'files.txt'), 'utf8').split('\n').map((f) => (!f || mine(f) ? f : `app/${f}`)).join('\n'));
+    fs.writeFileSync(path.join(inside, 'package.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(inside, 'package.json'), 'utf8')), version: `${version}.0` }));
+    const made = archive(version, top);
+    fs.rmSync(path.join(dir, 'apart'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    return made;
   }
 
   let release;
@@ -109,6 +127,20 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     await hasAddon();
     await until(() => !leftovers().length, 'the old version to go');
     say('updated itself, restarted, and kept the settings and an add-on');
+
+    const [, apart] = layoutsOf(); // macOS has only one
+    if (apart) {
+      release = packApart('100.0', apart);
+      await update();
+      await until(async () => (await state())?.version === '100.0', 'the version in the other layout', 180);
+      page = await show();
+      assert.match(await about(page), /KandiCUT is now version 100\.0/);
+      assert.equal((await state()).config.outputDir, recordings);
+      await hasAddon();
+      assert.deepEqual(fs.readdirSync(folder).sort(), ['addons', 'app', l.start[0]].sort(), 'a tidy folder');
+      await until(() => !leftovers().length, 'the version before it to go');
+      say('updated to a version with its files in app/');
+    }
 
     // The Add-Ons panel, hidden for now: off, and the app restarts by itself.
     await page.click('nav [data-view="settings"]');

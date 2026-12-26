@@ -10,7 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { AppUpdate, fileFor, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, strangers, tidyUpdate } from '../server/app-update.js';
-import { addonsFolder, appFolder, layoutOf } from '../server/layout.js';
+import { addonsFolder, appFolder, layoutOf, layoutsOf } from '../server/layout.js';
 import { shortVersion } from '../public/js/time.js';
 import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
 import { findChrome, openBrowser } from './helpers/browser.js';
@@ -22,7 +22,7 @@ const L = layoutOf();
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 /** A folder that looks like the app, with Node.js in place of Electron. */
-function fakeApp(folder, version, { extra = [], program = true } = {}) {
+function fakeApp(folder, version, { extra = [], program = true, layout: L = layoutOf() } = {}) {
   const root = path.join(folder, ...L.app);
   fs.mkdirSync(path.join(root, 'desktop'), { recursive: true });
   const runs = path.join(folder, ...L.runs);
@@ -30,7 +30,8 @@ function fakeApp(folder, version, { extra = [], program = true } = {}) {
   if (program) fs.copyFileSync(process.execPath, runs); else fs.writeFileSync(runs, 'not a program', { mode: 0o755 });
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
   fs.copyFileSync(path.join(ROOT, 'desktop', 'swap.mjs'), path.join(root, 'desktop', 'swap.mjs'));
-  const names = [L.runs.join('/'), ...['package.json', 'desktop/swap.mjs'].map((f) => `${L.app.join('/')}/${f}`), filesTxt(process.platform)];
+  if (L !== layoutOf()) fs.writeFileSync(path.join(folder, ...L.start), 'the starter');
+  const names = [L.runs.join('/'), ...(L === layoutOf() ? [] : [L.start.join('/')]), ...['package.json', 'desktop/swap.mjs', 'files.txt'].map((f) => `${L.app.join('/')}/${f}`)];
   fs.writeFileSync(path.join(root, 'files.txt'), fileList(names));
   for (const f of extra) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), 'x'); }
   return root;
@@ -55,6 +56,7 @@ test('only a downloaded app can be updated, never a copy from Git', () => {
   assert.equal(appFolder(''), null);
   const folder = path.join(tmp, 'is it');
   const root = fakeApp(folder, '1.0.0');
+  assert.equal(path.join(folder, filesTxt(process.platform)), path.join(root, 'files.txt'), 'where the packages have it');
   assert.equal(appFolder(root), folder);
   // Add-ons are always inside the one folder people move or copy.
   assert.equal(addonsFolder(root), path.join(folder, ...L.addons));
@@ -121,12 +123,12 @@ test('your own files in the app\'s folder stop an update; what the system leaves
 });
 
 /** An app, a newer one packed as a download, and a GitHub that has it. */
-async function scene(name, { version = '2.0', inside = '2.0.0', program = true, change } = {}) {
+async function scene(name, { version = '2.0', inside = '2.0.0', program = true, change, layouts = [] } = {}) {
   const dir = path.join(tmp, name);
   const folder = path.join(dir, WIN ? 'KandiCUT' : process.platform === 'darwin' ? 'KandiCUT.app' : 'kandicut-app');
-  const root = fakeApp(folder, '1.0.0');
+  const root = fakeApp(folder, '1.0.0', { layout: layouts[0] });
   const next = path.join(tmp, `${name} next`);
-  fakeApp(path.join(next, path.basename(folder)), inside, { program });
+  fakeApp(path.join(next, path.basename(folder)), inside, { program, layout: layouts[1] });
   const file = path.join(tmp, `${name}${WIN ? '.zip' : '.tar.gz'}`);
   execFileSync(WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [...(WIN ? ['-a', '--options', 'zip:compression=store'] : []), '-cf', file, '-C', next, path.basename(folder)]);
   fs.rmSync(next, { recursive: true });
@@ -160,7 +162,7 @@ test('canceling stops the download and cleans up', async () => {
 async function swap(s, plan, script, more = {}, { env = {}, opens = 1 } = {}) {
   const file = JSON.parse(fs.readFileSync(plan, 'utf8'));
   const app = path.join(tmp, `${path.basename(s.dir)}.mjs`);
-  fs.writeFileSync(app, `import fs from 'node:fs'; const v = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(s.root, 'package.json'))}, 'utf8')).version; fs.appendFileSync(${JSON.stringify(`${s.dir}.log`)}, v + (process.env.KANDI_UPDATED ? ' after an update' : '') + (process.env.ELECTRON_RUN_AS_NODE ? ' as a script' : '') + '\\n'); ${script}`);
+  fs.writeFileSync(app, `import fs from 'node:fs'; const v = JSON.parse(fs.readFileSync(${JSON.stringify(s.roots || [path.join(s.root, 'package.json')])}.find((f) => fs.existsSync(f)), 'utf8')).version; fs.appendFileSync(${JSON.stringify(`${s.dir}.log`)}, v + (process.env.KANDI_UPDATED ? ' after an update' : '') + (process.env.ELECTRON_RUN_AS_NODE ? ' as a script' : '') + '\\n'); ${script}`);
   fs.writeFileSync(plan, JSON.stringify({ ...file, start: process.execPath, args: [app], ...more }));
   const waitFor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 700)']); // the old app, still closing
   const helper = spawn(process.execPath, [path.join(ROOT, 'desktop', 'swap.mjs'), plan, String(waitFor.pid)], { stdio: 'inherit', env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1' } });
@@ -201,6 +203,34 @@ test('add-ons come along, whether the new version works or not', async () => {
     assert.equal(versionOf(s), version);
     assert.deepEqual(read(s), ['mine', 'page'], name);
   }));
+});
+
+test('a version with its files in app/ takes the place of one without, and the other way around', { skip: layoutsOf().length < 2 && 'this system has one layout' }, async () => {
+  const [flat, apart] = layoutsOf();
+  assert.deepEqual([flat.start, flat.addons], [apart.start, apart.addons], 'the swap uses these for both versions');
+  const works = `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`;
+  await Promise.all([['tidier', [flat, apart], works, 1], ['tidy already', [apart, apart], works, 1], ['back', [apart, flat], works, 1], ['tidier but broken', [flat, apart], 'if (v === "2.0.0") process.exit(3)', 2]].map(async ([name, layouts, script, opens]) => {
+    const s = await scene(name, { layouts });
+    assert.equal(appFolder(s.root), s.folder, name);
+    assert.equal(addonsFolder(s.root), path.join(s.folder, 'addons'), name);
+    s.roots = layouts.map((l) => path.join(s.folder, ...l.app, 'package.json'));
+    fs.mkdirSync(path.join(s.folder, 'addons', 'mine'), { recursive: true });
+    fs.writeFileSync(path.join(s.folder, 'addons', 'mine', 'addon.mjs'), 'mine');
+    assert.deepEqual(strangers(s.folder, s.root), [], name);
+    const { plan, runtime } = await prepare({ ...s, file: await s.file });
+    assert.equal(path.dirname(runtime).split(path.sep).at(-1), WIN ? 'helper' : 'app' === layouts[1].runs[0] ? 'app' : path.basename(s.folder), name);
+    assert.ok(fs.existsSync(runtime), name);
+    assert.equal(JSON.parse(fs.readFileSync(plan, 'utf8')).start, path.join(s.folder, ...flat.start));
+    assert.deepEqual(await swap(s, plan, script, {}, { opens }), ['2.0.0 after an update', '1.0.0'].slice(0, opens), name);
+    const now = layouts[opens === 1 ? 1 : 0];
+    assert.equal(appFolder(path.join(s.folder, ...now.app)), s.folder, name);
+    assert.equal(layoutOf(process.platform, s.folder), now, name);
+    assert.equal(fs.readFileSync(path.join(s.folder, 'addons', 'mine', 'addon.mjs'), 'utf8'), 'mine', name);
+    if (now === apart) assert.deepEqual(fs.readdirSync(s.folder).sort(), ['addons', 'app', apart.start[0]].sort(), name);
+  }));
+  // Somebody's folder that's called app is no layout.
+  const folder = path.join(tmp, 'named', 'app');
+  assert.equal(appFolder(fakeApp(folder, '1.0.0')), folder);
 });
 
 test('add-ons that can\'t be copied stop the update, and nothing is lost', async () => {

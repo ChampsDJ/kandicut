@@ -21,8 +21,14 @@ static class Launcher {
   [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
   static readonly string Folder = AppDomain.CurrentDomain.BaseDirectory;
-  static readonly string App = Path.Combine(Folder, "KandiCUT-app.exe");
+  static readonly string App = Find("KandiCUT-app.exe");
   static volatile int progress; // how much of the big files was read, in percent
+
+  /** Next to this program, or in app/ (server/layout.js). */
+  static string Find(string name) {
+    string inside = Path.Combine(Folder, "app", name);
+    return File.Exists(inside) ? inside : Path.Combine(Folder, name);
+  }
 
   /** Only for the tests. */
   public static void Log(string what) {
@@ -132,7 +138,7 @@ static class Launcher {
       }
       List<string> files = new List<string>();
       files.Add(App);
-      foreach (string f in Directory.GetFiles(Folder))
+      foreach (string f in Directory.GetFiles(Path.GetDirectoryName(App)))
         if (Regex.IsMatch(f, "\\.(dll|pak|dat|bin)$", RegexOptions.IgnoreCase) && !Regex.IsMatch(Path.GetFileName(f), "dxcompiler|dxil|swiftshader|vulkan|200_percent", RegexOptions.IgnoreCase)) files.Add(f);
       long all = 1, done = 0;
       foreach (string f in files) all += new FileInfo(f).Length;

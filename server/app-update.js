@@ -113,7 +113,6 @@ const byHand = (what) => new Error(`${what} You can still download it yourself a
 
 /** Get a version ready next to the app, without touching the app itself. Resolves with the plan for desktop/swap.mjs. */
 export async function prepare({ folder, root, from, version, file, state, platform = process.platform, signal, onProgress = () => {} }) {
-  const l = layoutOf(platform);
   if (folder.includes('/AppTranslocation/')) throw new Error('macOS runs KandiCUT from a hidden, read-only place until you move it. Quit, drag KandiCUT into Applications, start it there, and update again.');
   const mine = strangers(folder, root, platform);
   if (mine.length) throw new Error(`There are files in KandiCUT's own folder that didn't come with it, like ${mine[0]}. An update replaces that folder, so move them somewhere else first.`);
@@ -135,6 +134,7 @@ export async function prepare({ folder, root, from, version, file, state, platfo
     onProgress(0.97);
     const inside = fs.readdirSync(made);
     const fresh = path.join(made, inside[0] || '');
+    const l = layoutOf(platform, fresh); // the new version's, which may be another one than ours
     const app = path.join(fresh, ...l.app);
     let is = '';
     try { is = shortVersion(JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).version); } catch { /* not an app */ }
@@ -148,8 +148,9 @@ export async function prepare({ folder, root, from, version, file, state, platfo
     let runtime = runs;
     if (platform === 'win32') {
       // Windows doesn't rename a folder while a program in it runs, so the swap gets a copy of its own to run on.
-      for (const f of fs.readdirSync(fresh)) if (/\.(exe|dll|bin|dat)$/i.test(f)) fs.copyFileSync(path.join(fresh, f), path.join(helper, f));
-      runtime = path.join(helper, ...l.runs);
+      const from = path.dirname(runs);
+      for (const f of fs.readdirSync(from)) if (/\.(exe|dll|bin|dat)$/i.test(f)) fs.copyFileSync(path.join(from, f), path.join(helper, f));
+      runtime = path.join(helper, path.basename(runs));
     }
     signal?.throwIfAborted();
     const plan = path.join(work, 'plan.json');

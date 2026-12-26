@@ -61,8 +61,11 @@ export function repairShortcut(link, program, { shell, exists }) {
 
 /** What opens the app, for shortcuts and restarts. On Windows that's KandiCUT.exe with its splash screen (launcher.cs), and not the program that runs. */
 export function opener(program, { platform = process.platform, exists }) {
-  const own = platform === 'win32' ? path.win32.join(path.win32.dirname(program), 'KandiCUT.exe') : program;
-  return exists(own) ? own : program;
+  if (platform !== 'win32') return program;
+  const dir = path.win32.dirname(program);
+  // It's next to the program, or next to the app/ folder that has it (server/layout.js).
+  const places = [dir, ...(path.win32.basename(dir) === 'app' ? [path.win32.dirname(dir)] : [])].map((d) => path.win32.join(d, 'KandiCUT.exe'));
+  return places.find((f) => exists(f)) || program;
 }
 
 /**
