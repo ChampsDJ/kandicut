@@ -1024,7 +1024,7 @@ function closeSource() {
   video.load();
   $('#src-info').textContent = '';
   $('#cut-saved').textContent = '';
-  $('#cut-close').disabled = $('#cut-event').disabled = true;
+  $('#cut-close').disabled = $('#cut-event').disabled = $('#play').disabled = true;
   S.event = $('#cut-event').value = '';
   $('#duration').textContent = '';
   renderSets();
@@ -1042,7 +1042,7 @@ async function selectSource(name) {
   S.source = name;
   if (first) renderSourceSelect(); // without Choose a Video
   $('#cut-source').value = name;
-  $('#cut-close').disabled = $('#cut-event').disabled = false;
+  $('#cut-close').disabled = $('#cut-event').disabled = $('#play').disabled = false;
   S.duration = 0;
   S.info = null;
   S.loudness = null;
@@ -1551,8 +1551,7 @@ function showTime() {
 
 $('#play').addEventListener('click', togglePlay);
 function togglePlay() {
-  if (noVideo('play it')) return;
-  if (!video.src) return;
+  if (!S.source) return; // the button is off then, but there's also Space
   if (video.paused) video.play().catch((err) => toast(err.message, 'error'));
   else video.pause();
 }

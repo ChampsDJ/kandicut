@@ -19,7 +19,7 @@ tagged afterward from the commit history, so `package.json` still says
 ### Fixed
 
 - Without a video open, **Paste Set Times** said that the video was still being read. It and the other buttons on Cut Sets now say
-  that no video is open, and where to choose one.
+  that no video is open, and where to choose one. **Play** is faded then.
 
 ## [3.8] - 2026-12-25
 

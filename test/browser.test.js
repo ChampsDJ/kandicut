@@ -690,11 +690,17 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos to choose from' });
     await sleep(500);
     assert.deepEqual(await look(), nothing, 'at the start');
-    for (const [button, then] of Object.entries({ lineup: 'paste your set times', 'set-add': 'add your sets', clip: 'make a clip', export: 'add your sets', 'copy-tracklist': 'add your sets', 'copy-cmds': 'add your sets', play: 'play it' })) {
+    for (const [button, then] of Object.entries({ lineup: 'paste your set times', 'set-add': 'add your sets', clip: 'make a clip', export: 'add your sets', 'copy-tracklist': 'add your sets', 'copy-cmds': 'add your sets' })) {
       await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.querySelector('#${button}').click()`);
       assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), `No video is open. Choose one under Source Video first, then ${then}.`, button);
       assert.equal(await one.evaluate(`document.querySelector('#dlg').open`), false, button);
     }
+    const play = () => one.evaluate(`{ const p = document.querySelector('#play'); JSON.stringify([p.disabled, Number(getComputedStyle(p).opacity) < 1]) }`).then(JSON.parse);
+    assert.deepEqual(await play(), [true, true], 'Play is faded and off');
+    await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.activeElement.blur()`);
+    await one.click('#play');
+    await one.key(' ');
+    assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), '', 'and so is Space');
     assert.deepEqual(await look(), nothing, 'after every button');
     await one.click('nav [data-view="files"]');
     await one.click('nav [data-view="cut"]');
@@ -702,6 +708,7 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     assert.deepEqual(await look(), nothing, 'after another tab');
     await one.chooseVideo('Gone 1.mp4');
     await one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && !document.querySelector('#cut-event').disabled`, { what: 'the video', timeout: 30000 });
+    assert.deepEqual(await play(), [false, false], 'Play works with a video');
     await one.goto(`${srv.url}/?again#cut`);
     await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos after a restart' });
     await sleep(500);
@@ -717,6 +724,7 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     await one.click('nav [data-view="cut"]');
     await sleep(300);
     assert.deepEqual(await look(), nothing, 'after it was deleted');
+    assert.deepEqual(await play(), [true, true], 'Play is off again');
     assert.deepEqual(one.errors, []);
   } finally {
     await one.close();
