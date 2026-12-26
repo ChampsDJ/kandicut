@@ -18,7 +18,7 @@ import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/format
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
 import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useBuiltIn } from './updates.js';
-import { AppUpdate, changesIn } from './app-update.js';
+import { AppUpdate, changesIn, isLast } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
@@ -104,6 +104,7 @@ const appUpdate = new AppUpdate({
   dataDir: DATA_DIR,
   wanted: () => getConfig().appUpdates,
   busy: appBusy,
+  ended: inDesktop && isLast(),
   swap: (plan) => tellDesktop({ type: 'swap', ...plan }),
 });
 appUpdate.on('change', (status) => broadcast('app', status));
@@ -455,7 +456,7 @@ async function startWatched(channel, title) {
 function toolUpdate(name) {
   const cfg = getConfig();
   const own = builtIn(name, ROOT);
-  const mine = own && (name === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath) === name;
+  const mine = own && { streamlink: cfg.streamlinkPath, 'yt-dlp': cfg.ytdlpPath, ffmpeg: cfg.ffmpegPath }[name] === name;
   return { mine: Boolean(mine), builtIn: own, version: downloaded(name, ROOT)?.version || own, downloaded: Boolean(downloaded(name, ROOT)) };
 }
 const toolUpdates = () => Object.fromEntries(Object.keys(UPDATES).map((n) => [n, toolUpdate(n)]));
@@ -493,7 +494,7 @@ const routes = {
   'POST /api/app/restart': () => { try { return appUpdate.restart(); } catch (err) { throw new HttpError(409, err.message); } },
   'POST /api/app/seen': () => { appUpdate.is.last = null; return { ok: true }; },
 
-  /** Is there a newer streamlink or yt-dlp? Asks github.com or pypi.org, only when you click. */
+  /** Is there a newer streamlink, yt-dlp or ffmpeg? Asks their makers' sites, only when you click. */
   'POST /api/tools/newest': async () => {
     const names = Object.keys(UPDATES).filter((n) => toolUpdate(n).mine);
     const found = await Promise.all(names.map(async (n) => {

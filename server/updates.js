@@ -1,4 +1,4 @@
-// Newer versions of streamlink and yt-dlp, for an app that came with its own. They go in the settings folder, so the app
+// Newer versions of streamlink, yt-dlp and ffmpeg, for an app that came with its own. They go in the settings folder, so the app
 // itself stays as it was. Only when you ask for it, over HTTPS, and only what matches its published checksum.
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DATA_DIR } from './config.js';
+import { AAC } from './encode.js';
 import { saveJson } from './save.js';
 
 // Node.js gives each address of a site only a quarter of a second to answer. That's short for a slow connection.
@@ -18,6 +19,7 @@ const HOME = path.join(DATA_DIR, 'tools');
 export const UPDATES = {
   streamlink: { win: { repo: 'streamlink/windows-builds', file: /-x86_64\.zip$/ }, module: 'streamlink', packages: ['streamlink'], sub: 'bin' },
   'yt-dlp': { win: { repo: 'yt-dlp/yt-dlp', file: /^yt-dlp_win\.zip$/ }, module: 'yt_dlp', packages: ['yt-dlp', 'yt-dlp-ejs'], sub: '' },
+  ffmpeg: { sub: '' }, // with ffprobe, ready-made on every system
 };
 
 const numbers = (v) => String(v).split(/[^\d]+/).filter(Boolean).map(Number);
@@ -75,24 +77,57 @@ export function updatedDirs(root, { home = HOME, platform = process.platform, ti
       for (const f of old) try { fs.rmSync(path.join(home, name, f), { recursive: true, force: true }); } catch { /* the next time */ }
     }
     if (!now) return [];
-    try { if (platform !== 'win32') writeLauncher(name, now.dir, root); } catch { return []; }
+    try { if (platform !== 'win32' && name !== 'ffmpeg') writeLauncher(name, now.dir, root); } catch { return []; }
     return [binOf(name, now.dir)];
   });
 }
 
 // ---- finding and getting them ---------------------------------------------------------
 
-export async function get(url, { signal, minutes = 20 } = {}) {
+export async function get(url, { signal, minutes = 20, redirect = 'follow' } = {}) {
   let res;
   const slow = AbortSignal.timeout(minutes * 60000);
-  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch (err) { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`, { cause: err }); }
-  if (!res.ok) throw new Error(`${new URL(url).host} answered with an error (${res.status}). Try again later.`);
+  try { res = await fetch(url, { headers: { 'User-Agent': 'KandiCUT' }, redirect, signal: signal ? AbortSignal.any([signal, slow]) : slow }); } catch (err) { throw new Error(`Couldn't reach ${new URL(url).host}. Check the internet connection.`, { cause: err }); }
+  if (!res.ok && !(redirect === 'manual' && res.status >= 300 && res.status < 400)) throw new Error(`${new URL(url).host} answered with an error (${res.status}). Try again later.`);
   return res;
 }
-const SITES = { github: 'https://api.github.com', pypi: 'https://pypi.org' };
+const SITES = { github: 'https://api.github.com', pypi: 'https://pypi.org', mac: 'https://ffmpeg.martin-riedl.de' };
+
+/** The newest numbered ffmpeg release (not the daily "master" build) for a system. */
+export function newestFfmpeg(assets, kind) {
+  const found = assets
+    .map((a) => ({ a, m: new RegExp(`^ffmpeg-n(\\d+)\\.(\\d+)-latest-${kind}-\\1\\.\\2\\.(zip|tar\\.xz)$`).exec(a.name) }))
+    .filter((x) => x.m)
+    .sort((x, y) => y.m[1] - x.m[1] || y.m[2] - x.m[2]);
+  if (!found.length) throw new Error(`No ffmpeg build for ${kind}`);
+  return { ...found[0].a, version: `${found[0].m[1]}.${found[0].m[2]}` };
+}
+
+/** The newest ffmpeg, from the same makers as the one that comes with the app (scripts/package.mjs). */
+async function newestFfmpegFor(platform, arch, sites) {
+  if (platform !== 'darwin') {
+    const kind = { 'win32-x64': 'win64-gpl', 'linux-x64': 'linux64-gpl', 'linux-arm64': 'linuxarm64-gpl' }[`${platform}-${arch}`];
+    const file = newestFfmpeg((await (await get(`${sites.github}/repos/BtbN/FFmpeg-Builds/releases/tags/latest`)).json()).assets || [], kind);
+    if (!file.digest?.startsWith('sha256:')) throw new Error("The newest ffmpeg has no checksum to compare with, so it isn't used.");
+    return { version: file.version, files: [{ name: file.name, url: file.browser_download_url, sha256: file.digest.slice(7), size: file.size }] };
+  }
+  const found = await Promise.all(['ffmpeg', 'ffprobe'].map(async (name) => {
+    const at = `${sites.mac}/redirect/latest/macos/${arch === 'arm64' ? 'arm64' : 'amd64'}/release/${name}.zip`;
+    const to = (await get(at, { redirect: 'manual' })).headers.get('location') || '';
+    const url = new URL(to, sites.mac);
+    const version = /_([\d.]+)\/ff\w+\.zip$/.exec(url.pathname)?.[1];
+    if (!version || url.origin !== new URL(sites.mac).origin) throw new Error("The newest ffmpeg can't be used here. Get the next KandiCUT instead.");
+    const sha256 = /^[0-9a-f]{64}(?=\s)/.exec(await (await get(`${url.href}.sha256`)).text())?.[0];
+    if (!sha256) throw new Error("The newest ffmpeg has no checksum to compare with, so it isn't used.");
+    return { version, file: { name: `${name}.zip`, url: url.href, sha256, size: 28e6 } }; // about
+  }));
+  if (found[0].version !== found[1].version) throw new Error('A new ffmpeg is just being published. Try again later.');
+  return { version: found[0].version, files: found.map((f) => f.file) };
+}
 
 /** The newest version: { version, files: [{ name, url, sha256, size }] }. `sites` is only for the tests. */
-export async function newest(name, { platform = process.platform, sites = SITES } = {}) {
+export async function newest(name, { platform = process.platform, arch = process.arch, sites = SITES } = {}) {
+  if (name === 'ffmpeg') return newestFfmpegFor(platform, arch, sites);
   const { win, packages } = UPDATES[name];
   if (platform === 'win32') {
     const release = await (await get(`${sites.github}/repos/${win.repo}/releases/latest`)).json();
@@ -127,6 +162,35 @@ export async function download(file, to, onBytes, { signal } = {}) {
 
 export const run = (bin, args, opts = {}) => new Promise((resolve, reject) => execFile(bin, args, { windowsHide: true, timeout: 5 * 60000, maxBuffer: 16 << 20, ...opts }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr).trim().split('\n').at(-1) || err.message)) : resolve(`${stdout}${stderr}`))));
 
+/** Take ffmpeg and ffprobe, with what they need, out of what was unpacked. */
+function gatherFfmpeg(made, to, exe) {
+  const all = fs.readdirSync(made, { recursive: true }).map(String);
+  const bin = path.dirname(path.join(made, all.find((f) => path.basename(f) === `ffmpeg${exe}`) || ''));
+  fs.mkdirSync(to);
+  for (const f of fs.readdirSync(bin)) if (!/^ffplay/.test(f) && fs.statSync(path.join(bin, f)).isFile()) fs.renameSync(path.join(bin, f), path.join(to, f));
+  if (exe) return;
+  for (const f of ['ffmpeg', 'ffprobe']) if (fs.existsSync(path.join(to, f))) fs.chmodSync(path.join(to, f), 0o755);
+}
+/**
+ * Does this ffmpeg do what the app needs? It starts, has every encoder, and finishes a short export with sound after complete silence:
+ * ffmpeg 9.1 came with an AAC encoder that never did.
+ */
+export async function tryFfmpeg(dir, exe, { seconds = 60 } = {}) {
+  const [ffmpeg, ffprobe] = ['ffmpeg', 'ffprobe'].map((n) => path.join(dir, n + exe));
+  const bad = (err) => { throw new Error(`The new ffmpeg doesn't start here, so the old one stays in use (${err.message}).`); };
+  await run(ffprobe, ['-version']).catch(bad);
+  const has = await run(ffmpeg, ['-hide_banner', '-encoders']).catch(bad);
+  const missing = ['libx264', 'libx265', 'libsvtav1', 'prores_ks', 'dnxhd', 'libmp3lame', 'libopus', 'flac'].filter((e) => !has.includes(` ${e} `));
+  if (missing.length) throw new Error(`The new ffmpeg can't make every format (${missing.join(', ')}), so the old one stays in use.`);
+  const out = path.join(dir, 'try.mp4');
+  try {
+    await run(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=4', '-f', 'lavfi', '-i', "sine=frequency=440:sample_rate=48000:duration=4,volume='if(lt(t,2.012),0,1)':eval=frame",
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...AAC, '-t', '4', out], { timeout: seconds * 1000 });
+    const long = Number(await run(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]));
+    if (!(long > 3.8 && long < 4.3)) throw new Error('wrong length');
+  } catch { throw new Error("The new ffmpeg didn't manage a test export, so the old one stays in use."); } finally { fs.rmSync(out, { force: true }); }
+}
+
 /** Get a version, try it, and only then use it. `onProgress` gets 0 to 1. */
 export async function install(name, { version, files }, { root, home = HOME, platform = process.platform, onProgress = () => {} }) {
   let folder = folderOf(version);
@@ -141,22 +205,25 @@ export async function install(name, { version, files }, { root, home = HOME, pla
       const zip = path.join(work, `${i}.zip`);
       await download(file, zip, (n) => { got += n; onProgress(Math.min(0.9, (0.9 * got) / total)); });
       if (platform === 'win32') await run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', made]);
-      else await run(ownPython(root), ['-I', '-m', 'zipfile', '-e', zip, path.join(made, 'site')]);
+      else await run(ownPython(root), ['-I', '-m', /\.zip$|\.whl$/.test(file.name) ? 'zipfile' : 'tarfile', '-e', zip, name === 'ffmpeg' ? made : path.join(made, 'site')]);
     }
     let from = made;
-    if (platform === 'win32') {
+    const exe = platform === 'win32' ? '.exe' : '';
+    if (name === 'ffmpeg') gatherFfmpeg(made, from = path.join(work, 'ready'), exe);
+    else if (platform === 'win32') {
       const inside = fs.readdirSync(made);
       if (inside.length === 1 && fs.statSync(path.join(made, inside[0])).isDirectory()) from = path.join(made, inside[0]);
       if (name === 'streamlink') fs.rmSync(path.join(from, 'ffmpeg'), { recursive: true, force: true }); // ours is used
     } else writeLauncher(name, from, root);
     onProgress(0.95);
-    const program = path.join(binOf(name, from), platform === 'win32' ? `${name}.exe` : name);
-    await run(program, name === 'yt-dlp' ? ['--ignore-config', '--version'] : ['--version']).catch((err) => { throw new Error(`The new ${name} doesn't start here, so the old one stays in use (${err.message}).`); });
+    const program = path.join(binOf(name, from), name + exe);
+    if (name === 'ffmpeg') await tryFfmpeg(from, exe);
+    else await run(program, name === 'yt-dlp' ? ['--ignore-config', '--version'] : ['--version']).catch((err) => { throw new Error(`The new ${name} doesn't start here, so the old one stays in use (${err.message}).`); });
     // The same version may be there already, and recording right now: leave that one alone and use another folder.
     for (let i = 2; fs.existsSync(path.join(home, name, folder)); i++) folder = `${folderOf(version)}-${i}`;
     const dir = path.join(home, name, folder);
     fs.renameSync(from, dir);
-    if (platform !== 'win32') writeLauncher(name, dir, root); // it has its folder in it
+    if (platform !== 'win32' && name !== 'ffmpeg') writeLauncher(name, dir, root); // it has its folder in it
     saveJson(path.join(home, name, 'current.json'), { version, folder });
     return version;
   } finally {

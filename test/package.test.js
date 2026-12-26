@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { TARGETS, checksumNotes, fileList, isProgram, newestFfmpeg, onlyThese, programTarget, sumFor } from '../scripts/package.mjs';
+import { TARGETS, checksumNotes, fileList, isProgram, onlyThese, programTarget, sumFor } from '../scripts/package.mjs';
 import { releaseNotes } from '../scripts/release-notes.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { bundledDirs, bundledTool, userDataDir } from '../server/platform.js';
+import { newestFfmpeg } from '../server/updates.js';
 import { ROOT, tempDir } from './helpers/harness.js';
 
 const WIN = process.platform === 'win32';
@@ -47,7 +48,7 @@ test('recognises what system a program is for', () => {
 });
 
 test('one download per system, and it lists its own files', () => {
-  assert.equal(Object.keys(TARGETS).length, 3);
+  assert.equal(Object.keys(TARGETS).length, 5);
   assert.equal(fileList(['KandiCUT.app/b/2', 'KandiCUT.app/a'], 'KandiCUT.app/'), 'a\nb/2\n');
   assert.equal(fileList(['b', 'a']), 'a\nb\n');
 });

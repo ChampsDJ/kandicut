@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-24.04, windows-2025]
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -39,8 +39,8 @@ jobs:
       - name: Get the release's own ffmpeg
         run: |
           case "$RUNNER_OS" in
-            macOS) name="macos-arm64.tar.gz" ;;
-            Linux) name="linux-x64.tar.gz" ;;
+            macOS) name="macos-$(uname -m | sed s/x86_64/x64/).tar.gz" ;;
+            Linux) name="linux-$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/').tar.gz" ;;
             Windows) name="windows-x64.zip" ;;
           esac
           name="kandicut-$VERSION-$name"

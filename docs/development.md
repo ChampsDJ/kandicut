@@ -95,7 +95,7 @@ Five layers, from quick to real. A change belongs in the lowest one that can cat
 3. **The page in a real browser,** with real clicks and keys.
 4. **A whole show,** through every tab, with the real streamlink and ffmpeg.
 5. **The finished downloads,** started with nothing else on PATH, doing a whole show each and updating themselves
-   (`scripts/try-release.mjs`), on three kinds of machines before the release counts as checked.
+   (`scripts/try-release.mjs`), on five kinds of machines before the release counts as checked.
 
 Rules that keep it honest:
 

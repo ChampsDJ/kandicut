@@ -27,9 +27,17 @@ export function realArch(platform = process.platform, arch = process.arch, ask =
   try { return ask().trim() === '1' ? 'arm64' : arch; } catch { return arch; } // an Intel Mac doesn't know the question
 }
 
+/**
+ * Is 3.10 the last version for this computer? Then the app never looks for another one, and never mentions one. An Intel app on Apple Silicon
+ * still gets the right one. The tests' pretend GitHub has versions for everybody.
+ */
+export function isLast({ platform = process.platform, arch = process.arch, env = process.env, ask } = {}) {
+  return !env.KANDI_UPDATE_SITE && ['darwin-x64', 'linux-arm64'].includes(`${platform}-${realArch(platform, arch, ask)}`);
+}
+
 /** The download for a computer, or null if there is none. */
 export function fileFor(version, platform = process.platform, arch = process.arch) {
-  const kind = { 'win32-x64': 'windows-x64.zip', 'darwin-arm64': 'macos-arm64.tar.gz', 'linux-x64': 'linux-x64.tar.gz' }[`${platform}-${arch}`];
+  const kind = { 'win32-x64': 'windows-x64.zip', 'darwin-arm64': 'macos-arm64.tar.gz', 'darwin-x64': 'macos-x64.tar.gz', 'linux-x64': 'linux-x64.tar.gz', 'linux-arm64': 'linux-arm64.tar.gz' }[`${platform}-${arch}`];
   return kind ? `kandicut-${version}-${kind}` : null;
 }
 
@@ -207,14 +215,14 @@ export function tidyUpdate(state, folder) {
 
 /** Looks for a new KandiCUT, gets it and hands it over. Emits 'change' with its status. */
 export class AppUpdate extends EventEmitter {
-  constructor({ root, version, dataDir, wanted, busy, swap, every = 3600e3, find = newestApp }) {
+  constructor({ root, version, dataDir, wanted, busy, swap, every = 3600e3, find = newestApp, ended = false }) {
     super();
     Object.assign(this, { root, version, wanted, busy, swap, every, find });
     this.state = path.join(dataDir, 'app-update.json');
     this.gaveUp = path.join(dataDir, 'layout.json'); // the version that couldn't get the tidy layout here
     this.folder = appFolder(root);
     // phase: '' | 'tidying' | 'getting' | 'ready' | 'restarting'
-    this.is = { mine: Boolean(this.folder), current: version, newest: null, looked: false, phase: '', progress: 0, error: '', last: null };
+    this.is = { mine: Boolean(this.folder), current: version, newest: null, looked: false, ended, phase: '', progress: 0, error: '', last: null };
   }
 
   status() { return { ...this.is, busy: this.is.phase === 'ready' ? this.busy() : '' }; }
@@ -255,6 +263,7 @@ export class AppUpdate extends EventEmitter {
 
   /** Look for a new version, soon and then every hour. */
   later() {
+    if (this.is.ended) return;
     const look = () => { if (this.wanted()) this.check().catch(() => {}); }; // not online: the next time
     setTimeout(look, 4000).unref();
     setInterval(look, this.every).unref();
@@ -291,7 +300,7 @@ export class AppUpdate extends EventEmitter {
 
   async check() {
     if (!this.is.mine) throw new Error('This KandiCUT runs from Git. Update it with git pull.');
-    if (this.is.phase) return this.status();
+    if (this.is.phase || this.is.ended) return this.status();
     const found = await this.find({ current: this.version });
     if (this.is.phase) return this.status();
     const is = newer(found.version, this.version);
@@ -301,7 +310,7 @@ export class AppUpdate extends EventEmitter {
 
   /** Get the newest one. Answers at once; the rest comes with 'change'. */
   start() {
-    if (!this.is.mine || this.is.phase) return this.status();
+    if (!this.is.mine || this.is.phase || this.is.ended) return this.status();
     const stop = this.stop = new AbortController();
     this.set({ phase: 'getting', progress: 0, error: '' });
     (async () => {

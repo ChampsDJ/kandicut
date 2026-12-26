@@ -11,7 +11,9 @@ const REPO = 'ChampsDJ/kandicut';
 const DOWNLOADS = [
   ['Windows 10/11', 'windows-x64.zip'],
   ['Mac with Apple Silicon (M1 or newer)', 'macos-arm64.tar.gz'],
+  ['Mac with an Intel processor', 'macos-x64.tar.gz'],
   ['Linux', 'linux-x64.tar.gz'],
+  ['Linux on ARM', 'linux-arm64.tar.gz'],
 ];
 
 export function releaseNotes(changelog, version, checksums = '') {

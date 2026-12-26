@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { layoutOf } from '../server/layout.js';
+import { install, newest } from '../server/updates.js';
 import { stopProcess } from '../server/platform.js';
 import { attach } from '../test/helpers/browser.js';
 import { startChannel } from '../test/helpers/live-channel.js';
@@ -102,6 +103,13 @@ try {
   }
   await tryDesktop(start, versions(app));
   if (only !== 'update') await wholeShow({ command: start, tools: path.join(app, 'tools') });
+  // Get Fixes, with today's newest ffmpeg. GitHub sometimes answers its own machines with "too many questions".
+  if (only !== 'update') {
+    const home = path.join(dir, 'fixes');
+    const found = await newest('ffmpeg').catch((err) => { if (!/\((403|429)\)/.test(err.message)) throw err; console.log(`    no ffmpeg to try: ${err.message}`); });
+    if (found) { await install('ffmpeg', found, { root: app, home }); console.log(`    got ffmpeg ${found.version} from its makers, and it works`); }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  }
   // Releases before 3.4 can't update themselves.
   if (only !== 'show' && fs.existsSync(path.join(app, 'files.txt'))) await tryUpdate({ folder, dir, env: bareEnv(path.join(dir, 'home')), port: await freePort(), tar: TAR, say: (m) => console.log(`    ${m}`) });
   console.log(`✔ ${name} starts and works`);

@@ -18,6 +18,7 @@ import { shortVersion } from '../public/js/time.js';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
 import { changeLayout } from '../server/change-layout.js';
+import { newestFfmpeg } from '../server/updates.js';
 import { DESKTOP_FILES, appPackageJson, buildLauncher, macApp, renameElectron, trimElectron } from './desktop-package.mjs';
 
 const run = promisify(execFile);
@@ -32,20 +33,12 @@ const RCEDIT = { url: 'https://github.com/electron/rcedit/releases/download/v2.0
 export const TARGETS = {
   'windows-x64': { os: 'win32', cpu: 'x64', ffmpeg: 'win64-gpl-shared' },
   'macos-arm64': { os: 'darwin', cpu: 'arm64', ffmpeg: 'arm64', python: 'aarch64-apple-darwin', wheels: ['macosx_11_0_arm64', 'macosx_11_0_universal2'] },
+  'macos-x64': { os: 'darwin', cpu: 'x64', ffmpeg: 'amd64', python: 'x86_64-apple-darwin', wheels: ['macosx_11_0_x86_64', 'macosx_11_0_universal2'] },
   'linux-x64': { os: 'linux', cpu: 'x64', ffmpeg: 'linux64-gpl', python: 'x86_64-unknown-linux-gnu', wheels: ['manylinux_2_28_x86_64', 'manylinux_2_17_x86_64', 'manylinux2014_x86_64'] },
+  'linux-arm64': { os: 'linux', cpu: 'arm64', ffmpeg: 'linuxarm64-gpl', python: 'aarch64-unknown-linux-gnu', wheels: ['manylinux_2_28_aarch64', 'manylinux_2_17_aarch64', 'manylinux2014_aarch64'] },
 };
 
 // ---- finding the newest versions -------------------------------------------------
-
-/** The newest numbered ffmpeg release (not the daily "master" build) for a system. */
-export function newestFfmpeg(assets, kind) {
-  const found = assets
-    .map((a) => ({ a, m: new RegExp(`^ffmpeg-n(\\d+)\\.(\\d+)-latest-${kind}-\\1\\.\\2\\.(zip|tar\\.xz)$`).exec(a.name) }))
-    .filter((x) => x.m)
-    .sort((x, y) => y.m[1] - x.m[1] || y.m[2] - x.m[2]);
-  if (!found.length) throw new Error(`No ffmpeg build for ${kind}`);
-  return { ...found[0].a, version: `${found[0].m[1]}.${found[0].m[2]}` };
-}
 
 /** The checksum of one file in a SHA256SUMS list. */
 export function sumFor(list, name) {

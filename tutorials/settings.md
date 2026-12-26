@@ -60,11 +60,12 @@ nothing is downloaded or installed before you press **Update**. **Check for Upda
 ### Get Fixes
 
 Twitch and YouTube change something now and then, and recording stops working until streamlink or yt-dlp catches
-up. Those two fetch the videos for KandiCUT. **Get Fixes** gets their newest versions, so you don't have to wait for
-the next KandiCUT.
+up. Those two fetch the videos for KandiCUT. **Get Fixes** gets their newest versions, and that of
+ffmpeg, which cuts and converts, so you don't have to wait for the next KandiCUT.
 
-- They come from the makers' own pages (github.com or pypi.org), are compared with their published checksums, and have to start on your
+- They come from the makers' own pages (github.com, pypi.org, and ffmpeg.martin-riedl.de for a Mac's ffmpeg), are compared with their published checksums, and have to start on your
   computer before they're used. If anything is wrong, the old ones stay.
+- A new ffmpeg also has to finish a short test export first. It's a large download: up to 200 MB on Windows.
 - They're kept with your settings. **Undo Fixes** goes back to the ones that came with the app.
 - The app only looks when you click.
 

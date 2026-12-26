@@ -9,9 +9,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Watch } from '../server/watch.js';
 import { captureNews } from '../server/notify.js';
-import { builtIn, downloaded, install, launcher, newer, newest, updatedDirs, useBuiltIn } from '../server/updates.js';
+import { builtIn, downloaded, install, launcher, newer, newest, tryFfmpeg, updatedDirs, useBuiltIn } from '../server/updates.js';
 import { builtInPresets } from '../server/presets.js';
-import { startServer, makeClip, needsMedia as media, ROOT, sleep, tempDir } from './helpers/harness.js';
+import { FFMPEG, startServer, makeClip, needsMedia as media, ROOT, sleep, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('watch-test');
 const [REC, LIVE] = [path.join(tmp, 'rec'), path.join(tmp, 'live')];
@@ -199,6 +199,56 @@ test('on a Mac and Linux it is the package from PyPI, with the parts it asks for
   } finally { web.close(); }
   const text = launcher("/Users/o'neil/python3.13", '/a b/site', 'yt_dlp');
   assert.match(text, /^#!\/bin\/sh\nexec '\/Users\/o'\\''neil\/python3\.13' -I -c '/);
+});
+
+test('ffmpeg: the same builds as in the app, for every system', async () => {
+  const sum = 'c'.repeat(64);
+  const asset = (n) => ({ name: `ffmpeg-${n}`, digest: `sha256:${sum}`, size: 5, browser_download_url: `http://localhost/${n}` });
+  let probe = '10.2';
+  const web = http.createServer((req, res) => {
+    if (req.url.startsWith('/redirect/')) return res.writeHead(307, { location: `/download/macos/arm64/1_${req.url.endsWith('ffprobe.zip') ? probe : '10.2'}/${req.url.split('/').pop()}` }).end();
+    if (req.url.endsWith('.sha256')) return res.end(`${sum}  x.zip\n`);
+    res.end(JSON.stringify({ assets: ['master-latest-win64-gpl.zip', 'n9.1-latest-win64-gpl-9.1.zip', 'n10.1-latest-win64-gpl-10.1.zip', 'n10.1-latest-win64-gpl-shared-10.1.zip', 'n10.1-latest-linux64-gpl-10.1.tar.xz'].map(asset) }));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  const at = `http://localhost:${web.address().port}`;
+  const ask = (platform, arch) => newest('ffmpeg', { platform, arch, sites: { github: at, mac: at } });
+  try {
+    const win = await ask('win32', 'x64');
+    assert.deepEqual([win.version, win.files.map((f) => f.name)], ['10.1', ['ffmpeg-n10.1-latest-win64-gpl-10.1.zip']]);
+    assert.equal((await ask('linux', 'x64')).files[0].name, 'ffmpeg-n10.1-latest-linux64-gpl-10.1.tar.xz');
+    await assert.rejects(ask('linux', 'arm64'), /No ffmpeg build/);
+    const mac = await ask('darwin', 'arm64');
+    assert.deepEqual([mac.version, mac.files.map((f) => f.url), mac.files[0].sha256], ['10.2', ['ffmpeg', 'ffprobe'].map((n) => `${at}/download/macos/arm64/1_10.2/${n}.zip`), sum]);
+    probe = '10.1';
+    await assert.rejects(ask('darwin', 'arm64'), /just being published/);
+  } finally { web.close(); }
+});
+
+test('a new ffmpeg has to finish an export first, and Undo goes back', { skip: (process.platform !== 'win32' || !FFMPEG || !FFMPEG.includes('.ffmpeg')) && 'uses a Windows program' }, async () => {
+  const root = path.join(tmp, 'ff app'), home = path.join(tmp, 'ff tools'), tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
+  fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'tools', 'THIRD-PARTY.txt'), 'ffmpeg 9.1 (GPL version 3)\n');
+  const pack = path.join(tmp, 'ff pack', 'ffmpeg-n99.0', 'bin');
+  fs.cpSync(path.dirname(FFMPEG), pack, { recursive: true });
+  fs.writeFileSync(path.join(pack, 'ffplay.exe'), 'not needed');
+  const zip = path.join(tmp, 'ff.zip');
+  const files = () => { execFileSync(tar, ['-a', '--options', 'zip:compression=store', '-cf', zip, '-C', path.join(tmp, 'ff pack'), 'ffmpeg-n99.0']); return [{ name: 'ffmpeg.zip', url: `http://localhost:${web.address().port}/`, size: fs.statSync(zip).size, sha256: crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex') }]; };
+  const web = http.createServer((req, res) => fs.createReadStream(zip).pipe(res));
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  try {
+    assert.equal(await install('ffmpeg', { version: '99.0', files: files() }, { root, home }), '99.0');
+    const { dir } = downloaded('ffmpeg', root, home);
+    assert.deepEqual(updatedDirs(root, { home }), [dir]);
+    assert.ok(fs.existsSync(path.join(dir, 'ffprobe.exe')) && !fs.existsSync(path.join(dir, 'ffplay.exe')) && !fs.existsSync(path.join(dir, 'try.mp4')));
+    await assert.rejects(tryFfmpeg(dir, '.exe', { seconds: 0.01 }), /didn't manage a test export/, 'one that never finishes');
+    fs.copyFileSync(path.join(process.env.SystemRoot, 'System32', 'where.exe'), path.join(pack, 'ffmpeg.exe'));
+    await assert.rejects(install('ffmpeg', { version: '100.0', files: files() }, { root, home }), /doesn't start here, so the old one stays/);
+    assert.equal(downloaded('ffmpeg', root, home).version, '99.0');
+    useBuiltIn('ffmpeg', home);
+    assert.deepEqual(updatedDirs(root, { home, tidy: true }), []);
+    assert.deepEqual(fs.readdirSync(path.join(home, 'ffmpeg')), []);
+  } finally { web.close(); }
 });
 
 test('tools that did not come with the app are left alone', media, async () => {

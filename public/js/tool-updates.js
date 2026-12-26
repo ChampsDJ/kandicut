@@ -1,4 +1,4 @@
-// Settings → Get Fixes: newer versions of the streamlink and yt-dlp that came with the app.
+// Settings → Get Fixes: newer versions of the streamlink, yt-dlp and ffmpeg that came with the app.
 import { $, api, once, toast } from './ui.js';
 
 export function toolUpdates({ S }) {
@@ -32,7 +32,7 @@ export function toolUpdates({ S }) {
     } catch (err) { failed.push(err.message); }
     busy = null;
     render();
-    if (got.length) toast(`Got ${got.join(' and ')}. Used from the next recording on.`, 'ok', 9000);
+    if (got.length) toast(`Got ${got.length > 2 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}` : got.join(' and ')}. Used from the next recording or export on.`, 'ok', 9000);
     if (failed.length) toast([...new Set(failed)].join(' '), 'error', 9000);
     if (!got.length && !failed.length) toast('You already have the newest ones.', 'ok');
   }));

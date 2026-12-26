@@ -10,9 +10,11 @@
    | --- | --- |
    | Windows 10/11 | `windows-x64.zip` |
    | Mac with Apple Silicon (M1 or newer) | `macos-arm64.tar.gz` |
+   | Mac with an Intel processor | `macos-x64.tar.gz` |
    | Linux | `linux-x64.tar.gz` |
+   | Linux on ARM | `linux-arm64.tar.gz` |
 
-   For a Mac with an Intel processor and Linux on ARM, [3.9.1](https://github.com/ChampsDJ/kandicut/releases/tag/v3.9.1) is the last version.
+   For a Mac with an Intel processor and Linux on ARM, 3.10 is the last version. It keeps working, and doesn't look for newer ones.
 
 2. Unpack it somewhere it can stay.
    - **Windows:** right-click the .zip and choose **Extract All**; don't run it

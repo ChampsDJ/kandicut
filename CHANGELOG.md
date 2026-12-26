@@ -12,10 +12,15 @@ tagged afterward from the commit history, so `package.json` still says
 
 *Not released yet.*
 
+### New
+
+- **Get Fixes** in Settings also gets a newer ffmpeg, once there is one. It has to finish a test export before it's used.
+
 ### Changed
 
 - Fewer explanations on Source, in Cut Sets and in the windows. What a button or box already says isn't said twice. The [tutorials](tutorials/) have the details.
-- No more downloads for Macs with an Intel processor and Linux on ARM. [3.9.1](https://github.com/ChampsDJ/kandicut/releases/tag/v3.9.1) is the last version for those, and keeps working.
+- This is the last version for Macs with an Intel processor and for Linux on ARM. It keeps working, and no longer looks for new versions there. **Get Fixes** in
+  Settings still gets newer versions of streamlink, yt-dlp and ffmpeg.
 
 ### Fixed
 

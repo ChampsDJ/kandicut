@@ -38,8 +38,9 @@ keyframe first and starts the sound and the chapters there too.
 **The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
 that's live gets a normal capture.
 
-**Get Fixes** (`updates.js`) gets newer versions of streamlink and yt-dlp. They go in the settings folder, and that folder goes first on PATH. On Windows they're the
-makers' own ready-made folders. On macOS and Linux they're the packages from PyPI, run by the Python inside the app. When a new KandiCUT
+**Get Fixes** (`updates.js`) gets newer versions of streamlink, yt-dlp and ffmpeg. They go in the settings folder, and that folder goes first on PATH. On Windows they're the
+makers' own ready-made folders. On macOS and Linux they're the packages from PyPI, run by the Python inside the app.
+ffmpeg comes from the same builds as the one in the app, counts as newer when its number is (9.2 after 9.1), and is only used after a test export (`tryFfmpeg`). When a new KandiCUT
 comes with the same version or a newer one, it uses its own again. A downloaded app never runs any other copy of its tools. One
 from Git uses what it finds on PATH, or the paths in `data/config.json` (`ffmpegPath` and so on).
 
@@ -88,7 +89,7 @@ server/
   open-video.js  a video that's already on this computer
   watch.js       the watch list
   notify.js      what's worth a notification
-  updates.js     newer versions of streamlink and yt-dlp
+  updates.js     newer versions of streamlink, yt-dlp and ffmpeg
   app-update.js  newer versions of KandiCUT
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders

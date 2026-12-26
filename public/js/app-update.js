@@ -20,7 +20,8 @@ export function appUpdate({ S }) {
     badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
     $('#update-panel').hidden = !u.mine;
     $('#update-on').checked = Boolean(S.config?.appUpdates);
-    $('#update-about').textContent = u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version every hour. Nothing is installed before you say so.`;
+    $('#update-now').hidden = $('#update-on').parentElement.hidden = Boolean(u.ended);
+    $('#update-about').textContent = u.ended ? `You have ${u.current}, the last version for this kind of computer.` : u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version every hour. Nothing is installed before you say so.`;
     $('#update-now').textContent = u.phase ? badge.textContent : u.newest ? `Update to ${u.newest.version}` : 'Check for Updates';
     $('#update-now').classList.toggle('accent', Boolean(u.newest));
     if (tidying && $('#tidy-progress')) $('#tidy-progress').style.width = `${u.phase === 'tidying' ? u.progress : 100}%`;
@@ -107,6 +108,7 @@ export function appUpdate({ S }) {
       if (!u.newest?.here) { // also when it had no download for this computer the last time
         u = await api('POST', '/api/app/check');
         render();
+        if (u.ended) return toast(`${u.current} is the last version of KandiCUT for this kind of computer.`);
         if (!u.newest) return toast(`You have the newest version, ${u.current}.`, 'ok');
       }
       await offer();

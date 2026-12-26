@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { AppUpdate, fileFor, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, tidyUpdate } from '../server/app-update.js';
+import { AppUpdate, fileFor, isLast, lastUpdate, newestApp, newsFrom, changesIn, prepare, realArch, sitesFrom, tidyUpdate } from '../server/app-update.js';
 import { addonsFolder, appFolder, layoutOf, layoutsOf, strangers } from '../server/layout.js';
 import { shortVersion } from '../public/js/time.js';
 import { TARGETS, fileList, filesTxt } from '../scripts/package.mjs';
@@ -39,8 +39,8 @@ function fakeApp(folder, version, { extra = [], program = true, layout: L = layo
 
 test('every computer gets its own download, and only its own', () => {
   for (const [id, t] of Object.entries(TARGETS)) assert.equal(fileFor('3.5', t.os, t.cpu), `kandicut-3.5-${id}.${t.os === 'win32' ? 'zip' : 'tar.gz'}`);
-  assert.equal(new Set(Object.values(TARGETS).map((t) => fileFor('3.5', t.os, t.cpu))).size, 3);
-  for (const [os, cpu] of [['win32', 'arm64'], ['darwin', 'x64'], ['linux', 'arm64'], ['freebsd', 'x64']]) assert.equal(fileFor('3.5', os, cpu), null, `${os} ${cpu}: none is better than the wrong one`);
+  assert.equal(new Set(Object.values(TARGETS).map((t) => fileFor('3.5', t.os, t.cpu))).size, 5);
+  for (const [os, cpu] of [['win32', 'arm64'], ['linux', 'ia32'], ['freebsd', 'x64']]) assert.equal(fileFor('3.5', os, cpu), null, `${os} ${cpu}: none is better than the wrong one`);
 });
 
 test('the Intel app on Apple Silicon gets the right one', () => {
@@ -49,6 +49,22 @@ test('the Intel app on Apple Silicon gets the right one', () => {
   assert.equal(realArch('darwin', 'x64', () => { throw new Error('unknown oid'); }), 'x64', 'an Intel Mac');
   assert.equal(realArch('darwin', 'arm64', () => assert.fail('no need to ask')), 'arm64');
   assert.equal(realArch('win32', 'x64', () => assert.fail('no need to ask')), 'x64');
+});
+
+test('on the systems 3.10 is the last version for, the app never looks for another one', async () => {
+  const no = () => { throw new Error('unknown oid'); };
+  const last = (platform, arch, ask = no, env = {}) => isLast({ platform, arch, ask, env });
+  assert.deepEqual([last('darwin', 'x64'), last('linux', 'arm64')], [true, true]);
+  assert.deepEqual([last('win32', 'x64'), last('darwin', 'arm64'), last('linux', 'x64'), last('darwin', 'x64', () => '1\n')], [false, false, false, false], 'the last one is an Intel app on Apple Silicon');
+  const folder = path.join(tmp, 'the last');
+  const root = fakeApp(folder, '3.10.0');
+  let looked = 0;
+  const u = new AppUpdate({ root, version: '3.10', dataDir: tmp, wanted: () => true, busy: () => '', swap: () => assert.fail('nothing to swap'), every: 20, find: async () => { looked++; return { version: '9.0', news: [], file: null }; }, ended: true });
+  u.later();
+  await sleep(4300); // the first look is after 4 s
+  assert.equal((await u.check()).newest, null, 'also when somebody asks');
+  assert.equal(u.start().phase, '');
+  assert.equal(looked, 0);
 });
 
 test('only a downloaded app can be updated, never a copy from Git', () => {
@@ -527,6 +543,15 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     await page.waitFor(`document.querySelector('#dlg-title').textContent === 'Restart Now?'`);
     await page.click('#dlg-ok');
     await page.waitFor(`asked.some((u) => u.endsWith('restart'))`);
+
+    // The last version for this kind of computer: nothing to press, and no button in the bar.
+    await answered();
+    const parts = () => page.evaluate(`JSON.stringify(['#update-badge', '#update-now', '#update-on'].map((s) => document.querySelector(s).getClientRects().length))`).then(JSON.parse);
+    await page.evaluate(`location.hash = '#settings'`);
+    await page.evaluate(`tell({ ended: true, newest: null, phase: '' })`);
+    assert.deepEqual(await parts(), [0, 0, 0]);
+    assert.match(await page.evaluate(`document.querySelector('#update-about').textContent`), /the last version for this kind of computer/);
+    await page.evaluate(`tell({ ended: false })`);
 
     // The app moves its own files: a window without a way around it, until the restart, or until it's off.
     const shows = () => page.evaluate(`JSON.stringify([document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent, ...['ok', 'cancel', 'other'].map((b) => document.querySelector('#dlg-' + b).getClientRects().length)])`).then(JSON.parse);
