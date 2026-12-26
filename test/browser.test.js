@@ -715,7 +715,8 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     assert.deepEqual(await look(), nothing, 'after a restart, although it was still open');
     await one.chooseVideo('Gone 2.mp4');
     await one.waitFor(`document.querySelector('#src-info').textContent.includes('·')`, { what: 'the other video', timeout: 30000 });
-    await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
+    // Until its sound was analyzed the app refuses to delete it. The page knows when that's done; before, the job may not even have started.
+    await one.waitFor(`document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the analysis', timeout: 30000 });
     await one.click('nav [data-view="files"]');
     await one.click('[data-delete="Gone 2.mp4"]');
     await one.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
