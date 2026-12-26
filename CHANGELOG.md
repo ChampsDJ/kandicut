@@ -8,6 +8,14 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.8.1]
+
+*Not released yet.*
+
+### Changed
+
+- **Cut Sets** no longer opens a video by itself. It starts empty, and you choose one there or with **Open in Cutter** on Files.
+
 ## [3.8] - 2026-12-25
 
 **A smaller KandiCUT, and updates that say so when they worked.**

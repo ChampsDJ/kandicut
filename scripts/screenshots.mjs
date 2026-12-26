@@ -319,6 +319,7 @@ try {
   await srv.api('PUT', '/api/project', { source: 'Neon Picnic Day 1.mp4', event: 'Neon Picnic Day 1', segments: DJS.map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1] })) });
   await tab('files');
   await page.click('[data-open="Neon Picnic Day 1.mp4"]');
+  await page.chooseVideo('Neon Picnic Day 1.mp4');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video' });
   await page.waitFor(`document.querySelector('#loud-status').textContent.includes('louder')`, { timeout: 60000, what: 'the audio analysis' });
   await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the sets' });

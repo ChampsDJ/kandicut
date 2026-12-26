@@ -118,7 +118,7 @@ Rules that keep it honest:
 4. Run `npm run package`. It includes the newest Electron, ffmpeg,
    streamlink and yt-dlp. Then `node scripts/try-release.mjs 3.2 dist` does a whole show in
    the one for your computer, and updates it. Use it yourself for a while before you publish.
-5. Tag that commit `v3.2`, push the tag, and create the GitHub release with
+5. Tag that commit `v3.2`, push the tag, and create the GitHub release, first as a *pre-release* (the app doesn't offer those), with
    the logo (`assets/logo.svg`) on top and the icon (`assets/icon-256.png`) below it, like the README, the changelog section plus `dist/CHECKSUMS.md` as its notes (no screenshots), and the `.zip`, `.tar.gz` and
    `SHA256SUMS.txt` files from `dist/` attached.
    The app finds updates by these names, and only in the release marked *Latest*, so don't rename a
@@ -129,6 +129,7 @@ Rules that keep it honest:
    computer: `node scripts/try-release.mjs 3.2`. Machines that fail, or that GitHub has none
    of at the moment, are tried again every 10 minutes until they pass, up to 50 times
    (`retry-check.yml`). A test that always fails needs a fix, not another try: cancel the run.
+   Once all of them pass, take *pre-release* off and mark it *Latest*: from then on, everybody gets it.
    If only the test was wrong, fix it on `main` and start the check again with `main` under *tests*.
 
 ## What an Update Relies On

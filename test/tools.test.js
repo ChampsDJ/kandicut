@@ -31,6 +31,7 @@ before(async () => {
   await srv.api('PUT', '/api/project', { source: 'Vol 7.mp4', event: 'Vol 7', segments: [{ name: 'Mossy', start: 5, end: 25 }, { name: 'Ada Vale', start: 30, end: 55 }] });
   page = await openBrowser({ width: 1500, height: 950 });
   await page.goto(`${srv.url}/#cut`);
+  await page.chooseVideo('Vol 7.mp4');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#video').readyState >= 1`, { what: 'the sets' });
 });
 after(async () => {

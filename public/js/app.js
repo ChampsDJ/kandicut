@@ -986,6 +986,7 @@ function recordingOf(number, ext) {
   return S.files.find((f) => f.name.toLowerCase().endsWith(ext) && Number(eventFromFile(S.config.captureName, f.name)) === Number(number));
 }
 
+/** The videos to choose from. Nothing ever opens by itself: not at the start, and not after another one was closed or deleted. */
 function renderSourceSelect() {
   if (!S.config) return; // still loading
   const files = sourceFiles();
@@ -996,27 +997,16 @@ function renderSourceSelect() {
   const full = files.filter((f) => S.files.some((ts) => ts.name === f.name.replace(/\.[^.]+$/, '.ts')) || eventFromFile(S.config.captureName.replace('{event}', ''), f.name));
   const other = files.filter((f) => !full.includes(f));
   const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
-  sel.innerHTML = (S.source || !S.closed ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
+  sel.innerHTML = (S.source ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
     + (other.length ? `<optgroup label="Other Videos">${other.map(opt).join('')}</optgroup>` : '');
   if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
-  else if (files.length && !S.closed && !$('#view-cut').hidden) selectSource((full[0] || files[0]).name);
 }
 
 $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value));
 
-/** Put the video away. Nothing opens by itself after that, until you choose one. */
-$('#cut-close').addEventListener('click', () => {
-  closeSource();
-  S.closed = true;
-  S.event = $('#cut-event').value = '';
-  $('#duration').textContent = '';
-  renderSetsTarget();
-  renderWarnings();
-  renderLoudStatus();
-  renderSourceSelect();
-});
+$('#cut-close').addEventListener('click', () => closeSource());
 
-/** Forget the open video. Its sets are saved first. */
+/** Put the open video away. Its sets are saved first. */
 function closeSource() {
   flushSave();
   S.source = '';
@@ -1035,17 +1025,22 @@ function closeSource() {
   $('#src-info').textContent = '';
   $('#cut-saved').textContent = '';
   $('#cut-close').disabled = $('#cut-event').disabled = true;
+  S.event = $('#cut-event').value = '';
+  $('#duration').textContent = '';
   renderSets();
+  renderSetsTarget();
+  renderWarnings();
+  renderLoudStatus();
+  renderSourceSelect();
   requestDraw();
 }
 
 async function selectSource(name) {
   if (!S.config || !name || name === S.source) return;
   flushSave();
-  const was = S.closed;
+  const first = !S.source;
   S.source = name;
-  S.closed = false;
-  if (was) renderSourceSelect(); // without Choose a Video
+  if (first) renderSourceSelect(); // without Choose a Video
   $('#cut-source').value = name;
   $('#cut-close').disabled = $('#cut-event').disabled = false;
   S.duration = 0;

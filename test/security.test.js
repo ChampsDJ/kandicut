@@ -213,6 +213,7 @@ test('names are only ever text in the page, and scripts from elsewhere don\'t ru
   const page = await openBrowser();
   try {
     await page.goto(`${srv.url}/#cut`);
+    await page.chooseVideo('show.mp4');
     await page.waitFor(`document.querySelector('#sets input.name')?.value.includes('onerror')`, { what: 'the set' });
     await page.click('#export');
     await page.waitFor(`document.querySelector('#dlg').open`);

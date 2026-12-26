@@ -2,7 +2,7 @@
 
 This is the **Cut Sets** tab.
 
-Pick the **Source Video** and check the **Event Name**. The first time you open a
+Nothing is open until you choose a video. Pick the **Source Video** and check the **Event Name**. The first time you open a
 recording, the app analyzes its audio in the background, which takes a
 minute or two for a full show.
 

@@ -181,7 +181,13 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     await end();
   }
 
-  return { evaluate, waitFor, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+  /** Choose a video on Cut Sets, which never opens one by itself. */
+  async function chooseVideo(name) {
+    await waitFor(`[...document.querySelectorAll('#cut-source option')].some((o) => o.value === ${JSON.stringify(name)})`, { what: `${name} in the list` });
+    await evaluate(`{ const s = document.querySelector('#cut-source'); s.value = ${JSON.stringify(name)}; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+  }
+
+  return { evaluate, waitFor, chooseVideo, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }
 
 /** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */

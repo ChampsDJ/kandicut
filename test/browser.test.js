@@ -227,6 +227,7 @@ test('names nobody typed follow the pattern in use, also in sets saved with anot
   const old = json.project.segments.map((s, i) => ({ ...s, filename: i ? 'my own name.mp4' : 'Velvet Comet - 99.mp4', customFile: Boolean(i) }));
   await srv.api('PUT', '/api/project', { ...json.project, segments: old });
   await page.goto(`${srv.url}/?names=1#cut`);
+  await page.chooseVideo('Neon-99.mp4');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2`, { what: 'the sets' });
   assert.deepEqual([await value(`${row(1)} input.fn`), await value(`${row(2)} input.fn`)], ['velvet_comet_mix_neon_picnic_vol99.mp4', 'my own name.mp4']);
   await srv.api('PUT', '/api/project', json.project);
@@ -322,6 +323,7 @@ test('Change Format: sizes, the choices that fit, and file names that follow', r
   const project = { source: 'Neon-99.mp4', event: '99', segments: [{ name: 'Mossy', start: 5, end: 25, filename: 'x.mp4', customFile: false }, { name: 'Solara', start: 25, end: 50, filename: 'mine.mp4', customFile: true }] };
   await srv.api('PUT', '/api/project', project);
   await page.goto(`${srv.url}/?format#cut`);
+  await page.chooseVideo('Neon-99.mp4');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the sets' });
   assert.equal(await text('#format-now'), 'Original');
   const open = async () => { await page.click('#format-change'); await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the formats' }); };
@@ -344,6 +346,7 @@ test('Change Format: sizes, the choices that fit, and file names that follow', r
 
 test('Paste Set Times makes the sets, and says which aren\'t in the recording', ready, async () => {
   await page.goto(`${srv.url}/?lineup#cut`);
+  await page.chooseVideo('Neon-99.mp4');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2 && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the sets' });
   await page.click('#lineup');
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the lineup' });
@@ -677,6 +680,44 @@ test('the string and small beads between the tabs do nothing', ready, async () =
   } finally { await own.close(); }
 });
 
+test('Cut Sets opens no video by itself: not at the start, not after a restart, and not after the open one was deleted', ready, async () => {
+  for (const name of ['Gone 1.mp4', 'Gone 2.mp4']) fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), path.join(REC, name));
+  const one = await openBrowser();
+  const look = () => one.evaluate(`JSON.stringify([...['#cut-source', '#cut-event'].map((q) => document.querySelector(q).value), document.querySelector('#cut-source').selectedOptions[0]?.textContent, document.querySelector('#video').hasAttribute('src'), document.querySelectorAll('#sets .set').length, document.querySelector('#cut-close').disabled, document.querySelector('#cut-event').disabled, ...['#duration', '#src-info', '#loud-status', '#cut-saved'].map((q) => document.querySelector(q).textContent)])`).then(JSON.parse);
+  const nothing = ['', '', 'Choose a Video…', false, 0, true, true, '', '', '', ''];
+  try {
+    await one.goto(`${srv.url}/#cut`);
+    await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos to choose from' });
+    await sleep(500);
+    assert.deepEqual(await look(), nothing, 'at the start');
+    await one.click('nav [data-view="files"]');
+    await one.click('nav [data-view="cut"]');
+    await sleep(300);
+    assert.deepEqual(await look(), nothing, 'after another tab');
+    await one.chooseVideo('Gone 1.mp4');
+    await one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && !document.querySelector('#cut-event').disabled`, { what: 'the video', timeout: 30000 });
+    await one.goto(`${srv.url}/?again#cut`);
+    await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos after a restart' });
+    await sleep(500);
+    assert.deepEqual(await look(), nothing, 'after a restart, although it was still open');
+    await one.chooseVideo('Gone 2.mp4');
+    await one.waitFor(`document.querySelector('#src-info').textContent.includes('·')`, { what: 'the other video', timeout: 30000 });
+    await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
+    await one.click('nav [data-view="files"]');
+    await one.click('[data-delete="Gone 2.mp4"]');
+    await one.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
+    await one.click('#dlg-ok');
+    await one.waitFor(`!document.querySelector('[data-delete="Gone 2.mp4"]')`, { what: 'it to be gone' });
+    await one.click('nav [data-view="cut"]');
+    await sleep(300);
+    assert.deepEqual(await look(), nothing, 'after it was deleted');
+    assert.deepEqual(one.errors, []);
+  } finally {
+    await one.close();
+    for (const name of ['Gone 1.mp4', 'Gone 2.mp4']) fs.rmSync(path.join(REC, name), { force: true, maxRetries: 20, retryDelay: 200 });
+  }
+});
+
 test('Close Video puts it away with its sets saved, and nothing opens by itself after that', ready, async () => {
   const one = await openBrowser();
   try {
@@ -701,7 +742,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     assert.deepEqual(await empty(), ['', false, 0, '', true], 'it stays closed');
     await one.evaluate(`document.querySelector('#set-add').click()`);
     assert.equal(await sets(), 0, 'no set without a video');
-    await one.evaluate(`{ const s = document.querySelector('#cut-source'); s.value = 'Neon-99.mp4'; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+    await one.chooseVideo('Neon-99.mp4');
     await open();
     assert.equal(await sets(), before + 1, 'the sets are back');
     assert.equal(await one.evaluate(`getComputedStyle(document.querySelector('.no-video')).display`), 'none', 'and the icon is gone');

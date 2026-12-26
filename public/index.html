@@ -191,10 +191,10 @@
               <span class="field-label">Source Video</span>
               <select id="cut-source"></select>
             </label>
-            <button type="button" id="cut-close" title="Put this video away. Its sets are saved, and nothing is deleted.">Close Video</button>
+            <button type="button" id="cut-close" disabled title="Put this video away. Its sets are saved, and nothing is deleted.">Close Video</button>
             <label class="field ep">
               <span class="field-label">Event Name</span>
-              <input id="cut-event" maxlength="120">
+              <input id="cut-event" maxlength="120" disabled>
             </label>
             <div class="src-info"><span id="src-info"></span><span class="saved" id="cut-saved"></span></div>
           </div>
@@ -216,7 +216,7 @@
             </div>
             <span class="time-box">
               <input id="timecode" class="timecode" title="Type a time and press Enter to jump there" value="00:00:00">
-              <span class="dur" id="duration">/ 00:00:00</span>
+              <span class="dur" id="duration"></span>
             </span>
             <select id="rate" title="Playback speed">
               <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
