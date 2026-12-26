@@ -70,7 +70,8 @@ async function main() {
   for (const end = Date.now() + wait; !fs.existsSync(started) && !proc.gone && Date.now() < end;) await sleep(200);
   if (fs.existsSync(started)) {
     tell({ done: true });
-    fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    // Something may still use a file in there, like a virus scanner. That's no failed update: the app tries again (tidyUpdate).
+    try { fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* later */ }
     return;
   }
   await close(proc);

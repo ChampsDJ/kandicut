@@ -214,6 +214,36 @@ test('add-ons that can\'t be copied stop the update, and nothing is lost', async
   assert.ok(fs.existsSync(path.join(s.folder, ...L.addons, 'mine')));
 });
 
+test('the old version can\'t be deleted yet: the update still worked, and that\'s what it says', { skip: !WIN && 'only Windows keeps files of a running program' }, async () => {
+  const s = await scene('held');
+  const { plan } = await prepare({ ...s, file: await s.file });
+  const held = path.join(s.root, 'held.exe'); // like an ffmpeg that's still running from the app's folder
+  fs.copyFileSync(process.execPath, held);
+  const holder = spawn(held, ['-e', 'setInterval(() => {}, 1000)'], { cwd: tmp, stdio: 'ignore' });
+  const gone = new Promise((r) => holder.once('exit', r));
+  try {
+    assert.deepEqual(await swap(s, plan, `fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`), ['2.0.0 after an update']);
+    assert.equal(versionOf(s), '2.0.0');
+    assert.deepEqual([lastUpdate(s.state).done, lastUpdate(s.state).error], [true, undefined]);
+    assert.equal(tidyUpdate(s.state, s.folder), false, 'still held: it tries again later');
+    assert.ok(lastUpdate(s.state), 'and doesn\'t forget');
+  } finally { holder.kill(); await gone; }
+  for (let i = 0; i < 40 && !tidyUpdate(s.state, s.folder); i++) await sleep(100);
+  assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)], 'then it goes');
+});
+
+test('the version that runs now says whether an update worked, also after the updater of 3.7 and older', () => {
+  const root = fakeApp(path.join(tmp, 'which one'), '3.7.1');
+  const dataDir = path.join(tmp, 'which one data');
+  fs.mkdirSync(dataDir);
+  for (const [version, error, says] of [['3.7.1', 'EPERM, Permission denied', ''], ['3.8', "The new version didn't start here.", "The new version didn't start here."]]) {
+    fs.writeFileSync(path.join(dataDir, 'app-update.json'), JSON.stringify({ work: path.join(tmp, 'which one', '..', '.kandicut-update-none'), from: '3.7', version, error }));
+    const u = new AppUpdate({ root, version: '3.7.1', dataDir, wanted: () => false, busy: () => '', swap: () => {} });
+    u.begin();
+    assert.deepEqual(u.status().last, { from: '3.7', version, error: says });
+  }
+});
+
 test('a new version that quits or hangs is replaced by the old one again', async () => {
   await Promise.all([['quits', 'process.exit(3)', {}], ['hangs', `if (v === '2.0.0') setInterval(() => {}, 1000)`, { wait: 1500 }]].map(async ([name, script, more]) => {
     const s = await scene(name);

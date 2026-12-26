@@ -198,13 +198,15 @@ export class AppUpdate extends EventEmitter {
     if (!this.is.mine) return;
     const last = lastUpdate(this.state);
     const justNow = Boolean(process.env.KANDI_UPDATED); // started by the swap, which still watches whether that works
-    if (last && (last.error || justNow)) this.is.last = { from: last.from, version: last.version, error: last.error || '' };
+    // This is the new version, so the update worked. Up to 3.7 the swap said it hadn't when it couldn't delete the old one.
+    const worked = last?.version === this.version;
+    if (last && (last.error || justNow)) this.is.last = { from: last.from, version: last.version, error: worked ? '' : last.error || '' };
     if (last) {
       let tries = 0;
       const timer = setInterval(() => {
         const now = lastUpdate(this.state);
         if (this.is.phase || ++tries > 60 || !now) return clearInterval(timer);
-        if (justNow && !now.done && tries < 40) return; // the swap isn't finished with it
+        if (justNow && !now.done && !now.error && tries < 40) return; // the swap isn't finished with it
         if (tidyUpdate(this.state, this.folder)) clearInterval(timer);
       }, 5000);
       timer.unref();
