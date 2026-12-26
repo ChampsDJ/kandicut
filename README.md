@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/icon-256.png" alt="A K and a C bead over a row of rainbow beads" width="200"></p>
-
 <p align="center"><img src="assets/logo.svg" alt="KandiCUT" width="560"></p>
+
+<p align="center"><img src="assets/icon-256.png" alt="A K and a C bead over a row of rainbow beads" width="200"></p>
 
 <p align="center"><b>Record live streams. Cut them into sets.</b></p>
 
