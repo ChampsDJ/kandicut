@@ -14,7 +14,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Changed
 
-- KandiCUT takes about 70 MB less room on Windows and about 45 MB less on Linux. Parts of Electron that it never used are gone: 50 languages, and on
+- KandiCUT takes about 70 MB less room on Windows, and a little less on Linux. Parts of Electron that it never used are gone: 50 languages, and on
   Windows a graphics part. Dates and times still look the way you're used to: the American way in the US, day first and 24 hours elsewhere.
 
 ### Fixed
