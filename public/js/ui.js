@@ -112,7 +112,7 @@ export function dialog({ first = false, ...question }) {
   });
 }
 
-function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', other = '', danger = false, slim = false, wide = false, note = '', must = false }) {
+function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', other = '', otherDanger = false, danger = false, slim = false, wide = false, note = '', must = false }) {
   dlg.dataset.must = must ? 'yes' : '';
   $('#dlg-title').textContent = title;
   $('#dlg-title').hidden = !title;
@@ -136,6 +136,7 @@ function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel
   $('#dlg-cancel').hidden = !cancel;
   $('#dlg-other').textContent = other; // a third answer: dialog() gives 'other'
   $('#dlg-other').hidden = !other;
+  $('#dlg-other').className = otherDanger ? 'danger' : '';
   dlg.returnValue = '';
 }
 

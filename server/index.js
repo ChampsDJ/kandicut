@@ -295,7 +295,7 @@ function listFiles() {
 
 /** A recording that dropped, of a stream that comes as fragmented .mp4: every part of it starts its clock over, so ffmpeg gets a list of them. null for all others. */
 async function joinParts(cfg, input) {
-  if (!isFmp4(input)) return null;
+  if (/[\r\n]/.test(input) || !isFmp4(input)) return null; // a line break would start a line of its own in ffmpeg's list
   const parts = await partsOf(input);
   if (parts.length < 2) return null;
   const good = [];
@@ -784,7 +784,7 @@ const routes = {
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
       && ((j.file === name && samePath(dir, outDir())) || [j.output, j.target].some((o) => o && samePath(o, file))));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
-    if (inDesktop && !forGood) {
+    if (inDesktop && forGood !== true) {
       // A copy from Git has no window that could do this.
       const why = await trashInDesktop(file);
       if (!fs.existsSync(file)) { forgetCopy(file); return { deleted: name, trashed: true }; }

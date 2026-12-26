@@ -86,3 +86,15 @@ test('while it records: a picture, no .mp4 unless asked for, and its own choice 
   await srv.waitFor(() => fs.existsSync(path.join(REC, 'Asked.mp4')), { what: 'the .mp4', timeout: 9000 }).catch(async (e) => { const s = await srv.state(); throw new Error(JSON.stringify([s.captures, s.jobs.map((j) => [j.status, j.error, j.log])]).slice(0, 3000)); });
   assert.equal(fs.existsSync(path.join(REC, 'Live.mp4')), false);
 });
+
+test('damaged pieces never make it hang or crash', () => {
+  const junk = [Buffer.alloc(0), Buffer.from('ftyp'), Buffer.from('\0\0\0\x10ftypisom\0\0\0\0', 'latin1'), Buffer.concat([Buffer.from('\0\0\0\x08ftyp\0\0\0\x08moov\0\0\0\0moof', 'latin1'), Buffer.alloc(5000)]),
+    Buffer.concat([Buffer.from('\0\0\0\x08ftyp\0\0\0\x08moov\xff\xff\xff\xffmoof', 'latin1'), Buffer.alloc(5000, 'moof')])];
+  return Promise.all(junk.map(async (data, i) => {
+    const file = at(`junk${i}.ts`);
+    fs.writeFileSync(file, data);
+    isFmp4(file); endOf(file, 3000);
+    assert.ok(wholeLength(file) <= data.length);
+    assert.ok((await partsOf(file)).every((p) => p.start < p.end));
+  }));
+});

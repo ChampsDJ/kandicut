@@ -551,6 +551,8 @@ button.x { position: absolute; z-index: 2; right: 18px; top: 20px; }
 .setting > :first-child { min-width: 0; display: grid; gap: 2px; }
 label.setting { cursor: pointer; }
 .pane > .field-label { margin-bottom: -6px; }
+#update-panel { display: grid; gap: 16px; }
+#update-panel > * { margin: 0; }
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 14px; }
 .theme { position: relative; cursor: pointer; display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
 .theme input { position: absolute; opacity: 0; }

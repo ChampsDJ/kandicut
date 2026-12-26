@@ -314,3 +314,11 @@ test('Files: the bin is the usual way, and Delete Forever is a choice of its own
     assert.deepEqual(one.errors, []);
   } finally { await one.close(); }
 });
+
+test('Settings: nothing touches what is above it', ready, async () => {
+  await page.goto(`${srv.url}/?room=1#settings`);
+  await page.waitFor(`document.querySelector('button[data-pane="updates"]')?.getClientRects().length`);
+  await page.click('button[data-pane="updates"]');
+  const gaps = await page.evaluate(`(() => { const p = document.querySelector('#update-panel'); p.hidden = false; const b = [...p.children].map((e) => e.getBoundingClientRect()); return JSON.stringify(b.slice(1).map((x, i) => Math.round(x.top - b[i].bottom))); })()`).then(JSON.parse);
+  assert.ok(gaps.every((g) => g >= 12), `${gaps}`);
+});

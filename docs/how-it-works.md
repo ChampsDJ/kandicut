@@ -35,6 +35,13 @@ each set (`ebur128`), and then turns it up or down to −14 LUFS as a whole, so 
 what would go over. That re-encodes the sound, but not the picture. A copied picture begins at a keyframe, so the app looks up that
 keyframe first and starts the sound there too.
 
+**Streams that come as fragmented MP4** (`fmp4.js`): some Twitch channels don't send MPEG-TS. ffmpeg can't start in the middle of those without their
+header, so the picture of a running capture gets the header and the end of the file. After a drop a second header follows, with a clock that starts
+over. Converting then joins the parts one after the other, or everything after the drop would be lost.
+
+**Deleting** goes through the app window to the system's bin. *Delete Forever* skips it. A video from another disk that had to be copied is remembered
+(`copies.js`), and that copy can go only while the original is still there, unchanged.
+
 **The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
 that's live gets a normal capture.
 

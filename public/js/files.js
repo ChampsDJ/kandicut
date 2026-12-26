@@ -215,6 +215,7 @@ export function filesView({ S, refresh, open, closing, isWritten }) {
       html: many ? `<ul class="to-delete">${files.map((f) => `<li>${line(f)}</li>`).join('')}</ul><p>All ${files.length} (${formatBytes(files.reduce((sum, f) => sum + f.size, 0))}) ${trash}</p>` : `<p>${line(files[0])} ${trash}</p>`,
       ok: bin ? `Move to ${S.platform.trash}` : many ? `Delete ${files.length} Files` : 'Delete',
       other: bin ? 'Delete Forever' : '',
+      otherDanger: true,
       danger: !bin,
       slim: true,
     });

@@ -273,3 +273,32 @@ test('the downloads only take the app\'s own files', inGit ? {} : { skip: 'not a
   assert.deepEqual(inGit.filter((f) => f.startsWith('addons/')), ['addons/README.txt'], 'your own add-ons stay yours');
   for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\.|CLAUDE/, `${f} doesn't belong in git`);
 });
+
+test('deleting a copy: only what the app copied, and never by a path or without the guard', async () => {
+  const drop = (name) => srv.api('POST', '/api/files/delete-copy', { name });
+  for (const name of ['../config.json', '..\\config.json', 'C:\\Windows\\win.ini', '/etc/passwd', '.hidden.mp4', '', null, 5, {}]) {
+    const { status } = await drop(name);
+    assert.ok(status >= 400 && status < 500, `${JSON.stringify(name)}: ${status}`);
+  }
+  // A list somebody else wrote can't point it at another file: what's there has to be exactly what was made.
+  const file = path.join((await srv.state()).config.outputDir, 'Precious.mp4');
+  fs.writeFileSync(file, 'mine');
+  const key = process.platform === 'win32' ? file.toLowerCase() : file;
+  fs.writeFileSync(path.join(srv.dataDir, 'copies.json'), JSON.stringify({ [key]: { name: 'Precious.mp4', from: { path: file, size: 1, mtime: 1 }, size: 1, mtime: 1 }, bad: null, worse: 'x' }));
+  assert.equal((await drop('Precious.mp4')).status, 400);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'mine');
+  assert.equal((await srv.api('GET', '/api/files')).status, 200, 'a broken list stops nothing');
+  const res = await fetch(`${srv.url}/api/files/delete-copy`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: JSON.stringify({ name: 'Precious.mp4' }) });
+  assert.equal(res.status, 403);
+  fs.rmSync(file);
+});
+
+test('pictures of recordings and streams never leave the folders either', async () => {
+  for (const q of ['../config.json', '..%2Fconfig.json', 'C%3A%5CWindows%5Cwin.ini', '.x.mp4']) {
+    for (const folder of ['recordings', 'sets']) {
+      const res = await fetch(`${srv.url}/api/still?folder=${folder}&file=${q}`);
+      assert.ok(res.status >= 400 && res.status < 500, `${q}: ${res.status}`);
+    }
+  }
+  for (const id of ['', '-1', '1e9', '__proto__']) assert.equal((await fetch(`${srv.url}/api/capture/still?id=${id}`)).status, 404);
+});
