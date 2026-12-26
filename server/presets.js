@@ -5,7 +5,7 @@ import { DEFAULT_EXPORT } from '../public/js/formats.js';
 export const PRESET_KEYS = ['channelUrl', 'streams', 'streamQuality', 'videoQuality', 'retrySeconds', 'outputDir', 'setsDir', 'captureName', 'setTemplate', 'exportAs', 'extras', 'watch', 'timeZone', 'autoRemux'];
 
 /** What every preset records and exports in until something else is chosen. */
-export const BEST = { streamQuality: 'best', videoQuality: 'best', exportAs: DEFAULT_EXPORT, extras: DEFAULT_EXTRAS, watch: { on: false, list: [] }, timeZone: '' };
+export const BEST = { streamQuality: 'best', videoQuality: 'best', exportAs: DEFAULT_EXPORT, extras: DEFAULT_EXTRAS, watch: { on: false, list: [] }, timeZone: '', autoRemux: false };
 
 /** What a new preset starts with, whatever show was in use: nothing of that show comes along. */
 export const FRESH = { channelUrl: '', streams: [], ...BEST, captureName: '{event}', setTemplate: '{artist} - {event}.mp4' };

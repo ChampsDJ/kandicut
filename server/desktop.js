@@ -9,6 +9,7 @@ export function tellDesktop(message) {
 }
 
 const waiting = new Map(); // pickers that are open: id → { resolve, reject }
+const going = new Map(); // files on their way to the bin: id → resolve
 let lastId = 0;
 
 /** Browse… through the app window. Resolves with a path, or null if canceled. */
@@ -21,11 +22,21 @@ export function pickInDesktop(kind, start, more = {}) {
   });
 }
 
+/** Move a file to the system's bin, which only the app window can. Resolves with '' or why it didn't work, and then the file is still there. */
+export function trashInDesktop(file) {
+  const id = ++lastId;
+  return new Promise((resolve) => {
+    going.set(id, resolve);
+    tellDesktop({ type: 'trash', id, file });
+  });
+}
+
 /** Listen to the window. `quit` runs when it asks us to stop, or is gone. */
 export function listenToDesktop(quit) {
   if (!inDesktop) return;
   process.on('message', (m) => {
     if (m?.type === 'quit') quit();
+    if (m?.type === 'trashed') { going.get(m.id)?.(m.error || ''); going.delete(m.id); }
     if (m?.type !== 'picked' || !waiting.has(m.id)) return;
     const { resolve, reject } = waiting.get(m.id);
     waiting.delete(m.id);

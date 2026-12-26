@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHistory } from '../public/js/undo.js';
-import { channelName } from '../public/js/time.js';
+import { channelName, onlyTool } from '../public/js/time.js';
 import { pathKey } from '../server/platform.js';
 import { builtInPresets } from '../server/presets.js';
 import { startServer, makeClip, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from './helpers/harness.js';
@@ -167,32 +167,21 @@ test('covers that no preset uses are gone after a start', ready, async () => {
   assert.equal((await srv.api('GET', '/api/cover?name=0123456789abcdef.jpg')).status, 200);
 });
 
-test('extras are saved in the preset, and one file gets the chapters', ready, async () => {
+test('extras are saved in the preset', ready, async () => {
   await page.click('#extras-change');
   await open();
-  await page.click('[name="oneFile"]');
+  assert.equal(await page.evaluate(`document.querySelector('[name="oneFile"]')`), null);
   await page.evaluate(`{ const s = document.querySelector('[name="fadeOut"]'); s.value = '2'; s.dispatchEvent(new Event('input', { bubbles: true })); }`);
   await shut('#dlg-ok');
-  await page.waitFor(`document.querySelector('#format-now').textContent === 'Original · one file with chapters · fades'`, { what: 'the line about the format' });
+  await page.waitFor(`document.querySelector('#format-now').textContent === 'Original · fades'`, { what: 'the line about the format' });
   const { extras } = (await srv.state()).config;
-  assert.deepEqual([extras.oneFile, extras.fadeOut, extras.details], [true, 2, true]);
-  await page.click('#export');
-  await open();
-  assert.match(await text('#dlg-body'), /Vol 7 - Full Show\.mp4.*With 2 chapters: Mossy, Ada Vale\./s);
-  await shut('#dlg-ok');
-  const file = path.join(SETS, 'Vol 7 - Full Show.mp4');
-  await srv.waitFor(() => fs.existsSync(file), { what: 'the one file' });
-  await jobs('cut');
-  const { chapters } = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-show_chapters', '-of', 'json', file], { encoding: 'utf8' }));
-  assert.deepEqual(chapters.map((c) => [c.tags.title, Math.round(c.start_time)]), [['Mossy', 0], ['Ada Vale', 25]]);
+  assert.deepEqual([extras.fadeOut, extras.details], [2, true]);
 });
 
-test('the tracklist, for the recording or for the one file', ready, async () => {
+test('the tracklist, for the recording', ready, async () => {
   await page.click('#export-more');
   await page.click('#copy-tracklist');
   await open();
-  assert.equal(await value('#tracklist'), '0:00 Mossy\n0:25 Ada Vale', 'for the one file, as that is what is exported now');
-  await page.click('.tracklist-for label:first-child');
   assert.equal(await value('#tracklist'), '0:00 Start\n0:05 Mossy\n0:30 Ada Vale');
   await shut();
 });
@@ -214,8 +203,15 @@ test('a clip from the playhead, upright, with a name of its own', ready, async (
   await page.type('#clip-seconds', '3');
   await page.click('label:has([name="shape"][value="upright"])');
   await sleep(300);
-  assert.deepEqual(await page.evaluate(`[document.querySelector('#clip-canvas').width, document.querySelector('#clip-canvas').height]`), [169, 300], 'the picture has the shape');
-  assert.ok(await page.evaluate(`document.querySelector('#clip-canvas').getContext('2d').getImageData(80, 150, 1, 1).data[3]`), 'and something in it');
+  assert.equal(await page.evaluate(`document.querySelector('#clip-canvas').dataset.frame`), '234x416', 'the frame has the shape');
+  // It's dragged to another part of the picture, and has buttons for the usual ones.
+  const part = () => page.evaluate(`document.querySelector('[name="part"]:checked')?.value || ''`);
+  assert.equal(await part(), '0.5');
+  const { x, y } = await page.center('#clip-canvas');
+  await page.drag({ x, y }, { x: x + 20, y });
+  assert.equal(await part(), '', 'somewhere in between');
+  await page.click('label:has([name="part"][value="0.5"])');
+  assert.ok(await page.evaluate(`document.querySelector('#clip-canvas').getContext('2d').getImageData(200, 208, 1, 1).data[3]`), 'and something in it');
   await shut('#dlg-ok');
   const file = path.join(SETS, 'Ada Vale - Vol 7 - Clip 1.mp4');
   await srv.waitFor(() => fs.existsSync(file), { what: 'the clip' });
@@ -267,7 +263,8 @@ test('a notification shows in the page until you looked, and can be turned off f
   const there = () => page.evaluate(`document.querySelectorAll('${card}').length`);
   const look = (yes) => page.evaluate(`document.hasFocus = () => ${yes}`);
   await page.evaluate("window.Notification = class { constructor() { throw new Error('not one of the system'); } }");
-  await page.click('nav [data-view="settings"]');
+  await page.click('#gear');
+  await page.click('[data-pane="notify"]');
   await look(false);
   await page.click('#notify-try');
   await page.waitFor(`document.querySelector('${card} b')?.textContent === 'Recording Started'`, { what: 'the message' });
@@ -318,6 +315,7 @@ test('Get Fixes gets what is newer, says what failed, and can be undone', ready,
       };
     }`);
     await one.goto(`${srv.url}/#settings`);
+    await one.click('[data-pane="updates"]');
     await one.waitFor(`!document.querySelector('#fixes').hidden`, { what: 'the button' });
     await one.evaluate(`document.querySelector('#update-panel').hidden = false`); // a copy from Git has no updates of its own
     assert.equal(await one.evaluate(`document.querySelector('#fixes-undo').hidden`), true, 'nothing to undo yet');
@@ -348,4 +346,13 @@ test('undo in numbers: typing is one step, and a new change ends redo', () => {
   let n = 0;
   while (h.undo()) n += 1;
   assert.equal(n, 199);
+});
+
+test('Twitch is recorded with streamlink, YouTube with yt-dlp, and the rest can choose', () => {
+  for (const [url, tool] of [
+    ['https://www.twitch.tv/mossy', 'streamlink'], ['twitch.tv/mossy?a=1', 'streamlink'], ['https://m.twitch.tv/videos', 'streamlink'],
+    ['https://www.twitch.tv/videos/123', 'yt-dlp'], ['https://www.twitch.tv/mossy/clip/Abc', 'yt-dlp'], ['https://clips.twitch.tv/Abc', 'yt-dlp'], // finished: a download
+    ['https://www.youtube.com/@neonpicnic/live', 'yt-dlp'], ['https://youtu.be/abc', 'yt-dlp'], ['HTTPS://YOUTUBE.COM/watch?v=1', 'yt-dlp'],
+    ['https://kick.com/mossy', ''], ['https://example.com/twitch.tv/x', ''], ['https://nottwitch.tv/x', ''], ['', ''], [undefined, ''],
+  ]) assert.equal(onlyTool(url), tool, url);
 });

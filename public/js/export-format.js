@@ -1,6 +1,7 @@
 // The window where you choose what sets are exported as.
 import { choicesFor, cleanExport, CUSTOM_EXTS, FORMATS, HEIGHTS, LEVELS, RATES, sizeOf, SOUND } from './formats.js';
 import { formatBytes } from './time.js';
+import { niceSelect } from './menu.js';
 import { $, $$, dialog, esc } from './ui.js';
 
 const GROUPS = [['Video', ['copy', 'video']], ['For a Video Editor', ['edit']], ['Only the Sound', ['audio']], ['Something Else', ['custom']]];
@@ -63,6 +64,7 @@ export async function askFormat({ now, info, sets, card, problem = '' }) {
     onShow: () => {
       const body = $('#dlg-body');
       show();
+      for (const s of $$('select', body)) niceSelect(s, { name: s.closest('.field').textContent.trim().split('\n')[0] });
       body.oninput = (e) => {
         const { name, type, checked, value } = e.target;
         x = { ...x, [name]: type === 'checkbox' ? checked : value };

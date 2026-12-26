@@ -74,7 +74,7 @@ before(async () => {
   // What the app's window gives the page (desktop/preload.cjs), so the bar and its menu are there.
   await page.initScript(`window.kandi = {
     start: async () => ({ mac: false, menus: [{ label: 'Help', items: [{ label: 'Check for Updates', keys: '' }] }] }),
-    run: () => window.askPage({ what: 'update' }), onAsk: (fn) => { window.askPage = fn; }, frame() {}, size() {}, window() {}, answer() {}, shortcut() {},
+    run: () => window.askPage({ what: 'update' }), onAsk: (fn) => { window.askPage = fn; }, frame() {}, window() {}, answer() {}, shortcut() {},
   };
   { // counts what the page has saved in the settings
     const real = window.fetch;
@@ -114,6 +114,7 @@ beforeEach(async () => {
   Object.assign(github, { version: '9.0', sum: crypto.createHash('sha256').update(github.data).digest('hex'), slow: false, down: false });
   await page.goto(`${url}/?${Date.now()}#settings`);
   await page.waitFor(`!document.querySelector('#update-panel').hidden && document.querySelector('#menus button')`, { what: 'the page' });
+  await page.click('[data-pane="updates"]');
   github.asked.length = 0;
 });
 
@@ -313,6 +314,7 @@ test('with the newest version, checking says so', ready, async () => {
   proc.on('message', (m) => sent.push(m));
   for (let i = 0; i < 200 && !sent.some((m) => m.type === 'ready'); i++) await sleep(50);
   await page.goto(`${url}/?again#settings`);
+  await page.click('[data-pane="updates"]');
   await page.waitFor(`!document.querySelector('#update-panel').hidden`);
   assert.equal(await badge(), '');
   await page.click('#update-now');

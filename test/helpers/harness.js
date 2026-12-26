@@ -108,7 +108,7 @@ export async function startServer({ config, env = {}, cwd, files = {}, desktop =
     let taken = false;
     proc = spawn(process.execPath, [...CAN_STOP, path.join(ROOT, 'server', 'index.js')], {
       cwd,
-      env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
+      env: { ...process.env, PORT: String(port), KANDI_DATA_DIR: dataDir, KANDI_DISK_FULL: '0.5', KANDI_PREPARE: '0', KANDI_ADDONS_DIR: path.join(dataDir, 'addons'), ...(desktop ? { KANDI_DESKTOP: '1' } : {}), ...env },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     if (desktop) proc.on('message', (m) => { if (m.type === 'port-in-use') taken = true; const path = desktop(m); if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, path: path || null }); });

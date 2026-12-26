@@ -24,9 +24,6 @@ export function frameColors({ color, symbolColor } = {}) {
   return [color, symbolColor].every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? { color, symbolColor } : null;
 }
 
-/** How big everything in the window is: three steps, and nothing in between. */
-export const sizeFactor = (size) => (size === 'small' ? 0.88 : size === 'large' ? 1.15 : 1);
-
 /** What to ask before quitting, or null if nothing is running. */
 export function quitQuestion({ capturing, working, held }) {
   if (capturing) return { message: 'A Capture Is Running. Quit Anyway?', detail: 'The recording stops here, and a scheduled one won\'t start. What was recorded so far is kept.' };

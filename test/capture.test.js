@@ -90,6 +90,14 @@ test('while recording: not the same stream or file twice, no deleting the file, 
   try {
     await srv.waitFor(async () => (await captureOf()).status === 'recording', { what: 'recording' });
     await sleep(2500); // some of the stream arrives
+    // A picture of it, made at most every 45 s. Its length and size come once it's done.
+    const still = async (id) => { const r = await fetch(`${srv.url}/api/capture/still?id=${id}`); return { status: r.status, type: r.headers.get('content-type'), bytes: Buffer.from(await r.arrayBuffer()) }; };
+    const { id } = await captureOf();
+    const first = await still(id);
+    assert.deepEqual([first.status, first.type, first.bytes.subarray(0, 2).toString('hex')], [200, 'image/jpeg', 'ffd8']);
+    assert.ok(first.bytes.equals((await still(id)).bytes), 'the same one for a while');
+    for (const no of [id + 1, 'x', '']) assert.equal((await still(no)).status, 404);
+    assert.deepEqual((await srv.api('GET', '/api/about?file=Neon-51.ts')).json, { sets: [] });
     for (const [event, link] of [['52', 'https://fake.test/slow/'], ['51', 'https://fake.test/live']]) {
       const again = await start(event, { channelUrl: link });
       assert.equal(again.status, 409, again.text);
@@ -326,4 +334,15 @@ test('an event name can be any text, but never a path', async () => {
   const res = await start('../Night 1: "Über"', { channelUrl: 'https://fake.test/no-streams' });
   assert.equal(res.json.file, '_Night 1_ _Über_.ts');
   await srv.waitFor(async () => (await captureOf()).status === 'idle', { what: 'the capture to end' });
+});
+
+test('every stream is recorded in its own quality, and nonsense is the best there is', needsMedia, async () => {
+  for (const [quality, asked] of [['720', /720p/], [undefined, /best/], ['; rm', /best/]]) {
+    assert.equal((await start('80', { channelUrl: 'https://fake.test/offline', quality })).status, 200);
+    const c = await srv.waitFor(async () => { const now = await captureOf(); return now.status === 'waiting' && now; }, { what: 'it to wait for the stream' });
+    assert.match(c.command, asked);
+    assert.doesNotMatch(c.command, /rm/);
+    await srv.api('POST', '/api/capture/stop', {});
+    await srv.waitFor(async () => (await captureOf()).status === 'idle', { what: 'it to stop' });
+  }
 });

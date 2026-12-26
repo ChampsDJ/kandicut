@@ -1,7 +1,8 @@
 // The windows for what's added to exported sets, and for the tracklist.
-import { asOneFile, canDo, cleanExtras, FADES, tracklist } from './extras.js';
+import { canDo, cleanExtras, FADES, tracklist } from './extras.js';
 import { describe, formatOf } from './formats.js';
-import { $, api, dialog, esc, toast } from './ui.js';
+import { niceSelect } from './menu.js';
+import { $, $$, api, dialog, esc, toast } from './ui.js';
 
 const browseImage = (start) => api('POST', '/api/pick-image', { start }).then((r) => r.path);
 
@@ -22,7 +23,6 @@ export async function askExtras({ now, exportAs }) {
   const ok = await dialog({
     title: 'Extras',
     html: `<div class="extras">
-      ${check('oneFile', 'One File With Chapters', can.chapters ? 'From the first set to the end of the last.' : `From the first set to the end of the last. ${esc(format)} has no room for chapters.`)}
       ${check('level', 'Same Loudness', can.sound ? '' : no, can.sound)}
       <div class="extra-fades"><b>Fades</b><div class="fields">${fade('fadeIn', 'Fade In')}${fade('fadeOut', 'Fade Out')}</div>
         <span class="hint">${!can.sound ? no : copied ? 'Only the sound. Choose another format to fade the picture too.' : ''}</span></div>
@@ -34,6 +34,7 @@ export async function askExtras({ now, exportAs }) {
     slim: true,
     onShow: () => {
       cover();
+      for (const s of $$('select', $('#dlg-body'))) niceSelect(s);
       $('#dlg-body').oninput = (e) => { const { name, type, checked, value } = e.target; if (name in x) x = { ...x, [name]: type === 'checkbox' ? checked : Number(value) }; };
       $('#extra-cover-remove').onclick = () => { x.cover = ''; cover(); };
       $('#extra-cover-browse').onclick = async () => {
@@ -51,28 +52,15 @@ export async function askExtras({ now, exportAs }) {
 }
 
 /** The tracklist, for the description of a video. */
-export async function showTracklist({ sets, oneFile }) {
-  const list = (whole) => tracklist(sets, { from: whole ? 0 : asOneFile(sets, '').start });
-  let whole = !oneFile;
+export async function showTracklist({ sets }) {
   const ok = await dialog({
     title: 'Tracklist',
-    html: `<p class="section-sub">YouTube turns this into chapters.</p>
-      <div class="segments tracklist-for" role="radiogroup" aria-label="The video you upload">
-        <label><input type="radio" name="whole" value="yes" ${whole ? 'checked' : ''}><span>For the Whole Recording</span></label>
-        <label><input type="radio" name="whole" value="" ${whole ? '' : 'checked'}><span>For One File With All Sets</span></label>
-      </div><textarea id="tracklist" spellcheck="false" aria-label="Tracklist"></textarea>`,
+    html: '<p class="section-sub">For the description of the whole recording.</p><textarea id="tracklist" spellcheck="false" aria-label="Tracklist"></textarea>',
     ok: 'Copy',
     cancel: 'Close',
     slim: true,
-    onShow: () => {
-      const box = $('#tracklist');
-      box.value = list(whole);
-      $('#dlg-body').onchange = (e) => { if (e.target.name === 'whole') { whole = Boolean(e.target.value); box.value = list(whole); } };
-      box.focus();
-      box.select();
-    },
+    onShow: () => { $('#tracklist').value = tracklist(sets); $('#tracklist').focus(); $('#tracklist').select(); },
   });
-  $('#dlg-body').onchange = null;
   if (!ok) return;
   const text = $('#tracklist').value;
   try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { await dialog({ title: "It Couldn't Be Copied. Copy It Here", text, ok: 'Close', cancel: '', slim: true }); }

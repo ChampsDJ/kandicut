@@ -30,10 +30,10 @@ the cut, at most a couple of seconds early.
 lists every graphics card encoder it was built with, so the app tries each one on a moment of black
 video and only offers those that work.
 
-**Extras** (`extras.js`): the details, the cover and the chapters go in next to what's copied. For the same loudness, ffmpeg first listens to
+**Extras** (`extras.js`): the details and the cover go in next to what's copied. For the same loudness, ffmpeg first listens to
 each set (`ebur128`), and then turns it up or down to −14 LUFS as a whole, so quiet and loud parts keep their difference. A limiter holds back
 what would go over. That re-encodes the sound, but not the picture. A copied picture begins at a keyframe, so the app looks up that
-keyframe first and starts the sound and the chapters there too.
+keyframe first and starts the sound there too.
 
 **The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
 that's live gets a normal capture.
@@ -86,7 +86,7 @@ server/
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   encode.js      the ffmpeg options of every export format, graphics cards, your own options
-  extras.js      details, covers, loudness, fades, chapters and clips
+  extras.js      details, covers, loudness, fades and clips
   open-video.js  a video that's already on this computer
   watch.js       the watch list
   notify.js      what's worth a notification
@@ -94,7 +94,10 @@ server/
   app-update.js  newer versions of KandiCUT
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
-  stills.js      a picture from a random moment of a video, made once
+  stills.js      a picture from a random moment of a video, made once, and one of a stream that's being recorded
+  fmp4.js        streams that come as fragmented MP4, in a .ts by name: a picture out of the middle, and joining the parts after a drop
+  copies.js      which videos in the recordings folder are copies of one on another disk
+  about.js       how long the videos in Files are, asked once
   addons.js      loads add-ons, their routes and their files
   addon-files.js adds, turns off and removes them (its panel in Settings is hidden for now)
   zip.js         reads a .zip
@@ -115,13 +118,17 @@ desktop/
   launcher.cs    KandiCUT.exe on Windows: the splash screen, which then starts KandiCUT-app.exe (Electron)
 public/
   index.html, css/app.css
-  js/app.js      capture, files, cutter
+  js/app.js      Cut Sets, the jobs, and what holds the screens together
+  js/source.js   the Source screen: a tile for every stream
+  js/files.js    the Files screen
+  js/settings.js  the Settings window
   js/addons.js   what add-ons show in the window
   js/addon-list.js  their panel in Settings, hidden for now
   js/timeline.js the timelines: waveform, beads and playhead
   js/icons.js    every icon
   js/formats.js  the export formats, and how large they get (shared with the server)
-  js/export-format.js  the window to choose one
+  js/export-window.js  the question before an export
+  js/export-format.js  the window to choose a format
   js/extras.js   what can be added to a set, the tracklist, clip shapes (shared with the server)
   js/export-extras.js  the windows for extras and the tracklist
   js/clip.js     the window to make a clip
@@ -130,14 +137,14 @@ public/
   js/tool-updates.js  Get Fixes, in Settings
   js/app-update.js  a new KandiCUT: the button in the bar and its windows
   js/lineup.js   reads set times and finds them in a recording
-  js/open-video.js  Open Video, in the Source tab
+  js/open-video.js  the Open Video window
   js/set-times.js  the windows for pasted set times and for a schedule
   js/space.js    how many hours still fit on the disk
   js/show.js     show start and end from the audio
   js/themes.js   the colors (shared with the server)
   js/desktop.js  the bar and menu of the app window, About, What's New
   js/links.js    where a problem is reported (shared with the window)
-  js/menu.js     drop-down menus
+  js/menu.js     menus: under a button, on a right-click, and the app's own lists
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
 start.cmd        starts a copy from Git on Windows

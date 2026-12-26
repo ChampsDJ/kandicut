@@ -40,136 +40,62 @@
   <div id="tool-warn" class="tool-warn" hidden></div>
   <div id="page">
   <main>
-    <!-- CAPTURE -->
+    <!-- SOURCE: record streams, or open a video -->
     <section id="view-capture" class="view">
-      <div class="panel capture-panel">
-        <div class="ways" id="ways" role="tablist" aria-label="Where the video comes from">
-          <button type="button" role="tab" data-way="capture" aria-controls="way-capture" aria-selected="true">Capture</button>
-          <button type="button" role="tab" data-way="open" aria-controls="way-open" aria-selected="false">Open Video</button>
+      <form id="capture-form" class="source-main">
+        <div class="head">
+          <h2>Live Streams</h2>
+          <span id="rec-count" class="rec-count" hidden></span>
+          <span class="gap"></span>
+          <button type="button" class="quiet" id="open-video" title="Cut a video that's already on your computer"><i data-icon="film" data-size="16"></i><span>Open Video</span></button>
+          <button type="button" class="danger" id="capture-stop" hidden><i data-icon="stop" data-size="15"></i>Stop All</button>
         </div>
-        <div id="way-capture" role="tabpanel" aria-label="Capture">
-          <div class="panel-head">
-            <div>
-              <h2>Record a Live Stream</h2>
-              <p class="section-sub">You can start before the channel is live.</p>
-            </div>
-          </div>
-          <form id="capture-form" class="fields">
-            <label class="field span-3">
-              <span class="field-label">Event Name</span>
-              <input name="event" required maxlength="120" placeholder="Festival Day 1">
-            </label>
-            <label class="field">
-              <span class="field-label">Retry Every (Sec)</span>
-              <input name="retrySeconds" type="number" min="1" max="3600">
-            </label>
-            <div class="field span-4">
-              <div class="spaces" id="streams">
-                <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
-                  <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
-                  <label class="quality">Quality <select name="streamQuality" title="The best there is, up to this size"></select></label>
-                  <div class="streams"></div>
-                  <div class="add" data-many-streams><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
-                </section>
-                <section class="space" data-many-streams data-tool="yt-dlp" aria-labelledby="space-ytdlp">
-                  <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
-                  <label class="quality">Quality <select name="videoQuality" title="The best there is, up to this size"></select></label>
-                  <p class="note" id="ytdlp-missing" hidden></p>
-                  <div class="streams"></div>
-                  <div class="add"><button type="button" class="small accent" id="video-add">+ Add a YouTube Link</button></div>
-                </section>
-              </div>
-            </div>
-            <div class="field span-4">
-              <span class="field-label saves-label">Saves To <span id="capture-space" class="space-left"></span></span>
-              <div class="saves">
-                <div class="folder-row">
-                  <code id="capture-path" class="folder-path">…</code>
-                  <button type="button" class="small" data-goto-settings title="The recordings folder is set in Settings">Change in Settings</button>
-                </div>
-                <ul id="capture-files" class="save-files"></ul>
-              </div>
-              <span class="field-hint"><b id="capture-when" class="when"></b></span>
-            </div>
-            <div class="actions span-4">
-              <button type="submit" class="primary" id="capture-start">● Start Capture</button>
-              <button type="button" class="danger" id="capture-stop" disabled>■ Stop Capture</button>
-              <label class="check"><input type="checkbox" name="autoRemux"> Convert to .mp4 when it ends</label>
-              <button type="button" class="small accent" id="schedule" title="Start and stop at set times">Schedule…</button>
-            </div>
-          </form>
+        <p class="note" id="ytdlp-missing" hidden></p>
+        <div class="tiles" id="tiles">
+          <div id="captures"></div>
+          <div id="streams"></div>
+          <div class="tile add-tile" data-many-streams><button type="button" id="stream-add"><i data-icon="plus" data-size="16"></i>Add a Stream</button><span>Or Paste a Link Here</span></div>
         </div>
-        <div id="way-open" role="tabpanel" aria-label="Open Video" hidden>
-          <div class="panel-head">
-            <div>
-              <h2>Cut a Video From Your Computer</h2>
-            </div>
-          </div>
-          <form id="video-form" class="fields">
-            <div class="field span-4">
-              <label class="field-label" for="video-path">Video</label>
-              <span class="input-with-button"><input id="video-path" name="path" autocomplete="off" spellcheck="false" placeholder="Choose a video, or paste its path"><button type="button" id="video-browse">Browse…</button></span>
-            </div>
-            <div class="video-found field span-4" id="video-found" hidden>
-              <b id="video-info"></b>
-              <label class="field" id="video-event">
-                <span class="field-label">Event Name</span>
-                <input name="event" maxlength="120">
-              </label>
-              <span id="video-name" class="hint"></span>
-              <span id="video-how" class="hint"></span>
-            </div>
-            <p class="bad-text span-4" id="video-problem" role="alert"></p>
-            <div class="actions span-4"><button type="submit" class="primary" id="video-open" disabled>Open in Cut Sets</button></div>
-          </form>
-        </div>
-      </div>
-      <div class="panel capture-status">
-        <div id="captures" class="captures"></div>
-        <div id="watch" class="watch">
-          <div class="watch-head"><h3>Watch List</h3><label class="check"><input type="checkbox" id="watch-on"> On</label></div>
-          <p class="hint">Recorded whenever they go live, while KandiCUT is open.</p>
+      </form>
+      <div class="split tall still-split"></div>
+      <aside class="source-side">
+        <div id="watch">
+          <div class="head"><h2 title="Recorded whenever they go live, while KandiCUT is open">Watch List</h2><span class="gap"></span><input type="checkbox" class="sw" id="watch-on" aria-label="Watch these channels" title="Record these channels whenever they go live, while KandiCUT is open"></div>
           <ul id="watch-list"></ul>
-          <form id="watch-form" class="input-with-button"><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a channel" aria-label="Link of a channel to watch"><button type="submit">Add Channel</button></form>
+          <form id="watch-form"><i data-icon="plus" data-size="16"></i><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a Channel" aria-label="Link of a channel to watch"><button type="submit" class="small">Add Channel</button></form>
         </div>
-      </div>
+        <div class="this-rec">
+          <div class="head"><h2>Saves To</h2></div>
+          <div class="rows">
+            <div class="row to"><button type="button" class="link path" data-goto-settings title="Change it in Settings"><code id="capture-path">…</code></button></div>
+            <ul id="capture-files" class="save-files"></ul>
+            <span id="capture-space" class="space-left"></span>
+          </div>
+        </div>
+      </aside>
     </section>
 
     <!-- FILES -->
     <section id="view-files" class="view" hidden>
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Recordings</h2>
-            <p class="section-sub" id="files-dir"></p>
-          </div>
-          <div class="actions">
-            <button id="files-refresh">Refresh</button>
-            <button class="danger" data-delete-selected="recordings" hidden></button>
-            <button data-open-folder="recordings">Open Folder</button>
-          </div>
+      <div class="files-main">
+        <div class="head">
+          <span class="segments" role="radiogroup" aria-label="Which Files">
+            <label><input type="radio" name="files-tab" value="recordings" checked><span>Recordings</span></label>
+            <label id="tab-sets"><input type="radio" name="files-tab" value="sets"><span>Exported Sets</span></label>
+            <label><input type="radio" name="files-tab" value="clips"><span>Clips</span></label>
+          </span>
+          <span class="gap"></span>
+          <button type="button" class="danger" id="files-delete" hidden></button>
+          <button type="button" class="quiet" id="files-all">Select All</button>
+          <label class="search"><i data-icon="search" data-size="16"></i><input id="files-search" type="search" placeholder="Search" aria-label="Search" spellcheck="false"></label>
+          <button type="button" class="ic" id="files-refresh" title="Refresh" aria-label="Refresh"><i data-icon="again"></i></button>
+          <button type="button" class="quiet" id="files-folder"><i data-icon="folder" data-size="16"></i><span>Open Folder</span></button>
         </div>
-        <table class="files">
-          <thead><tr><th class="pick"><input type="checkbox" data-pick-all aria-label="Select all"></th><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
-          <tbody id="files-body"></tbody>
-        </table>
+        <ul id="files-list" class="files-list"></ul>
+        <p id="files-none" class="files-none" hidden></p>
       </div>
-      <div class="panel" id="sets-panel" hidden>
-        <div class="panel-head">
-          <div>
-            <h2>Exported Sets</h2>
-            <p class="section-sub" id="sets-dir"></p>
-          </div>
-          <div class="actions">
-            <button class="danger" data-delete-selected="sets" hidden></button>
-            <button data-open-folder="sets">Open Folder</button>
-          </div>
-        </div>
-        <table class="files">
-          <thead><tr><th class="pick"><input type="checkbox" data-pick-all aria-label="Select all"></th><th>File</th><th>Size</th><th>Modified</th><th></th></tr></thead>
-          <tbody id="sets-body"></tbody>
-        </table>
-      </div>
+      <div class="split tall still-split"></div>
+      <aside class="files-side" id="file-side" hidden></aside>
     </section>
 
     <!-- CUT -->
@@ -190,8 +116,8 @@
           <div class="head cut-top">
             <select id="cut-source" aria-label="Source Video" title="Source Video"></select>
             <label class="ep"><span>Event Name</span><input id="cut-event" maxlength="120" disabled></label>
-            <span class="src-info" id="src-info"></span>
-            <button type="button" class="ic" id="cut-close" disabled title="Close Video. Its sets are saved, and nothing is deleted." aria-label="Close Video"><i data-icon="x"></i></button>
+            <span class="src-box" id="src-box" hidden><span class="src-label">Video Format</span><span class="src-info" id="src-info"></span></span>
+            <button type="button" class="small" id="cut-close" disabled title="Its sets are saved, and nothing is deleted." aria-label="Close Video"><i data-icon="x" data-size="15"></i><span>Close Video</span></button>
           </div>
           <div class="player-wrap">
             <video id="video" preload="metadata" playsinline></video>
@@ -240,9 +166,10 @@
           <div id="warnings" class="warnings"></div>
           <div id="folder-note" class="folder-note" hidden></div>
           <div class="export">
-            <div class="export-to"><b id="format-now"></b><button type="button" class="link" id="export-browse" title="Change Exports Folder"><code id="export-dir">…</code></button></div>
+            <button type="button" class="export-dir" id="export-browse" title="Change Exports Folder"><i data-icon="folder" data-size="15"></i><code id="export-dir">…</code></button>
+            <b id="format-now"></b>
             <button id="format-change" class="quiet" title="Change Format">Format</button>
-            <button id="extras-change" class="quiet" title="Cover, artist, same loudness, fades, or one file with chapters">Extras</button>
+            <button id="extras-change" class="quiet" title="Cover, artist, same loudness or fades">Extras</button>
             <div class="drop">
               <button type="button" class="ic" id="export-more" aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More"><i data-icon="more"></i></button>
               <div class="menu up" id="export-menu" role="menu" hidden>
@@ -287,134 +214,115 @@
         </div>
       </div>
     </section>
+  </main>
+  </div>
 
-    <!-- SETTINGS -->
-    <section id="view-settings" class="view" hidden>
-      <form id="settings-form" class="settings">
-        <div>
-        <div class="panel" id="presets-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Presets</h2>
-              <p class="section-sub">Each show keeps its own link, folders and file names. Save Settings saves them in <b id="preset-name"></b>.</p>
-            </div>
+  <!-- SETTINGS: a window over whatever is open -->
+  <div id="view-settings" class="overlay" hidden>
+    <form id="settings-form" class="settings" role="dialog" aria-label="Settings" novalidate>
+      <div class="settings-side">
+        <h2>Settings</h2>
+        <nav id="settings-tabs" role="tablist" aria-orientation="vertical">
+          <button type="button" role="tab" data-pane="presets" aria-selected="true"><i data-icon="beads"></i>Presets</button>
+          <button type="button" role="tab" data-pane="folders"><i data-icon="folder"></i>Folders</button>
+          <button type="button" role="tab" data-pane="names"><i data-icon="type"></i>File Names</button>
+          <button type="button" role="tab" data-pane="look"><i data-icon="brush"></i>Look</button>
+          <button type="button" role="tab" data-pane="notify"><i data-icon="bell"></i>Notifications</button>
+          <button type="button" role="tab" data-pane="updates"><i data-icon="again"></i>Updates</button>
+          <button type="button" role="tab" id="about"><i data-icon="info"></i>About</button>
+        </nav>
+      </div>
+      <button type="button" class="ic x" id="settings-close" title="Close" aria-label="Close Settings"><i data-icon="x"></i></button>
+      <div class="settings-body">
+        <section class="pane" data-pane-of="presets">
+          <div id="presets-panel">
+            <h2>Presets</h2>
+            <p class="section-sub">Each show keeps its own links, folders and file names. You're using <b id="preset-name"></b>.</p>
+            <ul id="preset-list" class="preset-list"></ul>
+            <button type="button" id="preset-add" class="accent">+ New Preset</button>
           </div>
-          <ul id="preset-list" class="preset-list"></ul>
-          <button type="button" id="preset-add" class="accent">+ New Preset</button>
-        </div>
-
-        <div class="panel" id="addons-panel" hidden><!-- hidden until there are add-ons for everybody -->
-          <div class="panel-head">
-            <div>
-              <h2>Add-Ons</h2>
-              <p class="section-sub">Extras for one show, like a tab of its own. Most people need none.</p>
-            </div>
+          <div id="addons-panel" hidden><!-- hidden until there are add-ons for everybody -->
+            <h2>Add-Ons</h2>
+            <p class="section-sub">Extras for one show, like a tab of its own. Most people need none.</p>
+            <ul id="addon-list" class="preset-list"></ul>
+            <div class="actions"><button type="button" id="addon-add">+ Add an Add-On…</button><span id="addon-restart" class="actions" hidden><button type="button" class="accent" id="addon-restart-now">Restart Now</button><span class="hint" id="addon-restart-text"></span></span></div>
           </div>
-          <ul id="addon-list" class="preset-list"></ul>
-          <div class="actions"><button type="button" id="addon-add">+ Add an Add-On…</button><span id="addon-restart" class="actions" hidden><button type="button" class="accent" id="addon-restart-now">Restart Now</button><span class="hint" id="addon-restart-text"></span></span></div>
-        </div>
-
-        <div class="panel" id="folders-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Folders</h2>
-            </div>
-          </div>
+        </section>
+        <section class="pane" data-pane-of="folders" id="folders-panel" hidden>
+          <h2>Folders</h2>
           <div class="fields">
             <div class="field span-4">
               <span class="field-label">Recordings Folder</span>
-              <span class="input-with-button"><input name="outputDir" required><button type="button" data-browse="outputDir">Browse…</button></span>
-              <span class="field-hint">Full stream captures (.ts and .mp4) are saved here. The Files and Cut Sets tabs read from here.</span>
+              <span class="input-with-button"><input name="outputDir" required aria-label="Recordings Folder"><button type="button" data-browse="outputDir">Browse…</button></span>
+              <span class="field-hint">Full stream captures (.ts and .mp4) are saved here. Files and Cut Sets read from here.</span>
             </div>
             <div class="field span-4">
               <span class="field-label">Exports Folder</span>
-              <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
+              <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder" aria-label="Exports Folder"><button type="button" data-browse="setsDir">Browse…</button></span>
               <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own.</span>
             </div>
           </div>
-        </div>
-
-        <div class="panel" id="names-panel">
-          <div class="panel-head">
-            <div>
-              <h2>File Names</h2>
-            </div>
-          </div>
+        </section>
+        <section class="pane" data-pane-of="names" id="names-panel" hidden>
+          <h2>File Names</h2>
           <div class="fields">
-            <label class="field span-2">
+            <label class="field span-4">
               <span class="field-label">Capture File Name</span>
               <input name="captureName" required>
               <span class="field-hint"><code>{event}</code> is the event name, <code>{number}</code> only its number. <code>.ts</code> is added.</span>
             </label>
-            <label class="field span-2">
+            <label class="field span-4">
               <span class="field-label">Set File Name</span>
               <input name="setTemplate" required>
               <span class="field-hint"><code>{artist}</code>, <code>{event}</code> and <code>{number}</code>. For small letters with underscores: <code>{artist_slug}</code>, <code>{event_slug}</code>.</span>
             </label>
           </div>
-        </div>
-
-        </div>
-        <div>
-        <div class="panel" id="themes-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Colors &amp; Layout</h2>
-            </div>
-          </div>
+        </section>
+        <section class="pane" data-pane-of="look" id="themes-panel" hidden>
+          <h2>Look</h2>
+          <span class="field-label">Colors</span>
           <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
-          <!-- Only in the app: a browser has its own zoom. -->
-          <div id="size" class="size" hidden>
-            <h3 id="size-label">Display Size</h3>
+          <div class="setting" id="size">
+            <div><b id="size-label">Display Size</b><span class="hint">Of everything under the menu bar</span></div>
             <div class="segments" role="radiogroup" aria-labelledby="size-label">
               <label><input type="radio" name="size" value="small"><span>Smaller</span></label>
               <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
               <label><input type="radio" name="size" value="large"><span>Larger</span></label>
             </div>
           </div>
-        </div>
-
-        <div class="panel" id="notify-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Notifications</h2>
-              <p class="section-sub" id="notify-about">When a recording starts, drops, ends or fails: a message in KandiCUT, and its icon blinks until you look.</p>
-            </div>
-            <div class="actions"><button type="button" id="notify-try">Try One</button><label class="check"><input type="checkbox" id="notify-on"> On</label></div>
+          <label class="setting"><span><b>Open Where I Left Off</b><span class="hint">The same screen as when you closed KandiCUT</span></span><input type="checkbox" class="sw" id="resume"></label>
+        </section>
+        <section class="pane" data-pane-of="notify" id="notify-panel" hidden>
+          <h2>Notifications</h2>
+          <label class="setting"><span><b>Tell Me About Recordings</b><span class="hint" id="notify-about">When one starts, drops, ends or fails: a message in KandiCUT, and its icon blinks until you look.</span></span><input type="checkbox" class="sw" id="notify-on"></label>
+          <div class="actions"><button type="button" id="notify-try">Try One</button></div>
+        </section>
+        <section class="pane" data-pane-of="updates" hidden>
+          <h2>Updates</h2>
+          <div id="update-panel" hidden>
+            <p class="section-sub" id="update-about"></p>
+            <label class="setting"><span><b>Look Every Hour</b><span class="hint">Nothing is installed before you say so</span></span><input type="checkbox" class="sw" id="update-on"></label>
+            <div class="actions"><button type="button" id="update-now">Check for Updates</button></div>
           </div>
-        </div>
-
-        <div class="panel" id="update-panel" hidden>
-          <div class="panel-head">
-            <div>
-              <h2>KandiCUT Updates</h2>
-              <p class="section-sub" id="update-about"></p>
-            </div>
-            <div class="actions"><button type="button" id="update-now">Check for Updates</button><label class="check"><input type="checkbox" id="update-on"> Every Hour</label></div>
+          <p class="section-sub" id="update-git">This copy of KandiCUT is from Git, so Git updates it.</p>
+          <div class="fixes" id="fixes" hidden>
+            <h3>Twitch or YouTube Stopped Working?</h3>
+            <p class="section-sub">Sites change now and then. This gets the newest streamlink and yt-dlp, which fetch their videos, and ffmpeg, which cuts them.</p>
+            <div class="actions"><button type="button" id="fixes-get">Get Fixes</button><button type="button" class="link" id="fixes-undo" title="Go back to the ones that came with KandiCUT" hidden>Undo Fixes</button></div>
           </div>
-          <div class="panel-head fixes" id="fixes" hidden>
-            <div>
-              <h3>Twitch or YouTube Stopped Working?</h3>
-              <p class="section-sub">Sites change now and then. This gets the newest streamlink and yt-dlp, which fetch their videos, and ffmpeg, which cuts them. <button type="button" class="link" id="fixes-undo" title="Go back to the ones that came with KandiCUT" hidden>Undo Fixes</button></p>
-            </div>
-            <div class="actions"><button type="button" id="fixes-get">Get Fixes</button></div>
-          </div>
-        </div>
-
-        </div>
-        <div class="settings-save">
-          <button type="button" class="link" id="about">About KandiCUT</button>
-          <span style="flex:1"></span>
-          <span class="hint" id="settings-saved"></span>
-          <button class="primary big" type="submit">Save Settings</button>
-        </div>
-      </form>
-    </section>
-  </main>
+        </section>
+      </div>
+      <div class="settings-save" hidden>
+        <span class="hint" id="settings-saved"></span>
+        <span class="gap"></span>
+        <button class="primary" type="submit">Save Settings</button>
+      </div>
+    </form>
   </div>
 
   <!-- THE STRIP AT THE BOTTOM, AND THE JOBS IT OPENS -->
   <aside class="jobs" id="jobs">
+    <div class="rainbow" aria-hidden="true"></div>
     <div class="jobs-body">
       <div class="jobs-actions"><h2>Jobs</h2><button class="small" id="jobs-clear">Clear Finished</button></div>
       <ul id="jobs-list"></ul>
@@ -430,13 +338,38 @@
   </div>
   </div>
 
-  <div class="menu" id="set-menu" role="menu" hidden></div>
+  <!-- OPEN VIDEO -->
+  <dialog id="video-dlg" class="slim" aria-labelledby="video-title">
+    <form id="video-form" novalidate>
+      <h3 id="video-title">Open a Video</h3>
+      <button type="button" class="ic x" id="video-close" title="Close" aria-label="Close"><i data-icon="x"></i></button>
+      <div class="dlg-scroll">
+        <div class="field">
+          <label class="field-label" for="video-path">Video</label>
+          <span class="input-with-button"><input id="video-path" name="path" autocomplete="off" spellcheck="false" placeholder="Choose a video, or paste its path"><button type="button" id="video-browse">Browse…</button></span>
+        </div>
+        <div class="video-found" id="video-found" hidden>
+          <b id="video-info"></b>
+          <label class="field" id="video-event">
+            <span class="field-label">Event Name</span>
+            <input name="event" maxlength="120">
+          </label>
+          <span id="video-name" class="hint"></span>
+          <span id="video-how" class="hint"></span>
+        </div>
+        <div id="video-busy" hidden><div class="bar" role="progressbar" aria-label="Getting it ready"><i></i></div><p class="hint" id="video-step"></p></div>
+        <p class="bad-text" id="video-problem" role="alert"></p>
+      </div>
+      <div class="actions"><button type="submit" class="primary" id="video-open" disabled>Open in Cut Sets</button></div>
+    </form>
+  </dialog>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <dialog id="dlg">
     <form method="dialog">
       <h3 id="dlg-title"></h3>
+      <button type="button" class="ic x" id="dlg-x" title="Close" aria-label="Close"><i data-icon="x"></i></button>
       <div id="dlg-body"></div>
-      <div class="actions"><button type="button" id="dlg-other" hidden></button><button type="button" id="dlg-cancel">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
+      <div class="actions"><span id="dlg-note" class="hint"></span><button type="button" id="dlg-other" hidden></button><button type="button" id="dlg-cancel" class="quiet">Cancel</button><button value="ok" class="primary" id="dlg-ok">OK</button></div>
     </form>
   </dialog>
 

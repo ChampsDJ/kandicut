@@ -22,6 +22,9 @@ export const THEMES = [
   theme('peach', 'Peach', true, ['#f7eae2', '#fffaf6', '#fbf0e9', '#f1ded2', '#dec3b3', '#fcf4ee', '#2e2019', '#5a4338', '#745a4d', '#94481f', '#f0dfd5', '#b39a8c'], { accent: '#b04a2e' }),
 ];
 
+/** How big everything under the menu bar is: three steps, and nothing in between. */
+export const sizeFactor = (size) => (size === 'small' ? 0.88 : size === 'large' ? 1.15 : 1);
+
 export const themeOf = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 
 export const themesCss = () => THEMES.map((t) => `:root[data-theme="${t.id}"] { color-scheme: ${t.light ? 'light' : 'dark'}; ${Object.entries(t.colors).map(([k, v]) => `--${k}: ${v};`).join(' ')} }`).join('\n');

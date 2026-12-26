@@ -15,7 +15,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, sizeFactor, statusOf, tutorialsLink } from './logic.mjs';
+import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, statusOf, tutorialsLink } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -72,6 +72,7 @@ function startServer() {
       if (m.type === 'blink' && !process.env.KANDI_HIDDEN) blink(win);
       if (m.type === 'restart') { startAgain = true; leave().then(() => { startAgain = leaving; }); } // not if you'd rather stay
       if (m.type === 'swap') { swap = m; leave(); }
+      if (m.type === 'trash') proc.send({ type: 'trashed', id: m.id, error: await shell.trashItem(m.file).then(() => '', (err) => err.message || 'no answer') });
       if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, ...await pick(m) });
     });
     proc.on('error', reject);
@@ -141,9 +142,8 @@ async function pick({ kind, start, exts }) {
 // ---- the window ------------------------------------------------------------------
 
 let frame = {}; // the colors of the system's buttons
-let factor = 1; // the size of everything, from Settings
-const overlay = () => ({ ...frame, height: Math.round(BAR * factor) });
-const lights = () => ({ x: 14, y: Math.round((BAR * factor - 14) / 2) }); // a Mac's three buttons, in the middle of the bar
+const overlay = () => ({ ...frame, height: BAR });
+const lights = () => ({ x: 14, y: (BAR - 14) / 2 }); // a Mac's three buttons, in the middle of the bar
 
 const savedConfig = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { return {}; } }; // {}: the first start
 
@@ -167,7 +167,6 @@ function openWindow() {
   const { colors } = themeOf(config.theme);
   frame = { color: colors.panel, symbolColor: colors.ink };
   keepColors();
-  factor = sizeFactor(config.size);
   win = new BrowserWindow({
     ...savedBounds(saved),
     // The page draws the bar at the top, with the menu in it. The system puts its own buttons on it.
@@ -179,9 +178,10 @@ function openWindow() {
     show: false,
     backgroundColor: colors.bg,
     ...(process.platform === 'linux' ? { icon: path.join(ROOT, 'assets', 'icon-256.png') } : {}),
-    webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: false, zoomFactor: factor },
+    webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: false, zoomFactor: 1 },
   });
   const page = win.webContents;
+  page.on('did-finish-load', () => page.setZoomFactor(1)); // up to 3.10 Display Size was this, and Chromium remembers it
   // A pin on the taskbar has to open the app with its splash screen too.
   if (process.platform === 'win32') win.setAppDetails({ appId: 'ChampsDJ.KandiCUT', appIconPath: OPENER, appIconIndex: 0, relaunchCommand: `"${OPENER}"`, relaunchDisplayName: 'KandiCUT' });
   // Maximizing shows a window, so that waits as well: the splash screen goes when there's something to see.
@@ -324,7 +324,6 @@ function listenToPage() {
   on('menu', (id) => { const [m, i] = id.split('.').map(Number); if (!MAC) MENU[m]?.submenu[i]?.click?.(); });
   const drawFrame = () => { if (MAC) win.setWindowButtonPosition?.(lights()); else win.setTitleBarOverlay?.(overlay()); };
   on('frame', (colors) => { const c = frameColors(colors); if (!c) return; frame = c; keepColors(); win.setBackgroundColor(c.color); drawFrame(); });
-  on('size', (size) => { factor = sizeFactor(size); win.webContents.setZoomFactor(factor); drawFrame(); });
   on('window', (what) => {
     if (what === 'minimize') win.minimize();
     if (what === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }

@@ -1,12 +1,12 @@
-// What can be added to exported sets (details, cover, same loudness, fades, chapters), clips, and the tracklist.
+// What can be added to exported sets (details, cover, same loudness, fades), clips, and the tracklist.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { asOneFile, canDo, cleanExtras, cropOf, DEFAULT_EXTRAS, describeExtras, fullShowName, shapeOf, tracklist } from '../public/js/extras.js';
-import { chaptersText, gainFor, levelFilters, readMeasure } from '../server/extras.js';
+import { canDo, cleanExtras, cropOf, DEFAULT_EXTRAS, describeExtras, shapeOf, tracklist } from '../public/js/extras.js';
+import { gainFor, levelFilters, readMeasure } from '../server/extras.js';
 import { DEFAULT_EXPORT } from '../public/js/formats.js';
 import { builtInPresets } from '../server/presets.js';
 import { startServer, needsMedia as media, FFMPEG, FFPROBE, tempDir } from './helpers/harness.js';
@@ -118,29 +118,11 @@ test('fades: the sound always, the picture when it is made anew', media, async (
   assert.ok(decode(made, ['-map', '0:v:0', '-frames:v', '1', '-pix_fmt', 'gray', '-f', 'rawvideo'])[0] < 40, 'it starts in black');
 });
 
-test('one file with a chapter for each set', media, async () => {
-  for (const format of ['original', 'h264', 'mp3']) {
-    const files = await run({ oneFile: true, level: format === 'original' }, { format });
-    assert.equal(files.length, 1);
-    assert.equal(path.basename(files[0]), `Vol 9 - Full Show.${format === 'mp3' ? 'mp3' : 'mp4'}`);
-    const { chapters, format: { duration } } = look(files[0]);
-    const lead = format === 'original' ? 1 : 0; // the keyframe is at 8 s, the first set at 9 s
-    assert.deepEqual(chapters.map((c) => c.tags.title), ['Quiet = One', 'Loud Two']);
-    assert.ok(Math.abs(chapters[1].start_time - 12 - lead) < 0.05 && Number(chapters[0].start_time) === 0, JSON.stringify(chapters));
-    assert.ok(Math.abs(duration - 22 - lead) < 0.2, `${format}: ${duration}`);
-  }
-  const file = path.join(SETS, 'Vol 9 - Full Show.mp4');
-  await run({ oneFile: true, level: true });
-  assert.ok(Math.abs(loudness(file, 3, 10) - loudness(file, 14, 22)) < 1.5, 'each set is made as loud as the others');
-  assert.deepEqual(fs.readdirSync(path.join(srv.dataDir, 'cache')).filter((f) => f.startsWith('chapters-')), []);
-  await run({ oneFile: true }, { format: 'flac' }); // no chapters in there, but it works
-});
-
 test('commands to paste say what they leave out', media, async () => {
-  await srv.api('PUT', '/api/config', { extras: { level: true, oneFile: true, fadeIn: 1 }, exportAs: DEFAULT_EXPORT });
+  await srv.api('PUT', '/api/config', { extras: { level: true, fadeIn: 1 }, exportAs: DEFAULT_EXPORT });
   const { json } = await srv.api('POST', '/api/export/preview', { source: 'show.mp4', event: 'Vol 9', segments: TWO });
-  assert.deepEqual(json.left, ['the same loudness', 'chapters']);
-  assert.match(json.script, /artist=Vol 9/);
+  assert.deepEqual(json.left, ['the same loudness']);
+  assert.match(json.script, /Quiet = One - Vol 9/);
 });
 
 test('a clip: its length, its shape and never over another file by accident', media, async () => {
@@ -173,11 +155,9 @@ test('only a picture can be a cover', media, async () => {
 test('settings, names and what a format has room for', () => {
   assert.deepEqual(cleanExtras(null), DEFAULT_EXTRAS);
   assert.deepEqual(cleanExtras({ cover: '../x.jpg', fadeIn: '2', fadeOut: 99, level: 'yes', details: false }), { ...DEFAULT_EXTRAS, details: false, fadeIn: 2 });
-  assert.equal(describeExtras({ ...DEFAULT_EXTRAS, oneFile: true, level: true }, { format: 'custom', ext: 'wav' }), 'one file');
-  assert.equal(describeExtras({ ...DEFAULT_EXTRAS, oneFile: true, fadeOut: 2 }, { format: 'original' }), 'one file with chapters · fades');
-  assert.deepEqual(canDo({ format: 'original' }), { cover: true, sound: true, picture: false, chapters: true });
-  assert.equal(fullShowName('Neon-{number}', '50'), 'Neon-50 - Full Show');
-  assert.deepEqual(asOneFile([{ name: 'B', start: 50, end: 90 }, { name: 'A', start: 10, end: 40 }], 'x').chapters, [{ name: 'A', start: 0, end: 40, stop: 30 }, { name: 'B', start: 40, end: 80, stop: 80 }]);
+  assert.equal('oneFile' in cleanExtras({ oneFile: true }), false, 'an old preset can still have it');
+  assert.equal(describeExtras({ ...DEFAULT_EXTRAS, fadeOut: 2 }, { format: 'original' }), 'fades');
+  assert.deepEqual(canDo({ format: 'original' }), { cover: true, sound: true, picture: false });
 });
 
 test('the tracklist starts at 0:00, as YouTube wants it', () => {
@@ -188,7 +168,7 @@ test('the tracklist starts at 0:00, as YouTube wants it', () => {
   assert.equal(tracklist([]), '');
 });
 
-test('loudness, chapters and crops in numbers', () => {
+test('loudness and crops in numbers', () => {
   assert.deepEqual(readMeasure('x\nSummary:\n  I:  -20.5 LUFS\n  Threshold: -30\n  Peak:  -3.0 dBFS\n'), { loudness: -20.5, peak: -3 });
   assert.equal(readMeasure('Summary:\n I: -70.0 LUFS\n Peak: -inf dBFS'), null);
   assert.equal(gainFor({ loudness: -20.5 }), 6.5);
@@ -196,7 +176,6 @@ test('loudness, chapters and crops in numbers', () => {
   assert.deepEqual(levelFilters([{ end: 1, gain: 0, peak: -1 }]), []);
   assert.deepEqual(levelFilters([{ end: 1, gain: -4, peak: 0 }]), ['volume=-4dB']);
   assert.match(levelFilters([{ end: 5, gain: 6, peak: -3 }, { end: 9, gain: 0, peak: -3 }]).join(), /^volume=eval=frame:volume='if\(lt\(t,5\.000\),1\.9953,1\.0000\)',alimiter=/);
-  assert.match(chaptersText([{ name: 'A = B; #1\nx', start: 0, end: 4 }], 1), /START=0\nEND=5000\ntitle=A \\= B\\; \\#1 x\n/);
   assert.deepEqual(cropOf(shapeOf('upright'), { width: 1920, height: 1080 }, 0), { x: 0, y: 0, width: 606, height: 1080 });
   assert.deepEqual(cropOf(shapeOf('upright'), { width: 1920, height: 1080 }, 1).x, 1314);
   assert.deepEqual(cropOf(shapeOf('square'), { width: 720, height: 1280 }), { x: 0, y: 280, width: 720, height: 720 });

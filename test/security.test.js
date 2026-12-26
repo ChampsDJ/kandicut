@@ -235,7 +235,7 @@ test('the window has no way out of the app\'s own page, no developer tools and n
   for (const must of ['contextIsolation: true', 'nodeIntegration: false', 'sandbox: true', 'devTools: false', 'fullscreenable: false', 'setWindowOpenHandler', "'will-navigate'", "'will-attach-webview'", 'setPermissionRequestHandler', 'setPermissionCheckHandler']) assert.ok(main.includes(must), must);
   for (const never of ['webSecurity', 'openDevTools', 'toggleDevTools', '.reload', "'reload'", 'setFullScreen', "'View'", 'viewMenu', 'enableRemoteModule', 'eval(']) assert.ok(!main.includes(never), never);
   const bridge = [...fs.readFileSync(path.join(ROOT, 'desktop', 'preload.cjs'), 'utf8').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
-  assert.deepEqual(bridge, ['start', 'run', 'frame', 'size', 'window', 'shortcut', 'answer', 'pathOf', 'onAsk'], 'all the page may ask for; think twice before adding one');
+  assert.deepEqual(bridge, ['start', 'run', 'frame', 'window', 'shortcut', 'answer', 'pathOf', 'onAsk'], 'all the page may ask for; think twice before adding one');
 });
 
 // ---- what's in the repo and the downloads ---------------------------------------

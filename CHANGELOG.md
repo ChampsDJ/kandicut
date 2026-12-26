@@ -23,7 +23,39 @@ tagged afterward from the commit history, so `package.json` still says
 - Drag the lines between the panels to make them larger. The app remembers it, and a double-click brings the usual size back.
 - Drop a video anywhere on the window to open it.
 - With no video open, **Cut Sets** shows your newest recordings, each with a picture out of the video.
-- Right-click a set for **Merge Up**, **Automatic File Name** and **Delete Set**.
+- Right-click a set, a recording or an exported file for what you can do with it.
+- The playhead holds on to the start and end of your sets, and the timeline comes along when you drag it past the edge.
+- **Source** has a frame for every stream. While it's recorded, the frame shows the whole picture of the stream, about one a minute, and how much of it arrives. One stream gets nearly the whole window, two are side by side.
+- Every frame has its own name, **Start Capture**, **Stop Capture** and **Schedule**. **Stop All** is there when several run.
+- **Multi-Stream Event** is for the stages of one event: type the event name once, and it goes in front of every stage name.
+- **Convert to .mp4** and **Check Every** are in each stream's frame. Streams of one event are next to each other, and together under **Saves To**.
+- **Select All** in **Files**, also with Ctrl+A. With a search it takes what was found.
+- A video from another disk has to be copied before it can be cut. When you close it, KandiCUT offers to delete that copy. Your original and your sets stay.
+- A warning when the disk with your recordings is 95% full.
+- Paste a link anywhere on **Source** to add a stream. It picks streamlink or yt-dlp by itself. Every stream has its own quality.
+- **Files** is a library: a picture out of every video, its length and its sets, and tabs for recordings, exported sets and clips, with a search. Double-click a recording to cut it.
+- **Settings** and **Open Video** are windows over the screen you're on. Settings asks before it closes with changes you didn't save.
+- **Export** shows every set, the format, the folder and the size before it starts, and you can still change them there.
+- **Make a Clip** shows the whole picture with a frame that you drag to the part you want.
+- KandiCUT opens on the screen you left. You can turn that off in Settings → **Look**.
+
+### Changed
+
+- **Display Size** no longer changes the menu bar, the logo and the window's buttons.
+- The Jobs drawer closes by itself when nothing is left to do, and the bar says how it went, like *2 jobs finished · 1 job canceled*.
+- Files you delete go to the Recycle Bin or Trash. **Delete Forever** in the same question skips it.
+- New presets no longer convert recordings to .mp4 by themselves. Turn it on in the stream's frame, or do it later in **Files**.
+- **One File With Chapters** is gone. The tracklist is still there.
+- Twitch is only recorded with streamlink, and YouTube with yt-dlp. For other sites you can still choose.
+- Times on the timeline are always written in full, like `01:05:00`.
+
+### Fixed
+
+- Opening a very large video sat at 100% for minutes. It's ready sooner now, and says *Finishing…* while the file is closed.
+- The timeline and the video keep up when you drag through a long recording.
+- Some Twitch streams arrive in another format. After a drop in one of those, converting lost everything that came later. Now all of it is there, and **Files** shows the right length.
+- Pictures in **Files** no longer hold up the rest of the page.
+- Play showed Pause while nothing was playing.
 
 ## [3.10] - 2026-12-26
 

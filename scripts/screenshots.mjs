@@ -391,7 +391,7 @@ try {
     margin: 50,
     callouts: [
       { sel: '#format-change', label: 'Change Format', pos: 'top-right', desc: 'What the sets are exported as. *Original* keeps the quality of the stream.' },
-      { sel: '#extras-change', label: 'Extras', pos: 'left', desc: 'A cover, the same loudness, fades, or one file with chapters.' },
+      { sel: '#extras-change', label: 'Extras', pos: 'left', desc: 'A cover, the same loudness, or fades.' },
       { sel: '.export-to:not(.format-now)', label: 'Saved To', pos: 'inside-center', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
       { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
       { sel: '#copy-tracklist', label: 'Copy Tracklist', pos: 'top', desc: 'When each set starts, for the description of a video.' },
@@ -430,7 +430,6 @@ try {
     area: ['#dlg'],
     compact: true,
     callouts: [
-      { sel: '.extra:has([name="oneFile"])', label: 'One File With Chapters', desc: 'The whole show in one file, instead of a file per set. Players jump from set to set.' },
       { sel: '.extra:has([name="level"])', label: 'Same Loudness', desc: 'Every set equally loud, at the level YouTube and Spotify use.' },
       { sel: '.extra-fades', label: 'Fades', desc: 'At the start and end of each file.' },
       { sel: '.extra:has([name="details"])', label: 'Artist and Event', desc: "Saved inside the file, so they're there even if it's renamed." },

@@ -104,7 +104,7 @@ Festivals post their set times. **Paste Set Times** turns them into sets, with t
 | # | Control | What it does |
 | --- | --- | --- |
 | 1 | **Change Format** | What the sets are exported as. *Original* keeps the quality of the stream. |
-| 2 | **Extras** | A cover, the same loudness, fades, or one file with chapters. |
+| 2 | **Extras** | A cover, the same loudness, or fades. |
 | 3 | **Saved To** | The Exports Folder. **Change Exports Folder** picks another one. |
 | 4 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
 | 5 | **Copy Tracklist** | When each set starts, for the description of a video. |
@@ -167,22 +167,19 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **One File With Chapters** | The whole show in one file, instead of a file per set. Players jump from set to set. |
-| 2 | **Same Loudness** | Every set equally loud, at the level YouTube and Spotify use. |
-| 3 | **Fades** | At the start and end of each file. |
-| 4 | **Artist and Event** | Saved inside the file, so they're there even if it's renamed. |
-| 5 | **Cover Picture** | For .mp4, .m4a, .mp3 and .flac files. |
-| 6 | **Use These** | Saves them with the preset. |
+| 1 | **Same Loudness** | Every set equally loud, at the level YouTube and Spotify use. |
+| 2 | **Fades** | At the start and end of each file. |
+| 3 | **Artist and Event** | Saved inside the file, so they're there even if it's renamed. |
+| 4 | **Cover Picture** | For .mp4, .m4a, .mp3 and .flac files. |
+| 5 | **Use These** | Saves them with the preset. |
 
-- **One File With Chapters** goes from the start of the first set to the end of the last, breaks
-  included. It's named after the recording, like `Neon Picnic Day 1 - Full Show.mp4`. FLAC and WAV have no room for chapters.
 - **Same Loudness** listens to each set first, so exporting takes a little longer. Very loud moments
   are held back, so nothing distorts.
 - With *Original*, the picture always stays exactly as it was streamed. Same Loudness and fades only change the
   sound then. To fade the picture too, choose another format.
 - **Artist and Event** is on from the start. Music players also show the event as the album.
 - The cover is copied when you choose it, so you can move or delete your own picture.
-- Your own ffmpeg options (*Custom*) are left alone: they only get the details and the chapters.
+- Your own ffmpeg options (*Custom*) are left alone: they only get the details.
 - Extras are saved in the [preset](settings.md#presets).
 
 ## The Tracklist

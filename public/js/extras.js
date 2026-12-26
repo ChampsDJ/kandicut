@@ -1,16 +1,15 @@
 // What can be added to exported sets, and the tracklist. Shared by the page and the server: no DOM or Node APIs here.
 import { extOf, formatOf } from './formats.js';
-import { fileSafe, fillTemplate } from './time.js';
 
 export const FADES = [0, 0.5, 1, 2, 3, 5, 10]; // seconds
 export const LOUDNESS = -14; // LUFS: what YouTube and Spotify play at
-export const DEFAULT_EXTRAS = { details: true, cover: '', level: false, fadeIn: 0, fadeOut: 0, oneFile: false };
+export const DEFAULT_EXTRAS = { details: true, cover: '', level: false, fadeIn: 0, fadeOut: 0 };
 
 /** As they're saved: anything unknown becomes the usual. `cover` is the name of a picture the app keeps. */
 export function cleanExtras(value) {
   const v = value && typeof value === 'object' ? value : {};
   const fade = (x) => (FADES.includes(Number(x)) ? Number(x) : 0);
-  return { details: v.details !== false, cover: /^[0-9a-f]{16}\.jpg$/.test(v.cover) ? v.cover : '', level: v.level === true, fadeIn: fade(v.fadeIn), fadeOut: fade(v.fadeOut), oneFile: v.oneFile === true };
+  return { details: v.details !== false, cover: /^[0-9a-f]{16}\.jpg$/.test(v.cover) ? v.cover : '', level: v.level === true, fadeIn: fade(v.fadeIn), fadeOut: fade(v.fadeOut) };
 }
 
 /** What a format has room for. Your own ffmpeg options are left alone. */
@@ -21,7 +20,6 @@ export function canDo(exportAs) {
     cover: kind !== 'custom' && ['mp4', 'm4a', 'mp3', 'flac'].includes(ext),
     sound: kind !== 'custom',
     picture: kind === 'video' || kind === 'edit', // a picture that's copied can't fade
-    chapters: ['mp4', 'mov', 'mkv', 'webm', 'm4a', 'mp3', 'opus', 'ogg'].includes(ext),
   };
 }
 
@@ -29,22 +27,10 @@ export function canDo(exportAs) {
 export function describeExtras(x, exportAs) {
   const can = canDo(exportAs);
   return [
-    x.oneFile && (can.chapters ? 'one file with chapters' : 'one file'),
     x.level && can.sound && 'same loudness',
     (x.fadeIn || x.fadeOut) && can.sound && 'fades',
     x.cover && can.cover && 'cover',
   ].filter(Boolean).join(' · ');
-}
-
-/** The name of the one file with everything in it. */
-export const fullShowName = (captureName, event) => `${fileSafe(fillTemplate(captureName, { event, artist: '' })) || 'Recording'} - Full Show`;
-
-/** One file instead of one per set: from the first set to the end of the last, with a chapter for each. A break after a set belongs to its chapter; `stop` is where the set itself ends. */
-export function asOneFile(sets, name) {
-  const list = [...sets].sort((a, b) => a.start - b.start);
-  const start = list[0].start;
-  const end = Math.max(...list.map((s) => s.end));
-  return { name: 'Full Show', filename: name, start, end, chapters: list.map((s, i) => ({ name: s.name, start: s.start - start, end: (list[i + 1]?.start ?? end) - start, stop: s.end - start })) };
 }
 
 const stamp = (seconds, hours) => {

@@ -9,8 +9,9 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf, tutorialsLink } from '../desktop/logic.mjs';
+import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, statusOf, tutorialsLink } from '../desktop/logic.mjs';
 import { reportLink } from '../public/js/links.js';
+import { sizeFactor } from '../public/js/themes.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
 import { desktopEntry } from '../scripts/shortcut-files.mjs';
@@ -160,6 +161,31 @@ test('Browse… opens the window\'s own picker, one at a time', async () => {
     d.proc.send({ type: 'quit' });
     assert.equal(await d.exited, 0, 'quits when the window says so');
   }
+});
+
+test('files go to the bin through the window, and for good only when somebody says so', async () => {
+  const d = await asDesktop();
+  try {
+    await d.message((m) => m.type === 'ready', 'ready');
+    const file = path.join(d.data, 'Neon-1.ts');
+    fs.writeFileSync(file, 'x');
+    const del = (more) => d.api('/api/files/delete', { folder: 'recordings', name: 'Neon-1.ts', confirm: true, ...more });
+    let answer = del();
+    let ask = await d.message((m) => m.type === 'trash', 'the question to the window');
+    assert.equal(ask.file, file);
+    d.proc.send({ type: 'trashed', id: ask.id, error: 'too large' });
+    assert.deepEqual((await answer).json, { stays: 'Neon-1.ts', why: 'too large' });
+    assert.ok(fs.existsSync(file), 'never for good by itself');
+    d.got.length = 0;
+    answer = del();
+    ask = await d.message((m) => m.type === 'trash', 'the question to the window');
+    fs.rmSync(file); // what the window does
+    d.proc.send({ type: 'trashed', id: ask.id, error: '' });
+    assert.deepEqual((await answer).json, { deleted: 'Neon-1.ts', trashed: true });
+    fs.writeFileSync(file, 'x');
+    assert.deepEqual((await del({ forGood: true })).json, { deleted: 'Neon-1.ts' });
+    assert.equal(fs.existsSync(file), false);
+  } finally { d.proc.send({ type: 'quit' }); await d.exited; }
 });
 
 test('what an add-on is in the middle of is finished before the app closes', async () => {

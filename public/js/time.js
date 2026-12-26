@@ -103,5 +103,15 @@ export const shortVersion = (v) => String(v).replace(/^(\d+\.\d+)\.0$/, '$1');
 /** Links that are the same channel have the same key: with or without www, a slash at the end, or capitals. */
 export const linkKey = (url) => String(url ?? '').trim().replace(/^https?:\/\/(www\.|m\.)?/i, '').replace(/\/+$/, '').toLowerCase();
 
+/**
+ * The one tool for a site, or '' if you can choose: Twitch is recorded with streamlink, YouTube with yt-dlp.
+ * A finished Twitch video isn't recorded but downloaded, and only yt-dlp does that.
+ */
+export function onlyTool(url) {
+  const [, host, path] = /^(?:https?:\/\/)?(?:[\w-]+\.)*?(youtube\.com|youtu\.be|clips\.twitch\.tv|twitch\.tv)(?::\d+)?(?:\/([^?#]*))?(?:[?#]|$)/i.exec(String(url ?? '').trim()) || [];
+  if (!host) return '';
+  return /^twitch/i.test(host) && !/^(videos|[^/]+\/(v|video|clip))\//i.test(path || '') ? 'streamlink' : 'yt-dlp';
+}
+
 /** "https://www.twitch.tv/mossy_live" → "mossy_live" */
 export const channelName = (url) => { try { const u = new URL(url); return decodeURIComponent(u.pathname.split('/').filter((p) => p && !/^(live|channel|c|user)$/i.test(p))[0] || u.hostname).replace(/^@/, ''); } catch { return ''; } };

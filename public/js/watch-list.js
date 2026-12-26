@@ -1,8 +1,8 @@
 // The watch list in the Source tab: channels that are recorded whenever they go live.
 import { channelName, linkKey } from './time.js';
+import { icon } from './icons.js';
 import { $, api, esc, setRows, toast } from './ui.js';
-
-const toolFor = (url) => (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(url) ? 'yt-dlp' : 'streamlink');
+import { toolFor } from './source.js';
 
 function words({ status, note, checkedAt }) {
   const when = checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
@@ -25,8 +25,8 @@ export function watchPanel({ S }) {
       // It leaves a channel alone that has a capture already, but that one may still be waiting.
       const own = s.status === 'recording' && S.captures.find((x) => ['waiting', 'scheduled'].includes(x.status) && linkKey(x.url) === linkKey(c.url));
       if (own) s = { ...s, status: own.status };
-      return `<li class="${on ? s.status : 'off'}"><span class="dot" aria-hidden="true"></span><span class="who"><b>${esc(c.name || channelName(c.url))}</b><span class="hint">${esc(on ? words(s) : 'Off')}</span></span>
-        <button type="button" class="small" data-unwatch="${i}" title="Take ${esc(c.name || c.url)} off the list" aria-label="Remove">✕</button></li>`;
+      return `<li class="${on ? s.status : 'off'}"><span class="bead" aria-hidden="true"></span><b title="${esc(c.url)}">${esc(c.name || channelName(c.url))}</b><span class="hint">${esc(on ? words(s) : 'Off')}</span>
+        <button type="button" class="ic" data-unwatch="${i}" title="Take ${esc(c.name || c.url)} off the list" aria-label="Remove">${icon('x', 16)}</button></li>`;
     }));
   }
 

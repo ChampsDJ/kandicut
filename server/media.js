@@ -33,9 +33,13 @@ export function probe(ffprobe, file) {
           const info = JSON.parse(stdout);
           const video = info.streams?.find((s) => s.codec_type === 'video');
           const audio = info.streams?.find((s) => s.codec_type === 'audio');
+          const start = Number(info.format?.start_time) || 0;
+          const duration = Number(info.format?.duration) || 0;
+          // A recorded stream in pieces of .mp4 has the clock of the whole broadcast in it: "3 hours" for its last 13 minutes.
+          const late = /\.ts$/i.test(file) && /mov/.test(info.format?.format_name || '') && duration > start;
           resolve({
-            duration: Number(info.format?.duration) || 0,
-            start: Number(info.format?.start_time) || 0,
+            duration: late ? duration - start : duration,
+            start,
             container: info.format?.format_name || '',
             video: video ? { codec: video.codec_name, width: video.width, height: video.height, fps: rate(video.avg_frame_rate), pix: video.pix_fmt || '' } : null,
             audio: audio ? { codec: audio.codec_name } : null,
@@ -126,9 +130,12 @@ function toDb(meanSq) {
 
 // ---- ffmpeg commands --------------------------------------------------------
 
-export function remuxArgs(input, output, overwrite) {
-  // -f mp4: the output is a .tmp name until it's finished.
-  return ['-hide_banner', overwrite ? '-y' : '-n', ...ONLY_VIDEO, '-i', input, '-c', 'copy', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
+/** `joined`: the input is a list of the parts of one recording (joinList in fmp4.js), written by the app itself. */
+export function remuxArgs(input, output, overwrite, joined = false) {
+  // -f mp4: the output is a .tmp name until it's finished. No faststart: that writes the whole file again at the end, which takes
+  // minutes for a whole show, and the app plays it as well without.
+  const from = joined ? ['-protocol_whitelist', 'file,subfile', '-format_whitelist', 'concat,mov', '-f', 'concat', '-safe', '0', '-i', input] : [...ONLY_VIDEO, '-i', input];
+  return ['-hide_banner', overwrite ? '-y' : '-n', ...from, '-c', 'copy', '-progress', 'pipe:1', '-nostats', '-f', 'mp4', output];
 }
 
 /**

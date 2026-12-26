@@ -10,7 +10,7 @@ import { ROOT, startServer, tempDir } from './helpers/harness.js';
 
 const tmp = tempDir('config-test');
 process.env.KANDI_DATA_DIR = path.join(tmp, 'data');
-const { DEFAULTS, fromSaved, updateConfig, withOwnTools } = await import('../server/config.js');
+const { DEFAULTS, fromSaved, getConfig, updateConfig, withOwnTools } = await import('../server/config.js');
 const { saveJson } = await import('../server/save.js');
 const { moveOldData } = await import('../server/platform.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
@@ -80,6 +80,17 @@ test('the default preset is always there, on top, and keeps its own settings', (
   assert.deepEqual(names([p('Neon Picnic'), p('Any Show')]), ['Neon Picnic', 'Any Show', 'Neon Picnic'], 'the one in use stays in use');
   assert.deepEqual(names([p('Neon Picnic')]), ['Neon Picnic', 'Any Show', 'Neon Picnic']);
   assert.equal(fromSaved({ preset: 'Neon Picnic', presets: [p('Neon Picnic'), p('Any Show')] }).presets[0].settings.channelUrl, '', 'but no link');
+});
+
+test('the screen the app was left on, and the quality of each stream, are only what they can be', () => {
+  const had = getConfig();
+  const lastView = (v) => updateConfig({ lastView: v }).lastView;
+  assert.deepEqual(['files', 'episode', 'x"><b>', '', 5].map(lastView), ['files', 'episode', '', '', '']);
+  const { streams } = updateConfig({ streams: [{ url: 'https://x.example/a', quality: '720' }, { url: 'https://x.example/b', quality: 'huge' }, { url: 'https://x.example/c' }] });
+  assert.deepEqual(streams.map((s) => s.quality), ['720', 'best', undefined]);
+  const wrong = updateConfig({ streams: [{ url: 'https://www.twitch.tv/mossy', tool: 'yt-dlp', quality: '1440', multi: true }, { url: 'https://youtu.be/abc', tool: 'streamlink', multi: 'yes' }] }).streams;
+  assert.deepEqual(wrong.map((s) => [s.tool, s.quality, s.multi]), [['streamlink', 'best', true], ['yt-dlp', undefined, undefined]], 'each with the tool that goes with it');
+  updateConfig({ lastView: had.lastView, streams: had.streams });
 });
 
 test('settings are never half saved, and a broken file is kept', () => {

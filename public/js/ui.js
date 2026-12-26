@@ -87,7 +87,7 @@ let asking = false; // until its answer is handled, which is a moment after the 
 const waiting = [];
 
 /**
- * Ask something. Resolves with true for OK. Only one question at a time: a second one waits
+ * Ask something. Resolves with true for OK, and false for no. Only one question at a time: a second one waits
  * its turn, so a click can never answer two of them. `first` goes before the others and closes the one
  * that's open, as if Cancel was clicked. `onShow` runs once it's on the screen.
  */
@@ -97,11 +97,11 @@ export function dialog({ first = false, ...question }) {
       asking = true;
       fillDialog(question);
       dlg.showModal();
-      if (document.activeElement?.tagName === 'A') $('#dlg-ok').focus(); // the first link isn't what a question is about
+      if (document.activeElement?.matches('a, #dlg-x')) $('#dlg-ok').focus(); // that isn't what a question is about
       question.onShow?.();
       dlg.addEventListener('close', () => {
         asking = false;
-        resolve(dlg.returnValue === 'ok' || (dlg.returnValue === 'other' && 'other'));
+        resolve(dlg.returnValue === 'ok' || dlg.returnValue || false);
         setTimeout(() => { if (!asking) waiting.shift()?.(); }); // after whoever asked has read its boxes
       }, { once: true });
     };
@@ -112,11 +112,14 @@ export function dialog({ first = false, ...question }) {
   });
 }
 
-function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', other = '', danger = false, slim = false, must = false }) {
+function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel', other = '', danger = false, slim = false, wide = false, note = '', must = false }) {
   dlg.dataset.must = must ? 'yes' : '';
   $('#dlg-title').textContent = title;
   $('#dlg-title').hidden = !title;
   dlg.classList.toggle('slim', slim);
+  dlg.classList.toggle('wide', wide);
+  $('#dlg-x').hidden = must;
+  $('#dlg-note').textContent = $('#dlg-note').title = note; // on the left, next to the buttons
   const body = $('#dlg-body');
   body.innerHTML = html;
   if (text !== null) {
@@ -136,7 +139,7 @@ function fillDialog({ title, html = '', text = null, ok = 'OK', cancel = 'Cancel
   dlg.returnValue = '';
 }
 
-$('#dlg-cancel').addEventListener('click', () => dlg.close(''));
+for (const id of ['#dlg-cancel', '#dlg-x']) $(id).addEventListener('click', () => dlg.close(''));
 $('#dlg-other').addEventListener('click', () => dlg.close('other'));
 // `must`: there's no way around this one.
 dlg.addEventListener('cancel', (e) => { if (dlg.dataset.must) e.preventDefault(); });

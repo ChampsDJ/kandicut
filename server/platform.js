@@ -53,6 +53,21 @@ export function openPath(target, onError = () => {}, bin = openCommand()) {
   proc.unref();
 }
 
+/** The command that shows a file in its folder. Linux has none that works everywhere, so there the folder opens. */
+export function showCommand(file, platform = process.platform) {
+  if (platform === 'win32') return { bin: 'explorer.exe', args: [`/select,"${file}"`], verbatim: true }; // Explorer has its own idea of quotes
+  if (platform === 'darwin') return { bin: 'open', args: ['-R', file] };
+  return { bin: 'xdg-open', args: [path.posix.dirname(file)] };
+}
+
+/** Show a file in its folder. */
+export function showFile(file, onError = () => {}, { bin, args, verbatim = false } = showCommand(file)) {
+  const { ELECTRON_RUN_AS_NODE, ...env } = process.env;
+  const proc = spawn(bin, args, { detached: true, stdio: 'ignore', env, windowsVerbatimArguments: verbatim });
+  proc.on('error', (err) => onError(new Error(`Couldn't show ${file} (${bin}: ${err.code || err.message})`)));
+  proc.unref();
+}
+
 /**
  * PATH plus the folders where Homebrew, MacPorts, pip/pipx and snap put
  * programs. An app started from a desktop icon often gets a PATH without them.

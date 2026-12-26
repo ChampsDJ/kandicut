@@ -13,6 +13,7 @@ export function hoursLeft({ free, rate, recorded = 0, convert = false }) {
 
 export const TIGHT = 3; // hours: say so from here on
 export const FULL = 1;
+export const NEARLY_FULL = 0.95; // of the disk
 
 /** "about 14 hours", "about 40 minutes". */
 export function hoursText(h) {

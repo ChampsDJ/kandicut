@@ -9,7 +9,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { execFileSync, spawn } from 'node:child_process';
 import {
-  defaultFolders, platformInfo, expandHome, pathKey, samePath, openCommand, openPath,
+  defaultFolders, platformInfo, expandHome, pathKey, samePath, openCommand, openPath, showCommand, showFile,
   extendedPath, findOnPath, quoteArg, joinCommands, makeFolderCommand, stopProcess,
 } from '../server/platform.js';
 import { pickerCommand, pickerResult, runPicker, nearestFolder } from '../server/pick-folder.js';
@@ -91,6 +91,14 @@ test('each system opens folders with its own command, and a missing one is only 
   assert.deepEqual(['win32', 'darwin', 'linux'].map(openCommand), ['explorer.exe', 'open', 'xdg-open']);
   const err = await new Promise((resolve) => openPath('/x', resolve, 'kandi-no-such-opener'));
   assert.match(err.message, /Couldn't open \/x \(kandi-no-such-opener/);
+});
+
+test('a file is shown in its folder, on every system', async () => {
+  assert.deepEqual(showCommand('E:\\My Sets\\Day 1.mp4', 'win32'), { bin: 'explorer.exe', args: ['/select,"E:\\My Sets\\Day 1.mp4"'], verbatim: true });
+  assert.deepEqual(showCommand('/Users/dj/Sets/Day 1.mp4', 'darwin'), { bin: 'open', args: ['-R', '/Users/dj/Sets/Day 1.mp4'] });
+  assert.deepEqual(showCommand('/home/dj/Sets/Day 1.mp4', 'linux'), { bin: 'xdg-open', args: ['/home/dj/Sets'] });
+  const err = await new Promise((resolve) => showFile('/x/y', resolve, { bin: 'kandi-no-such-opener', args: [] }));
+  assert.match(err.message, /Couldn't show \/x\/y \(kandi-no-such-opener/);
 });
 
 /** Stands in for a child process: notes the signals and ends on `diesOn`. */

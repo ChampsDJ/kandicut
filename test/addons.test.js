@@ -127,6 +127,7 @@ test('in the window, an add-on only shows with its own preset', findChrome() ? {
     await page.goto(`${srv.url}/#roof`);
     await page.waitFor(`document.querySelector('#roof')?.textContent === 'On the roof with Rooftop Radio' && document.querySelector('#roof').getClientRects().length`, { what: 'its tab, opened by its address' });
     await page.click('#gear');
+    await page.click('[data-pane="folders"]');
     assert.ok(await seen('[name="roofPath"]'));
     await page.type('[name="roofPath"]', REC);
     await page.click('#settings-form button[type="submit"]');
@@ -137,9 +138,9 @@ test('in the window, an add-on only shows with its own preset', findChrome() ? {
     await page.click('#preset-menu [data-preset="Any Show"]');
     await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show' && !document.querySelector('#view-capture').hidden`, { what: 'Source instead' });
     assert.deepEqual([await seen('.tabs [data-view="roof"]'), await seen('#roof')], [false, false]);
-    // Any Show starts with empty boxes, and the add-on's preset with its own channel.
+    // Any Show starts with an empty box, and the add-on's preset with its own channel.
     const links = () => page.evaluate(`JSON.stringify([...document.querySelectorAll('.stream [name="channelUrl"]')].map((b) => [b.value, b.placeholder]))`).then(JSON.parse);
-    const empty = [['', 'https://www.twitch.tv/…'], ['', 'https://www.youtube.com/…']];
+    const empty = [['', 'https://www.twitch.tv/…']];
     assert.deepEqual(await links(), empty);
     await page.type('.stream [name="channelUrl"]', 'https://www.twitch.tv/forestradio');
     await page.evaluate('document.activeElement.blur()');
@@ -151,7 +152,8 @@ test('in the window, an add-on only shows with its own preset', findChrome() ? {
     }
     assert.deepEqual(await links(), empty);
     await page.click('#gear');
-    assert.equal(await seen('[name="roofPath"]'), false);
+    await page.click('[data-pane="folders"]');
+    assert.deepEqual([await seen('[name="outputDir"]'), await seen('[name="roofPath"]')], [true, false]);
     await page.goto(`${srv.url}/?again#roof`);
     await page.waitFor(`document.querySelector('#preset .name')?.textContent === 'Any Show'`);
     assert.ok(await seen('#view-capture'), 'its address opens Source with another preset');

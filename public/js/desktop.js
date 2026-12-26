@@ -2,6 +2,7 @@
 // asks through the page. `window.kandi` comes from desktop/preload.cjs and is
 // only there in the app; a browser does without all this.
 import { $, $$, api, dialog, dlg, esc, once, toast } from './ui.js';
+import { sizeFactor } from './themes.js';
 import { newsHtml } from './app-update.js';
 import { REPORT_TO, reportLink } from './links.js';
 import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
@@ -12,12 +13,22 @@ const kandi = window.kandi;
 export function colorFrame() {
   const css = getComputedStyle(document.documentElement);
   // Behind a question the page is dimmed (dialog::backdrop), so the buttons are too.
-  const shade = (hex) => (dlg.open ? `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.4).toString(16).padStart(2, '0')).join('')}` : hex);
+  const shade = (hex) => ($('dialog[open]') ? `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.38).toString(16).padStart(2, '0')).join('')}` : hex);
   kandi?.frame({ color: shade(css.getPropertyValue('--panel').trim()), symbolColor: css.getPropertyValue('--ink').trim() });
 }
 
-/** How big everything is. A browser has its own zoom. */
-export const sizePage = (size) => kandi?.size(size);
+/** How big everything is, but not the menu bar: that belongs to the window. */
+export function sizePage(size) {
+  document.documentElement.style.setProperty('--size', sizeFactor(size));
+  fitWindow();
+}
+/** Whether there's little room, counted in pixels of the size that was chosen. */
+function fitWindow() {
+  const by = Number(document.documentElement.style.getPropertyValue('--size')) || 1;
+  document.documentElement.classList.toggle('tight', innerWidth / by <= 1100 || innerHeight / by <= 640);
+}
+window.addEventListener('resize', fitWindow);
+fitWindow();
 
 /** What's new in this version, in a small window. */
 export const whatsNew = once(async () => {
@@ -63,7 +74,7 @@ export async function initDesktop({ getState, edit, update }) {
   bar.hidden = false;
   bar.classList.toggle('mac', mac);
   colorFrame();
-  new MutationObserver(colorFrame).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  for (const d of $$('dialog')) new MutationObserver(colorFrame).observe(d, { attributes: true, attributeFilter: ['open'] });
 
   // The same menu as the system's: on a Mac that one is at the top of the screen.
   if (!mac) {

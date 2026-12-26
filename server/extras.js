@@ -1,4 +1,4 @@
-// What's added to exported sets: details, a cover, the same loudness, fades and chapters. And short clips.
+// What's added to exported sets: details, a cover, the same loudness and fades. And short clips.
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -91,15 +91,11 @@ const fades = (kind, x, length) => {
   return [i > 0 && `${kind}=t=in:st=0:d=${seconds(i)}`, o > 0 && `${kind}=t=out:st=${seconds(length - o)}:d=${seconds(o)}`].filter(Boolean);
 };
 
-/** Text for ffmpeg's own little file format. */
-const plain = (s) => String(s).replace(/[\r\n]+/g, ' ').replace(/[=;#\\]/g, (c) => `\\${c}`);
-export const chaptersText = (chapters, shift = 0) => `;FFMETADATA1\n${chapters.map((c, i) => `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round((c.start + (i ? shift : 0)) * 1000)}\nEND=${Math.round((c.end + shift) * 1000)}\ntitle=${plain(c.name)}\n`).join('')}`;
-
 /**
  * Everything for one export after the times: { before, inputs, args } for cutArgs.
- * opts: { exportAs, extras, info, gpu, length, sound: filters, tags: { title: … }, chaptersFile }
+ * opts: { exportAs, extras, info, gpu, length, sound: filters, tags: { title: … } }
  */
-export function exportArgs({ exportAs, extras, info = {}, gpu = null, length, sound = [], tags = {}, chaptersFile = null, first = [] }) {
+export function exportArgs({ exportAs, extras, info = {}, gpu = null, length, sound = [], tags = {}, first = [] }) {
   const can = canDo(exportAs);
   const ext = extOf(exportAs);
   if (can.sound && info.audio !== null) sound = [...sound, ...fades('afade', extras, length)]; else sound = [];
@@ -113,10 +109,6 @@ export function exportArgs({ exportAs, extras, info = {}, gpu = null, length, so
     args = args.filter((a) => a !== '-vn').map((a) => (a === '-vf' ? '-filter:v:0' : a));
     inputs.push('-f', 'image2', '-pattern_type', 'none', '-i', coverPath(extras.cover));
     args.push('-map', '1:v:0', `-c:v:${nth}`, 'copy', `-disposition:v:${nth}`, 'attached_pic');
-  }
-  if (chaptersFile) {
-    args.push('-map_chapters', String(inputs.length ? 2 : 1));
-    inputs.push('-f', 'ffmetadata', '-i', chaptersFile);
   }
   if (extras.details) args.push(...Object.entries(tags).filter(([, v]) => v).flatMap(([k, v]) => ['-metadata', `${k}=${String(v).replace(/[\r\n]+/g, ' ')}`]));
   return { before: encode.before, inputs, args };
@@ -136,34 +128,21 @@ function original(sound, info) {
 export async function prepareSet({ run, cfg, input, set, exportAs, extras, info }) {
   const can = canDo(exportAs);
   const sound = can.sound && info.audio !== null && (extras.level || extras.fadeIn || extras.fadeOut);
-  const chapters = can.chapters && set.chapters;
   let { start } = set;
-  // A copied picture starts at its keyframe. The sound and the chapters have to start there too.
-  if (exportAs.format === 'original' && (sound || chapters || isTs(input)) && info.video) start = await keyframeBefore(run, cfg.ffprobePath, input, set.start, info.start) ?? start;
-  const shift = set.start - start;
+  // A copied picture starts at its keyframe. The sound has to start there too.
+  if (exportAs.format === 'original' && (sound || isTs(input)) && info.video) start = await keyframeBefore(run, cfg.ffprobePath, input, set.start, info.start) ?? start;
   let filters = [];
   if (can.sound && extras.level && info.audio !== null) {
-    const whole = set.end - set.start;
-    const parts = (set.chapters || [{ start: 0, end: whole, stop: whole }]).filter((c) => c.stop - c.start >= 0.5);
-    const measured = [];
-    for (const [i, c] of parts.entries()) {
-      const m = readMeasure(await run(cfg.ffmpegPath, measureArgs(input, set.start + c.start, set.start + c.stop), { duration: c.stop - c.start, from: i / parts.length, to: (i + 1) / parts.length }));
-      measured.push({ end: c.end + shift, gain: gainFor(m), peak: m?.peak ?? -90 });
-    }
-    if (measured.length) filters = levelFilters(measured);
+    const m = readMeasure(await run(cfg.ffmpegPath, measureArgs(input, set.start, set.end), { duration: set.end - set.start, from: 0, to: 1 }));
+    filters = levelFilters([{ end: set.end - start, gain: gainFor(m), peak: m?.peak ?? -90 }]);
   }
-  let chaptersFile = null;
-  if (chapters) {
-    chaptersFile = path.join(CACHE_DIR, `chapters-${crypto.randomUUID()}.txt`);
-    fs.writeFileSync(chaptersFile, chaptersText(set.chapters, shift));
-  }
-  return { start, sound: filters, chaptersFile };
+  return { start, sound: filters };
 }
 
 /** Does an export need that? */
 export const needsPreparing = (exportAs, extras, set, input = '') => {
   const can = canDo(exportAs);
-  return Boolean((can.sound && extras.level) || (can.chapters && set.chapters) || (exportAs.format === 'original' && (extras.fadeIn || extras.fadeOut || isTs(input))));
+  return Boolean((can.sound && extras.level) || (exportAs.format === 'original' && (extras.fadeIn || extras.fadeOut || isTs(input))));
 };
 
 // ---- clips --------------------------------------------------------------------------------

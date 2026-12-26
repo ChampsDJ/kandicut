@@ -21,7 +21,23 @@ const fade = (hex, alpha) => `${hex}${Math.round(alpha * 255).toString(16).padSt
 export function readWave({ wave, waveRate } = {}) {
   if (!wave || !waveRate) return null;
   const bytes = Uint8Array.from(atob(wave), (c) => c.charCodeAt(0));
-  return { rate: waveRate, bytes, length: Math.floor(bytes.length / 3) };
+  const levels = [{ rate: waveRate, bytes, length: Math.floor(bytes.length / 3) }];
+  while (levels.at(-1).length > 400) levels.push(half(levels.at(-1)));
+  return { ...levels[0], levels };
+}
+
+/** The same waveform with half the detail. Hours of sound are then as quick to draw as a minute. */
+function half({ rate, bytes, length }) {
+  const n = Math.ceil(length / 2);
+  const out = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = i * 6;
+    const b = i * 2 + 1 < length ? a + 3 : a;
+    out[i * 3] = Math.max(bytes[a], bytes[b]);
+    out[i * 3 + 1] = Math.max(bytes[a + 1], bytes[b + 1]);
+    out[i * 3 + 2] = (bytes[a + 2] + bytes[b + 2] + 1) >> 1;
+  }
+  return { rate: rate / 2, bytes: out, length: n };
 }
 
 /** A bead lying on the string: a rounded barrel, lit from above. */
@@ -90,7 +106,7 @@ function drawPlayhead(ctx, x, bottom, isOverview) {
 }
 
 function niceStep(span, px) {
-  const target = span / (px / 90);
+  const target = span / (px / 100);
   return [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find((s) => s >= target) || 3600;
 }
 
@@ -117,9 +133,12 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     });
   }
 
+  /** Pixels of the screen per pixel here: the app has a size of its own. */
+  const sharpness = () => (window.devicePixelRatio || 1) * (overview.currentCSSZoom || 1);
+
   /** A canvas is as large as the box it's in. */
   function prep(c) {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = sharpness();
     const { clientWidth, clientHeight } = c.parentElement;
     const w = Math.max(1, Math.round(clientWidth * dpr));
     const h = Math.max(1, Math.round(clientHeight * dpr));
@@ -150,12 +169,13 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
    * wide) and only copied while the video plays.
    */
   function showWave(ctx, canvas, w, top, bottom, from, span, isOverview) {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = sharpness();
     const secs = span / w / 2; // per column of half a pixel; they stay on whole multiples, so nothing flickers
+    const level = S.wave?.levels.findLast((l) => l.rate * secs >= 1) || S.wave?.levels[0]; // no finer than what shows
     const key = JSON.stringify([w, bottom - top, dpr, span, S.showStart, S.showEnd, S.segments.map((s) => [s.start, s.end, s.color, s.enabled])]);
     let own = drawn.get(canvas);
     if (!own || own.key !== key || own.wave !== S.wave || own.loudness !== S.loudness || from < own.from || from + span > own.to) {
-      const extra = isOverview || held ? 0 : span; // while dragging, only what shows
+      const extra = isOverview || own?.key !== key ? 0 : span; // while zooming or moving a cut, only what shows; to go along it, more
       const first = Math.max(0, Math.floor((from - extra) / secs));
       const columns = Math.ceil((Math.min(S.duration, from + span + extra) - first * secs) / secs) + 1;
       const layer = document.createElement('canvas');
@@ -163,7 +183,7 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
       layer.height = Math.max(1, Math.ceil((bottom - top) * dpr));
       const o = layer.getContext('2d');
       o.scale(dpr, dpr);
-      drawWave(o, columns, bottom - top, first, secs);
+      drawWave(o, columns, bottom - top, first, secs, level);
       own = { key, wave: S.wave, loudness: S.loudness, canvas: layer, from: first * secs, to: (first + columns) * secs };
       drawn.set(canvas, own);
     }
@@ -172,9 +192,9 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
   }
 
   /** How loud it is between two times: [high, low, rms], 0 to 1. Without a waveform yet, from the level of every second. */
-  function soundAt(t, to) {
-    if (S.wave) {
-      const { bytes, rate, length } = S.wave;
+  function soundAt(t, to, level) {
+    if (level) {
+      const { bytes, rate, length } = level;
       const a = Math.min(length - 1, Math.floor(t * rate));
       const b = Math.min(length, Math.max(a + 1, Math.floor(to * rate)));
       let [high, low, sum] = [0, 0, 0];
@@ -185,16 +205,16 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
       }
       return a < 0 ? [0, 0, 0] : [high / 255, low / 255, sum / (b - a) / 255];
     }
-    const level = S.loudness[Math.floor(t)] ?? -90;
-    const v = level <= -90 ? 0 : 10 ** (level / 20);
+    const db = S.loudness[Math.floor(t)] ?? -90;
+    const v = db <= -90 ? 0 : 10 ** (db / 20);
     return [Math.min(1, v * 2.4), Math.min(1, v * 2.4), v];
   }
 
-  function drawWave(ctx, columns, height, first, secs) {
+  function drawWave(ctx, columns, height, first, secs, level) {
     const mid = height / 2;
     const half = (height / 2) * 0.97;
     const sets = S.segments;
-    const paths = new Map(); // color → [its peaks, its middle], so thousands of columns are a few fills
+    let now = ''; // the color in use: asking for another one takes time
     let set = 0;
     for (let col = 0; col < columns; col++) {
       const t = (first + col) * secs;
@@ -203,20 +223,14 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
       const s = sets[set];
       const inShow = (S.showStart === null || t >= S.showStart) && (S.showEnd === null || t < S.showEnd);
       const color = s && s.start <= t && s.enabled !== false && inShow ? s.color : inShow ? colors.idle : colors.line;
-      if (!paths.has(color)) paths.set(color, [new Path2D(), new Path2D()]);
-      const [peaks, middle] = paths.get(color);
+      if (color !== now) ctx.fillStyle = now = color;
       // The square root brings quiet parts up, as you hear them.
-      const [high, low, rms] = soundAt(t, t + secs).map(Math.sqrt);
-      peaks.rect(col / 2, mid - high * half, 0.5, Math.max(0.6, (high + low) * half));
-      const core = Math.min(rms * 0.88, high, low) * half;
-      middle.rect(col / 2, mid - core, 0.5, core * 2);
-    }
-    for (const [color, [peaks, middle]] of paths) {
-      ctx.fillStyle = color;
+      const [high, low, rms] = soundAt(t, t + secs, level).map(Math.sqrt);
       ctx.globalAlpha = 0.5;
-      ctx.fill(peaks);
+      ctx.fillRect(col / 2, mid - high * half, 0.5, Math.max(0.6, (high + low) * half));
+      const core = Math.min(rms * 0.88, high, low) * half;
       ctx.globalAlpha = 1;
-      ctx.fill(middle);
+      ctx.fillRect(col / 2, mid - core, 0.5, core * 2);
     }
   }
 
@@ -281,9 +295,8 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     ctx.font = '11px ui-monospace, "Cascadia Mono", Consolas, monospace';
     for (let s = Math.ceil(from / step) * step; s <= to; s += step) {
       const tx = x(s);
-      const label = step >= 60 ? formatTime(s).replace(/:00$/, '') : formatTime(s);
       ctx.fillRect(Math.round(tx), bottom + 2, 1, 5);
-      ctx.fillText(label, Math.min(tx + 4, w - 54), h - 7);
+      ctx.fillText(formatTime(s), Math.min(tx + 4, w - 58), h - 7);
     }
 
     if (isOverview) { // what the zoomed view shows
@@ -298,8 +311,15 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     if (px >= 0 && px <= w) drawPlayhead(ctx, Math.max(isOverview ? 7.5 : 11, Math.min(w - (isOverview ? 7.5 : 11), Math.round(px))), bottom, isOverview);
   }
 
-  /** Is this place on the zoomed view (px in it) on the playhead's bead? */
-  const onBead = (px, py) => py < rowOf(false) && Math.abs(px - ((playhead() - left) / zoomSpan()) * detail.clientWidth) <= GRAB;
+  /** Is this place on the zoomed view (px in it) on the playhead's bead? At the very edge, the bead is drawn a little further in. */
+  const onBead = (px, py) => {
+    const w = detail.clientWidth;
+    const at = ((playhead() - left) / zoomSpan()) * w;
+    return py < rowOf(false) && Math.abs(px - Math.max(11, Math.min(w - 11, at))) <= GRAB;
+  };
 
-  return { requestDraw, recolor: () => { colors = null; requestDraw(); }, zoomSpan, onBead, detailStart: () => left, hold: (on) => { held = on; } };
+  /** While dragging: on along the recording by so many seconds. */
+  function scroll(by) { left = Math.max(0, Math.min(S.duration - zoomSpan(), left + by)); requestDraw(); }
+
+  return { requestDraw, scroll, recolor: () => { colors = null; requestDraw(); }, zoomSpan, onBead, detailStart: () => left, hold: (on) => { held = on; } };
 }

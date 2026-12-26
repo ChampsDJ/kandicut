@@ -1,4 +1,4 @@
-// Open Video, in the Source tab: cut a video that's already on this computer.
+// Open Video, a window from the Source screen: cut a video that's already on this computer.
 import { $, api, esc, toast } from './ui.js';
 import { fileSafe, fillTemplate, formatBytes, formatTime } from './time.js';
 
@@ -6,7 +6,8 @@ import { fileSafe, fillTemplate, formatBytes, formatTime } from './time.js';
 const hevc = () => document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"') !== '';
 
 /** `S` is the page's state; `open(file)` shows a recording in Cut Sets. */
-export function openVideoTab({ S, open }) {
+export function openVideoWindow({ S, open }) {
+  const box = $('#video-dlg');
   const form = $('#video-form');
   let found = null; // what the server says about the chosen file
   let looking = 0;
@@ -27,6 +28,7 @@ export function openVideoTab({ S, open }) {
       $('#video-name').innerHTML = found.recording ? `<code>${esc(found.recording)}</code>` : target() ? `In the Recordings Folder it's called <code>${esc(target())}</code>` : 'Type an event name.';
     }
     $('#video-open').disabled = !found || Boolean(waiting) || !(found.recording || target());
+    $('#video-busy').hidden = !waiting?.job;
     $('#video-open').textContent = waiting ? 'Getting It Ready…' : 'Open in Cut Sets';
   }
 
@@ -48,19 +50,28 @@ export function openVideoTab({ S, open }) {
     render();
   }
 
-  $('#video-browse').addEventListener('click', async () => {
+  async function choose() {
     try {
       toast('Choose a video in the window that just opened.', 'info', 4000);
       const { path } = await api('POST', '/api/pick-video', { start: form.path.value.trim() });
       if (path) { form.path.value = seen = path; look(); }
     } catch (err) { toast(err.message, 'error'); }
-  });
+  }
+  $('#video-browse').addEventListener('click', choose);
   // Pasting a path is enough, and so is Enter.
   const changed = () => { if (form.path.value !== seen) { seen = form.path.value; look(); } };
   form.path.addEventListener('change', changed);
   form.path.addEventListener('paste', () => setTimeout(changed));
   form.path.addEventListener('keydown', (e) => { if (e.key === 'Enter' && form.path.value !== seen) { e.preventDefault(); changed(); } });
   form.event.addEventListener('input', render);
+
+  /** `choose`: also open the computer's own window to pick one. */
+  function show({ choose: pick = false } = {}) {
+    if (!box.open) box.showModal();
+    if (pick) choose(); else form.path.focus();
+  }
+  function hide() { if (box.open) box.close(); }
+  $('#video-close').addEventListener('click', hide);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -75,7 +86,7 @@ export function openVideoTab({ S, open }) {
         waiting = { job, file };
         const now = S.jobs.get(job); // a short one may be done before we know its number
         if (now) onJob(now);
-      } else { waiting = null; await open(file); }
+      } else { waiting = null; hide(); await open(file); }
     } catch (err) {
       waiting = null;
       $('#video-problem').textContent = err.message;
@@ -85,11 +96,17 @@ export function openVideoTab({ S, open }) {
 
   /** Cut Sets opens by itself when it's ready, unless you went on to something else. */
   async function onJob(job) {
-    if (waiting?.job !== job.id || !['done', 'failed', 'canceled'].includes(job.status)) return;
+    if (waiting?.job !== job.id) return;
+    $('#video-step').textContent = job.status === 'queued' ? 'Next…' : job.progress >= 0.995 ? 'Finishing…' : `${Math.round(job.progress * 100)}%`;
+    $('.bar i', box).style.width = `${(job.progress * 100).toFixed(1)}%`;
+    if (!['done', 'failed', 'canceled'].includes(job.status)) return;
     const { file } = waiting;
     waiting = null;
     render();
-    if (job.status === 'done' && $('#way-open').getClientRects().length) await open(file);
+    if (job.status === 'failed') $('#video-problem').textContent = (job.error || '').split(' | ')[0];
+    if (job.status !== 'done' || !box.open) return;
+    hide();
+    await open(file);
   }
 
   /** A video from somewhere else, like one that was dropped on the window. One of your recordings opens right away. */
@@ -99,5 +116,5 @@ export function openVideoTab({ S, open }) {
     if (found?.recording && !waiting) form.requestSubmit();
   }
 
-  return { render, onJob, take };
+  return { render, onJob, take, show, hide };
 }

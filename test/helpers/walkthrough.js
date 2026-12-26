@@ -62,12 +62,11 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await page.click('#dlg-ok');
   await until(async () => (await state()).config.foldersConfirmed, 'the folders to be saved');
   await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the question to go' });
-  await tab('settings');
   // A video that's already on the computer goes straight to Cut Sets.
   const own = path.join(dir, 'My Own Show.mkv');
   execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-aac_coder', 'twoloop', own]);
-  await tab('capture');
-  await page.click('[data-way="open"]');
+  await page.goto(`${url}/?own#open`); // its button would open the computer's own window
+  await page.waitFor(`document.querySelector('#video-dlg').open`, { what: 'Open a Video' });
   await fill('#video-path', own);
   await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
   await page.click('#video-open');
@@ -75,7 +74,8 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   assert.ok(fs.existsSync(own), 'the file itself stays where it is');
   say('opened a video from the computer');
   await until(async () => (await state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), 'its sound to be analyzed');
-  await tab('settings');
+  await page.click('#gear');
+  await page.click('[data-pane="names"]');
 
   // File names of our own, and the folders of the first question.
   assert.deepEqual([await page.evaluate(`document.querySelector('[name="outputDir"]').value`), await page.evaluate(`document.querySelector('[name="setsDir"]').value`)], [REC, SETS], 'the folders of the first question');
@@ -83,15 +83,17 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await fill('[name="setTemplate"]', '{artist_slug}_mix_neon_picnic_vol{number}.mp4');
   await page.click('#settings-form button[type="submit"]');
   await until(async () => (await state()).config.captureName === 'Neon-{number}', 'the settings to be saved');
+  await page.click('#settings-close');
   say('folders saved');
 
   // Capture: wait while the channel is offline, then record all of it.
   await tab('capture');
-  await page.click('[data-way="capture"]');
-  await fill('#capture-form [name="event"]', '51');
+  await fill('.stream [name="stage"]', '51');
   await fill('#capture-form [name="channelUrl"]', channel.url);
-  await fill('#capture-form [name="retrySeconds"]', '1');
-  await page.click('#capture-start');
+  await fill('[name="retrySeconds"]', '1');
+  assert.equal(await page.evaluate(`document.querySelector('.stream [name="convert"]').checked`), false, 'off until somebody wants it');
+  await page.click('.stream [name="convert"]');
+  await page.click('.stream [data-start]');
   await until(() => channel.requests.length >= 2, 'streamlink to check the channel twice');
   assert.match(await text('.cap-state'), /Waiting for the stream/);
   assert.equal(fs.existsSync(path.join(REC, 'Neon-51.ts')), false, 'nothing is recorded while the channel is offline');
@@ -104,6 +106,10 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   assert.match(await text('.cap-meta'), /is safe in Neon-51\.ts/);
   await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording')`, { what: 'the capture to go on', timeout: 30000 });
   assert.match(await text('.cap-meta'), /dropped once/);
+  const { captures: [now] } = await state();
+  const still = await fetch(`${url}/api/capture/still?id=${now.id}`, { headers: { Connection: 'close' } });
+  assert.deepEqual([still.status, still.headers.get('content-type')], [200, 'image/jpeg'], 'a picture of the stream while it is recorded');
+  await still.arrayBuffer();
   say('dropped and reconnected');
   await until(async () => (await state()).captures.every((c) => c.status === 'idle'), 'the capture to end with the stream');
   await until(() => fs.existsSync(path.join(REC, 'Neon-51.mp4')), 'the .mp4');
@@ -114,8 +120,8 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
 
   // Files → Cut Sets: start a set where each DJ begins, and name them.
   await tab('files');
-  await page.waitFor(`document.querySelector('[data-open="Neon-51.mp4"]')`, { what: 'the recording in Files' });
-  await page.click('[data-open="Neon-51.mp4"]');
+  await page.waitFor(`document.querySelector('[data-file="Neon-51.mp4"] .long')?.textContent && document.querySelector('[data-file="Neon-51.mp4"] img')?.naturalWidth > 0`, { what: 'the recording in Files, with its length and a picture', timeout: 30000 });
+  await page.openFile('Neon-51.mp4');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
   await page.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the audio analysis', timeout: 60000 });
   const cuts = [SHOW.start - 2, ...SHOW.changes.map((t) => t + 3), SHOW.end];
@@ -193,21 +199,18 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 4 && document.querySelector('#format-now').textContent.includes('cover')`, { what: 'the sets after reloading' });
   await page.click('#extras-change');
   await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#extra-cover-img').naturalWidth`, { what: 'the extras, with the cover' });
-  await page.click('[name="oneFile"]');
   await page.click('[name="level"]');
   await page.click('#dlg-ok');
-  await page.waitFor(`document.querySelector('#format-now').textContent.includes('one file with chapters')`, { what: 'the extras to be saved' });
+  await page.waitFor(`document.querySelector('#format-now').textContent.includes('loudness')`, { what: 'the extras to be saved' });
   await page.click('#export');
-  await answer('Export One File With All Sets?');
-  const whole = path.join(folder, 'Neon-51 - Full Show.mp4');
-  await jobsDone('cut', names.length + formats.length + 1);
-  const { chapters, streams: inside } = JSON.parse(execFileSync(ffprobe, ['-v', 'error', '-show_chapters', '-show_entries', 'stream=codec_name:stream_disposition=attached_pic', '-of', 'json', whole], { encoding: 'utf8' }));
-  assert.deepEqual(chapters.map((c) => c.tags.title), SHOW.sets.map((s) => s.name));
-  assert.ok(Math.abs(chapters[1].start_time - (cuts[1] - cuts[0])) < 2.5, `the second chapter is at ${chapters[1].start_time}`);
-  assert.equal(inside.filter((s) => s.disposition.attached_pic).length, 1, 'the cover is in it');
-  fs.rmSync(whole);
+  await answer(`Export ${names.length} Sets?`);
+  await jobsDone('cut', names.length * 2 + formats.length);
+  for (const n of names) {
+    const { streams: inside } = JSON.parse(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_name:stream_disposition=attached_pic', '-of', 'json', path.join(folder, n)], { encoding: 'utf8' }));
+    assert.equal(inside.filter((s) => s.disposition.attached_pic).length, 1, `the cover is in ${n}`);
+  }
   await send('PUT', '/api/config', { extras: {} });
-  say('exported one file with chapters, a cover and the same loudness');
+  say('exported with a cover and the same loudness');
 
   // A clip for a phone.
   await page.click('#clip');
@@ -215,7 +218,7 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await fill('#clip-start', String(cuts[2] + 6));
   await page.click('label:has([name="length"][value="15"])');
   await page.click('label:has([name="shape"][value="upright"])');
-  await page.click('#clip-whole');
+  await page.click('label:has([name="part"][value="whole"])');
   await fill('#clip-name', 'phone');
   await page.click('#dlg-ok');
   await jobsDone('clip', 1);

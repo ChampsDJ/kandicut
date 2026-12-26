@@ -1,8 +1,10 @@
-// A picture out of each video, for Files and Cut Sets: from a random moment, made once and kept.
-import { execFile } from 'node:child_process';
+// A picture out of each video, for Files and Cut Sets: from a random moment, made once and kept. And one of a stream that's
+// being recorded, every now and then.
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE_DIR } from './config.js';
+import { endOf, isFmp4 } from './fmp4.js';
 import { ONLY_VIDEO, probe } from './media.js';
 
 const DIR = path.join(CACHE_DIR, 'stills');
@@ -36,16 +38,71 @@ async function make({ ffmpeg, ffprobe }, file, target) {
 }
 
 const busy = new Map(); // target → a promise
-let last = Promise.resolve(); // one at a time: they may all be on one hard disk
+const AT_ONCE = 2; // they may all be on one hard disk
+const queue = [];
+let making = 0;
+/** Wait for your turn. The newest question goes first: that's what's on the screen now. */
+function inTurn(fn, later) {
+  return new Promise((resolve) => {
+    queue[later ? 'unshift' : 'push'](() => { making++; fn().then(resolve, () => resolve(null)).finally(() => { making--; queue.pop()?.(); }); });
+    if (making < AT_ONCE) queue.pop()();
+  });
+}
 
-/** The picture of a video as a file, or null if it has none. */
-export function stillOf(tools, file) {
+/** The picture of a video as a file, or null if it has none. `later`: nobody is waiting for it. */
+export function stillOf(tools, file, { later = false } = {}) {
   const target = path.join(DIR, `${nameOf(file, fs.statSync(file))}.jpg`);
   if (fs.existsSync(target)) return Promise.resolve(target);
   if (!busy.has(target)) {
-    const mine = last.then(() => make(tools, file, target)).catch(() => null).finally(() => busy.delete(target));
-    busy.set(target, mine);
-    last = mine;
+    busy.set(target, inTurn(() => make(tools, file, target), later).finally(() => busy.delete(target)));
   }
   return busy.get(target);
 }
+
+// ---- of a recording that's still going ----
+
+const LATEST = 8e6; // bytes: a few seconds of a stream, so there's a keyframe in it
+const PACKET = 188; // a .ts file is a row of these
+const live = new Map(); // capture → { at, image, making }
+
+/** What the end of a growing recording shows, as a .jpg in memory. */
+function shootEnd(ffmpeg, file) {
+  const size = fs.statSync(file).size;
+  if (!size) return Promise.resolve(null);
+  const mp4 = isFmp4(file) ? endOf(file, LATEST) : false;
+  if (mp4 === null) return Promise.resolve(null);
+  const from = Math.max(0, Math.floor((size - LATEST) / PACKET) * PACKET);
+  return new Promise((resolve) => {
+    const proc = spawn(ffmpeg, ['-v', 'error', '-skip_frame', 'nokey', '-f', mp4 ? 'mp4' : 'mpegts', '-i', 'pipe:0', '-map', '0:v:0', '-frames:v', '1', '-vf', "scale='min(1600,iw)':-2", '-threads', '1', '-q:v', '3', '-f', 'mjpeg', 'pipe:1'],
+      { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], timeout: 20000 });
+    const parts = [];
+    proc.stdout.on('data', (c) => parts.push(c));
+    proc.on('error', () => resolve(null));
+    proc.on('close', () => resolve(parts.length ? Buffer.concat(parts) : null));
+    proc.stdin.on('error', () => {}); // it has its picture before it read everything
+    if (mp4) return void proc.stdin.end(mp4);
+    const read = fs.createReadStream(file, { start: from, end: size - 1 });
+    read.on('error', () => proc.stdin.end());
+    read.pipe(proc.stdin);
+  });
+}
+
+/**
+ * The latest picture of a capture, or null. A new one is made at most every `every` seconds, whoever asks: one keyframe
+ * takes a moment of the processor, and the file is only read.
+ */
+export async function liveStill(ffmpeg, { id, path: file }, every = Number(process.env.KANDI_STILL_SECONDS) || 45) {
+  const had = live.get(id) || { at: 0, image: null };
+  live.set(id, had);
+  if (had.making) return had.making;
+  if (had.image && Date.now() - had.at < every * 1000) return had.image;
+  had.making = shootEnd(ffmpeg, file).catch(() => null).then((image) => {
+    had.making = null;
+    if (image) Object.assign(had, { at: Date.now(), image });
+    return had.image;
+  });
+  return had.making;
+}
+
+/** Only these captures are still on the screen. */
+export const keepStills = (ids) => { for (const id of live.keys()) if (!ids.includes(id)) live.delete(id); };

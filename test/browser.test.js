@@ -12,7 +12,7 @@ import { parseTime } from '../public/js/time.js';
 import { platformInfo } from '../server/platform.js';
 import { startServer, makeClip, mediaDuration, FFMPEG, FFPROBE, tempDir, sleep, realConfigStamp } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
-import { sizeFactor } from '../desktop/logic.mjs';
+import { sizeFactor } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 
 const ready = FFMPEG && FFPROBE && findChrome() ? {} : { skip: 'needs Chrome (or Edge/Chromium) and ffmpeg' };
@@ -57,11 +57,10 @@ async function seekTo(t) {
 }
 const near = (a, b, tol = 0.3) => Math.abs(a - b) <= tol;
 
-test('the first start: Settings, and no way around choosing the folders', ready, async () => {
+test('the first start: no way around choosing the folders', ready, async () => {
   await page.goto(`${srv.url}/#capture`);
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
   assert.equal(await text('#dlg-title'), 'First, Choose Your Folders');
-  assert.ok(await visible('#view-settings'));
   assert.deepEqual([await value('#fs-out'), await value('#fs-sets')], [REC, MEGA]);
   assert.equal(await visible('#dlg-cancel'), false);
   for (let i = 0; i < 3; i++) await page.key('Escape');
@@ -91,10 +90,9 @@ test('every tab opens without errors', ready, async () => {
   assert.deepEqual(page.errors, []);
 });
 
-test('Open in Cutter loads the recording and its event', ready, async () => {
+test('a double-click in Files opens the recording in Cut Sets, with its event', ready, async () => {
   await page.click('nav [data-view="files"]');
-  await page.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
-  await page.click('[data-open="Neon-99.mp4"]');
+  await page.openFile('Neon-99.mp4');
   await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
   assert.equal(await value('#cut-source'), 'Neon-99.mp4');
   assert.equal(await value('#cut-event'), '99');
@@ -106,19 +104,22 @@ test('Open in Cutter loads the recording and its event', ready, async () => {
 test('a click counts, also when the list of files is read again in the middle of it', ready, async () => {
   const other = await openBrowser({ width: 1500, height: 950 });
   const older = path.join(REC, 'Older.ts');
+  const newer = path.join(REC, 'Newer.mp4');
   try {
     await other.goto(`${srv.url}/?click#files`);
-    await other.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`);
+    fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), newer);
+    await other.waitFor(`document.querySelector('[data-file="Neon-99.mp4"]') && document.querySelector('#files-refresh').click() !== null`);
+    await other.click('[data-file="Newer.mp4"] .who');
     await sleep(500);
-    const at = JSON.parse(await other.evaluate(`(() => { const r = document.querySelector('[data-open="Neon-99.mp4"]').getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()`));
+    const at = JSON.parse(await other.evaluate(`(() => { const r = document.querySelector('[data-file="Neon-99.mp4"] .who').getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()`));
     fs.writeFileSync(older, 'x'); // and there's something new in it, further down
     fs.utimesSync(older, new Date(2020, 1, 1), new Date(2020, 1, 1));
     // The mouse button goes down, the list is there again, and only then it goes up.
     await other.evaluate(`document.addEventListener('mousedown', () => document.querySelector('#files-refresh').click(), { once: true })`);
     await other.drag(at, at, 20);
-    await other.waitFor(`!document.querySelector('#view-cut').hidden`, { what: 'Cut Sets', timeout: 5000 });
-    assert.ok(await other.evaluate(`document.querySelector('#files-body').textContent.includes('Older.ts')`), 'the list is up to date');
-  } finally { await other.close(); fs.rmSync(older, { force: true }); }
+    await other.waitFor(`document.querySelector('[data-file="Neon-99.mp4"]').classList.contains('on')`, { what: 'the recording to be chosen', timeout: 5000 });
+    await other.waitFor(`document.querySelector('[data-file="Older.ts"]')`, { what: 'the list to be up to date' });
+  } finally { await other.close(); for (const f of [older, newer]) fs.rmSync(f, { force: true, maxRetries: 20, retryDelay: 200 }); }
 });
 
 test('a slow start: no video can be opened before the settings are here, and then it opens with everything', ready, async () => {
@@ -127,8 +128,8 @@ test('a slow start: no video can be opened before the settings are here, and the
     await other.initScript(`{ const real = window.fetch; window.fetch = async (at, how) => { if (at === '/api/state') await new Promise((ok) => setTimeout(ok, 1000)); return real(at, how); }; }`);
     await other.goto(`${srv.url}/?slow#files`);
     await sleep(400);
-    assert.equal(await other.evaluate(`document.querySelectorAll('[data-open]').length`), 0, 'it would open without its saved sets, and the page can still move');
-    await other.click('[data-open="Neon-99.mp4"]');
+    assert.equal(await other.evaluate(`document.querySelectorAll('.file').length`), 0, 'it would open without its saved sets, and the page can still move');
+    await other.openFile('Neon-99.mp4');
     await other.waitFor(`document.querySelector('#cut-event').value === '99' && document.querySelector('#src-info').textContent.includes('·')`, { what: 'the video with its event' });
     assert.deepEqual(other.errors, []);
   } finally { await other.close(); }
@@ -139,8 +140,7 @@ test('a set made before the saved ones are here isn\'t lost: it says to wait', r
   try {
     await early.initScript(`{ const real = window.fetch; window.fetch = async (u, o) => { if (String(u).startsWith('/api/project?')) await new Promise((r) => { window.arrive = r; }); return real(u, o); }; }`);
     await early.goto(`${srv.url}/#files`);
-    await early.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
-    await early.click('[data-open="Neon-99.mp4"]');
+    await early.openFile('Neon-99.mp4');
     await early.waitFor(`window.arrive && !document.querySelector('#view-cut').hidden`, { what: 'Cut Sets' });
     const add = () => early.evaluate(`document.querySelector('#set-add').click(), document.querySelectorAll('#sets .set').length`);
     assert.equal(await add(), 0);
@@ -202,7 +202,13 @@ test('Export All Sets saves exactly in the Exports Folder', ready, async () => {
   const { end: cut } = await times(1);
   await page.click('#export');
   await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the export dialog' });
-  assert.ok((await text('#dlg-body')).includes(`Saving to ${MEGA}.`));
+  assert.equal(await text('#dlg-title'), 'Export 2 Sets?');
+  assert.deepEqual([await count('.to-export li'), await text('#ex-folder code'), await text('#ex-format b')], [2, MEGA, 'Original']);
+  // Another format first: it asks for that, and then this question is back.
+  await page.click('#ex-format');
+  await page.waitFor(`document.querySelector('.format')`, { what: 'the formats' });
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('.to-export')`, { what: 'the question again' });
   await page.click('#dlg-ok');
   const want = ['marlows_mix_neon_picnic_vol99.mp4', 'velvet_comet_mix_neon_picnic_vol99.mp4'];
   await srv.waitFor(() => fs.existsSync(MEGA) && want.every((f) => fs.existsSync(path.join(MEGA, f))), { what: 'the exported sets' });
@@ -215,8 +221,7 @@ test('Export All Sets saves exactly in the Exports Folder', ready, async () => {
 test('sets are still there after reloading the page', ready, async () => {
   await sleep(1500); // autosave
   await page.goto(`${srv.url}/?reload=1#files`); // a real reload, not just a #hash change
-  await page.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`);
-  await page.click('[data-open="Neon-99.mp4"]');
+  await page.openFile('Neon-99.mp4');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 2`, { what: 'the saved sets' });
   assert.equal(await value(`${row(1)} input.name`), 'Velvet Comet');
   assert.equal(await value(`${row(2)} input.name`), "Marlow's Mix");
@@ -236,12 +241,16 @@ test('names nobody typed follow the pattern in use, also in sets saved with anot
 
 test('Files: deleting an exported set asks first, and Cancel keeps it', ready, async () => {
   const name = 'marlows_mix_neon_picnic_vol99.mp4';
-  const del = `[data-delete="${name}"][data-folder="sets"]`;
+  const file = `[data-file="${name}"]`;
   await page.click('nav [data-view="files"]');
-  await page.waitFor(`document.querySelector(${q(del)})`, { what: 'the exported sets' });
-  assert.equal(await text('#sets-dir'), MEGA);
+  await page.click('#tab-sets');
+  await page.waitFor(`document.querySelector(${q(file)})`, { what: 'the exported sets' });
+  assert.equal(await page.evaluate(`document.querySelector('#files-folder').title`), MEGA);
+  await page.waitFor(`document.querySelector('${file} .long').textContent && document.querySelector('${file} img')?.naturalWidth > 0`, { what: 'how long it is, and a picture out of it' });
 
-  await page.click(del);
+  await page.click(`${file} .who`);
+  assert.deepEqual([await text('#file-side h2'), await visible('#file-acts [data-act="open"]')], ['marlows_mix_neon_picnic_vol99', false]);
+  await page.click('#file-acts [data-act="delete"]');
   await page.waitFor(`document.querySelector('#dlg').open`);
   assert.match(await text('#dlg-body'), new RegExp(name.replaceAll('.', '\\.')));
   assert.equal(await page.evaluate(`document.querySelector('#dlg-ok').className`), 'danger-solid');
@@ -249,10 +258,12 @@ test('Files: deleting an exported set asks first, and Cancel keeps it', ready, a
   await sleep(300);
   assert.ok(fs.existsSync(path.join(MEGA, name)), 'Cancel keeps the file');
 
-  await page.click(del);
+  await page.rightClick(`${file} .who`);
+  assert.equal(await page.evaluate(`[...document.querySelectorAll('#pop-menu button')].map((b) => b.textContent).join()`), 'Show in Folder,Delete');
+  await page.click('#pop-menu [data-act="delete"]');
   await page.waitFor(`document.querySelector('#dlg').open`);
   await page.click('#dlg-ok');
-  await page.waitFor(`!document.querySelector(${q(del)})`, { what: 'the row to go' });
+  await page.waitFor(`!document.querySelector(${q(file)})`, { what: 'the row to go' });
   assert.ok(!fs.existsSync(path.join(MEGA, name)));
   assert.ok(fs.existsSync(path.join(MEGA, 'velvet_comet_mix_neon_picnic_vol99.mp4')), 'only that one');
   assert.ok(fs.existsSync(path.join(REC, 'Neon-99.mp4')), 'the recording is untouched');
@@ -262,17 +273,16 @@ test('Files: several files go at once, after one question that names them all', 
   const names = ['Batch A.mp4', 'Batch B.mp4', 'Batch C.mp4'];
   for (const n of names) fs.writeFileSync(path.join(MEGA, n), 'x');
   fs.writeFileSync(path.join(REC, names[0]), 'another file with the same name');
-  const box = (n) => `#sets-body [data-pick][value="${n}"]`;
-  const button = '[data-delete-selected="sets"]';
-  const all = '#sets-panel [data-pick-all]';
+  const box = (n) => `[data-file="${n}"] [data-pick]`;
+  const button = '#files-delete';
   const shown = () => page.waitFor(`document.querySelector(${q(box(names[2]))})`, { what: 'the files' });
   await page.goto(`${srv.url}/?batch=1#files`);
+  await page.click('#tab-sets');
   await shown();
   assert.equal(await visible(button), false, 'nothing ticked, no button');
   await page.click(box(names[0]));
   await page.click(box(names[1]));
   assert.equal(await text(button), 'Delete Selected (2)');
-  assert.ok(await page.evaluate(`document.querySelector(${q(all)}).indeterminate`));
   await page.click('#files-refresh');
   await sleep(300);
   assert.equal(await text(button), 'Delete Selected (2)', 'ticks stay when the list is read again');
@@ -297,13 +307,18 @@ test('Files: several files go at once, after one question that names them all', 
   assert.ok(fs.existsSync(path.join(MEGA, names[2])), 'what wasn\'t ticked stays');
   assert.ok(fs.existsSync(path.join(REC, names[0])), 'and so does the same name in the other folder');
 
-  // Select all, and off again.
+  // With Shift, everything from the last one up to here. What the search leaves out is let go.
   await page.waitFor(`!document.querySelector(${q(box(names[0]))})`);
   assert.equal(await visible(button), false);
-  const count = await page.evaluate(`document.querySelectorAll('#sets-body [data-pick]').length`);
-  await page.click(all);
-  assert.equal(await text(button), `Delete Selected (${count})`);
-  await page.click(all);
+  const all = await count('.file');
+  await page.click('.file:first-child [data-pick]');
+  await page.evaluate(`document.querySelector('.file:last-child [data-pick]').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))`);
+  assert.ok(all > 1);
+  assert.equal(await text(button), `Delete Selected (${all})`);
+  await page.type('#files-search', 'batch');
+  assert.deepEqual([await count('.file'), await text(button)], [1, 'Delete Selected (1)']);
+  await page.type('#files-search', '');
+  await page.click(box(names[2]));
   assert.equal(await visible(button), false);
 
   // Ticks never move to another folder, even if it has a file with that name.
@@ -312,8 +327,9 @@ test('Files: several files go at once, after one question that names them all', 
   fs.mkdirSync(other);
   fs.writeFileSync(path.join(other, names[2]), 'x');
   await srv.api('PUT', '/api/config', { setsDir: other });
-  await page.waitFor(`document.querySelector('#sets-dir').textContent === ${q(other)}`, { what: 'the other folder' }).catch(async () => { await page.click('#files-refresh'); await sleep(300); });
-  assert.equal(await text('#sets-dir'), other);
+  await page.click('#files-refresh');
+  await page.waitFor(`document.querySelector('#files-folder').title === ${q(other)}`, { what: 'the other folder' });
+  assert.equal(await page.evaluate(`document.querySelector('#files-folder').title`), other);
   assert.equal(await visible(button), false);
   await srv.api('PUT', '/api/config', { setsDir: MEGA });
   for (const f of [path.join(MEGA, names[2]), path.join(REC, names[0])]) fs.rmSync(f);
@@ -331,7 +347,7 @@ test('Change Format: sizes, the choices that fit, and file names that follow', r
   assert.match(await text('[data-size="original"]'), /^about [\d.]+ [KM]B/);
   assert.equal(await visible('#fmt-choices'), false, 'Original has nothing to choose');
   await page.evaluate(`document.querySelector('.format input[value="h264"]').click()`);
-  assert.deepEqual([await visible('[name="height"]'), await visible('[name="megabytes"]')], [true, false]);
+  assert.deepEqual([await visible('[name="height"] + button.select'), await visible('[name="megabytes"]')], [true, false]);
   await page.evaluate(`document.querySelector('.format input[value="custom"]').click()`);
   await page.click('#dlg-ok');
   await page.waitFor(`document.querySelector('#dlg .bad-text')`, { what: 'the reason it can\'t' });
@@ -369,7 +385,7 @@ test('Schedule: says when, refuses a time that\'s over, and can be cleared', rea
   await page.waitFor(`document.querySelector('#capture-space').textContent`, { what: 'the free space' });
   assert.match(await text('#capture-space'), /[KMGT]B free: /);
   const open = async (from) => {
-    await page.click('#schedule');
+    await page.click('.stream [data-schedule]');
     await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-from')`, { what: 'the times' });
     await page.evaluate(`{ const el = document.querySelector('#st-from'); el.value = '${from}'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
     await page.click('#dlg-ok');
@@ -380,10 +396,11 @@ test('Schedule: says when, refuses a time that\'s over, and can be cleared', rea
   await sleep(100);
   const year = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
   await open(`${year}T20:00`);
-  await page.waitFor(`document.querySelector('#capture-start').textContent === '● Schedule'`, { what: 'the button to say so' });
-  assert.match(await text('#capture-when'), /^Starts .*8:00|^Starts .*20:00/);
+  await page.type('.stream [name="stage"]', 'Day 1'); // when it starts, once nothing else is missing
+  await page.waitFor(`document.querySelector('.stream [data-start]').textContent === 'Schedule Capture'`, { what: 'the button to say so' });
+  assert.match(await text('.stream .ready span'), /^Starts .*8:00|^Starts .*20:00/);
   await open('');
-  await page.waitFor(`document.querySelector('#capture-start').textContent === '● Start Capture'`, { what: 'the usual button' });
+  await page.waitFor(`document.querySelector('.stream [data-start]').textContent === 'Start Capture'`, { what: 'the usual button' });
 });
 
 test('a new preset asks for its own folders, and has nothing of the other show', ready, async () => {
@@ -398,12 +415,14 @@ test('a new preset asks for its own folders, and has nothing of the other show',
   assert.equal(await visible('#np-note'), false);
   await page.click('#dlg-ok');
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'Desert Fest'`, { what: 'the new preset' });
-  await page.waitFor(`!document.querySelector('#view-settings').hidden`);
+  await page.waitFor(`!document.querySelector('#view-settings').hidden`, { what: 'Settings, by itself' });
+  await page.click('[data-pane="folders"]');
   assert.equal(await value('[name="outputDir"]'), path.join(tmp, 'desert'));
   assert.equal(await value('[name="captureName"]'), '{event}');
 });
 
 test('the default preset is on top, says so, and can\'t be deleted', ready, async () => {
+  await page.click('[data-pane="presets"]');
   assert.match(await text('#preset-list li:first-child'), /^\s*Any Show\s+Default/);
   assert.ok(await page.evaluate(`document.querySelector('#preset-list li:first-child [data-preset-delete]').disabled`));
   assert.ok(!(await page.evaluate(`document.querySelector('[data-preset-delete="Neon Picnic"]').disabled`)));
@@ -417,7 +436,7 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
       const real = window.fetch;
       window.fetch = async (url, opts) => {
         const res = await real(url, opts);
-        if (!String(url).startsWith('/api/state')) return res;
+        if (!String(url).startsWith('/api/state') || !location.search.startsWith('?bar=')) return res;
         const st = await res.json();
         st.jobs = [];
         st.captures = ${JSON.stringify(status)}.map((s, i) => ({ id: 'x' + i, stage: '', tool: 'streamlink', url: 'https://fake.test/' + i, file: 'Show ' + i + '.ts', status: s, log: [], drops: [], bytes: 0, retrySeconds: 30 }));
@@ -451,8 +470,7 @@ test('the sets get the height of the page, with Export always in view', ready, a
   try {
     await page.viewport(1500, 914);
     await page.goto(`${srv.url}/?room=1#files`);
-    await page.waitFor(`document.querySelector('[data-open="${source}"]')`, { what: 'the recording' });
-    await page.click(`[data-open="${source}"]`);
+    await page.openFile(source);
     await page.waitFor(`document.querySelectorAll('#sets .set').length === 8`, { what: 'the sets' });
     await page.evaluate(`document.querySelector('#tool-warn').hidden = true`); // the machine that runs this may have no streamlink
     for (const [w, h] of [[1500, 914], [1280, 800], [1920, 1040], [1000, 640], [720, 460]]) {
@@ -482,6 +500,7 @@ test('the sets get the height of the page, with Export always in view', ready, a
 test('what you are typing stays when the connection comes back, and only that', ready, async () => {
   await page.initScript('window.EventSource = class extends EventSource { constructor(...a) { super(...a); window.events = this; } };');
   await page.goto(`${srv.url}/?typing#settings`);
+  await page.click('[data-pane="names"]');
   await page.waitFor(`window.events && document.querySelector('[name="captureName"]').value`);
   const { config } = await srv.state();
   const back = async () => { // the server says hello again, as after a reconnect
@@ -505,10 +524,10 @@ test('what you are typing stays when the connection comes back, and only that', 
 
   await page.click('nav [data-view="capture"]');
   await page.type('.stream [name="channelUrl"]', 'https://example.com/half');
-  await page.type('#capture-form [name="retrySeconds"]', '77');
+  await page.type('[name="retrySeconds"]', '77');
   await page.evaluate(`document.querySelector('.stream [name="channelUrl"]').focus()`);
   await back();
-  assert.deepEqual([await value('.stream [name="channelUrl"]'), await value('#capture-form [name="retrySeconds"]')], ['https://example.com/half', '77']);
+  assert.deepEqual([await value('.stream [name="channelUrl"]'), await value('[name="retrySeconds"]')], ['https://example.com/half', '77']);
   assert.equal(await page.evaluate('document.activeElement.name'), 'channelUrl');
   // A box you just added is empty, and stays too.
   await page.click('#stream-add');
@@ -523,8 +542,8 @@ test('what you are typing stays when the connection comes back, and only that', 
     await page.click(`#preset-menu [data-preset="${p}"]`);
     await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(p)}`);
   }
-  await page.waitFor(`document.querySelector('#capture-form [name="retrySeconds"]').value === ${q(String(config.retrySeconds))}`, { what: 'the saved settings' });
-  await srv.api('PUT', '/api/config', { streams: config.streams });
+  await page.waitFor(`document.querySelector('[name="channelUrl"]').value === 'https://example.com/half' && document.querySelector('[name="retrySeconds"]').value === '77'`, { what: 'what was saved for that stream' });
+  await srv.api('PUT', '/api/config', { streams: config.streams, retrySeconds: config.retrySeconds });
   await page.goto(`${srv.url}/?typed#capture`);
   await page.waitFor(`document.querySelector('.stream [name="channelUrl"]')?.value === ${q(config.channelUrl)}`);
 });
@@ -533,76 +552,100 @@ test('a preset keeps several streams', ready, async () => {
   await page.click('nav [data-view="capture"]');
   await page.type('.stream [name="channelUrl"]', 'https://example.com/main');
   await page.click('#stream-add');
-  await page.type('.stream[data-i="0"] [name="stage"]', 'Main');
-  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
-  await page.type('.stream[data-i="1"] [name="channelUrl"]', 'https://example.com/tent');
-  assert.equal(await count('.space[data-tool="yt-dlp"] .stream [name="stage"]'), 0, 'the empty YouTube box stays out of it');
-  // Every file is named, as you type.
-  const files = async () => JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('#capture-files li')].map((e) => e.textContent))`));
-  await page.type('#capture-form [name="event"]', '');
-  assert.deepEqual(await files(), ['event name - Main.ts', 'event name - Tent.ts']);
-  await page.type('#capture-form [name="event"]', 'Day 1');
+  const box = (i, name) => `.stream[data-i="${i}"] [name="${name}"]`;
+  await page.type(box(0, 'stage'), 'Main');
+  await page.type(box(1, 'stage'), 'Tent');
+  await page.type(box(1, 'channelUrl'), 'https://example.com/tent');
+  // Every file is named, as you type. Two streams that have nothing to do with each other just have their names.
+  const files = async () => JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('#capture-files li:not(.event)')].map((e) => e.textContent))`));
+  const ready = async () => JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('.stream .ready')].map((e) => e.textContent.trim()))`));
+  assert.deepEqual(await files(), ['Main.ts', 'Tent.ts']);
+  assert.deepEqual([await ready(), await visible(box(0, 'event'))], [['Ready', 'Ready'], false]);
+  // The stages of one event share its name, typed once.
+  await page.click(box(0, 'multi'));
+  assert.deepEqual([await files(), await ready()], [['event name - Main.ts', 'Tent.ts'], ['Needs an Event Name', 'Ready']]);
+  await page.type(box(0, 'event'), 'Day 1');
+  await page.click(box(1, 'multi'));
+  assert.equal(await value(box(1, 'event')), 'Day 1');
   assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - Tent.ts']);
-  await page.type('.stream[data-i="1"] [name="stage"]', 'main');
-  assert.deepEqual(await files(), ['Day 1 - Main.tsNeeds a different stage name', 'Day 1 - main.tsNeeds a different stage name']);
-  await page.type('.stream[data-i="1"] [name="stage"]', '');
-  assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - stage 2 name.ts']);
-  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent: B/C');
+  await page.type(box(1, 'stage'), 'main');
+  assert.deepEqual(await ready(), ['Needs a Different Name', 'Needs a Different Name']);
+  await page.type(box(1, 'stage'), '');
+  assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - stage name.ts']);
+  await page.type(box(1, 'stage'), 'Tent: B/C');
   assert.deepEqual(await files(), ['Day 1 - Main.ts', 'Day 1 - Tent_ B_C.ts'], 'as the file will really be called');
-  await page.type('.stream[data-i="1"] [name="stage"]', 'Tent');
+  assert.deepEqual(await ready(), ['Ready', 'Ready']);
+  await page.type(box(1, 'stage'), 'Tent');
   await page.evaluate('document.activeElement.blur()');
-  assert.equal(await text('#capture-start'), '● Start 2 Captures');
+  assert.deepEqual([await count('.stream [data-start]'), await visible('#capture-stop')], [2, false], 'each has its own Start');
   await srv.waitFor(async () => (await srv.state()).config.streams.length === 2, { what: 'the streams to be saved' });
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Neon Picnic"]');
-  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Neon Picnic' && document.querySelectorAll('.stream').length === 2`, { what: 'the one stream of the other preset, and an empty box for YouTube' });
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Neon Picnic' && document.querySelectorAll('.stream').length === 1`, { what: 'the one stream of the other preset' });
   assert.equal(await value('.stream [name="channelUrl"]'), 'https://www.twitch.tv/neonpicnic');
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Desert Fest"]');
-  await page.waitFor(`document.querySelectorAll('.stream').length === 3`, { what: 'both streams again, and an empty box for YouTube' });
-  assert.deepEqual([await visible('#stream-add'), await visible('.space[data-tool="yt-dlp"]')], [true, true]);
+  await page.waitFor(`document.querySelectorAll('.stream').length === 2`, { what: 'both streams again' });
   await page.click('#preset');
   await page.click('#preset-menu [data-preset="Neon Picnic"]');
   await page.waitFor(`document.querySelector('#preset .name').textContent === 'Neon Picnic'`);
 });
 
-test('YouTube links have a space of their own', ready, async () => {
+test('what records a stream follows from its link, and every stream has its own quality', ready, async () => {
   const before = (await srv.state()).config.preset;
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA, streams: [] });
-  await page.goto(`${srv.url}/?spaces=1`);
-  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show'`);
-  const rows = (tool) => count(`.space[data-tool="${tool}"] .stream`);
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp')], [1, 1], 'an empty box in each, ready for a link');
-  assert.deepEqual([await count('.stream [name="stage"]'), await text('#capture-start')], [0, '● Start Capture'], "which don't count as streams");
-  const choices = (key) => page.evaluate(`[...document.querySelector('[name="${key}"]').options].map((o) => o.text).join(', ')`);
-  assert.equal(await choices('streamQuality'), 'Best (Recommended), Up to 1080p, Up to 720p, Up to 480p, Up to 360p');
-  assert.equal(await choices('videoQuality'), 'Best (Recommended), Up to 4K, Up to 1440p, Up to 1080p, Up to 720p, Up to 480p');
-  assert.deepEqual([await value('[name="streamQuality"]'), await value('[name="videoQuality"]')], ['best', 'best']);
-  await page.evaluate(`(() => { const s = document.querySelector('[name="videoQuality"]'); s.value = '1080'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-  await srv.waitFor(async () => (await srv.state()).config.videoQuality === '1080', { what: 'the quality to be saved' });
-  await srv.api('PUT', '/api/config', { videoQuality: 'best' });
-  const YT = '.space[data-tool="yt-dlp"] [name="channelUrl"]';
-  await page.type(YT, 'https://www.youtube.com/@neonpicnic');
-  assert.equal(await count('.stream [name="stage"]'), 0, 'one link needs no stage name');
-  await page.type('#capture-form [name="event"]', 'Day 1');
+  await page.goto(`${srv.url}/?links=1#capture`);
+  await page.waitFor(`document.querySelector('#preset .name').textContent === 'Any Show' && document.querySelector('.stream')`);
+  const link = (i) => `.stream[data-i="${i}"] [name="channelUrl"]`;
+  const tools = () => page.evaluate(`JSON.stringify([...document.querySelectorAll('.stream')].map((s) => [s.querySelector('[name="tool"]').value, s.querySelector('.service').textContent, s.querySelector('h2').textContent]))`).then(JSON.parse);
+  const choices = (key, i = 0) => page.evaluate(`[...document.querySelector('.stream[data-i="${i}"] [name="${key}"]').options].map((o) => o.text).join(', ')`);
+  assert.deepEqual([await count('.stream'), await visible('.stream [name="event"]'), await text('.stream [data-start]'), await text('.ready span')], [1, false, 'Start Capture', 'Paste a Link'], 'an empty tile, ready for a link');
+  assert.equal(await visible('.stream .with'), false, 'nothing to choose yet');
+  await page.type(link(0), 'https://www.youtube.com/@neonpicnic');
+  assert.deepEqual(await tools(), [['yt-dlp', 'YouTube', 'neonpicnic']]);
+  assert.equal(await choices('quality'), 'Best, Up to 4K, Up to 1440p, Up to 1080p, Up to 720p, Up to 480p');
+  await page.type('.stream [name="stage"]', 'Day 1');
   assert.equal(await text('#capture-files'), 'Day 1.tsor .mp4 for a finished video');
-  await page.type('.space[data-tool="streamlink"] [name="channelUrl"]', 'https://www.twitch.tv/neonpicnic');
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 2], 'one of each: now they need names');
-  assert.equal(await page.evaluate('document.activeElement.value'), 'https://www.twitch.tv/neonpicnic', 'still typing in the same box');
-  assert.equal(await text('#capture-start'), '● Start 2 Captures');
+  await page.type(link(0), 'https://www.twitch.tv/neonpicnic');
+  assert.deepEqual(await tools(), [['streamlink', 'Twitch', 'neonpicnic']]);
+  assert.equal(await choices('quality'), 'Best, Up to 1080p, Up to 720p, Up to 480p, Up to 360p');
+  assert.equal(await visible('.stream .with'), false, 'Twitch and YouTube each go with one tool');
+  await page.type(link(0), 'https://www.twitch.tv/videos/123');
+  assert.equal((await tools())[0][0], 'yt-dlp', 'a finished video');
+  await page.type(link(0), 'https://www.twitch.tv/neonpicnic');
+  // A link that's pasted anywhere is one more stream, but not twice.
   await page.evaluate('document.activeElement.blur()');
-  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 2 && streams[0].tool === 'streamlink' && streams[1].tool === 'yt-dlp'; }, { what: 'both to be saved with their tool' });
-  await page.click('.space[data-tool="streamlink"] [data-remove]');
-  assert.deepEqual([await rows('streamlink'), await rows('yt-dlp'), await count('.stream [name="stage"]')], [1, 1, 0], 'taking one away leaves an empty box');
-  await page.type(YT, '');
+  const paste = (text) => page.evaluate(`{ const d = new DataTransfer(); d.setData('text', ${q(text)}); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }`);
+  await paste('not a link');
+  await paste('https://twitch.tv/NeonPicnic/');
+  assert.equal(await count('.stream'), 1);
+  await paste('https://youtu.be/abc');
+  assert.deepEqual((await tools()).map((t) => t[0]), ['streamlink', 'yt-dlp']);
+  assert.equal(await page.evaluate('document.activeElement.name'), 'stage', 'it needs a name');
+  // Its own quality, from the app's own list. The other one keeps what it had.
+  await page.click('.stream[data-i="1"] .row:has([name="quality"]) button.select');
+  await page.click('.menu.choices:not([hidden]) button:nth-of-type(4)');
+  await srv.waitFor(async () => (await srv.state()).config.streams[1]?.quality === '1080', { what: 'the quality to be saved' });
+  const { streams } = (await srv.state()).config;
+  assert.deepEqual(streams.map((s) => [s.tool, s.quality]), [['streamlink', 'best'], ['yt-dlp', '1080']]);
+  // The other recorder, by hand: it stays, whatever the link.
+  await page.type(link(0), 'https://example.com/live');
+  await page.click('.stream[data-i="0"] .row:has([name="tool"]) button.select');
+  await page.click('.menu.choices:not([hidden]) button:nth-of-type(2)');
+  await page.type(link(0), 'https://example.com/live2');
+  assert.equal((await tools())[0][0], 'yt-dlp');
+  await page.type(link(0), 'https://www.twitch.tv/neonpicnic2');
+  assert.equal((await tools())[0][0], 'streamlink', 'but never for Twitch');
+  await page.click('.stream[data-i="1"] [data-remove]');
+  assert.deepEqual([await count('.stream'), await value('.stream [name="stage"]')], [1, 'Day 1'], 'the name stays');
+  await page.type('.stream [name="stage"]', '');
+  await page.type(link(0), '');
   await page.evaluate('document.activeElement.blur()');
-  await srv.waitFor(async () => { const { streams } = (await srv.state()).config; return streams.length === 1 && !streams[0].url; }, { what: 'nothing to be left' });
-  await page.click('#video-add');
-  assert.equal(await rows('yt-dlp'), 2, 'one more box');
-  await srv.api('PUT', '/api/config', { streams: [] });
+  await srv.waitFor(async () => { const { streams: left } = (await srv.state()).config; return left.length === 1 && !left[0].url; }, { what: 'nothing to be left' });
+  await srv.api('PUT', '/api/config', { streams: [], streamQuality: 'best', videoQuality: 'best' });
   await srv.api('POST', '/api/preset', { action: 'use', name: before });
-  await page.goto(`${srv.url}/?spaces=done`);
+  await page.goto(`${srv.url}/?links=done`);
   await page.waitFor(`document.querySelector('#preset .name').textContent === ${q(before)}`);
   assert.deepEqual(page.errors, []);
 });
@@ -614,15 +657,12 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Any Show' });
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
   await page.goto(`${srv.url}/?own=1#open`);
-  await page.waitFor(`document.querySelector('#way-open').getClientRects().length && document.querySelector('#preset-name')`, { what: 'the tab' });
-  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent.trim()`), 'Source', 'one tab in the rail for both');
-  assert.ok(await visible('.capture-status'), 'and what is being recorded stays in view');
-  await page.click('[data-way="capture"]');
-  assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [true, false]);
-  await page.click('[data-way="open"]');
-  await page.click('nav [data-view="files"]');
-  await page.click('nav [data-view="capture"]');
-  assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [false, true], 'it stays on the one you used');
+  await page.waitFor(`document.querySelector('#video-dlg').open`, { what: 'the window' });
+  assert.equal(await page.evaluate(`document.activeElement.id`), 'video-path');
+  await page.key('Escape');
+  assert.equal(await page.evaluate(`document.querySelector('#video-dlg').open`), false);
+  await page.goto(`${srv.url}/?own=2#open`);
+  await page.waitFor(`document.querySelector('#video-dlg').open`, { what: 'the window again' });
   await page.type('#video-path', path.join(tmp, 'nothing.mp4'));
   await page.key('Enter');
   await page.waitFor(`document.querySelector('#video-problem').textContent.includes("isn't there")`, { what: 'the reason' });
@@ -634,7 +674,7 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   assert.match(await text('#video-name'), /My Own Show\.mp4/);
   await page.type('#video-form [name="event"]', 'Own Day');
   await page.click('#video-open');
-  await page.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
+  await page.waitFor(`!document.querySelector('#video-dlg').open && !document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Own Day.mp4' && document.querySelector('#video').readyState >= 1`, { what: 'the video in Cut Sets' });
   await page.waitFor(`document.querySelector('#cut-event').value === 'Own Day'`, { what: 'its event' }); // comes with the saved sets
   await srv.api('POST', '/api/preset', { action: 'use', name: preset });
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the analysis' });
@@ -695,10 +735,11 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     // Until its sound was analyzed the app refuses to delete it. The page knows when that's done; before, the job may not even have started.
     await one.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the analysis', timeout: 30000 });
     await one.click('nav [data-view="files"]');
-    await one.click('[data-delete="Gone 2.mp4"]');
+    await one.click('[data-file="Gone 2.mp4"] .who');
+    await one.click('#file-acts [data-act="delete"]');
     await one.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
     await one.click('#dlg-ok');
-    await one.waitFor(`!document.querySelector('[data-delete="Gone 2.mp4"]')`, { what: 'it to be gone' });
+    await one.waitFor(`!document.querySelector('[data-file="Gone 2.mp4"]')`, { what: 'it to be gone' });
     await one.click('nav [data-view="cut"]');
     await sleep(300);
     assert.deepEqual(await look(), nothing, 'after it was deleted');
@@ -714,8 +755,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
   const one = await openBrowser();
   try {
     await one.goto(`${srv.url}/#files`);
-    await one.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
-    await one.click('[data-open="Neon-99.mp4"]');
+    await one.openFile('Neon-99.mp4');
     const open = () => one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the video to be read', timeout: 30000 });
     const sets = () => one.evaluate(`document.querySelectorAll('#sets .set').length`);
     await open();
@@ -745,17 +785,21 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
 });
 
 test('a theme is used at once and stays', ready, async () => {
-  await page.click('nav [data-view="settings"]');
+  await page.click('#gear');
+  await page.click('[data-pane="look"]');
   await page.click('.theme:nth-child(2) .look');
   await srv.waitFor(async () => (await srv.state()).config.theme === 'light', { what: 'the theme to be saved' });
   assert.ok((await (await fetch(`${srv.url}/`)).text()).includes('data-theme="light"'), 'the page starts in it');
   assert.equal(await page.evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(238, 240, 243)');
   await page.click('.theme:nth-child(1) .look');
+  await page.click('#settings-close');
+  assert.equal(await visible('#view-settings'), false);
 });
 
-test('the open Jobs drawer keeps its height when a job starts by itself or ends, so nothing moves under the mouse', ready, async () => {
+test('the open Jobs drawer keeps its height when a job starts by itself or ends, says how they went, and closes when nothing is left', ready, async () => {
   await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the jobs of earlier tests' });
   await srv.api('POST', '/api/jobs/clear', {});
+  await page.click('nav [data-view="capture"]');
   await page.waitFor(`!document.querySelector('#jobs-list li')`, { what: 'an empty list to start with' });
   await page.evaluate(`document.querySelector('#jobs').classList.contains('open') || document.querySelector('#jobs-toggle').click()`);
   await sleep(400);
@@ -766,22 +810,30 @@ test('the open Jobs drawer keeps its height when a job starts by itself or ends,
   await page.waitFor(`document.querySelector('#jobs-list .job-status.done')`, { what: 'the analysis' });
   await sleep(300);
   assert.deepEqual(JSON.parse(await page.evaluate('watching.disconnect(), JSON.stringify([...heights])')), [before]);
-  // Opened again, there's room for it. And the page isn't pushed around when it's cleared by you.
-  await page.click('#jobs-toggle');
-  await page.click('#jobs-toggle');
-  await sleep(400);
-  assert.ok(await height() > before, 'room for the job');
-  await page.click('#jobs-clear');
-  await page.waitFor(`!document.querySelector('#jobs-list li')`, { what: 'an empty list' });
-  await sleep(300);
-  assert.equal(await height(), before);
-  await page.click('#jobs-toggle');
+  assert.equal(await text('#jobs-summary'), 'Ready', 'what the app does by itself is no job to talk about');
+  // After a real one it says how it went, and closes: not while the mouse is on it.
+  fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), path.join(REC, 'Tuck.ts'));
+  try {
+    await page.click('.jobs-actions h2');
+    await srv.api('POST', '/api/remux', { file: 'Tuck.ts' });
+    await page.waitFor(`document.querySelector('#jobs-summary').textContent === '1 job finished'`, { what: 'what became of it' });
+    await sleep(2200);
+    const open = () => page.evaluate(`document.querySelector('#jobs').classList.contains('open')`);
+    assert.equal(await open(), true, 'the mouse is on it');
+    await page.click('.stream [name="stage"]');
+    await page.waitFor(`!document.querySelector('#jobs').classList.contains('open')`, { what: 'it to close by itself', timeout: 8000 });
+    await page.click('#jobs-toggle');
+    await sleep(2500);
+    assert.equal(await open(), true, 'opened by you, it stays');
+    await page.click('#jobs-clear');
+    await page.waitFor(`!document.querySelector('#jobs-list li') && document.querySelector('#jobs-summary').textContent === 'Ready'`, { what: 'an empty list' });
+    await page.click('#jobs-toggle');
+  } finally { for (const f of ['Tuck.ts', 'Tuck.mp4']) fs.rmSync(path.join(REC, f), { force: true, maxRetries: 20, retryDelay: 200 }); }
 });
 
 test('paths and words match this system', ready, async () => {
   await page.click('nav [data-view="capture"]');
-  await page.click('#ways [data-way="capture"]');
-  await page.type('#capture-form [name="event"]', '100');
+  await page.type('.stream [name="stage"]', '100');
   assert.deepEqual([await text('#capture-path'), await text('#capture-files')], [REC, 'Neon-100.ts']);
 });
 
@@ -796,10 +848,6 @@ test('the smallest window, also with everything larger, never scrolls sideways',
         await page.click(`nav [data-view="${view}"]`);
         await sleep(80);
         assert.ok(await nothingSticksOut(), `${view} at ${width}${wide ? ', with wide letters' : ''}`);
-        if (view !== 'capture' || !await visible('#ways')) continue;
-        await page.click('[data-way="open"]');
-        assert.ok(await nothingSticksOut(), `Open Video at ${width}${wide ? ', with wide letters' : ''}`);
-        await page.click('[data-way="capture"]');
       }
     }
   } finally { await letters(false); await page.viewport(1500, 1000); }
@@ -811,7 +859,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     const items = (...labels) => labels.map((label) => ({ label, keys: '' }));
     await app.initScript(`window.sent = []; window.kandi = {
       start: async () => ({ mac: false, menus: ${JSON.stringify([{ label: 'File', items: items('Open in Browser', 'Quit') }, { label: 'Help', items: items('Tutorials', 'About') }])} }),
-      run: (id) => window.sent.push('run ' + id), size: (s) => window.sent.push('size ' + s), frame() {}, window() {}, onAsk(fn) { window.askPage = (what) => fn({ what }); }, answer() {},
+      run: (id) => window.sent.push('run ' + id), frame() {}, window() {}, onAsk(fn) { window.askPage = (what) => fn({ what }); }, answer() {},
     };`);
     await app.goto(`${srv.url}/#settings`);
     await app.waitFor(`document.querySelectorAll('#menus > div').length === 2 && document.querySelector('[name="size"]:checked')`, { what: 'the menu' });
@@ -829,7 +877,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     }
     await app.evaluate(`document.querySelector('#update-badge').hidden = true`);
     await app.viewport(1500, 950);
-    assert.equal(await app.evaluate(`document.querySelector('#gear').getAttribute('aria-current') + document.querySelectorAll('.tabs [aria-selected="true"]').length`), 'page0', 'in Settings the gear is lit, and no tab');
+    assert.equal(await app.evaluate(`document.querySelector('#gear').getAttribute('aria-current') + document.querySelectorAll('.tabs [aria-selected="true"]').length`), 'page1', 'the gear is lit over the screen that Settings is on');
     for (const [menu, item, id] of [[1, 1, '0.0'], [2, 1, '1.0'], [2, 2, '1.1']]) {
       await app.click(`#menus > div:nth-child(${menu}) > button`);
       assert.deepEqual(await drags(), [], 'nothing does while a menu is open');
@@ -837,8 +885,15 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
       assert.equal(await app.evaluate('window.sent.at(-1)'), `run ${id}`);
     }
     assert.equal(await app.evaluate(`document.querySelectorAll('[name="size"]').length`), 3);
+    // Everything under the menu bar gets larger. The bar, the logo and the window's buttons don't.
+    const sizes = () => app.evaluate(`JSON.stringify(['.titlebar', '.titlebar .brand', '#win-buttons', '#gear', '.settings-side'].map((s) => document.querySelector(s).getBoundingClientRect().height))`).then(JSON.parse);
+    await app.click('[data-pane="look"]');
+    const usual = await sizes();
     await app.click('#size label:nth-child(3)');
-    assert.equal(await app.evaluate('window.sent.at(-1)'), 'size large');
+    await sleep(300);
+    const large = await sizes();
+    assert.deepEqual(large.slice(0, 3), usual.slice(0, 3));
+    assert.ok(large[3] > usual[3] * 1.05, `${large} after ${usual}`);
     await srv.waitFor(async () => (await srv.state()).config.size === 'large', { what: 'the size to be saved' });
     await app.click('#size label:nth-child(2)');
     // What's New: from the menu and from About, for the version that's running, without leaving the app.
@@ -860,7 +915,6 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     await app.click('#dlg-ok');
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
-  assert.equal(await visible('#size'), false, 'a browser has its own zoom');
 });
 
 for (const os of ['darwin', 'linux']) {
@@ -888,8 +942,8 @@ for (const os of ['darwin', 'linux']) {
       assert.equal(await get('#alt-key', 'textContent'), os === 'darwin' ? 'Option' : 'Alt');
       assert.match(await get('#tool-warn', 'textContent'), os === 'darwin' ? /brew install/ : /package manager/);
       await other.click('nav [data-view="files"]');
-      await other.waitFor(`document.querySelector('[data-delete="Neon-99.mp4"]')`);
-      await other.click('[data-delete="Neon-99.mp4"]');
+      await other.click('[data-file="Neon-99.mp4"] .who');
+      await other.click('#file-acts [data-act="delete"]');
       await other.waitFor(`document.querySelector('#dlg').open`);
       assert.match(await get('#dlg-body', 'textContent'), /doesn't go to the Trash/);
       await other.click('#dlg-cancel');
@@ -910,7 +964,7 @@ test("the app's usual window: Start Capture in view, no empty log, and the click
     // The machine that runs this may have no streamlink or yt-dlp. The app always does.
     await page.evaluate(`document.querySelector('#tool-warn').hidden = document.querySelector('#ytdlp-missing').hidden = true`);
     // Linux has wider letters: a few lines wrap there, and it's a short scroll away.
-    if (process.platform !== 'linux') assert.ok(await page.evaluate(`document.querySelector('#capture-start').getBoundingClientRect().bottom < document.querySelector('#page').getBoundingClientRect().bottom`), 'Start Capture is in view');
+    if (process.platform !== 'linux') assert.ok(await page.evaluate(`document.querySelector('.stream [data-start]').getBoundingClientRect().bottom < document.querySelector('#page').getBoundingClientRect().bottom`), 'Start Capture is in view');
     assert.equal(await visible('.capture .log'), false, 'nothing to show yet');
     await page.click('nav [data-view="files"]');
     await sleep(400); // it fades
@@ -930,7 +984,7 @@ test("a file that isn't a video says so in plain words, once", ready, async () =
     assert.equal(status, 500);
     assert.match(json.error, /^Couldn't read Broken\.mp4 as a video \([^[\]\\/]+\)\.$/, 'no codes, no path');
     await page.goto(`${srv.url}/?broken=1#files`);
-    await page.click('[data-open="Broken.mp4"]');
+    await page.openFile('Broken.mp4');
     await page.waitFor(`document.querySelector('#toasts').textContent.includes("Couldn't read Broken.mp4")`, { what: 'the message' });
     await sleep(500);
     assert.doesNotMatch(await text('#toasts'), /Audio analysis/);
@@ -1023,15 +1077,15 @@ test('a set opens with a click, its switch leaves it alone, and a right-click ha
   assert.equal(await text('#export'), 'Export All Sets');
   await page.click(`${row(2)} .num`);
   assert.equal(await open(), '010');
-  const menu = () => page.evaluate(`[...document.querySelectorAll('#set-menu button')].map((b) => b.textContent).join()`);
+  const menu = () => page.evaluate(`[...document.querySelectorAll('#pop-menu button')].map((b) => b.textContent).join()`);
   await page.click(`${row(2)} [data-act="more"]`);
   assert.equal(await menu(), 'Merge Up,Automatic File Name,Delete Set');
-  await page.click('#set-menu [data-act="auto-fn"]');
+  await page.click('#pop-menu [data-act="auto-fn"]');
   assert.match(await value(`${row(2)} .fn`), /^bo_mix/);
   await page.evaluate(`{ const n = document.querySelector('${row(1)} .num'), r = n.getBoundingClientRect(); n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 })); }`);
   assert.equal(await menu(), 'Delete Set', 'nothing above the first one to merge with');
-  await page.click('#set-menu [data-act="del"]');
-  assert.deepEqual([await count('#sets .set'), await visible('#set-menu')], [2, false]);
+  await page.click('#pop-menu [data-act="del"]');
+  assert.deepEqual([await count('#sets .set'), await visible('#pop-menu')], [2, false]);
   await page.click('#undo');
   assert.equal(await count('#sets .set'), 3);
   await sleep(1200); // it saves by itself: put the sets back after that
@@ -1042,15 +1096,15 @@ test('a set opens with a click, its switch leaves it alone, and a right-click ha
 test('a video dropped on the window opens, wherever you are', ready, async () => {
   const app = await openBrowser();
   try {
-    await app.initScript(`window.kandi = { start: async () => ({ mac: false, menus: [] }), run() {}, size() {}, frame() {}, window() {}, onAsk() {}, answer() {}, pathOf: () => window.dropped };`);
+    await app.initScript(`window.kandi = { start: async () => ({ mac: false, menus: [] }), run() {}, frame() {}, window() {}, onAsk() {}, answer() {}, pathOf: () => window.dropped };`);
     await app.goto(`${srv.url}/#files`);
-    await app.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the page' });
+    await app.waitFor(`document.querySelector('[data-file="Neon-99.mp4"]')`, { what: 'the page' });
     const drop = (file) => app.evaluate(`{ window.dropped = ${q(file)}; const d = new DataTransfer(); d.items.add(new File(['x'], 'x.mp4'));
       const on = (type) => { const e = new DragEvent(type, { dataTransfer: d, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }; JSON.stringify([on('dragover'), document.documentElement.classList.contains('dropping'), on('drop'), document.documentElement.classList.contains('dropping')]) }`).then(JSON.parse);
     const other = path.join(tmp, 'Dropped.mp4');
     fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), other);
     assert.deepEqual(await drop(other), [true, true, true, false]);
-    await app.waitFor(`document.querySelector('#video-form [name="event"]').value === 'Dropped' && !document.querySelector('#video-open').disabled`, { what: 'Open Video, filled in' });
+    await app.waitFor(`document.querySelector('#video-dlg').open && document.querySelector('#video-form [name="event"]').value === 'Dropped' && !document.querySelector('#video-open').disabled`, { what: 'Open Video, filled in' });
     makeClip(path.join(REC, 'Mine.mp4'), { seconds: 3, pix: 'yuv420p' });
     await drop(path.join(REC, 'Mine.mp4'));
     await app.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Mine.mp4'`, { what: 'a recording of your own to open right away' });

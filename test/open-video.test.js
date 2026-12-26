@@ -77,6 +77,26 @@ test('other kinds become an .mp4 that can be played, and the original stays as i
   assert.ok(fs.readdirSync(REC).every((f) => !f.endsWith('.tmp')));
 });
 
+test('a copy is remembered, and goes only while the original is still there', media, async () => {
+  const mkv = own('Zoë & friends.mkv');
+  const list = async () => (await srv.api('GET', '/api/files')).json.files;
+  assert.equal((await list()).find((f) => f.name === 'copy it.mp4').copyOf, mkv);
+  const drop = (name) => srv.api('POST', '/api/files/delete-copy', { name });
+  fs.renameSync(mkv, `${mkv}.away`);
+  assert.equal((await drop('copy it.mp4')).status, 409, 'it may be the only one left');
+  fs.renameSync(`${mkv}.away`, mkv);
+  fs.writeFileSync(path.join(REC, 'Mine.mp4'), 'x');
+  assert.equal((await drop('Mine.mp4')).status, 400, 'nothing the app copied');
+  await srv.api('PUT', '/api/project', { source: 'copy it.mp4', event: 'copy it', segments: [{ name: 'Mossy', start: 0, end: 2, filename: 'a.mp4' }] });
+  assert.deepEqual((await drop('copy it.mp4')).json, { deleted: 'copy it.mp4' });
+  assert.ok(fs.existsSync(mkv) && !fs.existsSync(path.join(REC, 'copy it.mp4')));
+  // Opened again, its sets are back.
+  await srv.waitJobs([(await open(mkv, 'copy it')).json.job]);
+  assert.equal((await srv.api('GET', '/api/project?source=copy%20it.mp4')).json.project.segments[0].name, 'Mossy');
+  fs.writeFileSync(path.join(REC, 'copy it.mp4'), 'another file with that name');
+  assert.equal((await list()).find((f) => f.name === 'copy it.mp4').copyOf, undefined);
+});
+
 test('it never replaces a recording, whichever way it would be made', media, async () => {
   fs.writeFileSync(path.join(REC, 'Kept.mp4'), 'mine');
   fs.writeFileSync(path.join(REC, 'Raw.ts'), 'mine too');

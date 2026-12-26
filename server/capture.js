@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
+import { isFmp4, wholeLength } from './fmp4.js';
 import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime, linkKey } from '../public/js/time.js';
 
@@ -60,6 +61,8 @@ export class Capture extends EventEmitter {
     this.state = {
       id: opts.id,
       stage: opts.stage || '',
+      event: opts.event || '', // the one that several streams belong to
+      convert: opts.convert === true,
       tool: opts.tool || 'streamlink',
       url: opts.url,
       retrySeconds: opts.retrySeconds,
@@ -214,8 +217,8 @@ export class Capture extends EventEmitter {
   reconnect() {
     let fd;
     try {
-      // Whole packets only, so what's added lines up.
-      fs.truncateSync(this.state.path, this.size() - (this.size() % TS_PACKET));
+      // Whole packets (or boxes) only, so what's added lines up.
+      fs.truncateSync(this.state.path, isFmp4(this.state.path) ? wholeLength(this.state.path) : this.size() - (this.size() % TS_PACKET));
       fd = fs.openSync(this.state.path, 'a');
     } catch (err) {
       pushLog(this.state.log, `Can't add to ${this.state.file}: ${err.message}`);

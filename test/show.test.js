@@ -114,3 +114,24 @@ test('every video has a picture from a random moment, made once', needsMedia, as
   assert.equal((await get('../secret.mp4')).status, 400, 'only what is in the recordings folder');
   assert.equal((await get('notes.txt')).status, 400);
 });
+
+test('Files knows how long a video is, how large its picture is, and which of its sets were exported', needsMedia, async () => {
+  const seg = (name, start, end, more) => ({ name, start, end, filename: `${name}.mp4`, ...more });
+  await srv.api('PUT', '/api/project', { source: 'Neon-77.mp4', event: '77', segments: [seg('Mossy', 10, 40), seg('Solara', 40, 100, { enabled: false })] });
+  const { setsDir } = await srv.api('GET', '/api/files').then((r) => r.json);
+  fs.mkdirSync(setsDir, { recursive: true });
+  const done = path.join(setsDir, 'Mossy.mp4');
+  fs.copyFileSync(path.join((await srv.state()).config.outputDir, 'Neon-77.mp4'), done);
+  const about = async (file, folder = '') => (await srv.api('GET', `/api/about?file=${encodeURIComponent(file)}&folder=${folder}`));
+  const { json } = await about('Neon-77.mp4');
+  assert.ok(json.duration > 100 && json.width > 0 && json.height > 0, JSON.stringify(json));
+  assert.deepEqual(json.sets.map((s) => [s.name, s.length, s.on, s.done]), [['Mossy', 30, true, true], ['Solara', 60, false, false]]);
+  const set = (await about('Mossy.mp4', 'sets')).json;
+  assert.deepEqual([set.duration, set.sets], [json.duration, []]);
+  // Both folders only by bare names, and it never opens anything else.
+  for (const folder of ['', 'sets']) for (const [file, status] of [['nothing.mp4', 404], ['../Neon-77.mp4', 400], ['C:/x.mp4', 400], ['notes.txt', 400]]) {
+    assert.equal((await about(file, folder)).status, status, `${folder} ${file}`);
+    assert.equal((await srv.api('POST', '/api/show-file', { folder, name: file })).status, status);
+    assert.equal((await srv.api('GET', `/api/still?folder=${folder}&file=${encodeURIComponent(file)}`)).status, status);
+  }
+});

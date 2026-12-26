@@ -31,7 +31,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Exports in seconds,** in the quality that was streamed. Or as H.264, H.265, AV1,
   ProRes, DNxHR, MP3 and more.
 - **Makes clips:** a good moment, also upright for phones.
-- **Finishes the job:** a cover, fades, every set equally loud, one file with chapters, and a
+- **Finishes the job:** a cover, fades, every set equally loud, and a
   tracklist for the description.
 - **Watches your channels:** it records them whenever they go live, and tells you.
 - **Made for festivals:** paste the set times to get every cut, start and stop at

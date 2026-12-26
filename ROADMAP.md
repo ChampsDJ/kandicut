@@ -8,13 +8,13 @@ Where the app is going. Nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**What's next:** the app does what it should, and updates itself. 4.0 is about how it looks and feels.
+**What's next:** the app does what it should, and updates itself. 4.0 is about how it looks and feels, and it's being built now.
 
 Each version waits for feedback on the one before it.
 
 ## 4.0: A Real App
 
-The next big one. Today everything under the header still looks and acts like a web page: boxes
+The next big one. In 3.10, everything under the header still looks and acts like a web page: boxes
 under each other, a page that scrolls, forms with a Save button. Version 4.0 is a new design
 for all of it.
 
@@ -66,8 +66,17 @@ are made with web technology too. The difference is in the design.
 
 1. ~~Pictures of a few different directions first, to choose from.~~ Done: the tabs move to a rail on the left.
 2. ~~The chosen one worked out in every screen, and at every window size.~~ Done.
-3. Built screen by screen, with a test build after each one. The rail and Cut Sets are first, then Source, Files, Settings, and the Export and Clip windows.
-4. The release, once every screen is done.
+3. Built, with test builds in between. All of these have a first version now:
+
+| Part | Where it is |
+| --- | --- |
+| The rail, Cut Sets | tried once, and everything from that round is fixed |
+| Source, Files, Settings, Open Video, Export, Make a Clip, small windows | built, not tried yet |
+
+4. Trying them one by one, and changing what isn't right yet.
+5. The tutorials and all their pictures again.
+6. Still open: progress on the taskbar, signing, and the downloads that end with 3.10 (Intel Macs, Linux on ARM).
+7. The release, once it all feels right.
 
 ## Ideas, Not Planned Yet
 

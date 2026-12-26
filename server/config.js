@@ -9,7 +9,7 @@ import { saveJson } from './save.js';
 import { cleanExtras } from '../public/js/extras.js';
 import { cleanExport } from '../public/js/formats.js';
 import { QUALITY_KEYS, qualityOr } from '../public/js/quality.js';
-import { linkKey } from '../public/js/time.js';
+import { linkKey, onlyTool } from '../public/js/time.js';
 import { THEMES } from '../public/js/themes.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,12 +43,11 @@ export const DEFAULTS = {
   outputDir: defaultFolders().outputDir,
   setsDir: '', // where exported sets go; empty = the recordings folder
   channelUrl: '', // the first of the streams
-  streams: [], // [{ stage, url, tool }]: a festival has several at once
+  streams: [], // [{ stage, url, tool, quality }]: a festival has several at once. Without a quality it's the one of its tool
   ...BEST, // the most to record in, for streamlink and for yt-dlp; exportAs: what sets are exported as; extras: what's added to them; watch: channels to record whenever they go live; timeZone: of set times, '' = this computer's
   retrySeconds: 30,
   captureName: '{event}',
   setTemplate: '{artist} - {event}.mp4',
-  autoRemux: true,
   theme: THEMES[0].id,
   addonsOff: [], // the add-ons that are turned off (addon-files.js)
   notify: true, // say when a recording starts, drops, ends or fails
@@ -56,7 +55,9 @@ export const DEFAULTS = {
   skippedUpdate: '', // the version you said Never to: the bar stays quiet until there's a newer one
   laterUpdate: '', // the version you said Later to: asked again when the app is opened the next time
   panels: { sets: 0, timeline: 0 }, // Cut Sets: how wide and high you made them, in pixels; 0 = the usual
-  size: 'normal', // of everything in the app's window: small, normal or large
+  size: 'normal', // of everything under the menu bar: small, normal or large
+  resume: true, // open the app on the screen you left it on
+  lastView: '', // that screen
   streamlinkPath: 'streamlink',
   ytdlpPath: 'yt-dlp',
   ffmpegPath: 'ffmpeg',
@@ -140,18 +141,22 @@ export function getConfig() {
   return current;
 }
 
+/** What records it: some sites only go with one of them. */
+function secondsOf(value) { return Math.min(3600, Math.max(1, Math.round(Number(value)) || 30)); }
+function toolOf(s) { return onlyTool(s?.url) || (s?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink'); } // a function: load() needs it before this line runs
+
 /** The streams of a show. Always at least one row, and the first is the show's own link. */
 function cleanStreams(list, channelUrl = '') {
   const rows = (Array.isArray(list) ? list : []).slice(0, 20)
-    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim(), tool: s?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink' })).filter((s) => s.stage || s.url);
-  return rows.length ? rows : [{ stage: '', url: channelUrl, tool: 'streamlink' }];
+    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim(), tool: toolOf(s), ...(typeof s?.multi === 'boolean' ? { multi: s.multi } : {}), ...(typeof s?.convert === 'boolean' ? { convert: s.convert } : {}), ...(Number(s?.retrySeconds) > 0 ? { retrySeconds: secondsOf(s.retrySeconds) } : {}), ...(s?.quality ? { quality: qualityOr(toolOf(s), s.quality) } : {}) })).filter((s) => s.stage || s.url);
+  return rows.length ? rows : [{ stage: '', url: channelUrl, tool: toolOf({ url: channelUrl }) }];
 }
 
 /** Channels to watch: { on, list: [{ name, url, tool }] }. */
 function cleanWatch(value) {
   const seen = new Set();
   const list = (Array.isArray(value?.list) ? value.list : []).slice(0, 20)
-    .map((w) => ({ name: String(w?.name ?? '').trim().slice(0, 60), url: String(w?.url ?? '').trim().slice(0, 2000), tool: w?.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink' }))
+    .map((w) => ({ name: String(w?.name ?? '').trim().slice(0, 60), url: String(w?.url ?? '').trim().slice(0, 2000), tool: toolOf(w) }))
     .filter((w) => /^https?:\/\/\S+$/i.test(w.url) && !seen.has(linkKey(w.url)) && seen.add(linkKey(w.url)));
   return { on: value?.on === true && list.length > 0, list };
 }
@@ -173,6 +178,7 @@ function clean(key, value) {
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
   if (key === 'panels') return Object.fromEntries(['sets', 'timeline'].map((k) => [k, Math.min(4000, Math.max(0, Math.round(Number(value?.[k])) || 0))]));
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
+  if (key === 'lastView') return /^[a-z][a-z-]{0,29}$/.test(value) ? value : '';
   if (key === 'retrySeconds') return Math.min(3600, Math.max(1, Number(value) || DEFAULTS.retrySeconds));
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
   if (FOLDERS.includes(key) || key.endsWith('Path')) return expandHome(value) || (FOLDERS.includes(key) ? '' : DEFAULTS[key]);

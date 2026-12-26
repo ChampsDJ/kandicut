@@ -2,20 +2,24 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { ADDON_FOLDERS, ADDONS, ADDONS_DIR, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
+import { CACHE_DIR, ADDON_FOLDERS, ADDONS, ADDONS_DIR, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
 import { saveJson } from './save.js';
 import { JobManager, pushLog } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
-import { stillOf } from './stills.js';
+import { aboutVideo } from './about.js';
+import { isFmp4, joinList, partName, partsOf } from './fmp4.js';
+import { keepStills, liveStill, stillOf } from './stills.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { muxerOf } from './encode.js';
 import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
+import { allCopies, copyOf, forgetCopy, rememberCopy, sameVideoThere } from './copies.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
-import { channelName, parseTime, fillTemplate, fileSafe, formatBytes, shortVersion } from '../public/js/time.js';
-import { asOneFile, CLIP_MAX, cleanExtras, fullShowName, shapeOf } from '../public/js/extras.js';
+import { channelName, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
+import { CLIP_MAX, cleanExtras, shapeOf } from '../public/js/extras.js';
 import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/formats.js';
+import { qualityOr } from '../public/js/quality.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
 import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useBuiltIn } from './updates.js';
@@ -25,15 +29,15 @@ import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
-import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop } from './desktop.js';
+import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
 import { addonFile, addonRoutes } from './addons.js';
 import { AddonFiles } from './addon-files.js';
-import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath } from './platform.js';
+import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath, showFile } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const PLATFORM = platformInfo();
+const PLATFORM = { ...platformInfo(), canTrash: inDesktop };
 if (OWN_TOOLS) PLATFORM.install = 'It comes with KandiCUT, so a virus scanner may have blocked or removed it. Allow it there, or download KandiCUT again.';
 const VERSION = shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 Object.assign(process.env, onlyFromPath());
@@ -53,7 +57,7 @@ function broadcast(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients) res.write(msg);
 }
-jobs.on('job', (job) => broadcast('job', job));
+jobs.on('job', (job) => { broadcast('job', job); if (job.status === 'done') prepareFiles(); });
 jobs.on('jobs', (list) => broadcast('jobs', list));
 captures.on('state', (state) => broadcast('capture', state));
 captures.on('list', (list) => broadcast('captures', list));
@@ -176,6 +180,26 @@ function existingMedia(name) {
   return file;
 }
 
+/** A file in Files: a recording, or with `folder` 'sets' one in the Exports Folder. */
+function existingIn(folder, name) {
+  if (folder !== 'sets') return existingMedia(name);
+  const file = resolveIn(setsDir(), name);
+  if (!isSet(name)) throw new HttpError(400, `Not a set: ${name}`);
+  if (!fs.existsSync(file)) throw new HttpError(404, `${name} not found in the exports folder`);
+  return file;
+}
+
+/** The sets that were marked in a recording: [{ name, length, on, file, done }]. `done`: it's in the Exports Folder. */
+function setsOf(source) {
+  const ext = extOf(getConfig().exportAs);
+  return (readProject(source)?.segments || []).filter((s) => s && typeof s === 'object').slice(0, 200).map((s) => {
+    const length = parseTime(s.end) - parseTime(s.start);
+    let file = '';
+    try { file = s.filename ? setFileName(s.filename, ext) : ''; } catch { /* no name yet */ }
+    return { name: String(s.name || ''), length: length > 0 ? length : 0, on: s.enabled !== false, file, done: Boolean(file) && fs.existsSync(path.join(setsDir(), file)) };
+  });
+}
+
 /** Check a folder setting: a full path we can create. Empty is allowed when `optional`. */
 function checkFolder(value, label, { optional = false } = {}) {
   const dir = expandHome(value);
@@ -238,12 +262,52 @@ function listDir(dir, counts = isVideo) {
   return { exists: true, files };
 }
 
+let preparing = false;
+/** The pictures and lengths for Files, while nobody waits for them. A new one is made as soon as a recording or export is done. */
+async function prepareFiles() {
+  if (preparing || closing || process.env.KANDI_PREPARE === '0') return;
+  preparing = true;
+  try {
+    const done = new Set();
+    const next = () => {
+      const { files, setFiles } = listFiles();
+      return [...files.map((f) => [outDir(), f]), ...setFiles.map((f) => [setsDir(), f])].slice(0, 200)
+        .find(([dir, f]) => !done.has(`${dir}|${f.name}|${f.mtime}`) && !captures.writing(f.name) && isVideo(f.name));
+    };
+    for (let one; !closing && (one = next());) {
+      const [dir, f] = one;
+      done.add(`${dir}|${f.name}|${f.mtime}`);
+      const { ffmpegPath: ffmpeg, ffprobePath: ffprobe } = getConfig();
+      const file = path.join(dir, f.name);
+      try { await aboutVideo(ffprobe, file); await stillOf({ ffmpeg, ffprobe }, file, { later: true }); } catch { /* it just went, or has no picture */ }
+    }
+  } catch (err) { console.error(`Couldn't prepare the pictures: ${err.message}`); } finally { preparing = false; }
+}
+
 /** The recordings folder, plus the Exports Folder when it's a different one. */
 function listFiles() {
   const dir = outDir();
   const rec = listDir(dir);
   const separate = !samePath(setsDir(), dir);
-  return { dir, exists: rec.exists, files: rec.files, setsDir: setsDir(), setsSeparate: separate, setFiles: listDir(setsDir(), isSet).files };
+  const copies = allCopies(dir);
+  return { dir, exists: rec.exists, files: rec.files.map((f) => (copies.has(f.name) ? { ...f, copyOf: copies.get(f.name) } : f)), setsDir: setsDir(), setsSeparate: separate, setFiles: listDir(setsDir(), isSet).files };
+}
+
+/** A recording that dropped, of a stream that comes as fragmented .mp4: every part of it starts its clock over, so ffmpeg gets a list of them. null for all others. */
+async function joinParts(cfg, input) {
+  if (!isFmp4(input)) return null;
+  const parts = await partsOf(input);
+  if (parts.length < 2) return null;
+  const good = [];
+  for (const p of parts) {
+    const { duration, start } = await probe(cfg.ffprobePath, partName(input, p)).catch(() => ({ duration: 0 }));
+    if (duration > 0) good.push({ ...p, seconds: duration > start ? duration - start : duration });
+  }
+  if (good.length < 2) return null;
+  const list = path.join(CACHE_DIR, `parts-${crypto.randomUUID()}.txt`);
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  fs.writeFileSync(list, joinList(input, good, good.map((p) => p.seconds)));
+  return { list, duration: good.reduce((n, p) => n + p.seconds, 0) };
 }
 
 function queueRemux(name, overwrite = false) {
@@ -261,15 +325,17 @@ function queueRemux(name, overwrite = false) {
   // Duration lets the job show progress; ffprobe on a .ts can be slow to answer, so don't block on failure.
   return probe(cfg.ffprobePath, input)
     .catch(() => ({ duration: 0 }))
-    .then((info) => {
+    .then(async (info) => {
+      const joined = await joinParts(cfg, input);
       checkFree(); // again: Convert may have been clicked twice meanwhile
       return jobs.add({
         type: 'remux',
         label: `Convert ${name} → ${outName}`,
         file: name,
         bin: cfg.ffmpegPath,
-        args: remuxArgs(input, `${output}.tmp`, true),
-        duration: info.duration,
+        args: remuxArgs(joined?.list || input, `${output}.tmp`, true, Boolean(joined)),
+        duration: joined?.duration || info.duration,
+        cleanup: () => { if (joined) fs.rmSync(joined.list, { force: true }); },
         ...viaTemp(output, overwrite),
       });
     });
@@ -296,7 +362,7 @@ function viaTemp(final, overwrite) {
 }
 
 /** Download a finished video as the recording of this event. It's made in a folder of its own, so nothing half-done shows up. */
-function queueDownload(cfg, { link, title, wentLive, event, stage, overwrite }) {
+function queueDownload(cfg, { link, title, wentLive, event, stage, quality = cfg.videoQuality, overwrite }) {
   const base = fillTemplate(cfg.captureName, { event, artist: '' });
   const name = safeFileName(stage ? `${base} - ${stage}` : base, '.mp4');
   const target = resolveMedia(name);
@@ -310,7 +376,7 @@ function queueDownload(cfg, { link, title, wentLive, event, stage, overwrite }) 
     label: `Download ${title || link} → ${name}`,
     file: name,
     bin: cfg.ytdlpPath,
-    args: downloadArgs({ ...cfg, quality: cfg.videoQuality }, link),
+    args: downloadArgs({ ...cfg, quality }, link),
     cwd: work,
     env: ytdlpEnv(),
     beside: true,
@@ -380,18 +446,24 @@ function encodeSet(cfg, info, set, tags, more = {}) {
   try { return exportArgs({ exportAs: cfg.exportAs, extras: cfg.extras, info, length: set.end - (more.start ?? set.start), gpu: tools?.gpu, tags, ...more }); } catch (err) { throw new HttpError(400, err.message); }
 }
 
-/** What to export: a file per set, or one with all of them. */
+/** What to export: a file per set. */
 function setsToExport(cfg, body, duration) {
   const ext = extOf(cfg.exportAs);
-  const sets = validateSegments(body.segments, duration, ext).map((s) => ({ ...s, end: Math.min(s.end, duration || s.end) }));
-  if (!cfg.extras.oneFile) return sets;
-  return [asOneFile(sets, setFileName(fullShowName(cfg.captureName, String(body.event ?? '').slice(0, 200)), ext))];
+  return validateSegments(body.segments, duration, ext).map((s) => ({ ...s, end: Math.min(s.end, duration || s.end) }));
 }
 
 /** The details that go in a file. */
 function tagsFor(set, i, all, event, startedAt) {
-  const artist = set.chapters ? '' : set.name;
-  return { title: [artist, event].filter(Boolean).join(' - '), artist: artist || event, album: event, ...(all.length > 1 ? { track: `${i + 1}/${all.length}` } : {}), ...(startedAt ? { date: new Date(startedAt).toLocaleDateString('sv') } : {}) };
+  return { title: [set.name, event].filter(Boolean).join(' - '), artist: set.name || event, album: event, ...(all.length > 1 ? { track: `${i + 1}/${all.length}` } : {}), ...(startedAt ? { date: new Date(startedAt).toLocaleDateString('sv') } : {}) };
+}
+
+/** How much of the recordings' disk is used, from 0 to 1. The tests say it themselves: the computer they run on may be full. */
+async function fullPart(dir) {
+  if (process.env.KANDI_DISK_FULL) return Number(process.env.KANDI_DISK_FULL);
+  try {
+    const { bavail, blocks } = await fs.promises.statfs(nearestFolder(dir));
+    return blocks ? 1 - bavail / blocks : null;
+  } catch { return null; }
 }
 
 /** Free room on the disk of a folder, or of the nearest one that's there. null if the system won't say. */
@@ -405,11 +477,13 @@ async function freeSpace(dir) {
 /** Which of the files a capture would make are there already. Converting afterwards writes the .mp4 too, so an old one counts as well. */
 const wouldReplace = (cfg, fileName) => [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
 
-function beginCapture(cfg, { stage = '', tool, link, fileName, retrySeconds = cfg.retrySeconds, overwrite = false, startAt = null, stopAt = null }) {
+function beginCapture(cfg, { stage = '', event = '', convert = cfg.autoRemux, tool, quality = tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality, link, fileName, retrySeconds = cfg.retrySeconds, overwrite = false, startAt = null, stopAt = null }) {
   return captures.start({
     stage,
+    event,
+    convert,
     tool,
-    quality: tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality,
+    quality,
     bin: tool === 'yt-dlp' ? cfg.ytdlpPath : cfg.streamlinkPath,
     ffmpegPath: cfg.ffmpegPath,
     url: link,
@@ -425,7 +499,8 @@ function beginCapture(cfg, { stage = '', tool, link, fileName, retrySeconds = cf
     },
     onEnd: (state) => {
       watch.ended(state);
-      if (closing || !state.bytes || !getConfig().autoRemux) return;
+      prepareFiles();
+      if (closing || !state.bytes || !state.convert) return;
       queueRemux(state.file, overwrite).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
     },
   });
@@ -649,6 +724,7 @@ const routes = {
       if (linked) { forgetStart(target); return { file: name }; }
     }
     if (plan.video === 'copy' && free !== null && free < st.size) throw new HttpError(400, `Copying it needs ${formatBytes(st.size)}, and only ${formatBytes(free)} is free on the disk of the Recordings Folder.`);
+    const made = viaTemp(target, false);
     const job = jobs.add({
       type: 'open',
       label: `Get ${path.basename(file)} ready to cut`,
@@ -656,7 +732,8 @@ const routes = {
       bin: cfg.ffmpegPath,
       args: openArgs({ input: file, output: `${target}.tmp`, info, plan, gpu: tools?.gpu }),
       duration: info.duration,
-      ...viaTemp(target, false),
+      ...made,
+      finalize: async () => { await made.finalize(); rememberCopy(target, { path: file, size: st.size, mtime: Math.round(st.mtimeMs) }); },
     });
     forgetStart(target);
     return { file: name, job: job.id };
@@ -676,14 +753,28 @@ const routes = {
 
   'GET /api/files': () => listFiles(),
 
-  'GET /api/space': async () => ({ recordings: await freeSpace(outDir()), sets: await freeSpace(setsDir()) }),
+  'GET /api/space': async () => ({ recordings: await freeSpace(outDir()), sets: await freeSpace(setsDir()), full: await fullPart(outDir()) }),
 
   /** When a recording started, for finding set times in it. */
   'GET /api/recording': (req, url) => startOf(existingMedia(url.searchParams.get('file'))),
 
+  /** Delete a copy the app made of a video on another disk. Only while that video is really still there. */
+  'POST /api/files/delete-copy': async (req) => {
+    const { name } = await readJson(req);
+    const file = existingMedia(name);
+    const from = copyOf(file);
+    if (!from) throw new HttpError(400, `${name} isn't a copy KandiCUT made`);
+    if (!sameVideoThere(from)) throw new HttpError(409, `The original isn't at ${from.path} any more, so this copy stays.`);
+    const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status) && j.file === name);
+    if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}).`);
+    try { fs.unlinkSync(file); } catch (err) { throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`); }
+    forgetCopy(file);
+    return { deleted: name };
+  },
+
   /** Delete a recording or an exported set. The page asks for confirmation first. */
   'POST /api/files/delete': async (req) => {
-    const { folder, name, confirm } = await readJson(req);
+    const { folder, name, confirm, forGood } = await readJson(req);
     if (confirm !== true) throw new HttpError(400, 'Deleting needs confirmation');
     const dir = folder === 'sets' ? setsDir() : outDir();
     const file = resolveIn(dir, name);
@@ -693,8 +784,15 @@ const routes = {
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
       && ((j.file === name && samePath(dir, outDir())) || [j.output, j.target].some((o) => o && samePath(o, file))));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
+    if (inDesktop && !forGood) {
+      // A copy from Git has no window that could do this.
+      const why = await trashInDesktop(file);
+      if (!fs.existsSync(file)) { forgetCopy(file); return { deleted: name, trashed: true }; }
+      return { stays: name, why: why || 'it is still there' };
+    }
     try {
       fs.unlinkSync(file);
+      forgetCopy(file);
     } catch (err) {
       throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`);
     }
@@ -715,10 +813,11 @@ const routes = {
     const event = fileSafe(body.event);
     if (!event) throw new HttpError(400, 'Enter an event name');
     if (event.length > 120) throw new HttpError(400, 'That event name is too long');
-    const tool = body.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink';
     const link = String(body.channelUrl || cfg.channelUrl || '').trim();
+    const tool = onlyTool(link) || (body.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink');
     if (!/^https?:\/\/\S{1,2000}$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
     const stage = fileSafe(body.stage || '').slice(0, 60);
+    const qualityOf = (c) => qualityOr(tool, body.quality ?? (tool === 'yt-dlp' ? c.videoQuality : c.streamQuality));
     const startAt = moment(body.startAt, 'start time');
     const stopAt = moment(body.stopAt, 'stop time');
     if (stopAt !== null && stopAt <= Math.max(Date.now(), startAt ?? 0)) throw new HttpError(400, startAt ? 'The stop time has to be after the start time, and still to come' : 'The stop time is already over');
@@ -726,19 +825,32 @@ const routes = {
     if (tool === 'yt-dlp' && !captures.recording(link)) {
       const { kind, title, wentLive } = await lookUp(cfg, link).catch((err) => { throw new HttpError(400, err.message); });
       cfg = getConfig(); // that can take a while, and Settings may have been saved meanwhile
-      if (kind === 'video') return { download: queueDownload(cfg, { link, title, wentLive, event, stage, overwrite: Boolean(body.overwrite) }) };
+      if (kind === 'video') return { download: queueDownload(cfg, { link, title, wentLive, event, stage, quality: qualityOf(cfg), overwrite: Boolean(body.overwrite) }) };
     }
     const running = captures.recording(link);
     if (running) throw new HttpError(409, `That stream is being recorded right now (${running.state.file}).`);
     const base = fillTemplate(cfg.captureName, { event, artist: '' });
     const fileName = safeFileName(stage ? `${base} - ${stage}` : base, '.ts');
-    if (captures.writing(fileName)) throw new HttpError(409, `${fileName} is being recorded right now. Give this stream a stage name of its own.`);
+    if (captures.writing(fileName)) throw new HttpError(409, `${fileName} is being recorded right now. Give this stream a name of its own.`);
     const using = jobs.list().find((j) => ['queued', 'running'].includes(j.status) && j.file === fileName);
     if (using) throw new HttpError(409, `${fileName} is in use by a job (${using.label}). Wait for it or cancel it first.`);
     fs.mkdirSync(outDir(), { recursive: true });
-    const old = wouldReplace(cfg, fileName);
+    const convert = typeof body.convert === 'boolean' ? body.convert : cfg.autoRemux;
+    const old = wouldReplace({ autoRemux: convert }, fileName);
     if (old.length && !body.overwrite) throw new HttpError(409, `${old.join(' and ')} already exist${old.length > 1 ? '' : 's'}`);
-    return beginCapture(cfg, { stage, tool, link, fileName, retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)), overwrite: Boolean(body.overwrite), startAt, stopAt });
+    return beginCapture(cfg, { stage, event: stage && event, convert, tool, quality: qualityOf(cfg), link, fileName, retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)), overwrite: Boolean(body.overwrite), startAt, stopAt });
+  },
+
+  /** What a stream that's being recorded looks like, about every minute. */
+  'GET /api/capture/still': async (req, url, res) => {
+    const all = captures.list();
+    const c = all.find((x) => x.id === Number(url.searchParams.get('id')));
+    if (!c?.bytes || !fs.existsSync(c.path)) throw new HttpError(404, 'No picture');
+    keepStills(all.map((x) => x.id));
+    const image = await liveStill(getConfig().ffmpegPath, c);
+    if (!image) throw new HttpError(404, 'No picture');
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.length, 'Cache-Control': 'no-store' }).end(image);
+    return SENT;
   },
 
   /** Stop one capture, or without an id all of them. */
@@ -757,10 +869,27 @@ const routes = {
   /** A picture from somewhere in a video. */
   'GET /api/still': async (req, url, res) => {
     const { ffmpegPath: ffmpeg, ffprobePath: ffprobe } = getConfig();
-    const still = await stillOf({ ffmpeg, ffprobe }, existingMedia(url.searchParams.get('file')));
+    const still = await stillOf({ ffmpeg, ffprobe }, existingIn(url.searchParams.get('folder'), url.searchParams.get('file')));
     if (!still) throw new HttpError(404, 'No picture');
     sendFile(req, res, still);
     return SENT;
+  },
+
+  /** How long a video in Files is, and the sets in a recording. */
+  'GET /api/about': async (req, url) => {
+    const name = url.searchParams.get('file');
+    const folder = url.searchParams.get('folder');
+    const file = existingIn(folder, name);
+    // One that's still being written has no length yet.
+    const about = captures.writing(name) && samePath(path.dirname(file), outDir()) ? null : await aboutVideo(getConfig().ffprobePath, file);
+    return { ...(about || {}), sets: folder === 'sets' ? [] : setsOf(name) };
+  },
+
+  /** Show a recording or a set in its folder. */
+  'POST /api/show-file': async (req) => {
+    const { folder, name } = await readJson(req);
+    showFile(existingIn(folder, name), (err) => broadcast('notice', { level: 'error', text: err.message }));
+    return { ok: true };
   },
 
   'GET /api/loudness': (req, url) => {
@@ -808,7 +937,7 @@ const routes = {
         .map((a) => quoteArg(a)).join(' '));
     if (!fs.existsSync(dir)) lines.unshift(makeFolderCommand(dir)); // ffmpeg won't make it
     // These need a look at the recording first, which a line to paste can't do.
-    const left = [cfg.extras.level && 'the same loudness', cfg.extras.oneFile && 'chapters'].filter(Boolean);
+    const left = cfg.extras.level ? ['the same loudness'] : [];
     return { script: joinCommands(lines), left };
   },
 
@@ -847,7 +976,6 @@ const routes = {
     return ready.map((s) => {
       const temp = viaTemp(path.join(target, s.filename), Boolean(body.overwrite));
       const cut = (start, encode) => cutArgs({ input, output: temp.output, start, end: s.end, overwrite: true, format: muxerOf(ext), encode });
-      let chaptersFile = null;
       return jobs.add({
         type: 'cut',
         label: `${s.name} → ${s.filename}`,
@@ -859,10 +987,8 @@ const routes = {
           share: !cfg.extras.level ? 0.02 : ['original', 'aac'].includes(cfg.exportAs.format) || !info.video ? 0.4 : 0.1,
           prepare: async (run) => {
             const more = await prepareSet({ run, cfg, input, set: s, exportAs: cfg.exportAs, extras: cfg.extras, info });
-            chaptersFile = more.chaptersFile;
             return cut(more.start, encodeSet(cfg, info, s, s.tags, more));
           },
-          cleanup: () => { if (chaptersFile) fs.rmSync(chaptersFile, { force: true }); },
         } : {}),
         ...temp,
       });
@@ -1011,6 +1137,7 @@ server.listen(PORT, HOST, () => {
   quiet.then(() => closing || refreshTools({ autoFix: true })).catch((err) => console.error('Tool check failed:', err.message));
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });
+  setTimeout(prepareFiles, 6000).unref(); // the start comes first
 });
 
 // Ctrl+C, or the terminal window closing: stop streamlink and ffmpeg, give them

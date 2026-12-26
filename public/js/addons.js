@@ -32,7 +32,7 @@ export function addOns({ S, kit }) {
             tab.addEventListener('click', () => kit.showView(view));
             $('.tabs').append(tab);
             const section = mark(Object.assign(document.createElement('section'), { id: `view-${view}`, className: 'view', innerHTML: html }));
-            $('#view-settings').before(section);
+            $('main').append(section);
           },
         }) };
       } catch (err) { toast(`The add-on "${id}" doesn't work, so it's off: ${err.message}`, 'error', 15000); }

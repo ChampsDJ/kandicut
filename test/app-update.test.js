@@ -498,6 +498,7 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     const title = () => page.evaluate(`document.querySelector('#dlg').open ? document.querySelector('#dlg-title').textContent : ''`);
     const toasts = () => page.evaluate(`document.querySelector('#toasts').textContent`);
     const asked = () => page.evaluate('asked.splice(0).map((u) => u.slice(9))');
+    await page.click('[data-pane="updates"]');
     await page.click('#update-now');
     await page.waitFor(`document.querySelector('#dlg').open`);
     assert.equal(await title(), 'Update to KandiCUT 3.5?');
@@ -547,7 +548,8 @@ test('the page: from the button in the bar to the restart', findChrome() ? {} : 
     // The last version for this kind of computer: nothing to press, and no button in the bar.
     await answered();
     const parts = () => page.evaluate(`JSON.stringify(['#update-badge', '#update-now', '#update-on'].map((s) => document.querySelector(s).getClientRects().length))`).then(JSON.parse);
-    await page.evaluate(`location.hash = '#settings'`);
+    await page.evaluate(`document.querySelector('#view-settings').hidden && document.querySelector('#gear').click(), document.querySelector('[data-pane="updates"]').click()`);
+    assert.equal(await page.evaluate(`document.querySelector('#update-now').getClientRects().length`), 1);
     await page.evaluate(`tell({ ended: true, newest: null, phase: '' })`);
     assert.deepEqual(await parts(), [0, 0, 0]);
     assert.match(await page.evaluate(`document.querySelector('#update-about').textContent`), /the last version for this kind of computer/);

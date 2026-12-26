@@ -24,7 +24,8 @@ folders, so your real settings, recordings and sets are never touched:
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
-| `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades, chapters. Also clips and the tracklist |
+| `fmp4.test.js` | streams that come as fragmented MP4, like Twitch's newer ones: their picture, their length, and what's left after a drop |
+| `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades. Also clips and the tracklist |
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
 | `addon-files.test.js` | the hidden Add-Ons panel in Settings: adding one from a .zip or a folder, off and on, removing, and files that try to get out of their folder |
 | `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, add-ons that come along, and every window about it |
@@ -37,6 +38,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `ytdlp.test.js` | YouTube live streams and finished videos with a fake yt-dlp (`test/fixtures/fake-yt-dlp.mjs`): recording, waiting, downloading, canceling, bad links |
 | `show.test.js` | a generated 7-minute show: show start and end, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: the first start, presets, one or more links, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete, two questions at once |
+| `screens.test.js` | more of the page: the timeline that comes along with the playhead, cuts it holds on to, Play, menus on a right-click, unsaved settings, and the screen it opens on |
 | `names.test.js` | file names: any show's are allowed on every system |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `harness.test.js` | the helper that starts a server for a test, when its port was just taken |
@@ -47,7 +49,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `desktop.test.js` | the app window: what may open in it, Browse…, quitting during a capture, and how the app is put together for each system |
 | `already-running.test.js` | starting the app twice, or while a version from before 3.0 is open |
 | `themes.test.js` | every color theme is readable |
-| `config.test.js` | loading settings from an older version or another system, or a broken file |
+| `config.test.js` | loading settings from an older version or another system, or a broken file, and values that make no sense |
 | `time.test.js` | the smaller pieces |
 
 The media tests make short test videos, so they need an ffmpeg build with

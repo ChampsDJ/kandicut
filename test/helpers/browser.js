@@ -128,6 +128,14 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     await sleep(50);
   }
 
+  /** With the right mouse button, for a menu. */
+  async function rightClick(selector) {
+    const { x, y } = await center(selector);
+    await mouse('mousePressed', x, y, { button: 'right' });
+    await mouse('mouseReleased', x, y, { button: 'right' });
+    await sleep(50);
+  }
+
   /** Replace an input's text, typed like a person would. */
   async function type(selector, text) {
     await click(selector);
@@ -187,16 +195,27 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     await evaluate(`{ const s = document.querySelector('#cut-source'); s.value = ${JSON.stringify(name)}; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
   }
 
+  /** Double-click a recording in Files, which opens it in Cut Sets. */
+  async function openFile(name) {
+    const row = `#files-list [data-file="${name}"] .who`;
+    await waitFor(`document.querySelector('${row}')`, { what: `${name} in Files` });
+    await click(row);
+    const { x, y } = await center(row);
+    await mouse('mousePressed', x, y, { clickCount: 2 });
+    await mouse('mouseReleased', x, y, { clickCount: 2 });
+    await sleep(50);
+  }
+
   /** Something of one set in Cut Sets (its place in the list): its row opens first, and Merge Up and such are in its menu. */
   async function setAct(n, act) {
     const row = `#sets .set:nth-child(${n})`;
     if (!await evaluate(`document.querySelector('${row}').classList.contains('selected')`)) await click(`${row} .num`);
     if (await evaluate(`Boolean(document.querySelector('${row} [data-act="${act}"]'))`)) return click(`${row} [data-act="${act}"]`);
     await click(`${row} [data-act="more"]`);
-    await click(`#set-menu [data-act="${act}"]`);
+    await click(`#pop-menu [data-act="${act}"]`);
   }
 
-  return { evaluate, waitFor, chooseVideo, setAct, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+  return { evaluate, waitFor, chooseVideo, openFile, setAct, center, click, rightClick, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }
 
 /** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */
