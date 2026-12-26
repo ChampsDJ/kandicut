@@ -658,6 +658,25 @@ test('the tabs are all one size, and fill the bar next to the preset and the gea
   } finally { await page.evaluate(`document.documentElement.classList.remove('app')`); await page.viewport(1500, 1000); }
 });
 
+test('the string and small beads between the tabs do nothing', ready, async () => {
+  const own = await openBrowser();
+  try {
+    await own.goto(srv.url);
+    await own.waitFor(`document.querySelectorAll('.tabs button').length > 2`, { what: 'the tabs' });
+    const hits = JSON.parse(await own.evaluate(`(() => {
+      const r = [...document.querySelectorAll('.tabs button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+      const out = [];
+      for (let i = 1; i < r.length; i++) for (let x = Math.ceil(r[i - 1].right) + 1; x < r[i].left - 1; x++) for (const dy of [-12, 0, 12]) {
+        const hit = document.elementFromPoint(x, r[i].top + r[i].height / 2 + dy).closest('button');
+        out.push(hit ? \`\${i}: \${Math.round(x - r[i - 1].right)} \${hit.dataset.view}\` : '');
+      }
+      return JSON.stringify(out);
+    })()`));
+    assert.ok(hits.length > 100, 'there is something between them');
+    assert.deepEqual(hits.filter(Boolean), []);
+  } finally { await own.close(); }
+});
+
 test('Close Video puts it away with its sets saved, and nothing opens by itself after that', ready, async () => {
   const one = await openBrowser();
   try {

@@ -59,6 +59,12 @@ export function repairShortcut(link, program, { shell, exists }) {
   return shell.writeShortcutLink(link, 'update', { target: program, cwd: path.dirname(program), icon: program, iconIndex: 0 });
 }
 
+/** What opens the app, for shortcuts and restarts. On Windows that's KandiCUT.exe with its splash screen (launcher.cs), and not the program that runs. */
+export function opener(program, { platform = process.platform, exists }) {
+  const own = platform === 'win32' ? path.win32.join(path.win32.dirname(program), 'KandiCUT.exe') : program;
+  return exists(own) ? own : program;
+}
+
 /** Blink the app's icon (on a Mac it jumps) until somebody looks, unless they already do. The same on every system. */
 export function blink(win) {
   if (!win || win.isDestroyed() || win.isFocused()) return false;

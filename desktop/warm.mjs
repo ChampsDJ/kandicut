@@ -43,4 +43,4 @@ export async function warmUp(program, { onSlow = () => {}, slow = SLOW_MS, time 
 /** What the small window shows until the app is there. */
 export const startPage = ({ colors, logo }) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>KandiCUT</title>
 <style>html{height:100%;background:${colors.bg};color:${colors.ink};font:600 15px system-ui,sans-serif}body{height:100%;margin:0;display:grid;place-content:center;justify-items:center;gap:18px}img{width:360px}</style>
-<img alt="KandiCUT" src="data:image/svg+xml;base64,${Buffer.from(logo).toString('base64')}"><div>Starting…</div>`)}`;
+<img alt="KandiCUT" src="data:image/svg+xml;base64,${Buffer.from(logo).toString('base64')}"><div>Loading KandiCUT. Hang on…</div>`)}`;

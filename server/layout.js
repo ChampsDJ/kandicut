@@ -4,7 +4,7 @@ import path from 'node:path';
 
 /** What's where in the app of each system. `runs`: the program itself, which can also run a script. `start`: what opens the app. `addons`: the user's own. */
 const LAYOUT = {
-  win32: { up: 2, runs: ['KandiCUT.exe'], start: ['KandiCUT.exe'], app: ['resources', 'app'], addons: ['addons'] },
+  win32: { up: 2, runs: ['KandiCUT-app.exe'], start: ['KandiCUT.exe'], app: ['resources', 'app'], addons: ['addons'] },
   darwin: { up: 3, runs: ['Contents', 'MacOS', 'Electron'], start: ['Contents', 'MacOS', 'Electron'], app: ['Contents', 'Resources', 'app'], addons: ['Contents', 'Resources', 'addons'] },
   linux: { up: 2, runs: ['kandicut-app'], start: ['kandicut'], app: ['resources', 'app'], addons: ['addons'] },
 };

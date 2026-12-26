@@ -4,7 +4,7 @@
   the app's address, maybe a version from before 3.0. Close it, or start the app with the `PORT` environment
   variable set to another number.
 - **It takes long to open the first time:** that happens when the app is on a hard disk, and can take 20 seconds or more after
-  the computer was turned on. Close KandiCUT and move its folder to an SSD, often drive C:. Your settings, recordings and sets stay
+  the computer was turned on. On Windows a splash screen shows that it's loading. Close KandiCUT and move its folder to an SSD, often drive C:. Your settings, recordings and sets stay
   where they are. If you made a desktop shortcut, make it again: **File → Make Desktop Shortcut**.
 - **KandiCUT can't update itself:** the message says why. If it isn't allowed to change the folder it's in, move
   the app somewhere of your own, like your home folder, or [update by hand](install.md#by-hand). If files of

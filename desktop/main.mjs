@@ -14,7 +14,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, frameColors, isOwnPage, mayOpen, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
+import { blink, frameColors, isOwnPage, mayOpen, opener, quitQuestion, repairShortcut, savedBounds, sizeFactor, statusOf } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -25,6 +25,10 @@ const BAR = 46; // the height of the bar at the top; .titlebar in app.css
 const REPO = 'https://github.com/ChampsDJ/kandicut';
 const DATA = process.env.KANDI_DATA_DIR || userDataDir();
 const WINDOW_DIR = path.join(DATA, 'window'); // Chromium's own files, and the window's size
+const SPLASH = path.join(WINDOW_DIR, 'splash.txt'); // the theme's colors, for launcher.cs
+const OPENER = opener(process.execPath, { exists: fs.existsSync });
+const HAS_SPLASH = Boolean(process.env.KANDI_SPLASH); // launcher.cs shows one already
+delete process.env.KANDI_SPLASH;
 const BOUNDS = path.join(WINDOW_DIR, 'bounds.json');
 
 let win = null;
@@ -41,7 +45,7 @@ if (!process.env.KANDI_DATA_DIR) moveOldData(DATA);
 fs.mkdirSync(WINDOW_DIR, { recursive: true });
 app.setPath('userData', WINDOW_DIR);
 if (process.platform === 'win32' && !process.env.KANDI_HIDDEN) {
-  try { repairShortcut(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KandiCUT.lnk'), process.execPath, { shell, exists: fs.existsSync }); } catch (err) { console.error(err.message); }
+  try { repairShortcut(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KandiCUT.lnk'), OPENER, { shell, exists: fs.existsSync }); } catch (err) { console.error(err.message); }
 }
 // For the packaging check: lets it look at the page.
 if (process.env.KANDI_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.KANDI_DEBUG_PORT);
@@ -149,12 +153,18 @@ function showStarting() {
   return small;
 }
 
+/** The next splash screen has the colors of today's theme. */
+function keepColors() {
+  if (process.platform === 'win32') try { fs.writeFileSync(SPLASH, `${frame.color} ${frame.symbolColor}`); } catch { /* then it's the usual ones */ }
+}
+
 function openWindow() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(BOUNDS, 'utf8')); } catch { /* first start */ }
   const config = savedConfig();
   const { colors } = themeOf(config.theme);
   frame = { color: colors.panel, symbolColor: colors.ink };
+  keepColors();
   factor = sizeFactor(config.size);
   win = new BrowserWindow({
     ...savedBounds(saved),
@@ -170,8 +180,13 @@ function openWindow() {
     webPreferences: { preload: path.join(ROOT, 'desktop', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: false, zoomFactor: factor },
   });
   const page = win.webContents;
-  if (saved?.maximized) win.maximize();
-  if (!process.env.KANDI_HIDDEN) win.once('ready-to-show', () => win.show());
+  // A pin on the taskbar has to open the app with its splash screen too.
+  if (process.platform === 'win32') win.setAppDetails({ appId: 'ChampsDJ.KandiCUT', appIconPath: OPENER, appIconIndex: 0, relaunchCommand: `"${OPENER}"`, relaunchDisplayName: 'KandiCUT' });
+  // Maximizing shows a window, so that waits as well: the splash screen goes when there's something to see.
+  win.once('ready-to-show', () => {
+    if (saved?.maximized) win.maximize();
+    if (!process.env.KANDI_HIDDEN) win.show();
+  });
   win.on('focus', () => win.flashFrame(false));
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
 
@@ -238,7 +253,7 @@ async function leave() {
     // It waits until we're gone, puts the new version in our place and starts it.
     const { KANDI_UPDATED, ...env } = process.env;
     spawn(swap.runtime, [swap.script, swap.plan, ...pids.map(String)], { cwd: os.tmpdir(), detached: true, stdio: 'ignore', windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
-  } else if (startAgain) app.relaunch();
+  } else if (startAgain) app.relaunch({ execPath: OPENER });
   app.exit(0);
 }
 
@@ -258,7 +273,7 @@ function makeShortcut(replace) {
   if (process.platform !== 'win32') return installLinux(ROOT, { start: path.join(path.dirname(process.execPath), 'kandicut'), terminal: false }), {};
   const link = path.join(app.getPath('desktop'), 'KandiCUT.lnk');
   if (fs.existsSync(link) && !replace) return { exists: true };
-  if (!shell.writeShortcutLink(link, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), description: 'Record live streams and cut them into sets', appUserModelId: 'ChampsDJ.KandiCUT' })) throw new Error('Windows refused to write it.');
+  if (!shell.writeShortcutLink(link, 'create', { target: OPENER, cwd: path.dirname(OPENER), description: 'Record live streams and cut them into sets', appUserModelId: 'ChampsDJ.KandiCUT' })) throw new Error('Windows refused to write it.');
   return {};
 }
 
@@ -306,7 +321,7 @@ function listenToPage() {
   handle('shortcut', makeShortcut);
   on('menu', (id) => { const [m, i] = id.split('.').map(Number); if (!MAC) MENU[m]?.submenu[i]?.click?.(); });
   const drawFrame = () => { if (MAC) win.setWindowButtonPosition?.(lights()); else win.setTitleBarOverlay?.(overlay()); };
-  on('frame', (colors) => { const c = frameColors(colors); if (!c) return; frame = c; win.setBackgroundColor(c.color); drawFrame(); });
+  on('frame', (colors) => { const c = frameColors(colors); if (!c) return; frame = c; keepColors(); win.setBackgroundColor(c.color); drawFrame(); });
   on('size', (size) => { factor = sizeFactor(size); win.webContents.setZoomFactor(factor); drawFrame(); });
   on('window', (what) => {
     if (what === 'minimize') win.minimize();
@@ -336,7 +351,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
     listenToPage();
     let small = null;
-    await warmUp(process.execPath, { onSlow: () => { small = showStarting(); } });
+    await warmUp(process.execPath, { onSlow: () => { if (!HAS_SPLASH) small = showStarting(); } });
     await startServer();
     const there = openWindow();
     if (small) win.once('ready-to-show', () => { if (!small.isDestroyed()) small.destroy(); });

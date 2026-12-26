@@ -109,6 +109,7 @@ desktop/
   logic.mjs      its decisions, kept apart so the tests can check them
   swap.mjs       the last step of an update, once the app has closed
   warm.mjs       a quicker start from a hard disk
+  launcher.cs    KandiCUT.exe on Windows: the splash screen, which then starts KandiCUT-app.exe (Electron)
 public/
   index.html, css/app.css
   js/app.js      capture, files, cutter

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { shortVersion } from '../public/js/time.js';
 import { stopProcess } from '../server/platform.js';
 import { writeTarGz } from './tar.mjs';
-import { DESKTOP_FILES, appPackageJson, macApp, renameElectron } from './desktop-package.mjs';
+import { DESKTOP_FILES, appPackageJson, buildLauncher, macApp, renameElectron } from './desktop-package.mjs';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,7 +162,7 @@ async function sha256(file) {
   return hash.digest('hex');
 }
 
-const programs = []; // the .exe inside the Windows app, for the release notes
+const programs = []; // the .exe files inside the Windows app, for the release notes
 
 async function build(id, sources, version) {
   const shown = shortVersion(version);
@@ -279,19 +279,22 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
     const folder = win ? 'KandiCUT' : 'kandicut-app';
     const dir = await unpack(electron, path.join(work, folder));
     renameElectron(dir, win);
-    const program = path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app');
-    checkProgram(program, t);
+    const program = path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app'); // what the user opens
+    const app = path.join(dir, 'KandiCUT-app.exe');
     if (win) {
       if (process.platform !== 'win32') throw new Error('The Windows app can only be built on Windows (its icon and name are set by a Windows program)');
-      const text = { ProductName: 'KandiCUT', FileDescription: 'KandiCUT', CompanyName: 'ChampsDJ', LegalCopyright: 'MIT License', OriginalFilename: 'KandiCUT.exe', InternalName: 'KandiCUT' };
+      buildLauncher(program);
+      const text = { ProductName: 'KandiCUT', FileDescription: 'KandiCUT', CompanyName: 'ChampsDJ', LegalCopyright: 'MIT License', InternalName: 'KandiCUT' };
       const rcedit = await download(RCEDIT);
-      await run(rcedit, [program, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries(text).flatMap(([k, v]) => ['--set-version-string', k, v])]);
+      for (const exe of [program, app]) await run(rcedit, [exe, '--set-icon', path.join(ROOT, 'assets', 'kandicut.ico'), '--set-file-version', version, '--set-product-version', version, ...Object.entries({ ...text, OriginalFilename: path.basename(exe) }).flatMap(([k, v]) => ['--set-version-string', k, v])]);
+      checkProgram(app, t);
     }
+    checkProgram(program, t);
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     put(path.join(ROOT, ADDONS_README), path.join(dir, ADDONS_README));
     fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList([...walk(dir), filesTxt(t.os)]));
     if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
-    if (win) programs.push({ name: path.basename(program), sha256: await sha256(program) });
+    if (win) for (const exe of [program, app]) programs.push({ name: path.basename(exe), sha256: await sha256(exe) });
     out = await pack(`kandicut-${shown}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
       : writeTarGz(part, files(dir, `${folder}/`))));

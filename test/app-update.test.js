@@ -95,6 +95,7 @@ async function github(version, file, change = (r) => r, older = null) {
     if (req.url === `/ChampsDJ/kandicut/releases/download/v${version}/${name}`) return res.end(data);
     res.writeHead(404).end();
   });
+  web.keepAliveTimeout = 0; // on a busy computer it hung up before the download was written down
   await new Promise((r) => web.listen(0, '127.0.0.1', r));
   after(() => { web.closeAllConnections(); web.close(); });
   const at = `http://127.0.0.1:${web.address().port}`;

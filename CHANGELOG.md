@@ -8,6 +8,24 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.7] - 2026-12-25
+
+**KandiCUT shows a splash screen as soon as you open it.**
+
+### New
+
+- **A splash screen on Windows,** right after the click: the logo, a string of beads that lights up, and a line that says KandiCUT is loading.
+  Before, nothing showed for many seconds when the app was on a hard disk. It has the colors of your theme.
+
+### Changed
+
+- On Windows, `KandiCUT.exe` is now a small program that shows the splash screen and starts the app, `KandiCUT-app.exe` next to it. Keep opening
+  `KandiCUT.exe`: your shortcuts stay as they are.
+
+### Fixed
+
+- Clicking the string or the small bead between two tabs opened a tab. Now only the tabs themselves do.
+
 ## [3.6.3] - 2026-12-25
 
 **Nothing new is missed when you skip a version, and add-ons are out of sight for now.**
@@ -767,6 +785,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.7]: https://github.com/ChampsDJ/kandicut/compare/v3.6.3...v3.7
 [3.6.3]: https://github.com/ChampsDJ/kandicut/compare/v3.6.2...v3.6.3
 [3.6.2]: https://github.com/ChampsDJ/kandicut/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/ChampsDJ/kandicut/compare/v3.6...v3.6.1

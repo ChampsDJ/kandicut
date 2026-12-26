@@ -124,6 +124,7 @@ button.link:hover { background: none; text-decoration: underline; }
 .tabs button { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 15.5px; font-weight: 650; }
 .tabs [data-view="files"] { --b: #e9c15f; }
 .tabs [data-view="cut"] { --b: #78cb9f; }
+.tabs button::before, .tabs button::after { pointer-events: none; } /* only for looks: a click between two tabs opens neither */
 .tabs button:not(:first-child)::before { /* the string */
   content: ""; position: absolute; left: calc(-1 * var(--gap) - 1px); width: var(--gap); top: calc(50% - 1px); height: 2px; background: var(--ink-faint); }
 .tabs button:not(:first-child)::after { /* the small bead on it */

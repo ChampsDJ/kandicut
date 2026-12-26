@@ -30,6 +30,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, add-ons that come along, and every window about it |
 | `update-button.test.js` | the update button pressed for real, against the real server and a pretend GitHub: a new version, none, a damaged or slow download, canceling, files of your own, and waiting for a capture |
 | `warm.test.js` | the quicker start from a hard disk: only there, and never in the way of starting |
+| `launcher.test.js` | the splash screen on Windows, built and started for real: first on the screen, gone when the window is there, and never in the way of an update |
 | `watch.test.js` | the watch list with a fake streamlink, what notifications say, and updates of the tools from a pretend website |
 | `open-video.test.js` | a video from your computer: opened at once, copied or re-encoded, and your own file never touched |
 | `lineup.test.js` | set times: the ways people write them, past midnight, time zones, a stream that was away |
@@ -69,7 +70,7 @@ the table under each picture, and `docs.test.js` fails if they differ.
 streamlink and yt-dlp at that moment, checks each one against its published SHA-256
 checksum, and writes the versions to `tools/THIRD-PARTY.txt`. It takes Electron's
 ready-made program for each system and puts the app's files, name and icon in, so
-there's nothing to compile. The ones for your own computer are started and
+there's almost nothing to compile: only the small `KandiCUT.exe` with the splash screen (`desktop/launcher.cs`), with the C# compiler every Windows has. The ones for your own computer are started and
 checked: do they run with only their own programs, does the window show the page
 and play H.264, does everything stop when it closes? For the other systems it
 checks that every program is built for the right one. It needs Python with pip,
@@ -136,6 +137,7 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
 
 - the names of the downloads, and the folder inside them (`KandiCUT`, `KandiCUT.app`, `kandicut-app`),
 - where `package.json`, `files.txt` and the program are in it,
+- that `KandiCUT.exe` runs a script like Node does when `ELECTRON_RUN_AS_NODE` is set: versions up to 3.6.3 update with it,
 - that a version started with `KANDI_UPDATED` writes that file once its window is open.
 
 `KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer.

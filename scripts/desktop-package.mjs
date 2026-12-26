@@ -2,6 +2,8 @@
 // our name and icon, with the app's files and tools inside. Used by package.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readZip } from '../server/zip.js';
 import { shortVersion } from '../public/js/time.js';
 
@@ -61,9 +63,19 @@ export function macApp(electronZip, { version, icon, ours }) {
   return [...entries, ...licenses, ...ours.map((e) => ({ ...e, name: `${res}/app/${e.name}` }))];
 }
 
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Windows: KandiCUT.exe, which shows the splash screen and starts the app (desktop/launcher.cs). Every Windows has this compiler. */
+export function buildLauncher(out) {
+  const csc = path.join(process.env.SystemRoot || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+  execFileSync(csc, ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', '/warnaserror+', `/out:${out}`,
+    `/win32icon:${path.join(ROOT, 'assets', 'kandicut.ico')}`, `/resource:${path.join(ROOT, 'assets', 'splash.png')},logo.png`,
+    '/r:System.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', path.join(ROOT, 'desktop', 'launcher.cs')], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true });
+}
+
 /** Rename Electron's program in an unpacked Windows or Linux folder, and drop its demo app. */
 export function renameElectron(dir, win) {
-  fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'KandiCUT.exe' : 'kandicut-app'));
+  fs.renameSync(path.join(dir, win ? 'electron.exe' : 'electron'), path.join(dir, win ? 'KandiCUT-app.exe' : 'kandicut-app'));
   fs.rmSync(path.join(dir, 'resources', 'default_app.asar'));
   fs.renameSync(path.join(dir, 'LICENSE'), path.join(dir, 'LICENSE.electron.txt'));
   if (!win) fs.writeFileSync(path.join(dir, 'kandicut'), LINUX_START);
