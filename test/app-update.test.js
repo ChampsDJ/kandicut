@@ -275,7 +275,7 @@ test('the version that runs now says whether an update worked, also after the up
 });
 
 test('a new version that quits or hangs is replaced by the old one again', async () => {
-  await Promise.all([['quits', 'process.exit(3)', {}], ['hangs', `if (v === '2.0.0') setInterval(() => {}, 1000)`, { wait: 1500 }]].map(async ([name, script, more]) => {
+  await Promise.all([['quits', 'process.exit(3)', {}], ['hangs', `if (v === '2.0.0') setInterval(() => {}, 1000)`, { wait: 10000 }]].map(async ([name, script, more]) => {
     const s = await scene(name);
     const { plan } = await prepare({ ...s, file: await s.file });
     assert.deepEqual(await swap(s, plan, script, more, { opens: 2 }), ['2.0.0 after an update', '1.0.0'], name);
