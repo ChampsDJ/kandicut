@@ -48,7 +48,8 @@ static class Launcher {
       if (!Has("KANDI_UPDATED") && IsOpen()) { StartApp(false); return 0; } // that window comes to the front
       return RunWithSplash();
     } catch (Exception err) {
-      if (quiet) Console.Error.WriteLine(err.Message);
+      Log("failed " + err.Message);
+      if (quiet || Has("KANDI_SPLASH_LOG")) Console.Error.WriteLine(err.Message); // a test never opens a window on somebody's screen
       else MessageBox.Show(err.Message, "KandiCUT Couldn't Start", MessageBoxButtons.OK, MessageBoxIcon.Error);
       return 1;
     }
@@ -96,6 +97,14 @@ static class Launcher {
     return false;
   }
 
+  /** Whether the app has its window, or closed already. It can close at any moment, also between two questions. */
+  static bool IsThere(Process app) {
+    try {
+      app.Refresh();
+      return app.MainWindowHandle != IntPtr.Zero || app.HasExited;
+    } catch (InvalidOperationException) { return true; } // "Process has exited"
+  }
+
   static int RunWithSplash() {
     Process app = null;
     Exception failed = null;
@@ -107,11 +116,7 @@ static class Launcher {
           app = StartApp(false);
           Log("started");
           // Its window, or its message that something's wrong. The splash never stays longer than two minutes.
-          for (int i = 0; i < 1200 && !app.HasExited; i++) {
-            app.Refresh();
-            if (app.MainWindowHandle != IntPtr.Zero) break;
-            Thread.Sleep(100);
-          }
+          for (int i = 0; i < 1200 && !IsThere(app); i++) Thread.Sleep(100);
         } catch (Exception err) { failed = err; }
         Log("done");
         splash.Done();

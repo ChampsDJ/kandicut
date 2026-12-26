@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { TARGETS, checksumNotes, fileList, isProgram, newestFfmpeg, programTarget, sumFor } from '../scripts/package.mjs';
+import { TARGETS, checksumNotes, fileList, isProgram, newestFfmpeg, onlyThese, programTarget, sumFor } from '../scripts/package.mjs';
 import { releaseNotes } from '../scripts/release-notes.mjs';
 import { writeTarGz } from '../scripts/tar.mjs';
 import { bundledDirs, bundledTool, userDataDir } from '../server/platform.js';
@@ -102,4 +102,11 @@ test('the notes of a release come from the changelog, and not from a version tha
   assert.throws(() => releaseNotes(log, '3.8.1'), /not released yet/);
   assert.throws(() => releaseNotes(log, '3.8'), /what changed/);
   assert.throws(() => releaseNotes(log, '4.0'), /nothing about/);
+});
+
+test('what starting the app leaves in its folder stays out of the download', () => {
+  const dir = path.join(tmp, 'started');
+  for (const f of ['a.py', 'lib/b.py', 'lib/__pycache__/b.pyc', 'lib/__pycache__/c.pyc']) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), 'x'); }
+  onlyThese(dir, ['a.py', 'lib/b.py']);
+  assert.deepEqual(fs.readdirSync(dir, { recursive: true }).map((f) => f.replaceAll('\\', '/')).sort(), ['a.py', 'lib', 'lib/b.py']);
 });

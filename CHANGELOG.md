@@ -8,9 +8,9 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [3.8.1]
+## [3.8.1] - 2026-12-25
 
-*Not released yet.*
+**Cut Sets starts empty, and its buttons say what they need.**
 
 ### Changed
 
@@ -22,6 +22,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 - Without a video open, **Paste Set Times** said that the video was still being read. It and the other buttons on Cut Sets now say
   that no video is open, and where to choose one. **Play** is faded then.
+- On Windows, the splash screen could say *Process has exited* when KandiCUT closed at the moment it was being opened.
 
 ## [3.8] - 2026-12-25
 
@@ -815,6 +816,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.8.1]: https://github.com/ChampsDJ/kandicut/compare/v3.8...v3.8.1
 [3.8]: https://github.com/ChampsDJ/kandicut/compare/v3.7...v3.8
 [3.7]: https://github.com/ChampsDJ/kandicut/compare/v3.6.3...v3.7
 [3.6.3]: https://github.com/ChampsDJ/kandicut/compare/v3.6.2...v3.6.3

@@ -95,7 +95,7 @@ test('clicked again while the window is open: no splash screen', only, async () 
 
 test('an app that stops right away takes the splash screen with it', only, async () => {
   const a = open({ APP_EXIT: '5', APP_WAIT: '300' });
-  assert.equal((await a.gone).code, 5);
+  assert.equal((await a.gone).code, 5, a.said().join()); // it once said "Process has exited", if the app went at a bad moment
   assert.deepEqual(a.said().slice(1), ['started', 'done']);
 });
 
@@ -121,8 +121,8 @@ test('the splash screen has the colors of the theme, or the usual ones', only, a
   for (const [text, color] of [['#fffaf6 #2e2019', '#FFFAF6'], ['no colors', '#202227']]) {
     fs.writeFileSync(file, text);
     const a = open({ APP_EXIT: '1', APP_WAIT: '0' });
-    await a.gone;
-    assert.equal(a.said()[0], `shown ${color}`);
+    assert.equal((await a.gone).code, 1, 'the app\'s own exit code');
+    assert.deepEqual(a.said(), [`shown ${color}`, 'started', 'done'], 'and no message, although the app closed at once');
   }
 });
 

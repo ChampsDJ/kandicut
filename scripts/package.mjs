@@ -156,6 +156,15 @@ export const checksumNotes = (files) => `## Checksums (SHA-256)
 ${files.map((f) => `| \`${f.name}\` | \`${f.sha256}\` |`).join('\n')}
 `;
 
+/** Takes out what starting the app left in its folder, like Python's __pycache__. */
+export function onlyThese(dir, names) {
+  const own = new Set(names);
+  for (const f of walk(dir).filter((n) => !own.has(n))) {
+    fs.rmSync(path.join(dir, f));
+    if (!fs.readdirSync(path.dirname(path.join(dir, f))).length) fs.rmdirSync(path.dirname(path.join(dir, f)));
+  }
+}
+
 async function sha256(file) {
   const hash = crypto.createHash('sha256');
   await pipeline(fs.createReadStream(file), hash);
@@ -293,8 +302,12 @@ Python and the packages that streamlink and yt-dlp use (PSF and others, see thei
     checkProgram(program, t);
     fs.renameSync(inner, path.join(dir, 'resources', 'app'));
     put(path.join(ROOT, ADDONS_README), path.join(dir, ADDONS_README));
-    fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList([...walk(dir), filesTxt(t.os)]));
-    if (native) await tryDesktop(program, { ffVersion, slVersion, ytVersion });
+    const own = [...walk(dir), filesTxt(t.os)];
+    fs.writeFileSync(path.join(dir, filesTxt(t.os)), fileList(own));
+    if (native) {
+      await tryDesktop(program, { ffVersion, slVersion, ytVersion });
+      onlyThese(dir, own);
+    }
     if (win) for (const exe of [program, app]) programs.push({ name: path.basename(exe), sha256: await sha256(exe) });
     out = await pack(`kandicut-${shown}-${id}.${win ? 'zip' : 'tar.gz'}`, (part) => (win
       ? run(BSDTAR, ['-a', '-cf', part, '-C', work, folder], { maxBuffer: 16 << 20 })
