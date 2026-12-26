@@ -39,7 +39,7 @@ export function appUpdate({ S }) {
     let later = false; // Escape only closes the window
     const answer = await dialog({
       title: `Update to KandiCUT ${n.version}?`,
-      html: `<p>You have ${esc(u.current)}. This gets the new one (${formatBytes(n.size)}), then closes KandiCUT and opens it again. Your settings, recordings and sets stay as they are.</p>${n.news.length ? newsHtml(n.news) : ''}<p class="hint"><b>Later</b> asks again when you open KandiCUT the next time. <b>Never</b> skips this version and only tells you about the next one.</p>`,
+      html: `<p>You have ${esc(u.current)}. The download is ${formatBytes(n.size)}, and KandiCUT restarts by itself.</p>${n.news.length ? newsHtml(n.news) : ''}<p class="hint"><b>Never</b> only skips this version.</p>`,
       ok: 'Update',
       cancel: 'Later',
       other: 'Never',
@@ -78,7 +78,7 @@ export function appUpdate({ S }) {
     tidying = true;
     await dialog({
       title: 'Putting KandiCUT\'s Files in Order',
-      html: '<div class="bar"><i id="tidy-progress" style="width:0"></i></div><p>This happens once and takes a minute or two. KandiCUT opens again by itself. Your settings, recordings and sets stay as they are.</p>',
+      html: '<div class="bar"><i id="tidy-progress" style="width:0"></i></div><p>This happens once and takes a minute or two. KandiCUT opens again by itself.</p>',
       ok: '',
       cancel: '',
       must: true,

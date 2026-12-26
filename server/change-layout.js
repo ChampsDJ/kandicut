@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { layoutOf, layoutsOf, listAll, strangers } from './layout.js';
+import { isCache, layoutOf, layoutsOf, listAll, strangers } from './layout.js';
 
 const INSIDE = 'app/';
 
@@ -40,22 +40,25 @@ export async function changeLayout(from, to, { tidy = true, platform = process.p
   const addons = was.addons.join('/');
   const all = listAll(from); // as it is now: a running app can add files of Python's
   const files = all.filter((f) => !f.startsWith(`${addons}/`));
-  const sizes = files.map((f) => fs.statSync(path.join(from, f)).size + 20000); // small files take time too
+  const sizes = files.map((f) => (fs.statSync(path.join(from, f), { throwIfNoEntry: false })?.size || 0) + 20000); // small files take time too
   const total = sizes.reduce((a, b) => a + b, 1);
   try {
     let done = 0;
     for (const [i, f] of files.entries()) {
       const out = path.join(to, place(f));
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      await fs.promises.copyFile(path.join(from, f), out, fs.constants.COPYFILE_EXCL);
-      if (await sumOf(path.join(from, f)) !== await sumOf(out)) throw new Error(`${f} wasn't copied right.`);
+      // One of the tools may be running, and Python then replaces its cache. It makes what's missing again.
+      if (isCache(f)) await fs.promises.copyFile(path.join(from, f), out).catch(() => fs.rmSync(out, { force: true }));
+      else await fs.promises.copyFile(path.join(from, f), out, fs.constants.COPYFILE_EXCL);
+      if (!isCache(f) && await sumOf(path.join(from, f)) !== await sumOf(out)) throw new Error(`${f} wasn't copied right.`);
       onProgress((done += sizes[i]) / total);
     }
     // In one piece: an add-on can have anything in it.
     if (fs.existsSync(path.join(from, addons))) fs.cpSync(path.join(from, addons), path.join(to, addons), { recursive: true, verbatimSymlinks: true });
     const names = fs.readFileSync(path.join(from, list), 'utf8').split(/\r?\n/).filter(Boolean).map(place);
     fs.writeFileSync(path.join(to, place(list)), names.map((n) => `${n}\n`).sort().join(''));
-    if (listAll(to).sort().join('\n') !== all.map(place).sort().join('\n')) throw new Error('Not every file was copied.');
+    const real = (list) => list.filter((f) => !isCache(f)).sort().join('\n');
+    if (real(listAll(to)) !== real(all.map(place))) throw new Error('Not every file was copied.');
     if (layoutOf(platform, to) !== now) throw new Error('The copy isn\'t a KandiCUT.');
   } catch (err) {
     fs.rmSync(to, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

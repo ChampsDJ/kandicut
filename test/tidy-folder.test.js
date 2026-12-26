@@ -61,6 +61,28 @@ test('every file goes to one new place, unchanged, and the app and its add-ons a
   }
 });
 
+test('a tool that starts in the middle: Python\'s cache may change, come and go', async () => {
+  for (const platform of BOTH) {
+    const from = download('busy', platform);
+    const cache = path.join(from, 'resources', 'app', 'tools', 'python', '__pycache__');
+    fs.mkdirSync(cache, { recursive: true });
+    for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(cache, `${n}.cpython-313.pyc`), n);
+    const list = path.join(from, 'resources', 'app', 'files.txt');
+    fs.appendFileSync(list, 'resources/app/tools/python/__pycache__/a.cpython-313.pyc\n'); // some come with the download
+    let calls = 0;
+    const to = path.join(tmp, `busy to ${platform}`);
+    await changeLayout(from, to, { platform, onProgress: () => {
+      if (calls++) return;
+      fs.rmSync(path.join(cache, 'a.cpython-313.pyc'));
+      fs.writeFileSync(path.join(cache, 'b.cpython-313.pyc'), 'another one');
+      fs.writeFileSync(path.join(cache, 'd.cpython-313.pyc'), 'new');
+    } });
+    assert.ok(calls > 1);
+    assert.deepEqual(strangers(to, path.join(to, 'app', 'resources', 'app'), platform), []);
+    assert.deepEqual(contents(to)['app/resources/app/package.json'], contents(from)['resources/app/package.json']);
+  }
+});
+
 test('and back again: exactly what it was', async () => {
   for (const platform of BOTH) {
     const from = download('there', platform);

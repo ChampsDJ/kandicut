@@ -174,7 +174,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     say('turned an add-on off and restarted');
   } catch (err) {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 'none'; } };
-    throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);
+    throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nwhy it kept the old layout: ${read(path.join(data, 'layout.json'))}\nthe app says: ${JSON.stringify((await state())?.app ?? 'nothing')}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);
   } finally {
     // Whichever version is open now: close it the way a user does.
     page ||= await open();

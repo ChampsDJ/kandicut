@@ -8,6 +8,19 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.10]
+
+*Not released yet.*
+
+### Changed
+
+- Fewer explanations on Source, in Cut Sets and in the windows. What a button or box already says isn't said twice. The [tutorials](tutorials/) have the details.
+- No more downloads for Macs with an Intel processor and Linux on ARM. [3.9.1](https://github.com/ChampsDJ/kandicut/releases/tag/v3.9.1) is the last version for those, and keeps working.
+
+### Fixed
+
+- On Linux, KandiCUT sometimes left its folder as it was when it should have tidied it, because one of its tools was starting at that moment.
+
 ## [3.9.1] - 2026-12-25
 
 **New downloads come with a tidy folder.**

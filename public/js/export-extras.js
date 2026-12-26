@@ -6,7 +6,7 @@ import { $, api, dialog, esc, toast } from './ui.js';
 const browseImage = (start) => api('POST', '/api/pick-image', { start }).then((r) => r.path);
 
 /** Ask what to add. Resolves with the choice, or null. */
-export async function askExtras({ now, exportAs, preset }) {
+export async function askExtras({ now, exportAs }) {
   let x = cleanExtras(now);
   const can = canDo(exportAs);
   const format = describe(exportAs);
@@ -22,14 +22,14 @@ export async function askExtras({ now, exportAs, preset }) {
   const ok = await dialog({
     title: 'Extras',
     html: `<div class="extras">
-      ${check('oneFile', 'One File With Chapters', can.chapters ? 'Everything from the first set to the end of the last in one file, with a chapter for each set.' : `Everything from the first set to the end of the last in one file. ${esc(format)} has no room for chapters.`)}
-      ${check('level', 'Same Loudness', can.sound ? `Listens to each set first and makes them all equally loud.${copied ? ' The picture stays as it is; only the sound is re-encoded.' : ''}` : no, can.sound)}
+      ${check('oneFile', 'One File With Chapters', can.chapters ? 'From the first set to the end of the last.' : `From the first set to the end of the last. ${esc(format)} has no room for chapters.`)}
+      ${check('level', 'Same Loudness', can.sound ? '' : no, can.sound)}
       <div class="extra-fades"><b>Fades</b><div class="fields">${fade('fadeIn', 'Fade In')}${fade('fadeOut', 'Fade Out')}</div>
-        <span class="hint">${!can.sound ? no : can.picture ? 'Picture and sound.' : copied ? 'Only the sound: Original leaves the picture as it is. Choose another format to fade both.' : 'The sound.'}</span></div>
-      ${check('details', 'Artist and Event', 'Saved inside each file, where music and video players show them.')}
-      <div class="extra-cover ${can.cover ? '' : 'off'}"><img id="extra-cover-img" alt="" hidden><div><b>Cover Picture</b><span class="hint">${can.cover ? 'Shown by players and folders.' : no}</span>
+        <span class="hint">${!can.sound ? no : copied ? 'Only the sound. Choose another format to fade the picture too.' : ''}</span></div>
+      ${check('details', 'Artist and Event', 'Shown by music and video players.')}
+      <div class="extra-cover ${can.cover ? '' : 'off'}"><img id="extra-cover-img" alt="" hidden><div><b>Cover Picture</b><span class="hint">${can.cover ? '' : no}</span>
         <span class="actions"><button type="button" class="small" id="extra-cover-browse" ${can.cover ? '' : 'disabled'}>Choose a Picture…</button><button type="button" class="small" id="extra-cover-remove" hidden>Remove</button></span></div></div>
-      </div><p class="hint">Saved with the preset ${esc(preset)}.</p>`,
+      </div>`,
     ok: 'Use These',
     slim: true,
     onShow: () => {
@@ -56,7 +56,7 @@ export async function showTracklist({ sets, oneFile }) {
   let whole = !oneFile;
   const ok = await dialog({
     title: 'Tracklist',
-    html: `<p class="section-sub">Paste it in the description of your video. YouTube turns it into chapters.</p>
+    html: `<p class="section-sub">YouTube turns this into chapters.</p>
       <div class="segments tracklist-for" role="radiogroup" aria-label="The video you upload">
         <label><input type="radio" name="whole" value="yes" ${whole ? 'checked' : ''}><span>For the Whole Recording</span></label>
         <label><input type="radio" name="whole" value="" ${whole ? '' : 'checked'}><span>For One File With All Sets</span></label>

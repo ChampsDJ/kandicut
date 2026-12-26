@@ -32,9 +32,7 @@ const RCEDIT = { url: 'https://github.com/electron/rcedit/releases/download/v2.0
 export const TARGETS = {
   'windows-x64': { os: 'win32', cpu: 'x64', ffmpeg: 'win64-gpl-shared' },
   'macos-arm64': { os: 'darwin', cpu: 'arm64', ffmpeg: 'arm64', python: 'aarch64-apple-darwin', wheels: ['macosx_11_0_arm64', 'macosx_11_0_universal2'] },
-  'macos-x64': { os: 'darwin', cpu: 'x64', ffmpeg: 'amd64', python: 'x86_64-apple-darwin', wheels: ['macosx_11_0_x86_64', 'macosx_11_0_universal2'] },
   'linux-x64': { os: 'linux', cpu: 'x64', ffmpeg: 'linux64-gpl', python: 'x86_64-unknown-linux-gnu', wheels: ['manylinux_2_28_x86_64', 'manylinux_2_17_x86_64', 'manylinux2014_x86_64'] },
-  'linux-arm64': { os: 'linux', cpu: 'arm64', ffmpeg: 'linuxarm64-gpl', python: 'aarch64-unknown-linux-gnu', wheels: ['manylinux_2_28_aarch64', 'manylinux_2_17_aarch64', 'manylinux2014_aarch64'] },
 };
 
 // ---- finding the newest versions -------------------------------------------------

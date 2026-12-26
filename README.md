@@ -50,9 +50,7 @@ needs is inside.
 | --- | --- |
 | Windows 10/11 | `windows-x64.zip` |
 | Mac with Apple Silicon (M1 or newer) | `macos-arm64.tar.gz` |
-| Mac with an Intel processor | `macos-x64.tar.gz` |
 | Linux | `linux-x64.tar.gz` |
-| Linux on ARM | `linux-arm64.tar.gz` |
 
 Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you the
 first time: [Install and Update](tutorials/install.md) shows how to get past that. It

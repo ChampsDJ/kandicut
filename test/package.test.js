@@ -47,7 +47,7 @@ test('recognises what system a program is for', () => {
 });
 
 test('one download per system, and it lists its own files', () => {
-  assert.equal(Object.keys(TARGETS).length, 5);
+  assert.equal(Object.keys(TARGETS).length, 3);
   assert.equal(fileList(['KandiCUT.app/b/2', 'KandiCUT.app/a'], 'KandiCUT.app/'), 'a\nb/2\n');
   assert.equal(fileList(['b', 'a']), 'a\nb\n');
 });

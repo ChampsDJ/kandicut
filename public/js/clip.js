@@ -62,7 +62,7 @@ export async function askClip({ video, start, duration, seek, nameFor }) {
         <div class="field"><span class="field-label" id="clip-shape">Shape</span><span class="segments" role="radiogroup" aria-labelledby="clip-shape">${SHAPES.map((s) => radio('shape', s.id, s.name, s.id === x.shape, s.about)).join('')}</span></div>
         <div class="field" id="clip-part"><label class="field-label" for="clip-at">Part of the Picture</label><input id="clip-at" type="range" min="0" max="1" step="0.01" value="${x.at}">
           <label class="check"><input type="checkbox" id="clip-whole" ${x.whole ? 'checked' : ''}> All of it, on a blurred background</label></div>
-        <label class="field"><span class="field-label">File Name</span><input id="clip-name" value="${esc(nameFor(x.start))}" maxlength="150"><span class="field-hint">Goes in the Exports Folder, as an H.264 .mp4.</span></label>
+        <label class="field"><span class="field-label">File Name</span><input id="clip-name" value="${esc(nameFor(x.start))}" maxlength="150"><span class="field-hint">An .mp4 in the Exports Folder.</span></label>
       </div></div>`,
     ok: 'Make the Clip',
     onShow: () => {

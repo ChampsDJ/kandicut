@@ -47,12 +47,11 @@ export async function askLineup({ start, duration, zone, showEnd, stageHint = ''
     title: 'Paste Set Times',
     html: `<div class="lineup">
       <label class="field"><span class="field-label">The Lineup</span>
-        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Big Dipper&#10;10:15 PM  Mossy"></textarea>
-        <span class="field-hint">From a website, a post or a chat. One artist per line; an end time isn't needed. Several stages can go in at once.</span></label>
+        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Big Dipper&#10;10:15 PM  Mossy"></textarea></label>
       <div class="fields">
         <label class="field span-2"><span class="field-label">The Recording Started</span><input id="st-start" type="datetime-local" step="1" value="${guess ? localIn(guess, zone, true) : ''}">
           <span class="field-hint ${start.startedAt ? '' : 'note'}">${start.startedAt ? 'The app kept this when it recorded.' : guess ? 'A guess from the date of the file. Please check it.' : 'The app doesn\'t know this one.'}</span></label>
-        <label class="field span-2"><span class="field-label">The Times Are In</span>${zoneSelect(zone)}<span class="field-hint">The time zone of the show.</span></label>
+        <label class="field span-2"><span class="field-label">The Times Are In</span>${zoneSelect(zone)}</label>
         <label class="field span-4" id="st-stage-field" hidden><span class="field-label">Stage</span><select id="st-stage"></select></label>
       </div>
       <div id="st-found" class="st-found"></div>
@@ -89,11 +88,11 @@ export async function askSchedule({ startAt, stopAt, zone, inApp, problem = '' }
   const ok = await dialog({
     title: 'Start and Stop at Set Times',
     html: `${problem ? `<p class="bad-text">${esc(problem)}</p>` : ''}<div class="fields">
-      <label class="field span-2"><span class="field-label">Start</span><input id="st-from" type="datetime-local" value="${startAt ? localIn(startAt, zone) : ''}"><span class="field-hint">Empty: right away.</span></label>
-      <label class="field span-2"><span class="field-label">Stop</span><input id="st-to" type="datetime-local" value="${stopAt ? localIn(stopAt, zone) : ''}"><span class="field-hint">Empty: when the stream ends.</span></label>
+      <label class="field span-2"><span class="field-label">Start</span><input id="st-from" type="datetime-local" value="${startAt ? localIn(startAt, zone) : ''}"></label>
+      <label class="field span-2"><span class="field-label">Stop</span><input id="st-to" type="datetime-local" value="${stopAt ? localIn(stopAt, zone) : ''}"></label>
       <label class="field span-4"><span class="field-label">The Times Are In</span>${zoneSelect(zone)}</label></div>
       <p id="st-says"></p>
-      <div class="actions"><button type="button" class="small" id="st-clear">Clear Both Times</button><span class="hint">${inApp ? 'Leave the app open until then. It keeps the computer from falling asleep.' : 'Leave the app running until then, and don’t let the computer fall asleep.'}</span></div>`,
+      <div class="actions"><button type="button" class="small" id="st-clear">Clear Both Times</button><span class="hint">${inApp ? 'Leave KandiCUT open until then.' : 'Leave the app running until then, and don’t let the computer fall asleep.'}</span></div>`,
     ok: 'Use These Times',
     slim: true,
     onShow: () => {

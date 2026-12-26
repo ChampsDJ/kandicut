@@ -229,9 +229,9 @@ async function firstStart() {
   while (!S.config.foldersConfirmed) {
     const ok = await dialog({
       title: 'First, Choose Your Folders',
-      html: `<p class="section-sub">KandiCUT needs both before you can go on. Keep these or choose your own. You can change them in Settings any time.</p>
-        <div class="fields">${folderField('fs-out', 'Recordings Folder', out, { required: true, hint: 'Whole streams are saved here. They\'re big: a few GB per hour.' })}
-        ${folderField('fs-sets', 'Exports Folder', sets, { required: true, hint: 'The sets you cut go here.' })}</div>
+      html: `<p class="section-sub">You can change them later in Settings.</p>
+        <div class="fields">${folderField('fs-out', 'Recordings Folder', out, { required: true, hint: 'A few GB per hour.' })}
+        ${folderField('fs-sets', 'Exports Folder', sets, { required: true })}</div>
         ${problem ? `<p class="bad-text">${esc(problem)}</p>` : ''}`,
       ok: 'Save Folders',
       cancel: '',
@@ -333,9 +333,6 @@ function renderStreams() {
   }
   S.streams = [...used(), ...S.streams.filter((s) => s.spare)]; // so the numbers of the others don't change
   const many = used().length > 1;
-  $('#capture-named').innerHTML = many
-    ? 'One file per stream: <b class="part-event">event name</b> - <b class="part-stage">stage name</b>.'
-    : 'Named after the <b class="part-event">event name</b>.';
   const heads = '<div class="stream-heads field-hint" aria-hidden="true"><span>Stage Name</span><span>Link</span></div>';
   const rows = S.streams.map((s, i) => {
     const live = isRecording(s);
@@ -838,9 +835,9 @@ async function newPreset(was = {}) {
   };
   const ok = await dialog({
     title: 'New Preset',
-    html: `<p class="section-sub">A preset keeps one show's settings together.</p><div class="fields">
+    html: `<div class="fields">
       <label class="field span-4"><span class="field-label">Name</span><input id="np-name" maxlength="60" placeholder="Neon Picnic" value="${esc(v.name)}"></label>
-      <label class="field span-4"><span class="field-label">Stream Link (You Can Add It Later)</span><input id="np-url" placeholder="https://www.twitch.tv/…" value="${esc(v.channelUrl)}"></label>
+      <label class="field span-4"><span class="field-label">Stream Link (Optional)</span><input id="np-url" placeholder="https://www.twitch.tv/…" value="${esc(v.channelUrl)}"></label>
       ${folderField('np-out', 'Recordings Folder', v.outputDir)}
       ${folderField('np-sets', 'Exports Folder', v.setsDir, { placeholder: 'Same as the recordings folder' })}
       <div id="np-note" class="folder-note span-4"></div></div>`,
@@ -1213,7 +1210,7 @@ function changed() {
 function renderSets() {
   const list = $('#sets');
   if (!S.segments.length) {
-    list.innerHTML = `<li class="hint">No sets yet. Scrub to where the first artist starts and press <kbd>N</kbd> (or “+ New Set Here”). Each new set ends the previous one at that point, so talk in between stays with the set it follows.</li>`;
+    list.innerHTML = `<li class="hint">No sets yet. Go to where the first artist starts and press <kbd>N</kbd>.</li>`;
     renderWarnings();
     return;
   }
@@ -1406,7 +1403,7 @@ window.addEventListener('beforeunload', flushSave);
 
 // ---- export ----
 $('#extras-change').addEventListener('click', async () => {
-  const extras = await askExtras({ now: S.config.extras, exportAs: S.config.exportAs, preset: S.config.preset });
+  const extras = await askExtras({ now: S.config.extras, exportAs: S.config.exportAs });
   if (!extras) return;
   try { S.config = await api('PUT', '/api/config', { extras }); } catch (err) { return toast(err.message, 'error'); }
   renderSetsTarget();
@@ -1448,7 +1445,7 @@ $('#clip').addEventListener('click', makeClip);
 $('#format-change').addEventListener('click', async () => {
   let [now, problem] = [S.config.exportAs, ''];
   for (;;) {
-    now = await askFormat({ now, problem, info: recordingInfo(), sets: exportable(), card: S.tools?.gpu, preset: S.config.preset });
+    now = await askFormat({ now, problem, info: recordingInfo(), sets: exportable(), card: S.tools?.gpu });
     if (!now) return;
     try {
       S.config = await api('PUT', '/api/config', { exportAs: now });
@@ -1484,7 +1481,7 @@ $('#export').addEventListener('click', once(async () => {
   const full = size !== null && S.space.sets !== null && size > S.space.sets ? `<p style="color:var(--amber)">This needs about ${formatBytes(size)}, and only ${formatBytes(S.space.sets)} is free there.</p>` : '';
   const ok = await dialog({
     title: extras.oneFile ? 'Export One File With All Sets?' : `Export ${segments.length} Set${segments.length > 1 ? 's' : ''}?`,
-    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table>${chapters}<p class="hint">Format: ${esc(describe(exportAs))}${more ? `. Extras: ${esc(more)}` : ''}. Saving to ${esc(S.setsDir)}. ${extras.oneFile ? '' : 'Runs one ffmpeg job per set, one at a time. '}Progress shows in the Jobs bar at the bottom.</p>`,
+    html: `${warn}${full}${note ? `<div class="folder-note">${note.replace(' below', '')}</div>` : ''}<table class="files"><tbody>${rows}</tbody></table>${chapters}<p class="hint">Format: ${esc(describe(exportAs))}${more ? `. Extras: ${esc(more)}` : ''}. Saving to ${esc(S.setsDir)}.</p>`,
     ok: `${anyExisting ? 'Export and Replace' : 'Export'}${note ? ' Here Anyway' : ''}`,
   });
   if (!ok) return;

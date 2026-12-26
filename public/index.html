@@ -54,7 +54,7 @@
           <div class="panel-head">
             <div>
               <h2>Record a Live Stream</h2>
-              <p class="section-sub">Waits for the channel to go live, then records until you stop it or the stream ends.<span data-many-streams> Several streams can record at once.</span></p>
+              <p class="section-sub">You can start before the channel is live.</p>
             </div>
           </div>
           <form id="capture-form" class="fields">
@@ -71,14 +71,12 @@
                 <section class="space" data-tool="streamlink" aria-labelledby="space-streamlink">
                   <h3 id="space-streamlink">Twitch, Kick and Other Channels <span class="tag">streamlink</span></h3>
                   <label class="quality">Quality <select name="streamQuality" title="The best there is, up to this size"></select></label>
-                  <p class="hint">For live streams on most sites. You can start before the channel is live.</p>
                   <div class="streams"></div>
                   <div class="add" data-many-streams><button type="button" class="small accent" id="stream-add">+ Add a Stream</button></div>
                 </section>
                 <section class="space" data-many-streams data-tool="yt-dlp" aria-labelledby="space-ytdlp">
                   <h3 id="space-ytdlp">YouTube and Finished Videos <span class="tag">yt-dlp</span></h3>
                   <label class="quality">Quality <select name="videoQuality" title="The best there is, up to this size"></select></label>
-                  <p class="hint">Live streams are recorded. Finished videos, also from many other sites, are downloaded.</p>
                   <p class="note" id="ytdlp-missing" hidden></p>
                   <div class="streams"></div>
                   <div class="add"><button type="button" class="small accent" id="video-add">+ Add a YouTube Link</button></div>
@@ -94,7 +92,7 @@
                 </div>
                 <ul id="capture-files" class="save-files"></ul>
               </div>
-              <span class="field-hint"><span id="capture-named"></span> <b id="capture-when" class="when"></b></span>
+              <span class="field-hint"><b id="capture-when" class="when"></b></span>
             </div>
             <div class="actions span-4">
               <button type="submit" class="primary" id="capture-start">● Start Capture</button>
@@ -108,7 +106,6 @@
           <div class="panel-head">
             <div>
               <h2>Cut a Video From Your Computer</h2>
-              <p class="section-sub">For a show you already have: from a camera, a screen recording or a download. It's only read, never changed.</p>
             </div>
           </div>
           <form id="video-form" class="fields">
@@ -134,7 +131,7 @@
         <div id="captures" class="captures"></div>
         <div id="watch" class="watch">
           <div class="watch-head"><h3>Watch List</h3><label class="check"><input type="checkbox" id="watch-on"> On</label></div>
-          <p class="hint">Records these channels on its own whenever they go live, as long as KandiCUT is open.</p>
+          <p class="hint">Recorded whenever they go live, while KandiCUT is open.</p>
           <ul id="watch-list"></ul>
           <form id="watch-form" class="input-with-button"><input id="watch-url" autocomplete="off" spellcheck="false" placeholder="Link of a channel" aria-label="Link of a channel to watch"><button type="submit">Add Channel</button></form>
         </div>
@@ -232,7 +229,7 @@
             <canvas id="tl-overview" height="92"></canvas>
             <div class="tl-label">
               <span>Zoom <select id="zoom"><option value="120">2 min</option><option value="600" selected>10 min</option><option value="1800">30 min</option></select></span>
-              <span class="hint">Click to seek. Drag a set's edge to move it.</span>
+              <span class="hint">Drag a set's edge to move it.</span>
               <button id="clip" class="small" title="A short clip of this moment (C)">Make a Clip</button>
             </div>
             <canvas id="tl-detail" height="150"></canvas>
@@ -306,7 +303,6 @@
           <div class="panel-head">
             <div>
               <h2>Folders</h2>
-              <p class="section-sub">Where this preset's recordings and finished sets go.</p>
             </div>
           </div>
           <div class="fields">
@@ -318,7 +314,7 @@
             <div class="field span-4">
               <span class="field-label">Exports Folder</span>
               <span class="input-with-button"><input name="setsDir" placeholder="Same as the recordings folder"><button type="button" data-browse="setsDir">Browse…</button></span>
-              <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own. Leave it empty to use the recordings folder.</span>
+              <span class="field-hint">Exported sets go exactly here. You can also change it next to the Export button. In a folder that MEGA, Dropbox or another app syncs, finished sets upload on their own.</span>
             </div>
           </div>
         </div>
@@ -327,7 +323,6 @@
           <div class="panel-head">
             <div>
               <h2>File Names</h2>
-              <p class="section-sub">How captures and exported sets are named.</p>
             </div>
           </div>
           <div class="fields">
@@ -350,14 +345,12 @@
           <div class="panel-head">
             <div>
               <h2>Colors &amp; Layout</h2>
-              <p class="section-sub">How KandiCUT looks, for every preset. Changes right away.</p>
             </div>
           </div>
           <div id="themes" class="themes" role="radiogroup" aria-label="Colors"></div>
           <!-- Only in the app: a browser has its own zoom. -->
           <div id="size" class="size" hidden>
             <h3 id="size-label">Display Size</h3>
-            <p class="section-sub">Text, buttons and everything else, a step smaller or larger.</p>
             <div class="segments" role="radiogroup" aria-labelledby="size-label">
               <label><input type="radio" name="size" value="small"><span>Smaller</span></label>
               <label><input type="radio" name="size" value="normal"><span>Normal</span></label>

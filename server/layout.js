@@ -49,6 +49,9 @@ export function listAll(dir, under = '') {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listAll(path.join(dir, e.name), `${under}${e.name}/`) : [`${under}${e.name}`]));
 }
 
+/** What Python keeps for its next start. It makes and replaces these whenever one of the tools runs. */
+export const isCache = (f) => /(^|\/)(__pycache__\/.*|[^/]*\.pyc)$/i.test(f);
+
 /**
  * Files in the app's folder that didn't come with it. The old folder is deleted after an update, so there mustn't be any.
  * Add-ons are the exception: the swap takes them along.
@@ -57,5 +60,5 @@ export function strangers(folder, root, platform = process.platform) {
   const addons = `${layoutOf(platform).addons.join('/')}/`;
   const own = new Set(fs.readFileSync(path.join(root, 'files.txt'), 'utf8').split(/\r?\n/));
   // What Python and the system leave behind isn't anyone's.
-  return listAll(folder).filter((f) => !own.has(f) && !f.startsWith(addons) && !/(^|\/)(__pycache__\/.*|[^/]*\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
+  return listAll(folder).filter((f) => !own.has(f) && !f.startsWith(addons) && !isCache(f) && !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\.directory)$/i.test(f));
 }

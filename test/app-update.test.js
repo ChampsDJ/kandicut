@@ -39,8 +39,8 @@ function fakeApp(folder, version, { extra = [], program = true, layout: L = layo
 
 test('every computer gets its own download, and only its own', () => {
   for (const [id, t] of Object.entries(TARGETS)) assert.equal(fileFor('3.5', t.os, t.cpu), `kandicut-3.5-${id}.${t.os === 'win32' ? 'zip' : 'tar.gz'}`);
-  assert.equal(new Set(Object.values(TARGETS).map((t) => fileFor('3.5', t.os, t.cpu))).size, 5);
-  for (const [os, cpu] of [['win32', 'arm64'], ['linux', 'ia32'], ['freebsd', 'x64']]) assert.equal(fileFor('3.5', os, cpu), null, `${os} ${cpu}: none is better than the wrong one`);
+  assert.equal(new Set(Object.values(TARGETS).map((t) => fileFor('3.5', t.os, t.cpu))).size, 3);
+  for (const [os, cpu] of [['win32', 'arm64'], ['darwin', 'x64'], ['linux', 'arm64'], ['freebsd', 'x64']]) assert.equal(fileFor('3.5', os, cpu), null, `${os} ${cpu}: none is better than the wrong one`);
 });
 
 test('the Intel app on Apple Silicon gets the right one', () => {

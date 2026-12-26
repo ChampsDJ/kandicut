@@ -29,7 +29,7 @@ export function realArch(platform = process.platform, arch = process.arch, ask =
 
 /** The download for a computer, or null if there is none. */
 export function fileFor(version, platform = process.platform, arch = process.arch) {
-  const kind = { 'win32-x64': 'windows-x64.zip', 'darwin-arm64': 'macos-arm64.tar.gz', 'darwin-x64': 'macos-x64.tar.gz', 'linux-x64': 'linux-x64.tar.gz', 'linux-arm64': 'linux-arm64.tar.gz' }[`${platform}-${arch}`];
+  const kind = { 'win32-x64': 'windows-x64.zip', 'darwin-arm64': 'macos-arm64.tar.gz', 'linux-x64': 'linux-x64.tar.gz' }[`${platform}-${arch}`];
   return kind ? `kandicut-${version}-${kind}` : null;
 }
 
@@ -125,7 +125,7 @@ export async function prepareTidy({ folder, root, from, version, state, onProgre
   const work = fs.mkdtempSync(path.join(path.dirname(folder), WORK));
   try {
     saveJson(state, { work, from, version, tidy: true });
-    const size = listAll(folder).reduce((sum, f) => sum + fs.lstatSync(path.join(folder, f)).size, 0);
+    const size = listAll(folder).reduce((sum, f) => sum + (fs.lstatSync(path.join(folder, f), { throwIfNoEntry: false })?.size || 0), 0);
     const { bavail, bsize } = await fs.promises.statfs(work);
     if (Number(bavail) * Number(bsize) < size * 1.8) throw new Error('There isn\'t enough free room.');
     const fresh = path.join(work, 'new', path.basename(folder));
