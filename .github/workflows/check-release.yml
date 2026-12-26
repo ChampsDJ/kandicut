@@ -46,7 +46,7 @@ jobs:
           name="kandicut-$VERSION-$name"
           mkdir "$RUNNER_TEMP/own" && cd "$RUNNER_TEMP/own"
           curl -fsSLO "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/$name"
-          curl -fsSL "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | shasum -a 256 -c -
+          curl -fsSL "https://github.com/ChampsDJ/kandicut/releases/download/v$VERSION/SHA256SUMS.txt" | grep "  $name\$" | if command -v sha256sum > /dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi
           if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf "$name"; else tar -xzf "$name"; fi
           mkdir "$GITHUB_WORKSPACE/.ffmpeg"
           cp "$(find . -type d -path '*/tools/ffmpeg')"/* "$GITHUB_WORKSPACE/.ffmpeg/"
