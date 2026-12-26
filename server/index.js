@@ -8,6 +8,7 @@ import { saveJson } from './save.js';
 import { JobManager, pushLog } from './jobs.js';
 import { portTaken, runningState } from './already-running.js';
 import { Captures } from './capture.js';
+import { stillOf } from './stills.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { muxerOf } from './encode.js';
 import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
@@ -751,6 +752,15 @@ const routes = {
   'GET /api/probe': async (req, url) => {
     const file = existingMedia(url.searchParams.get('file'));
     return probe(getConfig().ffprobePath, file);
+  },
+
+  /** A picture from somewhere in a video. */
+  'GET /api/still': async (req, url, res) => {
+    const { ffmpegPath: ffmpeg, ffprobePath: ffprobe } = getConfig();
+    const still = await stillOf({ ffmpeg, ffprobe }, existingMedia(url.searchParams.get('file')));
+    if (!still) throw new HttpError(404, 'No picture');
+    sendFile(req, res, still);
+    return SENT;
   },
 
   'GET /api/loudness': (req, url) => {

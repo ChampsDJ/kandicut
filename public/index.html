@@ -22,24 +22,21 @@
       <button type="button" data-win="close" title="Close" aria-label="Close">✕</button>
     </div>
   </div>
-  <header class="topbar">
-    <img class="brand" src="/logo.svg" alt="KandiCUT" width="330" height="42">
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-view="capture" aria-selected="true">Source</button>
-      <button role="tab" data-view="files">Files</button>
-      <button role="tab" data-view="cut">Cut Sets</button>
+  <div class="rainbow" aria-hidden="true"></div>
+  <div class="shell">
+  <header class="rail">
+    <nav class="tabs" role="tablist" aria-orientation="vertical">
+      <button role="tab" data-view="capture" aria-selected="true"><i data-rail="source"></i><span>Source</span></button>
+      <button role="tab" data-view="files"><i data-rail="files"></i><span>Files</span></button>
+      <button role="tab" data-view="cut"><i data-rail="cut"></i><span>Cut Sets</span></button>
     </nav>
-    <div class="status-line">
-      <span id="capture-badge" class="badge" hidden></span>
-      <span id="conn" class="badge off" hidden title="The part of KandiCUT that does the work isn't answering. If this stays, close KandiCUT and open it again."></span>
-      <div class="preset-pick">
-        <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
-        <div class="menu" id="preset-menu" role="menu" hidden></div>
-      </div>
-      <nav aria-label="Settings"><button type="button" id="gear" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.13 10.03L22.25 10.24L22.25 13.76L19.13 13.97L18.44 15.65L20.49 18.00L18.00 20.49L15.65 18.44L13.97 19.13L13.76 22.25L10.24 22.25L10.03 19.13L8.35 18.44L6.00 20.49L3.51 18.00L5.56 15.65L4.87 13.97L1.75 13.76L1.75 10.24L4.87 10.03L5.56 8.35L3.51 6.00L6.00 3.51L8.35 5.56L10.03 4.87L10.24 1.75L13.76 1.75L13.97 4.87L15.65 5.56L18.00 3.51L20.49 6.00L18.44 8.35ZM12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z"/></svg></button></nav>
+    <nav aria-label="Settings"><button type="button" id="gear" data-view="settings"><i data-rail="settings"></i><span>Settings</span></button></nav>
+    <div class="preset-pick">
+      <button type="button" id="preset" aria-haspopup="menu" aria-expanded="false" title="Which show you work on. Each has its own settings."></button>
+      <div class="menu" id="preset-menu" role="menu" hidden></div>
     </div>
   </header>
-
+  <div class="work">
   <div id="tool-warn" class="tool-warn" hidden></div>
   <div id="page">
   <main>
@@ -177,98 +174,116 @@
 
     <!-- CUT -->
     <section id="view-cut" class="view" hidden>
-      <div id="cut-empty" class="panel empty" hidden>
-        Nothing to cut yet. Capture a stream, open a video you already have, or convert a .ts on the Files tab.
+      <div id="cut-empty" class="cut-empty">
+        <img src="/favicon.svg" alt="" width="104" height="104">
+        <h2 id="cut-title">Drop a Video Here</h2>
+        <p id="cut-recent-label" hidden>Or Pick One of Your Recordings</p>
+        <ul id="cut-recent" class="recent"></ul>
+        <div class="actions">
+          <button type="button" class="primary" id="cut-open"><i data-icon="folder"></i>Open a Video</button>
+          <button type="button" class="quiet" id="cut-all">All Recordings</button>
+        </div>
       </div>
 
-      <div id="cut-main" class="cut-grid">
+      <div id="cut-main" class="editor" hidden>
         <div class="player-col">
-          <div class="cut-top panel">
-            <label class="field">
-              <span class="field-label">Source Video</span>
-              <select id="cut-source"></select>
-            </label>
-            <button type="button" id="cut-close" disabled title="Put this video away. Its sets are saved, and nothing is deleted.">Close Video</button>
-            <label class="field ep">
-              <span class="field-label">Event Name</span>
-              <input id="cut-event" maxlength="120" disabled>
-            </label>
-            <div class="src-info"><span id="src-info"></span><span class="saved" id="cut-saved"></span></div>
+          <div class="head cut-top">
+            <select id="cut-source" aria-label="Source Video" title="Source Video"></select>
+            <label class="ep"><span>Event Name</span><input id="cut-event" maxlength="120" disabled></label>
+            <span class="src-info" id="src-info"></span>
+            <button type="button" class="ic" id="cut-close" disabled title="Close Video. Its sets are saved, and nothing is deleted." aria-label="Close Video"><i data-icon="x"></i></button>
           </div>
           <div class="player-wrap">
             <video id="video" preload="metadata" playsinline></video>
-            <img class="no-video" src="/favicon.svg" alt="">
           </div>
           <div class="transport">
-            <div class="seek-group">
-              <button data-seek="-60" title="Back 1 minute (↓)">−1m</button>
-              <button data-seek="-10" title="Back 10 seconds (Shift+←)">−10s</button>
-              <button data-seek="-1" title="Back 1 second (Alt+←)">−1s</button>
-            </div>
-            <button id="play" class="primary play" disabled title="Play / pause (Space)">▶</button>
-            <div class="seek-group">
-              <button data-seek="1" title="Forward 1 second (Alt+→)">+1s</button>
-              <button data-seek="10" title="Forward 10 seconds (Shift+→)">+10s</button>
-              <button data-seek="60" title="Forward 1 minute (↑)">+1m</button>
-            </div>
             <span class="time-box">
               <input id="timecode" class="timecode" title="Type a time and press Enter to jump there" value="00:00:00">
               <span class="dur" id="duration"></span>
             </span>
-            <select id="rate" title="Playback speed">
-              <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
-            </select>
-            <div class="volume">
-              <div class="pop"><div><input id="volume" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volume"></div></div>
-              <button type="button" id="mute" title="Volume. Click to mute."></button>
+            <div class="jumps">
+              <div class="seek-group">
+                <button data-seek="-60" title="Back 1 minute (↓)">−1m</button>
+                <button data-seek="-10" title="Back 10 seconds (Shift+←)">−10s</button>
+                <button data-seek="-1" title="Back 1 second (Alt+←)">−1s</button>
+              </div>
+              <button id="play" class="play" disabled title="Play / pause (Space)" aria-label="Play"></button>
+              <div class="seek-group">
+                <button data-seek="1" title="Forward 1 second (Alt+→)">+1s</button>
+                <button data-seek="10" title="Forward 10 seconds (Shift+→)">+10s</button>
+                <button data-seek="60" title="Forward 1 minute (↑)">+1m</button>
+              </div>
+            </div>
+            <div class="sound">
+              <select id="rate" title="Playback speed">
+                <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+              </select>
+              <div class="volume">
+                <div class="pop"><div><input id="volume" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volume"></div></div>
+                <button type="button" id="mute" class="ic" title="Volume. Click to mute."></button>
+              </div>
             </div>
           </div>
-
-          <div class="timeline-block">
-            <div class="tl-label"><span>Whole Show</span><span class="hint" id="loud-status"></span></div>
-            <canvas id="tl-overview" height="92"></canvas>
-            <div class="tl-label">
-              <span>Zoom <select id="zoom"><option value="120">2 min</option><option value="600" selected>10 min</option><option value="1800">30 min</option></select></span>
-              <span class="hint">Drag a set's edge to move it.</span>
-              <button id="clip" class="small" title="A short clip of this moment (C)">Make a Clip</button>
-            </div>
-            <canvas id="tl-detail" height="150"></canvas>
-          </div>
-
-          <details class="shortcuts">
-            <summary>Keyboard Shortcuts</summary>
-            <ul>
-              <li><kbd>Space</kbd> play/pause</li>
-              <li><kbd>←</kbd>/<kbd>→</kbd> 5 seconds · <kbd>Shift</kbd> 10 seconds · <kbd id="alt-key">Alt</kbd> 1 second · <kbd>↑</kbd>/<kbd>↓</kbd> 1 minute</li>
-              <li><kbd>I</kbd> set the selected set's start · <kbd>O</kbd> set its end</li>
-              <li><kbd>N</kbd> new set at the playhead (if you&rsquo;re inside a set, that set ends here) · <kbd>C</kbd> make a clip</li>
-              <li><kbd class="ctrl-key">Ctrl</kbd> <kbd>Z</kbd> undo · <kbd class="ctrl-key">Ctrl</kbd> <kbd>Y</kbd> redo</li>
-            </ul>
-          </details>
         </div>
 
-        <div class="sets-col panel">
-          <div class="panel-head">
+        <div class="split tall" data-split="sets" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click for the usual size."></div>
+
+        <div class="sets-col">
+          <div class="head">
             <h2>Sets</h2>
-            <div class="history"><button id="undo" class="ic" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button><button id="redo" class="ic" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>↷</button></div>
-            <div class="actions">
-              <button id="lineup" title="Make the sets from a lineup with times">Paste Set Times</button>
-              <button id="set-add" class="accent" title="New set starting at the playhead (N)">+ New Set Here</button>
-            </div>
+            <span class="gap"></span>
+            <button id="undo" class="ic" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i data-icon="undo"></i></button><button id="redo" class="ic" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i data-icon="redo"></i></button>
+            <button id="lineup" class="quiet" title="Make the sets from a lineup with times">Paste Set Times</button>
+            <button id="set-add" title="New set starting at the playhead (N)"><i data-icon="plus" data-size="16"></i>New Set</button>
           </div>
           <ol id="sets" class="sets"></ol>
           <div id="warnings" class="warnings"></div>
-
+          <div id="folder-note" class="folder-note" hidden></div>
           <div class="export">
-            <div id="folder-note" class="folder-note" hidden></div>
-            <div class="export-to format-now"><span>Format: <b id="format-now"></b></span><span class="links"><button class="link" id="extras-change" title="Cover, artist, same loudness, fades, or one file with chapters">Extras</button><button class="link" id="format-change">Change Format</button></span></div>
-            <div class="export-to"><span>Sets are saved to</span><code id="export-dir">…</code><button class="link" id="export-browse">Change Exports Folder</button></div>
-            <div class="actions">
-              <button id="export" class="primary big">Export All Sets</button>
-              <button id="copy-tracklist">Copy Tracklist</button>
-              <button id="copy-cmds">Copy ffmpeg Commands</button>
+            <div class="export-to"><b id="format-now"></b><button type="button" class="link" id="export-browse" title="Change Exports Folder"><code id="export-dir">…</code></button></div>
+            <button id="format-change" class="quiet" title="Change Format">Format</button>
+            <button id="extras-change" class="quiet" title="Cover, artist, same loudness, fades, or one file with chapters">Extras</button>
+            <div class="drop">
+              <button type="button" class="ic" id="export-more" aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More"><i data-icon="more"></i></button>
+              <div class="menu up" id="export-menu" role="menu" hidden>
+                <button type="button" id="copy-tracklist">Copy Tracklist</button>
+                <button type="button" id="copy-cmds">Copy ffmpeg Commands</button>
+              </div>
             </div>
+            <button id="export" class="primary">Export All Sets</button>
           </div>
+        </div>
+
+        <div class="split wide" data-split="timeline" role="separator" aria-orientation="horizontal" title="Drag to resize. Double-click for the usual size."></div>
+
+        <div class="timeline-block">
+          <div class="tl-label">
+            <h2>Timeline</h2>
+            <span class="hint" id="loud-status"></span>
+            <span class="gap"></span>
+            <div class="drop">
+              <button type="button" class="ic" id="keys" aria-haspopup="menu" aria-expanded="false" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts"><i data-icon="keys"></i></button>
+              <div class="menu up shortcuts" id="keys-menu" hidden>
+                <b>Keyboard Shortcuts</b>
+                <ul>
+                  <li><span><kbd>Space</kbd></span>Play or Pause</li>
+                  <li><span><kbd>←</kbd> <kbd>→</kbd></span>5 Seconds</li>
+                  <li><span><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></span>10 Seconds</li>
+                  <li><span><kbd id="alt-key">Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></span>1 Second</li>
+                  <li><span><kbd>↑</kbd> <kbd>↓</kbd></span>1 Minute</li>
+                  <li><span><kbd>N</kbd></span>New Set</li>
+                  <li><span><kbd>I</kbd> <kbd>O</kbd></span>Start or End of the Set, Here</li>
+                  <li><span><kbd>C</kbd></span>Make a Clip</li>
+                  <li><span><kbd class="ctrl-key">Ctrl</kbd> <kbd>Z</kbd></span>Undo</li>
+                  <li><span><kbd class="ctrl-key">Ctrl</kbd> <kbd>Y</kbd></span>Redo</li>
+                </ul>
+              </div>
+            </div>
+            <button id="clip" class="quiet" title="A short clip of this moment (C)"><i data-icon="cut" data-size="16"></i>Make a Clip</button>
+            <label class="zoom">Zoom <input id="zoom" type="range" min="0" max="100" step="1" value="44"></label>
+          </div>
+          <div class="tl-box over"><canvas id="tl-overview"></canvas></div>
+          <div class="tl-box near"><canvas id="tl-detail"></canvas></div>
         </div>
       </div>
     </section>
@@ -398,15 +413,24 @@
   </main>
   </div>
 
-  <!-- JOBS DRAWER -->
+  <!-- THE STRIP AT THE BOTTOM, AND THE JOBS IT OPENS -->
   <aside class="jobs" id="jobs">
-    <button class="jobs-toggle" id="jobs-toggle" aria-expanded="false" title="Show or hide the jobs"><span>Jobs</span> <span id="jobs-summary" class="hint"></span><span class="chevron" aria-hidden="true"></span></button>
     <div class="jobs-body">
-      <div class="jobs-actions"><button class="small" id="jobs-clear">Clear Finished</button></div>
+      <div class="jobs-actions"><h2>Jobs</h2><button class="small" id="jobs-clear">Clear Finished</button></div>
       <ul id="jobs-list"></ul>
     </div>
+    <div class="strip">
+      <span id="capture-badge" class="badge" hidden></span>
+      <button class="jobs-toggle" id="jobs-toggle" aria-expanded="false" title="Show or hide the jobs"><span id="jobs-summary"></span><span class="chevron" aria-hidden="true"></span></button>
+      <span id="conn" class="badge off" hidden title="The part of KandiCUT that does the work isn't answering. If this stays, close KandiCUT and open it again."></span>
+      <span id="cut-saved"></span>
+      <span id="strip-space"></span>
+    </div>
   </aside>
+  </div>
+  </div>
 
+  <div class="menu" id="set-menu" role="menu" hidden></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <dialog id="dlg">
     <form method="dialog">

@@ -18,7 +18,7 @@ The next big one. Today everything under the header still looks and acts like a 
 under each other, a page that scrolls, forms with a Save button. Version 4.0 is a new design
 for all of it.
 
-**It stays:** the header with its beads, the rainbow, the colors, and one app for Windows, macOS
+**It stays:** the window's bar with the logo, the rainbow, the colors, and one app for Windows, macOS
 and Linux. It doesn't need another language: Discord and the
 [Spotify app](https://engineering.atspotify.com/2021/4/building-the-future-of-our-desktop-apps)
 are made with web technology too. The difference is in the design.
@@ -64,9 +64,9 @@ are made with web technology too. The difference is in the design.
 
 **How we get there**
 
-1. Pictures of a few different directions first, to choose from. No code yet.
-2. The chosen one worked out in every screen, and at every window size.
-3. Built screen by screen, starting with Cut Sets, with a test build after each one.
+1. ~~Pictures of a few different directions first, to choose from.~~ Done: the tabs move to a rail on the left.
+2. ~~The chosen one worked out in every screen, and at every window size.~~ Done.
+3. Built screen by screen, with a test build after each one. The rail and Cut Sets are first, then Source, Files, Settings, and the Export and Clip windows.
 4. The release, once every screen is done.
 
 ## Ideas, Not Planned Yet

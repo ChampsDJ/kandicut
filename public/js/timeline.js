@@ -1,26 +1,36 @@
-// The cutter's two timelines, drawn as kandi: every set is a bead on a string,
-// and the sound is a loom of small beads that light up in the set's color.
+// The cutter's two timelines: every set is a bead on a string, with the sound under it as a waveform in the set's
+// color. A dark red bead is where you are.
 import { formatTime } from './time.js';
 
 // Rainbow order, but neighbors far enough apart to tell sets from each other.
 export const COLORS = ['#ff4f9a', '#2fd8ff', '#ffd23e', '#a67bff', '#5df2a0', '#ff8a4c', '#e86bff', '#6ea8ff', '#c8f250', '#ff7b86'];
 
-const STRING = 28; // the row with the sets, at the top
-const TICKS = 15; // the row with the times, at the bottom
+const TICKS = 18; // the row with the times, at the bottom
+/** The row with the sets, at the top: higher in the zoomed view. */
+const rowOf = (isOverview) => (isOverview ? 20 : 30);
 const FONT = 'ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+export const GRAB = 15; // px to each side of the playhead's bead where you still get hold of it
 
 const mix = (hex, to, amount) => {
   const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (to - v) * amount); });
   return `rgb(${c.join(',')})`;
 };
+const fade = (hex, alpha) => `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
+
+/** The waveform as it comes from the server (media.js): { rate, high, low, rms }, each 0 to 1. */
+export function readWave({ wave, waveRate } = {}) {
+  if (!wave || !waveRate) return null;
+  const bytes = Uint8Array.from(atob(wave), (c) => c.charCodeAt(0));
+  return { rate: waveRate, bytes, length: Math.floor(bytes.length / 3) };
+}
 
 /** A bead lying on the string: a rounded barrel, lit from above. */
 function bead(ctx, x, y, w, h, color, { glow = 0, alpha = 1 } = {}) {
   if (w <= 0) return;
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, mix(color, 255, 0.45));
-  g.addColorStop(0.4, color);
-  g.addColorStop(1, mix(color, 0, 0.35));
+  g.addColorStop(0.42, color);
+  g.addColorStop(1, mix(color, 0, 0.28));
   ctx.save();
   ctx.globalAlpha = alpha;
   if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
@@ -28,12 +38,53 @@ function bead(ctx, x, y, w, h, color, { glow = 0, alpha = 1 } = {}) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, Math.min(w, h) * 0.42);
   ctx.fill();
+  ctx.restore();
+}
+
+/** The playhead: a dark red bead with a point, and a red line with a dark edge, so it shows on every color. */
+function drawPlayhead(ctx, x, bottom, isOverview) {
+  const [w, h, point] = isOverview ? [15, 17, 5] : [22, 25, 7];
+  const r = w * 0.3;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,10,.75)';
+  ctx.fillRect(x - 2, h, 4, bottom - h);
+  ctx.fillStyle = '#f0465a';
+  ctx.fillRect(x - 1, h, 2, bottom - h);
+  const shape = new Path2D();
+  shape.moveTo(x - w / 2 + r, 0);
+  shape.arcTo(x + w / 2, 0, x + w / 2, r, r);
+  shape.lineTo(x + w / 2, h - point - 2);
+  shape.quadraticCurveTo(x + w / 2, h - point + 1, x + w / 2 - 3, h - point + 2.5);
+  shape.lineTo(x + 1.5, h + 2);
+  shape.lineTo(x - 1.5, h + 2);
+  shape.lineTo(x - w / 2 + 3, h - point + 2.5);
+  shape.quadraticCurveTo(x - w / 2, h - point + 1, x - w / 2, h - point - 2);
+  shape.lineTo(x - w / 2, r);
+  shape.arcTo(x - w / 2, 0, x - w / 2 + r, 0, r);
+  shape.closePath();
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#ef6a78');
+  g.addColorStop(0.36, '#b81f35');
+  g.addColorStop(1, '#6d0d1d');
+  ctx.shadowColor = 'rgba(0,0,0,.7)';
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = g;
+  ctx.fill(shape);
   ctx.shadowBlur = 0;
-  if (w > 9) {
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    ctx.beginPath();
-    ctx.roundRect(x + 5, y + 2.5, w - 10, 2.5, 1.25);
-    ctx.fill();
+  ctx.strokeStyle = 'rgba(20,4,8,.85)';
+  ctx.lineWidth = 1;
+  ctx.stroke(shape);
+  ctx.fillStyle = 'rgba(255,255,255,.6)';
+  ctx.beginPath();
+  ctx.roundRect(x - w * 0.27, h * 0.1, w * 0.54, h * 0.11, h * 0.055);
+  ctx.fill();
+  if (!isOverview) {
+    for (const d of [-4, 0, 4]) { // to hold on to
+      ctx.fillStyle = 'rgba(50,4,12,.65)';
+      ctx.fillRect(x + d - 0.75, 8, 1.5, 8);
+      ctx.fillStyle = 'rgba(255,170,180,.35)';
+      ctx.fillRect(x + d + 0.75, 8, 0.75, 8);
+    }
   }
   ctx.restore();
 }
@@ -45,11 +96,11 @@ function niceStep(span, px) {
 
 /**
  * Draws both timelines whenever asked. `state` is the page's state: segments,
- * selected, loudness, showStart, showEnd, duration.
+ * selected, loudness, wave, showStart, showEnd, duration. `zoom.value`: the seconds in the zoomed view.
  */
 export function createTimeline({ overview, detail, video, playhead, state: S, zoom, hidden }) {
   let colors = null; // the theme's; read once, because asking the page costs time
-  const looms = new Map(); // canvas → its sound, already drawn
+  const drawn = new Map(); // canvas → its sound, already drawn
   let queued = false;
   let held = false; // while dragging, the zoomed view stays where it is
   let left = 0; // left edge (seconds) of the zoomed view
@@ -66,27 +117,28 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     });
   }
 
+  /** A canvas is as large as the box it's in. */
   function prep(c) {
     const dpr = window.devicePixelRatio || 1;
-    const height = Number(c.dataset.height ||= c.getAttribute('height'));
-    const w = Math.max(1, Math.round(c.clientWidth * dpr));
-    const h = Math.round(height * dpr);
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = `${height}px`; }
+    const { clientWidth, clientHeight } = c.parentElement;
+    const w = Math.max(1, Math.round(clientWidth * dpr));
+    const h = Math.max(1, Math.round(clientHeight * dpr));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, c.clientWidth, height);
-    return { ctx, w: c.clientWidth, h: height };
+    ctx.clearRect(0, 0, clientWidth, clientHeight);
+    return { ctx, w: clientWidth, h: clientHeight };
   }
 
   function readColors() {
     const css = getComputedStyle(document.documentElement);
-    colors = Object.fromEntries(['ink', 'ink-soft', 'ink-faint', 'well', 'unlit', 'idle', 'line'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
-    looms.clear();
+    colors = Object.fromEntries(['ink', 'ink-soft', 'ink-faint', 'well', 'idle', 'line'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
+    drawn.clear();
   }
 
   function draw() {
+    if (hidden() || !S.duration) return;
     if (!colors) readColors();
-    if (hidden() || !S.duration) { prep(overview); prep(detail); return; }
     const span = zoomSpan();
     if (!held) left = Math.max(0, Math.min(S.duration - span, playhead() - span / 2));
     drawOne(overview, 0, S.duration, true);
@@ -94,119 +146,134 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
   }
 
   /**
-   * The loom: a column of beads per few pixels, as high as the sound is loud.
-   * Thousands of beads, so they're drawn once on a canvas of their own (for the
-   * zoomed view a few windows wide) and only copied while the video plays.
+   * The waveform is drawn once on a canvas of its own (for the zoomed view a few windows
+   * wide) and only copied while the video plays.
    */
-  function showLoom(ctx, canvas, w, top, bottom, from, span, isOverview) {
+  function showWave(ctx, canvas, w, top, bottom, from, span, isOverview) {
     const dpr = window.devicePixelRatio || 1;
-    const size = isOverview ? 3 : 5;
-    const secs = (span / w) * (size + 1); // per column; columns stay on whole multiples, so nothing flickers
+    const secs = span / w / 2; // per column of half a pixel; they stay on whole multiples, so nothing flickers
     const key = JSON.stringify([w, bottom - top, dpr, span, S.showStart, S.showEnd, S.segments.map((s) => [s.start, s.end, s.color, s.enabled])]);
-    let loom = looms.get(canvas);
-    const fits = loom && loom.key === key && loom.loudness === S.loudness && from >= loom.from && from + span <= loom.to;
-    if (!fits) {
+    let own = drawn.get(canvas);
+    if (!own || own.key !== key || own.wave !== S.wave || own.loudness !== S.loudness || from < own.from || from + span > own.to) {
       const extra = isOverview || held ? 0 : span; // while dragging, only what shows
       const first = Math.max(0, Math.floor((from - extra) / secs));
-      const columns = Math.ceil((span + 2 * extra) / secs) + 1;
-      const own = document.createElement('canvas');
-      own.width = Math.ceil(columns * (size + 1) * dpr);
-      own.height = Math.ceil((bottom - top) * dpr);
-      const o = own.getContext('2d');
+      const columns = Math.ceil((Math.min(S.duration, from + span + extra) - first * secs) / secs) + 1;
+      const layer = document.createElement('canvas');
+      layer.width = Math.ceil((columns / 2) * dpr);
+      layer.height = Math.max(1, Math.ceil((bottom - top) * dpr));
+      const o = layer.getContext('2d');
       o.scale(dpr, dpr);
-      drawLoom(o, columns, bottom - top, first, secs, size);
-      loom = { key, loudness: S.loudness, canvas: own, from: first * secs, to: (first + columns) * secs };
-      looms.set(canvas, loom);
+      drawWave(o, columns, bottom - top, first, secs);
+      own = { key, wave: S.wave, loudness: S.loudness, canvas: layer, from: first * secs, to: (first + columns) * secs };
+      drawn.set(canvas, own);
     }
-    const dx = Math.round(((loom.from - from) / span) * w * dpr) / dpr;
-    ctx.drawImage(loom.canvas, dx, top, loom.canvas.width / dpr, loom.canvas.height / dpr);
+    const dx = Math.round(((own.from - from) / span) * w * dpr) / dpr;
+    ctx.drawImage(own.canvas, dx, top, own.canvas.width / dpr, own.canvas.height / dpr);
   }
 
-  function drawLoom(ctx, columns, height, first, secs, size) {
-    const step = size + 1;
-    const rows = Math.max(1, Math.floor(height / step));
-    const lit = new Map(); // color → path, so thousands of beads are a few fills
-    const add = (color, x, y) => { if (!lit.has(color)) lit.set(color, new Path2D()); lit.get(color).roundRect(x, y, size, size, size * 0.38); };
-    let set = 0;
+  /** How loud it is between two times: [high, low, rms], 0 to 1. Without a waveform yet, from the level of every second. */
+  function soundAt(t, to) {
+    if (S.wave) {
+      const { bytes, rate, length } = S.wave;
+      const a = Math.min(length - 1, Math.floor(t * rate));
+      const b = Math.min(length, Math.max(a + 1, Math.floor(to * rate)));
+      let [high, low, sum] = [0, 0, 0];
+      for (let i = a; i < b; i++) {
+        if (bytes[i * 3] > high) high = bytes[i * 3];
+        if (bytes[i * 3 + 1] > low) low = bytes[i * 3 + 1];
+        sum += bytes[i * 3 + 2];
+      }
+      return a < 0 ? [0, 0, 0] : [high / 255, low / 255, sum / (b - a) / 255];
+    }
+    const level = S.loudness[Math.floor(t)] ?? -90;
+    const v = level <= -90 ? 0 : 10 ** (level / 20);
+    return [Math.min(1, v * 2.4), Math.min(1, v * 2.4), v];
+  }
+
+  function drawWave(ctx, columns, height, first, secs) {
+    const mid = height / 2;
+    const half = (height / 2) * 0.97;
     const sets = S.segments;
+    const paths = new Map(); // color → [its peaks, its middle], so thousands of columns are a few fills
+    let set = 0;
     for (let col = 0; col < columns; col++) {
       const t = (first + col) * secs;
-      const a = Math.floor(t);
-      const b = Math.max(a + 1, Math.floor(t + secs));
-      let level = -90;
-      for (let i = a; i < b && i < S.loudness.length; i++) if (S.loudness[i] > level) level = S.loudness[i];
-      const n = Math.round(Math.max(0, Math.min(1, (level + 50) / 45)) * rows); // -50 dB to -5 dB
+      if (t >= S.duration) break;
       while (set < sets.length && sets[set].end <= t) set++;
       const s = sets[set];
       const inShow = (S.showStart === null || t >= S.showStart) && (S.showEnd === null || t < S.showEnd);
       const color = s && s.start <= t && s.enabled !== false && inShow ? s.color : inShow ? colors.idle : colors.line;
-      for (let r = 0; r < rows; r++) add(r < n ? color : colors.unlit, col * step, height - (r + 1) * step);
+      if (!paths.has(color)) paths.set(color, [new Path2D(), new Path2D()]);
+      const [peaks, middle] = paths.get(color);
+      // The square root brings quiet parts up, as you hear them.
+      const [high, low, rms] = soundAt(t, t + secs).map(Math.sqrt);
+      peaks.rect(col / 2, mid - high * half, 0.5, Math.max(0.6, (high + low) * half));
+      const core = Math.min(rms * 0.88, high, low) * half;
+      middle.rect(col / 2, mid - core, 0.5, core * 2);
     }
-    const unlit = lit.get(colors.unlit);
-    lit.delete(colors.unlit);
-    for (const [color, p] of lit) { ctx.fillStyle = color; ctx.fill(p); }
-    // The upper beads catch the light.
-    const shine = ctx.createLinearGradient(0, 0, 0, height);
-    shine.addColorStop(0, 'rgba(255,255,255,.3)');
-    shine.addColorStop(0.6, 'rgba(255,255,255,0)');
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = shine;
-    ctx.fillRect(0, 0, columns * step, height);
-    ctx.restore();
-    if (unlit) { ctx.fillStyle = colors.unlit; ctx.fill(unlit); }
+    for (const [color, [peaks, middle]] of paths) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.5;
+      ctx.fill(peaks);
+      ctx.globalAlpha = 1;
+      ctx.fill(middle);
+    }
   }
 
   function drawOne(canvas, from, to, isOverview) {
     const { ctx, w, h } = prep(canvas);
     const span = to - from;
+    const row = rowOf(isOverview);
     const x = (sec) => ((sec - from) / span) * w;
-    const top = STRING + 4;
+    const top = row + 3;
     const bottom = h - TICKS;
+    if (bottom - top < 6) return; // folded away
 
-    if (S.loudness) showLoom(ctx, canvas, w, top, bottom, from, span, isOverview);
+    ctx.fillStyle = colors.well;
+    ctx.beginPath(); ctx.roundRect(0, top, w, bottom - top, 6); ctx.fill();
+    for (const s of S.segments) {
+      if (s.end < from || s.start > to || s.enabled === false) continue;
+      const [x1, x2] = [Math.max(0, x(s.start)), Math.min(w, x(s.end))];
+      ctx.fillStyle = fade(s.color, s.id === S.selected ? 0.15 : 0.07);
+      ctx.fillRect(x1, top, x2 - x1, bottom - top);
+    }
+    if (S.wave || S.loudness) showWave(ctx, canvas, w, top, bottom, from, span, isOverview);
 
     // the string, and the sets on it
-    ctx.strokeStyle = colors['ink-faint'];
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, STRING / 2); ctx.lineTo(w, STRING / 2); ctx.stroke();
+    ctx.fillStyle = colors['ink-faint'];
+    ctx.fillRect(0, (row - 5) / 2 - 0.75, w, 1.5);
+    ctx.textBaseline = 'middle';
     for (const s of S.segments) {
       if (s.end < from || s.start > to) continue;
-      const x1 = Math.max(-12, x(s.start));
-      const x2 = Math.min(w + 12, x(s.end));
+      const x1 = Math.max(-20, x(s.start));
+      const x2 = Math.min(w + 20, x(s.end));
       const sel = s.id === S.selected;
       const off = s.enabled === false;
-      bead(ctx, x1 + 1, 4, Math.max(3, x2 - x1 - 2), STRING - 8, s.color, { glow: sel && !off ? 12 : 0, alpha: off ? 0.3 : 1 });
+      bead(ctx, x1 + 1, 0.5, Math.max(3, x2 - x1 - 2), row - 5, s.color, { glow: sel && !off ? 8 : 0, alpha: off ? 0.3 : 1 });
       ctx.save();
-      ctx.beginPath(); ctx.rect(x1 + 6, 0, x2 - x1 - 12, STRING); ctx.clip();
+      ctx.beginPath(); ctx.rect(x1 + 4, 0, Math.max(0, x2 - x1 - 10), row); ctx.clip();
       ctx.fillStyle = '#1c1f26';
-      ctx.font = `700 12px ${FONT}`;
-      ctx.fillText(s.name || '(unnamed)', Math.max(x1, 0) + 9, STRING / 2 + 5);
+      ctx.font = `700 ${isOverview ? 11.5 : 13.5}px ${FONT}`;
+      ctx.fillText(s.name || 'No Name Yet', Math.max(x1, 0) + 10, (row - 5) / 2 + 1);
       ctx.restore();
-      if (!isOverview || sel) {
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = sel ? 2 : 1;
-        for (const ex of [x(s.start), x(s.end)]) {
-          if (ex < -2 || ex > w + 2) continue;
-          ctx.beginPath(); ctx.moveTo(ex, STRING - 4); ctx.lineTo(ex, bottom); ctx.stroke();
-        }
+      if (!isOverview) {
+        ctx.fillStyle = s.color;
+        for (const ex of [x(s.start), x(s.end)]) if (ex > -2 && ex < w + 2) ctx.fillRect(ex - (sel ? 1 : 0.5), row - 5, sel ? 2 : 1, bottom - row + 5);
       }
     }
 
     // before the show and after it
-    ctx.fillStyle = colors['ink-soft'];
     ctx.font = `600 12px ${FONT}`;
     const note = (text, nx, room) => {
       const tw = ctx.measureText(text).width;
-      if (room < tw + 16) return;
-      ctx.save();
+      if (room < tw + 16 || bottom - top < 24) return;
       ctx.fillStyle = colors.well;
-      ctx.beginPath(); ctx.roundRect(nx, bottom - 21, tw + 12, 18, 9); ctx.fill();
-      ctx.restore();
-      ctx.fillText(text, nx + 6, bottom - 8);
+      ctx.beginPath(); ctx.roundRect(nx, bottom - 21, tw + 12, 18, 6); ctx.fill();
+      ctx.fillStyle = colors['ink-soft'];
+      ctx.fillText(text, nx + 6, bottom - 11.5);
     };
-    if (S.showStart !== null && S.showStart > from) note('waiting room', 3, Math.min(w, x(S.showStart)));
-    if (S.showEnd !== null && S.showEnd < to) { const ex = Math.max(0, x(S.showEnd)); note('end screen', ex + 3, w - ex); }
+    if (S.showStart !== null && S.showStart > from) note('Waiting Room', 3, Math.min(w, x(S.showStart)));
+    if (S.showEnd !== null && S.showEnd < to) { const ex = Math.max(0, x(S.showEnd)); note('End Screen', ex + 3, w - ex); }
 
     // times
     const step = niceStep(span, w);
@@ -215,30 +282,24 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
     for (let s = Math.ceil(from / step) * step; s <= to; s += step) {
       const tx = x(s);
       const label = step >= 60 ? formatTime(s).replace(/:00$/, '') : formatTime(s);
-      ctx.fillRect(Math.round(tx), bottom + 2, 1, 4);
-      ctx.fillText(label, Math.min(tx + 3, w - 54), h - 2);
+      ctx.fillRect(Math.round(tx), bottom + 2, 1, 5);
+      ctx.fillText(label, Math.min(tx + 4, w - 54), h - 7);
     }
 
     if (isOverview) { // what the zoomed view shows
       ctx.strokeStyle = colors.ink;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(x(left) + 0.75, top - 2, Math.max(4, (zoomSpan() / span) * w) - 1.5, bottom - top + 3, 5);
+      ctx.roundRect(x(left) + 0.75, top - 1, Math.max(4, (zoomSpan() / span) * w) - 1.5, bottom - top + 2, 5);
       ctx.stroke();
     }
 
-    // playhead: a white bead on the string
     const px = x(playhead());
-    if (px >= 0 && px <= w) {
-      ctx.save();
-      ctx.fillStyle = colors.ink;
-      ctx.strokeStyle = colors.well;
-      ctx.strokeRect(Math.round(px) - 1.5, 2, 3, bottom - 2);
-      ctx.fillRect(Math.round(px) - 1, 2, 2, bottom - 2);
-      ctx.beginPath(); ctx.arc(Math.round(px), 7, 5.5, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
+    if (px >= 0 && px <= w) drawPlayhead(ctx, Math.max(isOverview ? 7.5 : 11, Math.min(w - (isOverview ? 7.5 : 11), Math.round(px))), bottom, isOverview);
   }
 
-  return { requestDraw, recolor: () => { colors = null; requestDraw(); }, zoomSpan, detailStart: () => left, hold: (on) => { held = on; } };
+  /** Is this place on the zoomed view (px in it) on the playhead's bead? */
+  const onBead = (px, py) => py < rowOf(false) && Math.abs(px - ((playhead() - left) / zoomSpan()) * detail.clientWidth) <= GRAB;
+
+  return { requestDraw, recolor: () => { colors = null; requestDraw(); }, zoomSpan, onBead, detailStart: () => left, hold: (on) => { held = on; } };
 }

@@ -12,10 +12,11 @@ import { appUpdate } from './app-update.js';
 import { askLineup, askSchedule, shortWhen } from './set-times.js';
 import { FULL, hoursLeft, hoursText, TIGHT, usualRate } from './space.js';
 import { THEMES } from './themes.js';
-import { COLORS, createTimeline } from './timeline.js';
+import { COLORS, createTimeline, readWave } from './timeline.js';
+import { icon } from './icons.js';
 import { findShowStart, findShowEnd } from './show.js';
 import { $, $$, esc, api, toast, dlg, dialog, copyText, newsCard, once, setRows } from './ui.js';
-import { closeMenu, dropDown, menuIsOpen } from './menu.js';
+import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
 import { about, colorFrame, initDesktop, sizePage } from './desktop.js';
 import { openVideoTab } from './open-video.js';
 import { addOns } from './addons.js';
@@ -49,7 +50,8 @@ const S = {
   event: '',
   segments: [],
   selected: null,
-  loudness: null,
+  loudness: null, // how loud each second is
+  wave: null, // the same, much finer: for the timeline
   showEnd: null, // seconds: where the audio stops for good (end screen)
   showStart: null, // seconds: where the waiting-room music gives way to the show
 };
@@ -75,6 +77,7 @@ function showView(name) {
   if (!$(`#view-${name}`) || !addons.allows(name)) name = 'capture';
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   $('#gear').setAttribute('aria-current', name === 'settings' ? 'page' : 'false');
+  document.documentElement.dataset.view = name;
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'capture') showWay($('#way-open').hidden ? 'capture' : 'open');
   else if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
@@ -82,7 +85,7 @@ function showView(name) {
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if ($(`#view-${name}`).dataset.addon) addons.now().show?.(name);
 }
-for (const b of $$('.topbar [data-view]')) b.addEventListener('click', () => showView(b.dataset.view));
+for (const b of $$('.rail [data-view]')) b.addEventListener('click', () => showView(b.dataset.view));
 
 // ---------------------------------------------------------------------------
 // live updates
@@ -143,6 +146,7 @@ async function loadState({ fresh = false } = {}) {
   fillSettings(was);
   renderPreset();
   renderTheme();
+  sizePanels();
   renderCaptures();
   renderFiles();
   renderJobs();
@@ -396,6 +400,7 @@ let toldFull = false;
 function renderSpace() {
   const el = $('#capture-space');
   const free = S.space.recordings;
+  $('#strip-space').textContent = free === null ? '' : `${formatBytes(free)} Free`;
   if (!S.config || free === null) { el.textContent = ''; return; }
   const recording = running().filter((c) => c.status === 'recording');
   // What a running capture really takes, once it has run for a minute.
@@ -789,8 +794,8 @@ function renderPreset() {
   const bead = (p) => `--c:${COLORS[presets.indexOf(p) % COLORS.length]}`;
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
-  $('#preset').style.setProperty('--c', COLORS[presets.indexOf(now) % COLORS.length]);
-  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}"></span><span class="text"><span class="pick-label" id="preset-label">Preset</span><span class="name">${esc(preset)}</span></span>`;
+  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}">${esc([...preset][0].toUpperCase())}</span><span class="name">${esc(preset)}</span>`;
+  $('#preset').setAttribute('aria-label', `Preset: ${preset}`);
   const tag = (p) => (p === presets[0] ? ' <span class="tag">Default</span>' : '');
   $('#preset-menu').innerHTML = presets.map((p) => `<button type="button" role="menuitemradio" aria-checked="${p === now}" data-preset="${esc(p.name)}" style="${bead(p)}">
       <span class="bead"></span><span class="text"><b>${esc(p.name)}${tag(p)}</b><span class="hint">${esc(link(p)) || 'No stream link yet'}</span></span>${p === now ? '<span class="ok-text">✓</span>' : ''}</button>`).join('')
@@ -975,6 +980,29 @@ const openVideo = openVideoTab({
   },
 });
 
+/** An add-on for one show may have no Open Video: then it hides the two ways. */
+const canOpen = () => getComputedStyle($('#ways')).display !== 'none';
+
+// ---- a video dropped anywhere on the window ----
+const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+for (const type of ['dragenter', 'dragover']) window.addEventListener(type, (e) => {
+  if (!hasFile(e)) return;
+  e.preventDefault();
+  const may = window.kandi?.pathOf && S.config && !dlg.open && canOpen();
+  e.dataTransfer.dropEffect = may ? 'copy' : 'none';
+  document.documentElement.classList.toggle('dropping', Boolean(may));
+});
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.documentElement.classList.remove('dropping'); });
+window.addEventListener('drop', (e) => {
+  if (!hasFile(e)) return;
+  e.preventDefault(); // or the window would open it by itself
+  document.documentElement.classList.remove('dropping');
+  const path = window.kandi?.pathOf?.(e.dataTransfer.files[0]);
+  if (!path || !S.config || dlg.open || !canOpen()) return;
+  showView('open');
+  openVideo.take(path);
+});
+
 function sourceFiles() {
   return S.files.filter((f) => /\.(mp4|mkv)$/i.test(f.name));
 }
@@ -988,18 +1016,34 @@ function recordingOf(number, ext) {
 function renderSourceSelect() {
   if (!S.config) return; // still loading
   const files = sourceFiles();
-  $('#cut-empty').hidden = files.length > 0;
-  $('#cut-main').hidden = files.length === 0;
+  $('#cut-empty').hidden = Boolean(S.source);
+  $('#cut-main').hidden = !S.source;
   const sel = $('#cut-source');
   // Full recordings first, then everything else (exported sets).
   const full = files.filter((f) => S.files.some((ts) => ts.name === f.name.replace(/\.[^.]+$/, '.ts')) || eventFromFile(S.config.captureName.replace('{event}', ''), f.name));
   const other = files.filter((f) => !full.includes(f));
-  const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name)} (${formatBytes(f.size)})</option>`;
+  const opt = (f) => `<option value="${esc(f.name)}">${esc(f.name.replace(/\.mp4$/i, ''))}</option>`;
   const html = (S.source ? '' : '<option value="">Choose a Video…</option>') + (full.length ? `<optgroup label="Full Recordings">${full.map(opt).join('')}</optgroup>` : '')
     + (other.length ? `<optgroup label="Other Videos">${other.map(opt).join('')}</optgroup>` : '');
   if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; } // an open list would jump
   if (S.source && files.some((f) => f.name === S.source)) sel.value = S.source;
+  // The newest three, to start with.
+  const recent = [...full, ...other].sort((a, b) => b.mtime - a.mtime).slice(0, 3);
+  $('#cut-open').hidden = !canOpen();
+  $('#cut-title').textContent = canOpen() ? 'Drop a Video Here' : recent.length ? 'Pick a Recording' : 'No Recordings Yet';
+  $('#cut-recent-label').hidden = !recent.length || !canOpen();
+  if ($('#view-cut').hidden || S.source) return; // their pictures are only made when somebody looks
+  setRows($('#cut-recent'), recent.map((f) => `<li><button type="button" data-recent="${esc(f.name)}"><img src="/api/still?file=${encodeURIComponent(f.name)}&at=${f.mtime}" alt=""><b>${esc(f.name.replace(/\.[^.]+$/, ''))}</b><span>${dayOf(f.mtime)} · ${formatBytes(f.size)}</span></button></li>`));
 }
+/** "Today", "Yesterday", or the date. */
+function dayOf(ms) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+  return ['Today', 'Yesterday'][days] || new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+$('#cut-recent').addEventListener('click', (e) => { const b = e.target.closest('[data-recent]'); if (b) selectSource(b.dataset.recent); });
+$('#cut-recent').addEventListener('error', (e) => { e.target.style.visibility = 'hidden'; }, true); // no picture in it
+$('#cut-open').addEventListener('click', () => { showView('open'); $('#video-browse').click(); });
+$('#cut-all').addEventListener('click', () => showView('files'));
 
 $('#cut-source').addEventListener('change', (e) => selectSource(e.target.value));
 
@@ -1012,7 +1056,7 @@ function closeSource() {
   S.loading = S.opening = false;
   S.duration = 0;
   S.info = null;
-  S.loudness = null;
+  S.loudness = S.wave = null;
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -1041,12 +1085,12 @@ async function selectSource(name) {
   flushSave();
   const first = !S.source;
   S.source = name;
-  if (first) renderSourceSelect(); // without Choose a Video
+  if (first) renderSourceSelect(); // the editor, and no Choose a Video in its list
   $('#cut-source').value = name;
   $('#cut-close').disabled = $('#cut-event').disabled = $('#play').disabled = false;
   S.duration = 0;
   S.info = null;
-  S.loudness = null;
+  S.loudness = S.wave = null;
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -1075,7 +1119,7 @@ async function selectSource(name) {
   S.segments = (p?.segments || []).map((s) => ({ ...s, id: ++segSeq, filename: s.customFile ? withExt(s.filename, setExt()) : autoName(s) }));
   S.selected = S.segments[0]?.id ?? null;
   history.reset(snapshot());
-  $('#cut-saved').textContent = p?.savedAt ? `Saved ${new Date(p.savedAt).toLocaleString()}` : '';
+  sayStored(p?.savedAt);
   renderSets();
   requestDraw();
   const info = await probing;
@@ -1096,10 +1140,11 @@ async function loadLoudness(startIfMissing = false) {
   const { data } = await api('GET', `/api/loudness?file=${encodeURIComponent(name)}`).catch(() => ({}));
   if (S.source !== name) return;
   S.loudness = data?.levels || null;
+  S.wave = readWave(data || {});
   S.showEnd = findShowEnd(S.loudness);
   S.showStart = findShowStart(S.loudness);
   renderWarnings();
-  if (!S.loudness && startIfMissing && !loudJob()) {
+  if (!S.wave && startIfMissing && !loudJob()) {
     await api('POST', '/api/loudness', { file: name }).catch((err) => toast(`Audio analysis: ${err.message}`, 'error'));
   }
   renderLoudStatus();
@@ -1113,10 +1158,10 @@ function loudJob() {
 function renderLoudStatus() {
   const j = loudJob();
   const el = $('#loud-status');
-  if (!S.source) return void (el.textContent = '');
-  if (S.loudness) el.innerHTML = 'Audio levels: louder = taller';
-  else if (j) el.textContent = j.status === 'queued' ? 'Audio analysis queued…' : `Analyzing audio… ${Math.round(j.progress * 100)}%`;
-  else el.innerHTML = '<button class="link" id="loud-run">Analyze Audio Levels</button>';
+  el.dataset.state = S.wave ? 'done' : j ? 'busy' : 'missing';
+  if (!S.source || S.wave) el.textContent = '';
+  else if (j) el.textContent = j.status === 'queued' ? 'Reading the Sound Next…' : `Reading the Sound… ${Math.round(j.progress * 100)}%`;
+  else el.innerHTML = '<button class="link" id="loud-run">Read the Sound</button>';
   $('#loud-run')?.addEventListener('click', () => api('POST', '/api/loudness', { file: S.source }).catch((err) => toast(err.message, 'error')));
 }
 
@@ -1154,7 +1199,7 @@ function selectedSeg() {
 /** Says so when no video is open, and what to do about it. `then` is what the button is for. */
 function noVideo(then) {
   if (S.source) return false;
-  toast(`No video is open. Choose one under Source Video first, then ${then}.`, 'info', 7000);
+  toast(`No video is open. Open one first, then ${then}.`, 'info', 7000);
   return true;
 }
 const stillReading = () => toast('The video is still being read. Try again in a moment.', 'info');
@@ -1218,36 +1263,29 @@ const setRow = (id) => `<li class="set" data-id="${id}">
       <div class="set-row">
         <span class="num bead"></span>
         <input class="name" data-f="name" placeholder="Artist">
-        <label class="include" title="Include this set when exporting"><input type="checkbox" data-f="enabled"> Export</label>
-        <button class="ic" data-act="merge" title="Merge into the set above (removes this cut)">⤒ Merge Up</button>
-        <button class="ic del" data-act="del" title="Delete this set">✕</button>
+        <span class="from"></span><span class="to"></span><span class="len" title="Length of the set"></span>
+        <input type="checkbox" class="sw" data-f="enabled" title="Export this set" aria-label="Export this set">
       </div>
-      <div class="edges">
-       <div class="edge">
-        <span class="edge-label">Start</span>
-        <input class="t" data-f="start" title="Start time">
-        <button class="ic" data-act="set-start" title="Move the start to the playhead (I)">⤓ Use Playhead</button>
-        <button class="ic" data-act="go-start" title="Jump to the start">▶ Go</button>
-       </div>
-       <div class="edge">
-        <span class="edge-label">End</span>
-        <input class="t" data-f="end" title="End time">
-        <button class="ic" data-act="set-end" title="Move the end to the playhead (O)">⤓ Use Playhead</button>
-        <button class="ic" data-act="go-end" title="Jump to 10 seconds before the end">▶ Go</button>
-       </div>
-      </div>
-      <div class="set-row">
-        <input class="fn" data-f="filename" title="Output file name">
-        <span class="len" title="Length of the set"></span>
-        <button class="ic" data-act="auto-fn" title="Go back to the automatic file name">↺ Auto</button>
+      <div class="set-more">
+        <div class="edge">
+          <input class="t" data-f="start" title="Start" aria-label="Start">
+          <span class="seek-group"><button data-act="set-start" title="Move the start to the playhead (I)" aria-label="Use Playhead">${icon('pin', 15)}</button><button data-act="go-start" title="Go to the start" aria-label="Go">${icon('play', 13)}</button></span>
+        </div>
+        <div class="edge">
+          <input class="t" data-f="end" title="End" aria-label="End">
+          <span class="seek-group"><button data-act="set-end" title="Move the end to the playhead (O)" aria-label="Use Playhead">${icon('pin', 15)}</button><button data-act="go-end" title="Go to 10 seconds before the end" aria-label="Go">${icon('play', 13)}</button></span>
+        </div>
+        <input class="fn" data-f="filename" title="File Name" aria-label="File Name">
+        <button class="ic" data-act="more" title="More" aria-label="More" aria-haspopup="menu">${icon('more')}</button>
       </div>
     </li>`;
 
 /** Rows are changed in place, never made again: leaving a time box draws the list, and the button you left it for has to be there still when the click ends. */
 function renderSets() {
   const list = $('#sets');
+  renderExport();
   if (!S.segments.length) {
-    list.innerHTML = `<li class="hint">No sets yet. Go to where the first artist starts and press <kbd>N</kbd>.</li>`;
+    list.innerHTML = `<li class="hint">Go to where the first artist starts and press <kbd>N</kbd>.</li>`;
     renderWarnings();
     return;
   }
@@ -1272,9 +1310,9 @@ function renderSets() {
       if (el.value !== value) el.value = value;
     }
     $('[data-f="enabled"]', li).checked = !off;
-    $('[data-act="merge"]', li).hidden = i === 0;
-    $('[data-act="auto-fn"]', li).hidden = !s.customFile;
-    $('.len', li).textContent = formatTime(Math.max(0, s.end - s.start));
+    li.style.setProperty('--next', COLORS[(i + 1) % COLORS.length]);
+    const texts = { '.from': formatTime(s.start), '.to': formatTime(s.end), '.len': formatTime(Math.max(0, s.end - s.start)).replace(/^00:0?/, '') };
+    for (const [q, text] of Object.entries(texts)) if ($(q, li).textContent !== text) $(q, li).textContent = text;
     if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
   });
   for (const li of old.values()) li.remove();
@@ -1282,37 +1320,74 @@ function renderSets() {
   renderWarnings();
 }
 
+/** Export says how many sets it makes. */
+function renderExport() {
+  const n = exportable().length;
+  $('#export').textContent = !n || (n === S.segments.length && n > 1) ? 'Export All Sets' : `Export ${n} Set${n > 1 ? 's' : ''}`;
+}
+
 const setsEl = $('#sets');
 setsEl.addEventListener('click', (e) => {
   const li = e.target.closest('.set');
   if (!li) return;
   const seg = S.segments.find((s) => s.id === Number(li.dataset.id));
-  if (S.selected !== seg.id) {
+  if (S.selected !== seg.id && !e.target.matches('.sw')) { // a switch is only switched: its row would move away from the mouse
     S.selected = seg.id;
     for (const el of $$('.set', setsEl)) el.classList.toggle('selected', el === li);
     requestDraw();
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'del') { S.segments = S.segments.filter((s) => s !== seg); S.selected = null; changed(); }
-  if (act === 'merge') {
-    const prev = S.segments[S.segments.indexOf(seg) - 1];
-    if (prev) {
-      prev.end = Math.max(prev.end, seg.end);
-      if (!prev.name.trim() && seg.name.trim()) {
-        prev.name = seg.name;
-        if (!prev.customFile) prev.filename = autoName(prev);
-      }
-      S.segments = S.segments.filter((s) => s !== seg);
-      S.selected = prev.id;
-      changed();
-    }
-  }
+  if (act === 'more') { if (menuIsOpen(setMenu)) closeMenu(); else { const r = e.target.closest('button').getBoundingClientRect(); openSetMenu(e.target.closest('button'), seg, { right: r.right, y: r.bottom + 6, focus: e.detail === 0 }); } }
   if (act === 'set-start') setEdge(seg, 'start', playhead());
   if (act === 'set-end') setEdge(seg, 'end', playhead());
   if (act === 'go-start') seek(seg.start);
   if (act === 'go-end') seek(Math.max(seg.start, seg.end - 10));
-  if (act === 'auto-fn') { seg.customFile = false; seg.filename = autoName(seg); changed(); }
 });
+
+// ---- what else can be done with a set: behind its … and on a right-click ----
+const setMenu = $('#set-menu');
+const setActs = {
+  merge(seg) {
+    const prev = S.segments[S.segments.indexOf(seg) - 1];
+    if (!prev) return;
+    prev.end = Math.max(prev.end, seg.end);
+    if (!prev.name.trim() && seg.name.trim()) {
+      prev.name = seg.name;
+      if (!prev.customFile) prev.filename = autoName(prev);
+    }
+    S.segments = S.segments.filter((s) => s !== seg);
+    S.selected = prev.id;
+    changed();
+  },
+  'auto-fn'(seg) { seg.customFile = false; seg.filename = autoName(seg); changed(); },
+  del(seg) { S.segments = S.segments.filter((s) => s !== seg); S.selected = null; changed(); },
+};
+/** Under a button it ends where that ends, on a right-click it starts at the mouse. */
+function openSetMenu(button, seg, { x, y, right, focus = false }) {
+  const item = (act, text) => `<button type="button" role="menuitem" data-act="${act}">${text}</button>`;
+  setMenu.dataset.id = seg.id;
+  setMenu.innerHTML = `${S.segments.indexOf(seg) ? item('merge', 'Merge Up') : ''}${seg.customFile ? item('auto-fn', 'Automatic File Name') : ''}${item('del', 'Delete Set')}`;
+  openMenu(button, setMenu, { focus });
+  const { width, height } = setMenu.getBoundingClientRect();
+  setMenu.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, right ? right - width : x))}px`;
+  setMenu.style.top = `${y + height > innerHeight - 8 ? Math.max(8, y - height - 40) : y}px`;
+}
+setMenu.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  const seg = S.segments.find((s) => s.id === Number(setMenu.dataset.id));
+  closeMenu();
+  if (act && seg) setActs[act](seg);
+});
+setsEl.addEventListener('contextmenu', (e) => {
+  const li = e.target.closest('.set');
+  if (!li || isText(e.target) && e.target.selectionStart !== e.target.selectionEnd) return;
+  e.preventDefault();
+  openSetMenu($('[data-act="more"]', li), S.segments.find((s) => s.id === Number(li.dataset.id)), { x: e.clientX, y: e.clientY });
+});
+setsEl.addEventListener('scroll', () => { if (menuIsOpen(setMenu)) closeMenu(); });
+dropDown($('#export-more'), $('#export-menu'));
+$('#export-menu').addEventListener('click', () => closeMenu());
+dropDown($('#keys'), $('#keys-menu'));
 
 setsEl.addEventListener('input', (e) => {
   const li = e.target.closest('.set');
@@ -1336,6 +1411,7 @@ setsEl.addEventListener('input', (e) => {
   } else if (f === 'enabled') {
     seg.enabled = e.target.checked;
     li.classList.toggle('off', !seg.enabled);
+    renderExport();
     renderWarnings();
     requestDraw();
     scheduleSave();
@@ -1412,8 +1488,12 @@ function scheduleSave() {
   history.record(snapshot(), field);
   renderHistory();
   clearTimeout(saveTimer);
-  $('#cut-saved').textContent = 'Unsaved changes…';
+  $('#cut-saved').textContent = 'Saving…';
   saveTimer = setTimeout(flushSave, 700);
+}
+function sayStored(at) {
+  $('#cut-saved').textContent = at ? 'Saved' : '';
+  $('#cut-saved').title = at ? new Date(at).toLocaleString() : '';
 }
 function flushSave() {
   if (!saveTimer || !S.source) return;
@@ -1421,7 +1501,7 @@ function flushSave() {
   saveTimer = null;
   const segments = S.segments.map(({ id, color, ...s }) => s);
   api('PUT', '/api/project', { source: S.source, event: S.event, segments })
-    .then((r) => { $('#cut-saved').textContent = `Saved ${new Date(r.savedAt).toLocaleTimeString()}`; })
+    .then((r) => sayStored(r.savedAt))
     .catch((err) => toast(`Couldn't save: ${err.message}`, 'error'));
 }
 window.addEventListener('beforeunload', flushSave);
@@ -1579,8 +1659,13 @@ function togglePlay() {
   else video.pause();
 }
 video.addEventListener('click', togglePlay);
-video.addEventListener('play', () => { $('#play').textContent = '❚❚'; requestDraw(); });
-video.addEventListener('pause', () => { $('#play').textContent = '▶'; requestDraw(); });
+function showPlay() {
+  $('#play').innerHTML = icon(video.paused ? 'play' : 'pause', 25);
+  $('#play').setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
+}
+video.addEventListener('play', () => { showPlay(); requestDraw(); });
+video.addEventListener('pause', () => { showPlay(); requestDraw(); });
+showPlay();
 video.addEventListener('timeupdate', () => {
   showTime();
   requestDraw();
@@ -1645,13 +1730,47 @@ document.addEventListener('keydown', (e) => {
 // timelines
 // ---------------------------------------------------------------------------
 
+/** The slider goes from an hour to a minute, each step the same bit closer. */
+const zoomSeconds = () => Math.round((3600 / 60 ** (Number($('#zoom').value) / 100)) / 10) * 10;
 const ov = $('#tl-overview');
 const dt = $('#tl-detail');
-const tl = createTimeline({ overview: ov, detail: dt, video, playhead, state: S, zoom: $('#zoom'), hidden: () => $('#view-cut').hidden });
+const tl = createTimeline({ overview: ov, detail: dt, video, playhead, state: S, zoom: { get value() { return zoomSeconds(); } }, hidden: () => $('#view-cut').hidden });
 const { requestDraw, zoomSpan, detailStart } = tl;
 let drag = null;
-window.addEventListener('resize', requestDraw);
-$('#zoom').addEventListener('change', requestDraw);
+$('#zoom').addEventListener('input', requestDraw);
+dt.addEventListener('wheel', (e) => {
+  if (!e.deltaY) return;
+  e.preventDefault();
+  $('#zoom').value = Number($('#zoom').value) - Math.sign(e.deltaY) * 4;
+  requestDraw();
+}, { passive: false });
+
+// ---- the panels, as large as you like ----
+const PANELS = { sets: { css: '--sets-w', size: () => $('.sets-col').offsetWidth }, timeline: { css: '--tl-h', size: () => $('.timeline-block').offsetHeight } };
+function sizePanels() {
+  for (const [k, p] of Object.entries(PANELS)) if (S.config.panels[k]) $('#cut-main').style.setProperty(p.css, `${S.config.panels[k]}px`); else $('#cut-main').style.removeProperty(p.css);
+}
+async function keepPanel(k, px) {
+  S.config.panels = { ...S.config.panels, [k]: px };
+  sizePanels();
+  await api('PUT', '/api/config', { panels: S.config.panels }).catch((err) => toast(err.message, 'error'));
+}
+for (const el of $$('[data-split]')) {
+  const k = el.dataset.split;
+  let from = null;
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); from = { at: k === 'sets' ? e.clientX : e.clientY, size: PANELS[k].size(), moved: false }; });
+  el.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    from.moved = true;
+    $('#cut-main').style.setProperty(PANELS[k].css, `${Math.max(1, from.size + from.at - (k === 'sets' ? e.clientX : e.clientY))}px`);
+  });
+  const done = () => { if (from?.moved) keepPanel(k, PANELS[k].size()); from = null; }; // as it came out, not as far as the mouse went
+  el.addEventListener('pointerup', done);
+  el.addEventListener('pointercancel', done);
+  el.addEventListener('dblclick', () => keepPanel(k, 0));
+}
+const sized = new ResizeObserver(requestDraw);
+for (const el of $$('.tl-box')) sized.observe(el);
 
 // ---- timeline mouse ----
 function timeAt(canvas, clientX, from, to) {
@@ -1677,12 +1796,13 @@ function edgeNear(clientX) {
 
 dt.addEventListener('pointermove', (e) => {
   if (drag) return;
-  dt.style.cursor = edgeNear(e.clientX) ? 'ew-resize' : 'pointer';
+  dt.style.cursor = tl.onBead(e.offsetX, e.offsetY) ? 'grab' : edgeNear(e.clientX) ? 'ew-resize' : 'pointer';
 });
 
 dt.addEventListener('pointerdown', (e) => {
   if (!S.duration) return;
-  const hit = edgeNear(e.clientX);
+  const held = tl.onBead(e.offsetX, e.offsetY); // it's on top, also of an edge
+  const hit = held ? null : edgeNear(e.clientX);
   dt.setPointerCapture(e.pointerId);
   const from = detailStart();
   const to = from + zoomSpan();
@@ -1695,15 +1815,16 @@ dt.addEventListener('pointerdown', (e) => {
     drag = { kind: 'edge', linked, from, to };
     S.selected = hit.seg.id;
   } else {
-    drag = { kind: 'seek', from, to };
-    seek(timeAt(dt, e.clientX, from, to));
+    // Taken by its bead, the playhead doesn't jump to the mouse first.
+    drag = { kind: 'seek', from, to, off: held ? playhead() - timeAt(dt, e.clientX, from, to) : 0 };
+    if (held) dt.style.cursor = 'grabbing'; else seek(timeAt(dt, e.clientX, from, to));
   }
   requestDraw();
 });
 
 dt.addEventListener('pointermove', (e) => {
   if (!drag) return;
-  const t = Math.max(0, Math.min(S.duration, timeAt(dt, e.clientX, drag.from, drag.to)));
+  const t = Math.max(0, Math.min(S.duration, timeAt(dt, e.clientX, drag.from, drag.to) + (drag.off || 0)));
   if (drag.kind === 'seek') seek(t);
   else {
     const rt = Math.round(t * 10) / 10;
@@ -1754,7 +1875,6 @@ new ResizeObserver(() => {
   $('#toasts').style.bottom = `${$('#jobs').offsetHeight + 16}px`;
   $('#jobs-toggle').setAttribute('aria-expanded', $('#jobs').classList.contains('open'));
 }).observe($('#jobs'));
-new ResizeObserver(() => requestDraw()).observe($('.player-col'));
 $('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear').catch((err) => toast(err.message, 'error')));
 
 function eta(j) {
@@ -1784,7 +1904,7 @@ function renderBusy() {
   if (count('running') > 1) parts.push(`${count('running') - 1} more running`);
   if (count('queued')) parts.push(`${count('queued')} queued`);
   if (count('failed')) parts.push(`${count('failed')} failed`);
-  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All done' : 'Nothing running. Captures, downloads, converting and exporting show up here.');
+  $('#jobs-summary').textContent = parts.join(' · ') || (jobs.length ? 'All Done' : 'Ready');
   document.body.classList.toggle('busy', Boolean(recording || now));
 }
 

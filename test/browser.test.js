@@ -100,7 +100,7 @@ test('Open in Cutter loads the recording and its event', ready, async () => {
   assert.equal(await value('#cut-event'), '99');
   assert.equal(await text('#export-dir'), MEGA);
   // A warning can still push everything down once the video and its sound have been read.
-  await page.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video and its sound to be read', timeout: 30000 });
+  await page.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the video and its sound to be read', timeout: 30000 });
 });
 
 test('a click counts, also when the list of files is read again in the middle of it', ready, async () => {
@@ -148,13 +148,13 @@ test('a set made before the saved ones are here isn\'t lost: it says to wait', r
     await early.evaluate('arrive()');
     await early.waitFor(`document.querySelector('#cut-event').value === '99'`, { what: 'the saved sets' });
     assert.equal(await add(), 1, 'now it works');
-    await early.evaluate(`document.querySelector('#sets [data-act="del"]').click()`);
+    await early.setAct(1, 'del');
     await early.waitFor(`document.querySelector('#cut-saved').textContent.startsWith('Saved')`, { what: 'it to be saved' });
     assert.deepEqual(early.errors, []);
   } finally { await early.close(); }
 });
 
-test('making sets: + New Set Here, the N key, typing names, Use Playhead and Merge Up', ready, async () => {
+test('making sets: New Set, the N key, typing names, Use Playhead and Merge Up', ready, async () => {
   await seekTo(5);
   await page.click('#set-add');
   assert.equal(await count('#sets .set'), 1);
@@ -173,14 +173,14 @@ test('making sets: + New Set Here, the N key, typing names, Use Playhead and Mer
   assert.equal(await value(`${row(2)} input.fn`), 'marlows_mix_neon_picnic_vol99.mp4');
 
   await seekTo(50);
-  await page.click(`${row(2)} [data-act="set-end"]`);
+  await page.setAct(2, 'set-end');
   assert.ok(near((await times(2)).end, 50));
 
   await seekTo(40);
   await page.key('n');
   assert.equal(await count('#sets .set'), 3);
   assert.ok(near((await times(2)).end, 40));
-  await page.click(`${row(3)} [data-act="merge"]`);
+  await page.setAct(3, 'merge');
   assert.equal(await count('#sets .set'), 2);
   assert.ok(near((await times(2)).end, 50), 'merging gives the time back to the set above');
   assert.deepEqual(page.errors, []);
@@ -189,7 +189,7 @@ test('making sets: + New Set Here, the N key, typing names, Use Playhead and Mer
 test('dragging the cut between two sets on the timeline moves both', ready, async () => {
   const tl = await page.center('#tl-detail');
   const dur = await page.evaluate(`document.querySelector('#video').duration`);
-  const span = Math.min(dur, Number(await value('#zoom')));
+  const span = Math.min(dur, 600);
   const x = (t) => tl.left + (t / span) * tl.w;
   await page.drag({ x: x(25), y: tl.y }, { x: x(30), y: tl.y });
   const [a, b] = [await times(1), await times(2)];
@@ -428,7 +428,7 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
     await page.waitFor(`document.querySelector('#capture-path').textContent && document.querySelector('#jobs-summary').textContent`, { what: 'the page to load' });
     return [await text('#jobs-summary'), await busy()];
   };
-  assert.deepEqual(await at([]), ['Nothing running. Captures, downloads, converting and exporting show up here.', false]);
+  assert.deepEqual(await at([]), ['Ready', false]);
   assert.deepEqual(await at(['waiting']), ['Waiting for the stream', false]);
   assert.deepEqual(await at(['reconnecting']), ['Reconnecting to the stream', false]);
   assert.deepEqual(await at(['recording', 'waiting']), ['● Recording Show 0.ts · Waiting for the stream', true]);
@@ -436,7 +436,11 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
 
 /** Every system has its own letters. Wider ones, about as wide as on Linux, may not push anything out. */
 const letters = (wide) => page.evaluate(`(() => { const c = new CSSStyleSheet(); c.replaceSync(${q(wide ? '* { font-family: Verdana !important; letter-spacing: .5px }' : '')}); document.adoptedStyleSheets = [c]; })()`);
-const nothingSticksOut = () => page.evaluate(`[document.documentElement, document.querySelector('#page'), document.querySelector('#sets')].every((e) => e.scrollWidth <= e.clientWidth)`);
+const nothingSticksOut = async () => {
+  const out = await page.evaluate(`[document.documentElement, document.querySelector('#page'), document.querySelector('#sets')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => \`\${e.id || e.tagName}: \${e.scrollWidth} in \${e.clientWidth}, \${[...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > e.getBoundingClientRect().left + e.clientWidth + 1).slice(0, 8).map((x) => x.id || x.className || x.tagName)}\`).join()`);
+  if (out) console.error(`Sticks out: ${out}`);
+  return !out;
+};
 
 test('the sets get the height of the page, with Export always in view', ready, async () => {
   const box = (sel) => page.evaluate(`JSON.stringify(document.querySelector(${q(sel)}).getBoundingClientRect())`).then(JSON.parse);
@@ -450,20 +454,16 @@ test('the sets get the height of the page, with Export always in view', ready, a
     await page.waitFor(`document.querySelector('[data-open="${source}"]')`, { what: 'the recording' });
     await page.click(`[data-open="${source}"]`);
     await page.waitFor(`document.querySelectorAll('#sets .set').length === 8`, { what: 'the sets' });
-    for (const [w, h] of [[1500, 914], [1280, 800], [1920, 1040]]) {
+    await page.evaluate(`document.querySelector('#tool-warn').hidden = true`); // the machine that runs this may have no streamlink
+    for (const [w, h] of [[1500, 914], [1280, 800], [1920, 1040], [1000, 640], [720, 460]]) {
       await page.viewport(w, h);
       await sleep(200);
-      const [view, sets, first, button, start, end] = await Promise.all(['#page', '#sets', row(1), '#export', `${row(1)} [data-f="start"]`, `${row(1)} [data-f="end"]`].map(box));
-      assert.ok(sets.height > 1.2 * first.height, `${w}: ${sets.height} px for sets of ${first.height} px`);
-      if (w >= 1500) assert.ok(button.bottom < view.bottom, `${w}: Export is in view`);
+      const [view, sets, button, add, play, line] = await Promise.all(['#page', '#sets', '#export', '#set-add', '#play', '#tl-detail'].map(box));
+      assert.ok([button, add, play, line].every((b) => b.height > 10 && b.top >= view.top && b.bottom <= view.bottom && b.left >= view.left && b.right <= view.right), `${w}: everything is in view without scrolling`);
       if (w >= 1500) assert.ok(sets.height > 300, `${w}: ${sets.height} px for the sets`);
-      if (w >= 1900) assert.equal(start.top, end.top, 'Start and End side by side');
+      assert.ok(sets.height > 60, `${w}: ${sets.height} px for the sets`);
+      assert.equal(await page.evaluate(`{ const p = document.querySelector('#page'); p.scrollHeight <= p.clientHeight }`), true, `${w}: only the list scrolls`);
       assert.ok(await nothingSticksOut(), `${w}: nothing sticks out sideways`);
-      if (w < 1500) continue; // a low window: the page scrolls to Export
-      await page.evaluate(`document.querySelector('#page').scrollTop = 9999`);
-      await sleep(100);
-      assert.ok((await box('#export')).bottom < view.bottom && (await box('#set-add')).top > view.top, `${w}: also after scrolling down to the timelines`);
-      await page.evaluate(`document.querySelector('#page').scrollTop = 0`);
     }
     await letters(true);
     for (const w of [626, 720, 1280, 1500, 1600]) {
@@ -615,7 +615,7 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   await srv.api('PUT', '/api/config', { outputDir: REC, setsDir: MEGA });
   await page.goto(`${srv.url}/?own=1#open`);
   await page.waitFor(`document.querySelector('#way-open').getClientRects().length && document.querySelector('#preset-name')`, { what: 'the tab' });
-  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent`), 'Source', 'one tab at the top for both');
+  assert.equal(await page.evaluate(`document.querySelector('nav [aria-selected="true"]').textContent.trim()`), 'Source', 'one tab in the rail for both');
   assert.ok(await visible('.capture-status'), 'and what is being recorded stays in view');
   await page.click('[data-way="capture"]');
   assert.deepEqual([await visible('#capture-start'), await visible('#video-path')], [true, false]);
@@ -641,38 +641,18 @@ test('Open Video: a video from this computer, straight into Cut Sets', ready, as
   fs.rmSync(path.join(REC, 'Own Day.mp4'), { maxRetries: 20, retryDelay: 200, force: true });
 });
 
-test('the tabs are all one size, and fill the bar next to the preset and the gear', ready, async () => {
-  await page.evaluate(`document.documentElement.classList.add('app')`); // there the logo is in the bar above
+test('the rail: tabs of one size, the preset clear of the edges, and names that go in a small window', ready, async () => {
   try {
-    for (const width of [1500, 1390, 1100, 720]) {
-      await page.viewport(width, 900);
-      const gap = JSON.parse(await page.evaluate(`(() => { const bar = document.querySelector('.topbar').getBoundingClientRect(); const b = document.querySelector('#preset').getBoundingClientRect(); const l = document.querySelector('#preset-label').getBoundingClientRect(); return JSON.stringify({ above: b.top - bar.top, below: bar.bottom - b.bottom, inside: l.top >= b.top && l.bottom <= b.bottom }); })()`));
-      assert.ok(gap.above >= 8 && gap.below >= 10 && gap.inside, `the preset menu keeps clear of the edges at ${width}: ${JSON.stringify(gap)}`);
-      const { widths, left, end, gear } = JSON.parse(await page.evaluate(`(() => { const r = [...document.querySelectorAll('.tabs button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); const g = document.querySelector('#gear').getBoundingClientRect(); const line = document.querySelector('.status-line').getBoundingClientRect(); const below = r[0].top >= line.bottom; return JSON.stringify({ widths: r.map((b) => b.width), left: r[0].left, end: (below ? innerWidth - 24 : line.left - 16) - r.at(-1).right, gear: innerWidth - g.right }); })()`));
-      assert.ok(Math.max(...widths) - Math.min(...widths) < 1, `${widths}`);
-      assert.ok(Math.abs(left - 24) <= 1 && Math.abs(end) <= 1 && Math.abs(gear - 24) <= 1, `the bar is full at ${width}: ${JSON.stringify({ left, end, gear })}`);
-      assert.ok(await visible('#preset-label'), `the Preset label shows at ${width}`);
+    for (const [width, height, names] of [[1500, 900, true], [1101, 900, true], [1000, 680, false], [720, 500, false]]) {
+      await page.viewport(width, height);
+      const { tabs, rail, preset, gear, name } = JSON.parse(await page.evaluate(`(() => { const box = (e) => e.getBoundingClientRect(); const one = (s) => box(document.querySelector(s)); return JSON.stringify({ tabs: [...document.querySelectorAll('.tabs button')].map(box).filter((b) => b.width), rail: one('.rail'), preset: one('#preset'), gear: one('#gear'), name: one('.tabs span').width }); })()`));
+      assert.equal(new Set(tabs.map((b) => `${b.width}×${b.height}`)).size, 1, `${width}`);
+      assert.ok(tabs.every((b, i) => !i || b.top >= tabs[i - 1].bottom), 'under each other');
+      assert.ok(gear.top > tabs.at(-1).bottom && preset.top >= gear.bottom && rail.bottom - preset.bottom >= 4 && preset.right <= rail.right, `${width}: ${JSON.stringify({ gear, preset, rail })}`);
+      assert.equal(name > 10, names, `the names at ${width}`);
+      assert.equal(await page.evaluate(`document.querySelector('#gear').textContent.trim()`), 'Settings', 'a screen reader still has them');
     }
-  } finally { await page.evaluate(`document.documentElement.classList.remove('app')`); await page.viewport(1500, 1000); }
-});
-
-test('the string and small beads between the tabs do nothing', ready, async () => {
-  const own = await openBrowser();
-  try {
-    await own.goto(srv.url);
-    await own.waitFor(`document.querySelectorAll('.tabs button').length > 2`, { what: 'the tabs' });
-    const hits = JSON.parse(await own.evaluate(`(() => {
-      const r = [...document.querySelectorAll('.tabs button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
-      const out = [];
-      for (let i = 1; i < r.length; i++) for (let x = Math.ceil(r[i - 1].right) + 1; x < r[i].left - 1; x++) for (const dy of [-12, 0, 12]) {
-        const hit = document.elementFromPoint(x, r[i].top + r[i].height / 2 + dy).closest('button');
-        out.push(hit ? \`\${i}: \${Math.round(x - r[i - 1].right)} \${hit.dataset.view}\` : '');
-      }
-      return JSON.stringify(out);
-    })()`));
-    assert.ok(hits.length > 100, 'there is something between them');
-    assert.deepEqual(hits.filter(Boolean), []);
-  } finally { await own.close(); }
+  } finally { await page.viewport(1500, 1000); }
 });
 
 test('Cut Sets opens no video by itself: not at the start, not after a restart, and not after the open one was deleted', ready, async () => {
@@ -685,17 +665,19 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     await one.waitFor(`document.querySelectorAll('#cut-source option').length > 2`, { what: 'the videos to choose from' });
     await sleep(500);
     assert.deepEqual(await look(), nothing, 'at the start');
-    for (const [button, then] of Object.entries({ lineup: 'paste your set times', 'set-add': 'add your sets', clip: 'make a clip', export: 'add your sets', 'copy-tracklist': 'add your sets', 'copy-cmds': 'add your sets' })) {
-      await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.querySelector('#${button}').click()`);
-      assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), `No video is open. Choose one under Source Video first, then ${then}.`, button);
-      assert.equal(await one.evaluate(`document.querySelector('#dlg').open`), false, button);
+    const shown = () => one.evaluate(`JSON.stringify(['#cut-empty', '#cut-main', '#cut-open'].map((q) => document.querySelector(q).getClientRects().length > 0))`).then(JSON.parse);
+    assert.deepEqual(await shown(), [true, false, true], 'a place to open one instead');
+    await one.waitFor(`[...document.querySelectorAll('.recent img')].filter((i) => i.naturalWidth > 0).length === 3`, { what: 'a picture out of each of three videos' });
+    for (const [key, then] of [['n', 'add your sets'], ['c', 'make a clip']]) {
+      await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.activeElement.blur()`);
+      await one.key(key);
+      assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), `No video is open. Open one first, then ${then}.`, key);
     }
     const play = () => one.evaluate(`{ const p = document.querySelector('#play'); JSON.stringify([p.disabled, Number(getComputedStyle(p).opacity) < 1]) }`).then(JSON.parse);
     assert.deepEqual(await play(), [true, true], 'Play is faded and off');
     await one.evaluate(`document.querySelector('#toasts').replaceChildren(), document.activeElement.blur()`);
-    await one.click('#play');
     await one.key(' ');
-    assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), '', 'and so is Space');
+    assert.equal(await one.evaluate(`document.querySelector('#toasts').textContent`), '', 'and Space does nothing');
     assert.deepEqual(await look(), nothing, 'after every button');
     await one.click('nav [data-view="files"]');
     await one.click('nav [data-view="cut"]');
@@ -711,7 +693,7 @@ test('Cut Sets opens no video by itself: not at the start, not after a restart, 
     await one.chooseVideo('Gone 2.mp4');
     await one.waitFor(`document.querySelector('#src-info').textContent.includes('·')`, { what: 'the other video', timeout: 30000 });
     // Until its sound was analyzed the app refuses to delete it. The page knows when that's done; before, the job may not even have started.
-    await one.waitFor(`document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the analysis', timeout: 30000 });
+    await one.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the analysis', timeout: 30000 });
     await one.click('nav [data-view="files"]');
     await one.click('[data-delete="Gone 2.mp4"]');
     await one.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
@@ -734,7 +716,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     await one.goto(`${srv.url}/#files`);
     await one.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the recording in Files' });
     await one.click('[data-open="Neon-99.mp4"]');
-    const open = () => one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').textContent.startsWith('Audio levels')`, { what: 'the video to be read', timeout: 30000 });
+    const open = () => one.waitFor(`document.querySelector('#src-info').textContent.includes('·') && document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the video to be read', timeout: 30000 });
     const sets = () => one.evaluate(`document.querySelectorAll('#sets .set').length`);
     await open();
     const before = await sets();
@@ -744,8 +726,8 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     await one.click('#cut-close'); // right away: the new set isn't saved yet
     const empty = () => one.evaluate(`JSON.stringify([document.querySelector('#cut-source').value, document.querySelector('#video').hasAttribute('src'), document.querySelectorAll('#sets .set').length, document.querySelector('#cut-event').value, document.querySelector('#cut-close').disabled])`).then(JSON.parse);
     assert.deepEqual(await empty(), ['', false, 0, '', true]);
-    const icon = () => one.evaluate(`{ const i = document.querySelector('.no-video'), a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); JSON.stringify([i.naturalWidth > 0 && a.width > 50, Math.abs(a.left + a.right - b.left - b.right) < 3 && Math.abs(a.top + a.bottom - b.top - b.bottom) < 3]) }`).then(JSON.parse);
-    assert.deepEqual(await icon(), [true, true], 'the icon is in the middle instead');
+    const place = () => one.evaluate(`document.querySelector('#cut-empty').getClientRects().length > 0`);
+    assert.equal(await place(), true, 'the place to open one is back');
     await one.click('nav [data-view="files"]');
     await one.click('nav [data-view="cut"]');
     await sleep(400);
@@ -755,7 +737,7 @@ test('Close Video puts it away with its sets saved, and nothing opens by itself 
     await one.chooseVideo('Neon-99.mp4');
     await open();
     assert.equal(await sets(), before + 1, 'the sets are back');
-    assert.equal(await one.evaluate(`getComputedStyle(document.querySelector('.no-video')).display`), 'none', 'and the icon is gone');
+    assert.equal(await place(), false);
     assert.equal(await one.evaluate(`[...document.querySelectorAll('#cut-source option')].some((o) => !o.value)`), false);
     assert.equal(await one.evaluate(`document.querySelector('#conn').hidden`), true, 'nothing to say about the connection');
     assert.deepEqual(one.errors, []);
@@ -933,7 +915,7 @@ test("the app's usual window: Start Capture in view, no empty log, and the click
     await page.click('nav [data-view="files"]');
     await sleep(400); // it fades
     const color = (view) => page.evaluate(`getComputedStyle(document.querySelector('nav [data-view="${view}"]')).backgroundColor`);
-    assert.equal(await color('files'), 'rgb(233, 193, 95)', 'lit, with the mouse still on it');
+    assert.equal(await color('files'), await page.evaluate(`{ const s = document.createElement('i'); s.style.color = 'color-mix(in srgb, #ffcb45 16%, var(--rail))'; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); c }`), 'lit, with the mouse still on it');
   } finally {
     await page.viewport(1500, 1000);
     await srv.api('POST', '/api/preset', { action: 'use', name: preset });
@@ -992,6 +974,89 @@ test("saved sets that couldn't be read are never saved over", ready, async () =>
     await sleep(1200); // longer than it waits before saving
     assert.equal((await srv.api('GET', '/api/project?source=Kept.mp4')).json.project.segments[0].name, 'A');
   } finally { fs.rmSync(path.join(REC, 'Kept.mp4'), { force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test('the playhead is taken by its bead, the wheel zooms, and the panels are as large as you make them', ready, async () => {
+  await page.goto(`${srv.url}/?hold#cut`);
+  await page.chooseVideo('Neon-99.mp4');
+  await page.waitFor(`document.querySelector('#loud-status').dataset.state === 'done' && document.querySelector('#duration').textContent.includes('01:00')`, { what: 'the video', timeout: 30000 });
+  const now = () => page.evaluate(`document.querySelector('#video').currentTime`);
+  const box = (sel) => page.evaluate(`JSON.stringify(document.querySelector(${q(sel)}).getBoundingClientRect())`).then(JSON.parse);
+  await seekTo(30);
+  const tl = await box('#tl-detail');
+  const x = (t) => tl.left + (t / 60) * tl.width;
+  await page.drag({ x: x(30) + 12, y: tl.top + 10 }, { x: x(40) + 12, y: tl.top + 10 });
+  await page.waitFor(`!document.querySelector('#video').seeking`);
+  assert.ok(near(await now(), 40, 0.4), `taken next to its middle it doesn't jump: ${await now()}`);
+  const zoom = Number(await value('#zoom'));
+  await page.evaluate(`document.querySelector('#tl-detail').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }))`);
+  assert.ok(Number(await value('#zoom')) > zoom);
+  // The panels.
+  const [sets, time] = [await box('.sets-col'), await box('.timeline-block')];
+  const tall = await box('[data-split="sets"]');
+  await page.drag({ x: tall.left + 2, y: tall.top + 100 }, { x: tall.left - 98, y: tall.top + 100 });
+  const wide = await box('[data-split="timeline"]');
+  await page.drag({ x: wide.left + 300, y: wide.top + 2 }, { x: wide.left + 300, y: wide.top + 42 });
+  await srv.waitFor(async () => { const { panels } = (await srv.state()).config; return near(panels.sets, sets.width + 100, 3) && near(panels.timeline, time.height - 40, 3); }, { what: 'both to be saved' });
+  await page.goto(`${srv.url}/?held#cut`);
+  await page.chooseVideo('Neon-99.mp4');
+  assert.ok(near((await box('.sets-col')).width, sets.width + 100, 3), 'also the next time');
+  await page.evaluate(`document.querySelectorAll('[data-split]').forEach((s) => s.dispatchEvent(new MouseEvent('dblclick')))`);
+  assert.deepEqual([(await box('.sets-col')).width, (await box('.timeline-block')).height], [sets.width, time.height], 'a double-click brings the usual size back');
+  await srv.waitFor(async () => { const { panels } = (await srv.state()).config; return !panels.sets && !panels.timeline; }, { what: 'that to be saved' });
+  assert.deepEqual(page.errors, []);
+});
+
+test('a set opens with a click, its switch leaves it alone, and a right-click has its menu', ready, async () => {
+  const seg = (name, start, more = {}) => ({ name, start, end: start + 10, filename: `${name}.mp4`, customFile: false, ...more });
+  const { project } = (await srv.api('GET', '/api/project?source=Neon-99.mp4')).json;
+  await page.goto(`${srv.url}/?rows#files`);
+  await srv.api('PUT', '/api/project', { source: 'Neon-99.mp4', event: '99', segments: [seg('Ada', 0), seg('Bo', 10, { customFile: true, filename: 'mine.mp4' }), seg('Cy', 20)] });
+  await page.goto(`${srv.url}/?rows2#cut`);
+  await page.chooseVideo('Neon-99.mp4');
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === 3`, { what: 'the sets' });
+  const open = () => page.evaluate(`[...document.querySelectorAll('#sets .set')].map((s) => s.querySelector('.fn').getClientRects().length).join('')`);
+  assert.equal(await open(), '100', 'only the chosen one is open');
+  await page.click(`${row(3)} .sw`);
+  assert.deepEqual([await open(), await text('#export')], ['100', 'Export 2 Sets'], 'a switch only switches');
+  await page.click(`${row(3)} .sw`);
+  assert.equal(await text('#export'), 'Export All Sets');
+  await page.click(`${row(2)} .num`);
+  assert.equal(await open(), '010');
+  const menu = () => page.evaluate(`[...document.querySelectorAll('#set-menu button')].map((b) => b.textContent).join()`);
+  await page.click(`${row(2)} [data-act="more"]`);
+  assert.equal(await menu(), 'Merge Up,Automatic File Name,Delete Set');
+  await page.click('#set-menu [data-act="auto-fn"]');
+  assert.match(await value(`${row(2)} .fn`), /^bo_mix/);
+  await page.evaluate(`{ const n = document.querySelector('${row(1)} .num'), r = n.getBoundingClientRect(); n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 })); }`);
+  assert.equal(await menu(), 'Delete Set', 'nothing above the first one to merge with');
+  await page.click('#set-menu [data-act="del"]');
+  assert.deepEqual([await count('#sets .set'), await visible('#set-menu')], [2, false]);
+  await page.click('#undo');
+  assert.equal(await count('#sets .set'), 3);
+  await sleep(1200); // it saves by itself: put the sets back after that
+  await page.goto(`${srv.url}/?rows=done`);
+  await srv.api('PUT', '/api/project', project);
+});
+
+test('a video dropped on the window opens, wherever you are', ready, async () => {
+  const app = await openBrowser();
+  try {
+    await app.initScript(`window.kandi = { start: async () => ({ mac: false, menus: [] }), run() {}, size() {}, frame() {}, window() {}, onAsk() {}, answer() {}, pathOf: () => window.dropped };`);
+    await app.goto(`${srv.url}/#files`);
+    await app.waitFor(`document.querySelector('[data-open="Neon-99.mp4"]')`, { what: 'the page' });
+    const drop = (file) => app.evaluate(`{ window.dropped = ${q(file)}; const d = new DataTransfer(); d.items.add(new File(['x'], 'x.mp4'));
+      const on = (type) => { const e = new DragEvent(type, { dataTransfer: d, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }; JSON.stringify([on('dragover'), document.documentElement.classList.contains('dropping'), on('drop'), document.documentElement.classList.contains('dropping')]) }`).then(JSON.parse);
+    const other = path.join(tmp, 'Dropped.mp4');
+    fs.copyFileSync(path.join(REC, 'Neon-99.mp4'), other);
+    assert.deepEqual(await drop(other), [true, true, true, false]);
+    await app.waitFor(`document.querySelector('#video-form [name="event"]').value === 'Dropped' && !document.querySelector('#video-open').disabled`, { what: 'Open Video, filled in' });
+    makeClip(path.join(REC, 'Mine.mp4'), { seconds: 3, pix: 'yuv420p' });
+    await drop(path.join(REC, 'Mine.mp4'));
+    await app.waitFor(`!document.querySelector('#view-cut').hidden && document.querySelector('#cut-source').value === 'Mine.mp4'`, { what: 'a recording of your own to open right away' });
+    await app.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'its sound' });
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); fs.rmSync(path.join(REC, 'Mine.mp4'), { force: true, maxRetries: 20, retryDelay: 200 }); }
 });
 
 test('no errors in the page, and the real settings were never touched', ready, () => {

@@ -117,7 +117,7 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   await page.waitFor(`document.querySelector('[data-open="Neon-51.mp4"]')`, { what: 'the recording in Files' });
   await page.click('[data-open="Neon-51.mp4"]');
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video to load' });
-  await page.waitFor(`document.querySelector('#loud-status').textContent.includes('louder')`, { what: 'the audio analysis', timeout: 60000 });
+  await page.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { what: 'the audio analysis', timeout: 60000 });
   const cuts = [SHOW.start - 2, ...SHOW.changes.map((t) => t + 3), SHOW.end];
   for (const [i, set] of SHOW.sets.entries()) {
     await fill('#timecode', String(cuts[i]));
@@ -181,7 +181,7 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
 
   // Extras: everything in one file with chapters, equally loud, with a cover and a fade.
   await sleep(1000);
-  await page.click('#sets .set:nth-child(2) [data-act="merge"]');
+  await page.setAct(2, 'merge');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 3`, { what: 'one set less' });
   await page.click('#undo');
   await page.waitFor(`document.querySelectorAll('#sets .set').length === 4`, { what: 'the set to be back' });

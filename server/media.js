@@ -50,11 +50,13 @@ export function probe(ffprobe, file) {
 
 // ---- Loudness overview ------------------------------------------------------
 // Decodes the audio once at a low sample rate and stores one RMS level (dBFS)
-// per second. Host talk between sets is usually much quieter than the mixes, so
-// the gaps show up on the timeline.
+// per second, which show.js finds the show's start and end with, and a waveform
+// for the timeline: WAVE_RATE times per second the highest and lowest peak and the
+// RMS, a byte each, as base64. Analyses from before 4.0 have no waveform.
 
 const ANALYSIS_RATE = 8000; // samples per second, mono
 const ANALYSIS_VERSION = 2;
+export const WAVE_RATE = 20; // a multiple of it is ANALYSIS_RATE
 
 function cachePath(file, st, old = '') {
   const key = `${path.basename(file)}-${st.size}-${Math.round(st.mtimeMs)}${old}`.replace(/[^\w.-]/g, '_');
@@ -64,7 +66,10 @@ function cachePath(file, st, old = '') {
 export function readLoudness(file) {
   const st = fs.statSync(file);
   for (const old of ['', '-3150', '-1000']) { // up to 3.1 the name ended in the pitch of a sound it listened for
-    try { return { levels: JSON.parse(fs.readFileSync(cachePath(file, st, old), 'utf8')).levels }; } catch { /* the next one */ }
+    try {
+      const { levels, wave, waveRate } = JSON.parse(fs.readFileSync(cachePath(file, st, old), 'utf8'));
+      return { levels, ...(wave ? { wave, waveRate } : {}) };
+    } catch { /* the next one */ }
   }
   return null;
 }
@@ -72,6 +77,11 @@ export function readLoudness(file) {
 export function loudnessJob(ffmpeg, file, duration) {
   const st = fs.statSync(file);
   const levels = [];
+  const wave = [];
+  let [high, low, part, n] = [0, 0, 0, 0];
+  const step = ANALYSIS_RATE / WAVE_RATE;
+  const byte = (v) => Math.min(255, Math.round(v * 255));
+  const bar = () => { wave.push(byte(high), byte(-low), byte(Math.sqrt(part / n))); high = low = part = n = 0; };
   let sumSq = 0;
   let count = 0;
   let carry = null;
@@ -89,6 +99,9 @@ export function loudnessJob(ffmpeg, file, duration) {
       for (let i = 0; i < usable; i += 2) {
         const v = buf.readInt16LE(i) / 32768;
         sumSq += v * v;
+        if (v > high) high = v; else if (v < low) low = v;
+        part += v * v;
+        if (++n === step) bar();
         if (++count === ANALYSIS_RATE) {
           levels.push(toDb(sumSq / count));
           sumSq = 0;
@@ -100,7 +113,8 @@ export function loudnessJob(ffmpeg, file, duration) {
     onClose(job, code) {
       if (code !== 0 || job._canceled) return;
       if (count > 0) levels.push(toDb(sumSq / count));
-      saveJson(cachePath(file, st), { rate: 1, levels });
+      if (n > 0) bar();
+      saveJson(cachePath(file, st), { rate: 1, levels, waveRate: WAVE_RATE, wave: Buffer.from(wave).toString('base64') });
     },
   };
 }
@@ -142,6 +156,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.mp4': 'video/mp4',
   '.ts': 'video/mp2t',

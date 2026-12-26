@@ -50,7 +50,7 @@ These work when you're not typing in a box.
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **New Set Here** | New set at the playhead (N). The set before it ends there. |
+| 1 | **New Set** | New set at the playhead (N). The set before it ends there. |
 | 2 | **Paste Set Times** | Makes all the sets from a lineup with times. |
 | 3 | **Undo and Redo** | Takes back your last change to the sets, and the ones before it (Ctrl+Z, Ctrl+Y). |
 | 4 | **Artist** | Type the name. The file name fills itself in. |
@@ -63,7 +63,7 @@ These work when you're not typing in a box.
 | 11 | **End** | When the set ends. Back-to-back sets share this time. |
 | 12 | **File Name** | Automatic from the artist and event. Edit it if you like (↺ Auto puts it back). |
 
-- Play to where an artist starts and press **N** (or **+ New Set Here**). The new set
+- Play to where an artist starts and press **N** (or **New Set**). The new set
   starts there, and the previous set ends there. The beads show where to look: they're low
   where the music stops between two sets.
 - Type each **Artist**: `Mossy` → `Mossy - Neon Picnic Day 1.mp4`.

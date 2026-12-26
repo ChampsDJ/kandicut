@@ -51,7 +51,7 @@ const jobs = async (type) => { const all = (await srv.state()).jobs.filter((j) =
 
 test('undo and redo: every change, a typed word at once, and a text box keeps its own', ready, async () => {
   assert.equal(await page.evaluate(`document.querySelector('#undo').disabled && document.querySelector('#redo').disabled`), true);
-  await page.click('#sets .set:nth-child(2) [data-act="merge"]');
+  await page.setAct(2, 'merge');
   assert.equal(await count(), 1);
   await page.type('#sets .set input.name', 'Somebody Else');
   await blur();
@@ -76,10 +76,12 @@ test('undo and redo: every change, a typed word at once, and a text box keeps it
 
 test('leaving a time box for a button: the time is taken, and the click counts', ready, async () => {
   const row = '#sets .set:nth-child(2)';
+  await page.click(`${row} .num`);
   await page.type(`${row} [data-f="start"]`, '0:41.5');
   await page.click(`${row} [data-act="go-start"]`);
   assert.equal(await value(`${row} [data-f="start"]`), '00:00:41.5');
   await page.waitFor("document.querySelector('#video').currentTime === 41.5", { what: 'the click on Go', timeout: 3000 });
+  await page.click('#sets .set .num');
   await page.type('#sets .set input.fn', 'other.mp4');
   await page.click('#sets .set [data-f="enabled"]');
   assert.deepEqual([await value('#sets .set input.fn'), await page.evaluate("document.querySelector('#sets .set').classList.contains('off')")], ['other.mp4', true]);
@@ -100,10 +102,6 @@ test('with no video open nothing is changed, moved or saved', ready, async () =>
     for (const k of ['ArrowRight', 'ArrowUp', 'i']) await other.key(k);
     assert.equal(await other.evaluate("document.querySelector('#timecode').value"), '00:00:00');
     assert.match(await all('#toasts'), /No video is open/);
-    await other.click('#format-change');
-    await other.waitFor("document.querySelector('#dlg').open");
-    await other.click('#dlg-ok');
-    await other.waitFor("!document.querySelector('#dlg').open");
     await sleep(900); // it would save by now
     assert.deepEqual([await all('#cut-saved'), await other.evaluate("document.querySelector('#undo').disabled")], ['', true]);
     const before = await saved();
@@ -119,7 +117,7 @@ test('another format is no step to undo, and never gets in the way of one', read
   const format = async (id) => { await page.click('#format-change'); await open(); await page.evaluate(`document.querySelector('.format input[value="${id}"]').click()`); await shut('#dlg-ok'); await page.waitFor(`document.querySelector('#sets input.fn').value.endsWith('.${id === 'mp3' ? 'mp3' : 'mp4'}')`, { what: id }); };
   await page.type('#sets .set input.fn', 'mine.mp4');
   await blur();
-  await page.click('#sets .set:nth-child(2) [data-act="merge"]');
+  await page.setAct(2, 'merge');
   await format('mp3');
   await page.click('#undo');
   assert.deepEqual([await count(), await value('#sets .set input.fn')], [2, 'mine.mp3']);
@@ -190,6 +188,7 @@ test('extras are saved in the preset, and one file gets the chapters', ready, as
 });
 
 test('the tracklist, for the recording or for the one file', ready, async () => {
+  await page.click('#export-more');
   await page.click('#copy-tracklist');
   await open();
   assert.equal(await value('#tracklist'), '0:00 Mossy\n0:25 Ada Vale', 'for the one file, as that is what is exported now');

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { findShowStart, findShowEnd } from '../public/js/show.js';
+import { readWave } from '../public/js/timeline.js';
 import { startServer, needsMedia, FFMPEG, tempDir } from './helpers/harness.js';
 import { writeShowWav, makeShowVideo } from './fixtures/demo-show.js';
 
@@ -74,6 +75,17 @@ test('Analyze Audio Levels runs as a job and caches the result', needsMedia, asy
 });
 
 test('finds the show start after the waiting room and the end screen', needsMedia, () => {
+  // The waveform: 20 times a second the highest and lowest peak and the middle, as loud as the seconds say.
+  const wave = readWave(analysis);
+  assert.equal(wave.rate, 20);
+  assert.ok(Math.abs(wave.length - SHOW.length * 20) <= 20, `${wave.length} pieces`);
+  for (const s of [10, Math.round(SHOW.length / 2)]) {
+    const middle = Math.sqrt(Array.from({ length: 20 }, (_, i) => (wave.bytes[(s * 20 + i) * 3 + 2] / 255) ** 2).reduce((a, b) => a + b, 0) / 20);
+    assert.ok(Math.abs(20 * Math.log10(middle) - analysis.levels[s]) < 1.5, `second ${s}: ${middle} and ${analysis.levels[s]} dB`);
+    assert.ok(wave.bytes[s * 60] >= wave.bytes[s * 60 + 2], 'a peak is never lower than the middle');
+  }
+  assert.equal(readWave({ levels: [1] }), null, 'an analysis from before 4.0 has none');
+
   const start = findShowStart(analysis.levels);
   const end = findShowEnd(analysis.levels);
   assert.ok(start !== null && Math.abs(start - (SHOW.start - 2)) <= 2, `show start ${start}`);
@@ -91,4 +103,14 @@ test('an analysis made by 3.1 or older is still used', needsMedia, async () => {
     fs.rmSync(old);
   }
   assert.equal((await srv.api('GET', '/api/loudness?file=Neon-77.mp4')).json.data, null);
+});
+
+test('every video has a picture from a random moment, made once', needsMedia, async () => {
+  const get = async (file) => { const r = await fetch(`${srv.url}/api/still?file=${encodeURIComponent(file)}`); return { status: r.status, type: r.headers.get('content-type'), bytes: Buffer.from(await r.arrayBuffer()) }; };
+  const all = await Promise.all([get('Neon-77.mp4'), get('Neon-77.mp4')]);
+  for (const one of all) assert.deepEqual([one.status, one.type, one.bytes.subarray(0, 2).toString('hex')], [200, 'image/jpeg', 'ffd8']);
+  assert.ok(all[0].bytes.equals(all[1].bytes) && all[0].bytes.equals((await get('Neon-77.mp4')).bytes), 'the same one from then on');
+  assert.equal((await get('nothing.mp4')).status, 404);
+  assert.equal((await get('../secret.mp4')).status, 400, 'only what is in the recordings folder');
+  assert.equal((await get('notes.txt')).status, 400);
 });

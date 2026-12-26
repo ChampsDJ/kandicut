@@ -68,7 +68,8 @@ exists while the app runs.
 through ffmpeg, and the result is cached with your [settings](../tutorials/install.md#update). From it, the app
 works out:
 
-- **Levels**: one loudness value per second, drawn on the timelines.
+- **Levels**: one loudness value per second, to find where the show starts and ends.
+- **Waveform**: 20 times per second the highest and lowest peak and the loudness between them, drawn on the timelines.
 - **Show start**: many streams open with a countdown over steady waiting-room
   music. The app learns that music's level from the first two minutes, then
   finds the first jump of 10 dB or more that stays loud. The show starts 2 s
@@ -93,6 +94,7 @@ server/
   app-update.js  newer versions of KandiCUT
   recordings.js  when each recording started, and when its stream was away
   media.js       ffprobe, audio analysis, ffmpeg command builders
+  stills.js      a picture from a random moment of a video, made once
   addons.js      loads add-ons, their routes and their files
   addon-files.js adds, turns off and removes them (its panel in Settings is hidden for now)
   zip.js         reads a .zip
@@ -116,7 +118,8 @@ public/
   js/app.js      capture, files, cutter
   js/addons.js   what add-ons show in the window
   js/addon-list.js  their panel in Settings, hidden for now
-  js/timeline.js the bead timelines
+  js/timeline.js the timelines: waveform, beads and playhead
+  js/icons.js    every icon
   js/formats.js  the export formats, and how large they get (shared with the server)
   js/export-format.js  the window to choose one
   js/extras.js   what can be added to a set, the tracklist, clip shapes (shared with the server)

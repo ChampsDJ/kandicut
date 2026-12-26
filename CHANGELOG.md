@@ -8,6 +8,23 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [4.0]
+
+*Not released yet.*
+
+**A new design, for an app instead of a page.**
+
+### New
+
+- The tabs are a rail on the left, with their own icons. Settings and the preset are at the bottom of it.
+- **Cut Sets** is an editor that fills the window: the video, the sets next to it, and the timeline over the whole width. Only the list of sets scrolls.
+- The timelines show the real waveform of the sound, in the color of each set. Videos from before are read once more for it.
+- The playhead is a red bead you can drag. The mouse wheel zooms.
+- Drag the lines between the panels to make them larger. The app remembers it, and a double-click brings the usual size back.
+- Drop a video anywhere on the window to open it.
+- With no video open, **Cut Sets** shows your newest recordings, each with a picture out of the video.
+- Right-click a set for **Merge Up**, **Automatic File Name** and **Delete Set**.
+
 ## [3.10] - 2026-12-26
 
 **Fewer words, fewer bugs, and tools that all stay up to date.**

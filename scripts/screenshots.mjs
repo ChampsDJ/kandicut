@@ -370,7 +370,7 @@ try {
     compact: true,
     margin: 30,
     callouts: [
-      { sel: '#set-add', label: 'New Set Here', desc: 'New set at the playhead (N). The set before it ends there.' },
+      { sel: '#set-add', label: 'New Set', desc: 'New set at the playhead (N). The set before it ends there.' },
       { sel: '#lineup', label: 'Paste Set Times', desc: 'Makes all the sets from a lineup with times.' },
       { sel: '.history', label: 'Undo and Redo', desc: 'Takes back your last change to the sets, and the ones before it (Ctrl+Z, Ctrl+Y).' },
       { sel: '#sets .set:nth-child(2) input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },

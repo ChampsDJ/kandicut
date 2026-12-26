@@ -1,7 +1,8 @@
 // Add-ons in the window (the server's side: server/addons.js). An add-on's page.js has start(kit), which adds what it
 // needs and returns what it wants to hear: used(), show(view), job(job), folderNote(). All of it only shows while its
 // own preset is in use. What `kit` has is in docs/how-it-works.md.
-import { $, $$, toast } from './ui.js';
+import { railIcon } from './icons.js';
+import { $, $$, esc, toast } from './ui.js';
 
 export function addOns({ S, kit }) {
   let started = null; // a promise: they're only started once
@@ -23,9 +24,9 @@ export function addOns({ S, kit }) {
             box.innerHTML = html.trim();
             return el.insertAdjacentElement(where, mark(box.content.firstElementChild));
           },
-          /** A tab at the top, with its own page. */
-          addTab({ view, label, html }) {
-            const tab = mark(Object.assign(document.createElement('button'), { textContent: label }));
+          /** A tab in the rail, with its own page. `icon`: one of the rail's (icons.js). */
+          addTab({ view, label, html, icon = 'page' }) {
+            const tab = mark(Object.assign(document.createElement('button'), { innerHTML: `${railIcon(icon)}<span>${esc(label)}</span>` }));
             tab.setAttribute('role', 'tab');
             tab.dataset.view = view;
             tab.addEventListener('click', () => kit.showView(view));

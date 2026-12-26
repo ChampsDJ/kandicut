@@ -92,5 +92,12 @@ export function openVideoTab({ S, open }) {
     if (job.status === 'done' && $('#way-open').getClientRects().length) await open(file);
   }
 
-  return { render, onJob };
+  /** A video from somewhere else, like one that was dropped on the window. One of your recordings opens right away. */
+  async function take(path) {
+    form.path.value = seen = path;
+    await look();
+    if (found?.recording && !waiting) form.requestSubmit();
+  }
+
+  return { render, onJob, take };
 }

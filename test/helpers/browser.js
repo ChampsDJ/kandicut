@@ -187,7 +187,16 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     await evaluate(`{ const s = document.querySelector('#cut-source'); s.value = ${JSON.stringify(name)}; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
   }
 
-  return { evaluate, waitFor, chooseVideo, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+  /** Something of one set in Cut Sets (its place in the list): its row opens first, and Merge Up and such are in its menu. */
+  async function setAct(n, act) {
+    const row = `#sets .set:nth-child(${n})`;
+    if (!await evaluate(`document.querySelector('${row}').classList.contains('selected')`)) await click(`${row} .num`);
+    if (await evaluate(`Boolean(document.querySelector('${row} [data-act="${act}"]'))`)) return click(`${row} [data-act="${act}"]`);
+    await click(`${row} [data-act="more"]`);
+    await click(`#set-menu [data-act="${act}"]`);
+  }
+
+  return { evaluate, waitFor, chooseVideo, setAct, center, click, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }
 
 /** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */

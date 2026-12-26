@@ -55,6 +55,7 @@ export const DEFAULTS = {
   appUpdates: true, // look for a new KandiCUT every hour
   skippedUpdate: '', // the version you said Never to: the bar stays quiet until there's a newer one
   laterUpdate: '', // the version you said Later to: asked again when the app is opened the next time
+  panels: { sets: 0, timeline: 0 }, // Cut Sets: how wide and high you made them, in pixels; 0 = the usual
   size: 'normal', // of everything in the app's window: small, normal or large
   streamlinkPath: 'streamlink',
   ytdlpPath: 'yt-dlp',
@@ -116,7 +117,7 @@ export function fromSaved(saved) {
   Object.assign(cfg, forget(cfg.preset, cfg));
   cfg.streams = cleanStreams(cfg.streams, cfg.channelUrl);
   fix(cfg);
-  for (const key of ['theme', 'addonsOff', 'skippedUpdate', 'laterUpdate', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
+  for (const key of ['theme', 'addonsOff', 'skippedUpdate', 'laterUpdate', 'panels', 'size', 'exportAs', 'extras', 'watch', 'timeZone', ...Object.values(QUALITY_KEYS)]) cfg[key] = clean(key, cfg[key]);
   for (const key of FOLDERS) {
     if (!cfg[key] || path.isAbsolute(cfg[key])) continue;
     cfg[key] = DEFAULTS[key]; // like C:\… on a Mac: ask for the folders again
@@ -170,6 +171,7 @@ function clean(key, value) {
   if (key === 'skippedUpdate' || key === 'laterUpdate') return /^\d+\.\d+(\.\d+)?$/.test(value) ? value : '';
   if (key === 'addonsOff') return Array.isArray(value) ? [...new Set(value.filter(isId))].slice(0, 200) : [];
   if (key === 'theme') return THEMES.some((t) => t.id === value) ? value : DEFAULTS.theme;
+  if (key === 'panels') return Object.fromEntries(['sets', 'timeline'].map((k) => [k, Math.min(4000, Math.max(0, Math.round(Number(value?.[k])) || 0))]));
   if (key === 'size') return ['small', 'normal', 'large'].includes(value) ? value : DEFAULTS.size;
   if (key === 'retrySeconds') return Math.min(3600, Math.max(1, Number(value) || DEFAULTS.retrySeconds));
   if (typeof DEFAULTS[key] === 'boolean') return Boolean(value);
