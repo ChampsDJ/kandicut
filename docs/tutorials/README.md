@@ -3,14 +3,16 @@
 New here? Do these in order:
 
 1. [Install and Update](install.md)
-2. [Settings, Presets and Colors](settings.md): choose your folders first
-3. [Record a Stream](capture.md)
-4. [Cut and Export Sets](cut-sets.md)
+2. [Your First Show](first-show.md): from a link to finished videos, in ten minutes
 
-Then, when you need them:
+Then, each part of the app:
 
+- [Record a Stream](capture.md)
+- [Record a Festival](festival.md): several stages, set times, overnight
 - [Open a Video You Already Have](open-video.md)
+- [Cut and Export Sets](cut-sets.md)
 - [Files and Jobs](files-and-jobs.md)
+- [Settings, Presets and Colors](settings.md)
 - [Troubleshooting](troubleshooting.md)
 
 The numbers on each picture match the table under it. The pictures show a made-up

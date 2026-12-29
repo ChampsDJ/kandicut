@@ -1,37 +1,41 @@
 # Cut and Export Sets
 
-This is the **Cut Sets** tab.
+This is the **Cut Sets** screen. Double-click a recording in **Files** to open it, choose one of the newest right here,
+or drop a video on the window.
 
-Nothing is open until you choose a video. Pick the **Source Video** and check the **Event Name**. The first time you open a
-recording, the app analyzes its audio in the background, which takes a
-minute or two for a full show.
+The first time you open a recording, KandiCUT reads its sound, which takes a minute or two for a whole show. You can start
+cutting meanwhile.
 
-## The Player and Timelines
+## The Editor
 
-![Cut Sets: the player and timelines](../images/cut-player.png)
+![Cut Sets](../images/cut-sets.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
 | 1 | **Source Video** | Which recording to cut. |
-| 2 | **Close Video** | Puts the video away. Its sets are saved, and nothing is deleted. |
-| 3 | **Event Name** | Filled in from the recording. It's in the sets' file names. |
-| 4 | **Jump** | Back or forward 1 minute, 10 seconds or 1 second. |
-| 5 | **Play** | Play / pause (Space). |
-| 6 | **Time** | Where you are. Type a time like `1:23:45` and press Enter to jump there. |
-| 7 | **Speed** | 1× to 8×. |
-| 8 | **Volume** | Preview volume (doesn't change the export). |
-| 9 | **Whole Show** | The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump. |
-| 10 | **Zoom** | How much the timeline below shows: 2, 10 or 30 minutes. |
-| 11 | **Make a Clip** | A short clip of this moment, also upright for phones (C). |
-| 12 | **Zoomed Timeline** | Close up around the playhead. Drag a set's edge to move a cut. |
+| 2 | **Event Name** | Filled in from the recording. It's in the sets' file names. |
+| 3 | **Close Video** | Puts the video away. Its sets are saved, and nothing is deleted. |
+| 4 | **Time** | Where you are. Type a time like `1:23:45` and press Enter to jump there. |
+| 5 | **Play and Jump** | Play or pause (Space), and 1 minute, 10 seconds or 1 second back or forward. |
+| 6 | **Speed and Volume** | 1× to 8×. Neither changes the export. |
+| 7 | **The Sets** | One bead each. Click one to change it. Everything about them is [below](#making-sets). |
+| 8 | **Export** | The folder, the format, and **Export All Sets**. See [Exporting](#exporting). |
+| 9 | **Whole Show** | The full recording. Click to jump. |
+| 10 | **Zoomed Timeline** | Close up around the playhead, the red bead. Drag a set's edge to move a cut. |
+| 11 | **Keyboard Shortcuts** | All of them. |
+| 12 | **Make a Clip** | A short clip of this moment, also upright for phones (C). |
+| 13 | **Zoom** | How much the lower timeline shows. The mouse wheel does it too. |
 
-Every set is a bead on the string, in its own color. The beads below light up as high
-as the show is loud. Talk between sets is quieter than the music, so the changeovers
-stand out.
+- The timelines show the sound: high where it's loud. Talk between sets is quieter than the music, so the changeovers stand
+  out.
+- Drag the playhead, the red bead, to anywhere. It holds on to the starts and ends of your sets.
+- The light frame on the upper timeline is the part you see in the lower one.
+- Drag the lines between the video, the sets and the timeline to make one of them larger. KandiCUT remembers it, and a double-click brings the
+  usual size back.
 
 ### Keyboard Shortcuts
 
-These work when you're not typing in a box.
+These work when you're not typing in a box. The keyboard button above the timeline has them too.
 
 | Key | Does |
 | --- | --- |
@@ -39,41 +43,44 @@ These work when you're not typing in a box.
 | ← / → | Back / forward 5 s (Shift: 10 s, Alt or Option: 1 s) |
 | ↑ / ↓ | Forward / back 1 minute |
 | N | New set at the playhead |
+| I / O | Move the start / end of the selected set to the playhead |
 | C | Make a clip |
 | Ctrl+Z / Ctrl+Y | Undo / redo (⌘Z and ⇧⌘Z on a Mac) |
-| I / O | Move the selected set's start / end to the playhead |
 | Enter / Esc | Leave a text box |
 
 ## Making Sets
 
-![Cut Sets: one set](../images/cut-set.png)
+![Cut Sets: the sets](../images/cut-set.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **New Set** | New set at the playhead (N). The set before it ends there. |
+| 1 | **Undo and Redo** | Your last change to the sets, and the ones before it. |
 | 2 | **Paste Set Times** | Makes all the sets from a lineup with times. |
-| 3 | **Undo and Redo** | Takes back your last change to the sets, and the ones before it (Ctrl+Z, Ctrl+Y). |
+| 3 | **New Set** | Starts at the playhead (N). The set before it ends there. |
 | 4 | **Artist** | Type the name. The file name fills itself in. |
-| 5 | **Export** | Untick to leave this set out of the export. |
-| 6 | **Merge Up** | Removes this cut: the set joins the one above. |
-| 7 | **Delete Set** | Removes the set (not any file). |
-| 8 | **Start** | When the set starts. Type a time to change it. |
-| 9 | **Use Playhead** | Moves the start to where you are (I). The End row has the same, with O. |
-| 10 | **Go** | Jumps to the start to listen. (End's Go jumps to 10 s before the end.) |
-| 11 | **End** | When the set ends. Back-to-back sets share this time. |
-| 12 | **File Name** | Automatic from the artist and event. Edit it if you like (↺ Auto puts it back). |
+| 5 | **Export This Set** | Turn it off to leave the set out. |
+| 6 | **Start** | Type a time, move it to where you are (I), or play from there. |
+| 7 | **End** | The same (O). Play starts 10 seconds before the end. |
+| 8 | **File Name** | From the artist and the event. Change it if you like. |
+| 9 | **More** | Merge Up and Delete Set. A right-click on a set has them too. |
+| 10 | **Exports Folder** | Where the sets go. Click to change it. |
+| 11 | **Format** | What they are exported as. *Original* keeps the quality of the stream. |
+| 12 | **Extras** | A cover, the same loudness, or fades. |
+| 13 | **More** | Copy Tracklist, and the ffmpeg commands to run by hand. |
+| 14 | **Export All Sets** | Shows everything once more before it starts. |
 
-- Play to where an artist starts and press **N** (or **New Set**). The new set
-  starts there, and the previous set ends there. The beads show where to look: they're low
-  where the music stops between two sets.
-- Type each **Artist**: `Mossy` → `Mossy - Neon Picnic Day 1.mp4`.
-- **Drag** a set's edge on the zoomed timeline to move it. Back-to-back sets
-  move together, so no gap opens up.
+1. Go to where an artist starts and press **N** (or **New Set**). The new set starts there, and the one before it ends there.
+2. Type the **Artist**: `Mossy` → `Mossy - Neon Picnic Day 1.mp4`.
+3. Do that for every artist, and press **O** at the end of the last one.
+
+- **Drag** a set's edge in the lower timeline to move it. Sets that follow each other move together, so no gap opens up.
+- **Merge Up** takes a cut away: the set joins the one above it. **Delete Set** removes the set, not any file.
+- If you changed a file name yourself, **Automatic File Name** in the same menu puts it back.
 - **Undo** takes back anything you did to the sets since you opened the recording, one step at a
   time. In a text box, Ctrl+Z is about what you typed there.
-- Warnings appear under the sets for overlaps, gaps, two sets with the same
-  file name, waiting-room music in the first set, and a last set that runs
-  past the end screen.
+- KandiCUT warns you about overlaps, gaps, two sets with the same file name, waiting-room music in the first set, and a last
+  set that runs past the end of the show.
+- Everything is saved as you work. **Close Video** puts it away, and it's all there when you open it again.
 
 ## Paste Set Times
 
@@ -87,50 +94,39 @@ Festivals post their set times. **Paste Set Times** turns them into sets, with t
 | 2 | **The Recording Started** | The app remembers this for everything it records. For other videos it guesses. |
 | 3 | **The Times Are In** | The time zone of the show. |
 | 4 | **The Sets** | Where each one is in the recording, before anything changes. |
-| 5 | **Make the Sets** | Replaces the sets you have now, if there are any. |
+| 5 | **Make the Sets** | Says Replace With 6 Sets if there are some already. **Undo** brings those back. |
 
 - It reads the usual ways to write a lineup: `8:00 PM - 9:00 PM Mossy`, `Mossy 20:00`, or the name
   and the time on lines of their own. A set without an end time lasts until the next one.
 - Paste several stages at once, each under its name. **Stage** then picks the one you recorded.
 - Sets past midnight are fine, and so is a stream that dropped: the app knows when it was away.
-- Recordings from before 3.3 and downloaded videos may not have a start time, so the app guesses
+- Recordings from before 3.3 and downloaded videos may not have a start time, so KandiCUT guesses
   from the file. Check that one.
 - Artists rarely start on the minute. Use the timeline to put each cut in the right spot.
 
 ## Exporting
 
-![Cut Sets: exporting](../images/cut-export.png)
-
-| # | Control | What it does |
-| --- | --- | --- |
-| 1 | **Change Format** | What the sets are exported as. *Original* keeps the quality of the stream. |
-| 2 | **Extras** | A cover, the same loudness, or fades. |
-| 3 | **Saved To** | The Exports Folder. **Change Exports Folder** picks another one. |
-| 4 | **Export All Sets** | Shows a summary, then runs one ffmpeg job per set. |
-| 5 | **Copy Tracklist** | When each set starts, for the description of a video. |
-| 6 | **Copy Commands** | The ffmpeg commands, to run by hand (in Command Prompt on Windows). |
-
-Sets keep the stream's original quality and take seconds each to export, unless you choose
-[another format](#export-formats).
-
+Sets keep the quality of the stream and take seconds each, unless you choose [another format](#export-formats).
 **Export All Sets** shows what it's about to do first:
 
-![Export All Sets: the check before it starts](../images/export-dialog.png)
+![Export: the question before it starts](../images/export-dialog.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **The Sets** | Every set that will be exported, with its file name and length. |
-| 2 | **Where** | The format, and the folder they go in. |
-| 3 | **Export** | Starts the jobs. (Says Export and Replace if some already exist.) |
+| 1 | **The Sets** | With their file names and lengths, and whether one replaces an older one. |
+| 2 | **Format** | Click to choose another one. |
+| 3 | **Same Loudness** | Every set equally loud. |
+| 4 | **Saves To** | Click to choose another folder. |
+| 5 | **Size** | About how large they get together. |
+| 6 | **Export** | Starts the jobs. (Says Export and Replace if some already exist.) |
 
-- Each set is written as `name.mp4.tmp` and renamed when it's done, so
-  a sync app like MEGA never uploads a half-written set. A canceled or
-  failed set leaves nothing behind.
-- Re-exporting a set that already exists asks before replacing it.
+- Files appear under their own name only when they're finished, so a sync app like MEGA or Dropbox never uploads half a set. A canceled or
+  failed one leaves nothing behind.
+- Sets go exactly in the folder it names. Click that folder, here or above the **Export All Sets** button, to choose another one.
 
 ## Export Formats
 
-**Change Format** has the choices, with what each is for.
+**Format** has the choices, with what each is for.
 
 ![Export Format](../images/format.png)
 
@@ -161,7 +157,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 ## Extras
 
-**Extras**, next to **Change Format**, adds something to what you export.
+**Extras**, next to **Format**, adds something to what you export.
 
 ![Extras](../images/extras.png)
 
@@ -184,7 +180,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 
 ## The Tracklist
 
-**Copy Tracklist** makes a list like this, ready for the description of a video:
+**Copy Tracklist**, under **⋯** next to Export All Sets, makes a list like this, ready for the description of a video:
 
 ```
 0:00 Start
@@ -192,8 +188,7 @@ Sets keep the stream's original quality and take seconds each to export, unless 
 14:55 Mossy
 ```
 
-YouTube turns it into chapters when there are at least three, each 10 seconds or longer. Choose whether you upload the
-whole recording or the one file with all sets: the times are different.
+YouTube turns it into chapters when there are at least three, each 10 seconds or longer. It's for a video of the whole recording.
 
 ## Clips
 
@@ -203,27 +198,18 @@ Stop at a good moment and press **Make a Clip**, or C.
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **The Picture** | What the clip shows, in its shape. |
+| 1 | **The Picture** | All of it. The clip gets what is in the pink frame: drag that to the part you want. |
 | 2 | **Play the Clip** | From its start to its end. |
-| 3 | **Start** | Where you were in the video. Move it, or type a time. |
-| 4 | **Length** | 15, 30, 60 or 90 seconds, or up to 10 minutes. |
-| 5 | **Shape** | *Upright* is for TikTok, Reels and Shorts. |
+| 3 | **Shape** | *Upright* is for TikTok, Reels and Shorts. |
+| 4 | **Length** | 15, 30, 60 or 90 seconds, or your own, up to 10 minutes. |
+| 5 | **Start** | Where you were in the video. Move it, or type a time. |
 | 6 | **Part of the Picture** | Which side to keep, or all of it on a blurred background. |
 | 7 | **File Name** | From the artist and the event, with a number. |
-| 8 | **Make the Clip** | It goes in the Exports Folder. Jobs shows how far it is. |
+| 8 | **Make the Clip** | It goes in the Exports Folder. The bar at the bottom shows how far it is. |
 
 - Clips are H.264 `.mp4` files, cut exactly, in high quality.
 - *Upright* is 1080×1920 and *Square* 1080×1080. *As It Is* keeps the picture of the recording.
+- **All of It** keeps the whole picture, on a blurred background.
 - The next clip starts with the same length and shape.
-
-## Your Work Is Saved
-
-Your sets save automatically as you work, so you can close the app and pick
-up later.
-
-## The Right Folder
-
-Sets go exactly in the **Exports Folder** shown above the button. **Change Exports
-Folder** picks another one, or makes a new one.
 
 Next: [Files and Jobs](files-and-jobs.md)

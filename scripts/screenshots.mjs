@@ -1,26 +1,25 @@
-// Makes the labeled screenshots in docs/images/, and the tables under them in docs/tutorials/.
+// Makes the screenshots in docs/images/, and the tables under them in docs/tutorials/.
 //
 //   npm run screenshots
 //
-// Builds a demo in throwaway folders (a made-up show with breaks between sets, a
-// capture in progress from the fake streamlink, exported sets), drives the
-// real app in headless Chrome, draws numbered labels on each tab and saves
-// the pictures. Then it writes each picture's table into its tutorial.
+// Builds a demo in throwaway folders (a made-up festival with breaks between sets, two streams
+// being recorded with the fake tools, exported sets), drives the real app in headless Chrome,
+// draws the numbers and saves the pictures. Then it writes each picture's table into its tutorial.
 //
-// Needs ffmpeg and Chrome/Edge. Your settings, folders and recordings are
-// never touched. Temp paths are shown as the usual
-// folders (D:\Recordings, D:\Finished Sets) in the pictures.
+// Needs ffmpeg and Chrome/Edge. Your settings, folders and recordings are never touched. Temp
+// paths are shown as the usual folders (D:\\Recordings, D:\\Finished Sets) in the pictures.
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, makeClip, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from '../test/helpers/harness.js';
+import { startServer, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from '../test/helpers/harness.js';
 import { findChrome, openBrowser } from '../test/helpers/browser.js';
 import { builtInPresets } from '../server/presets.js';
 import { momentIn } from '../public/js/lineup.js';
 import { pathKey } from '../server/platform.js';
-import { writeShowWav, makeShowVideo } from '../test/fixtures/demo-show.js';
+import { writeShowWav } from '../test/fixtures/demo-show.js';
+import { stagePicture } from '../test/fixtures/stage-picture.js';
 
 if (!FFMPEG || !FFPROBE || !findChrome()) {
   console.error('Needs ffmpeg (with libx264), ffprobe and Chrome/Edge.');
@@ -29,37 +28,63 @@ if (!FFMPEG || !FFPROBE || !findChrome()) {
 
 const OUT = path.join(ROOT, 'docs', 'images');
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
+const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
 const tmp = tempDir('screenshots');
 const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
+const OWN = path.join(tmp, 'My Phone Video.mkv');
 const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 2960, 3680] };
-const DJS = ['Velvet Comet', 'Mossy', 'Night Kite', 'Solara', 'Big Dipper', 'LUMEN8'];
-const STREAMS = [{ stage: 'Main Stage', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Forest Stage', url: 'https://www.youtube.com/live', tool: 'yt-dlp' }];
-const FAKE_YT = path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs');
-const SHOWN = { preset: 'Neon Picnic', streams: STREAMS, channelUrl: STREAMS[0].url, captureName: '{event}', setTemplate: '{artist} - {event}.mp4',
+const ARTISTS = ['Velvet Comet', 'Mossy', 'Night Kite', 'Solara', 'Big Dipper', 'LUMEN8'];
+const TWITCH = 'https://www.twitch.tv/neonpicnic';
+const YOUTUBE = 'https://www.youtube.com/live';
+const SHOWN = { preset: 'Neon Picnic', streams: [{ stage: '', url: TWITCH, tool: 'streamlink' }], channelUrl: TWITCH, captureName: '{event}', setTemplate: '{artist} - {event}.mp4', autoRemux: true,
   watch: { on: true, list: [{ name: 'forestradio', url: 'https://www.twitch.tv/offline', tool: 'streamlink' }] } };
-const LINEUP = `8:00 PM - 8:15 PM  ${DJS[0]}\n8:15 PM - 8:27 PM  ${DJS[1]}\n8:27 PM - 8:38 PM  ${DJS[2]}\n8:38 PM  ${DJS[3]}\n8:50 PM  ${DJS[4]}\n9:01 PM - 9:10 PM  ${DJS[5]}`;
+const LINEUP = `8:00 PM - 8:15 PM  ${ARTISTS[0]}\n8:15 PM - 8:27 PM  ${ARTISTS[1]}\n8:27 PM - 8:38 PM  ${ARTISTS[2]}\n8:38 PM  ${ARTISTS[3]}\n8:50 PM  ${ARTISTS[4]}\n9:01 PM - 9:10 PM  ${ARTISTS[5]}`;
+const [WIDE, HIGH] = [1500, 950]; // the app's default window
+const ZONE = 'America/Los_Angeles'; // the browser has a time zone of its own, so this computer's isn't in the pictures
 const legends = [];
 
 // ---- the demo -------------------------------------------------------------------
 
 fs.mkdirSync(REC, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
+const page = await openBrowser({ width: 1280, height: 720, timezone: ZONE });
+/** The made-up stage as a file, drawn by the browser. */
+async function picture(name, hue, seed) {
+  await page.evaluate(`document.body.style.margin = 0; document.body.innerHTML = ${JSON.stringify(stagePicture(hue, seed))}`);
+  await page.screenshot(path.join(tmp, name), { x: 0, y: 0, width: 1280, height: 720 });
+  return path.join(tmp, name);
+}
+const ffmpeg = (...args) => execFileSync(FFMPEG, ['-v', 'error', '-y', ...args]);
+const AAC = ['-c:a', 'aac', '-aac_coder', 'twoloop', '-ar', '48000'];
+/** A video of one picture, with a file date in the summer of 2026. Without `wav` it's silent. */
+function video(name, image, seconds, day, { wav = null } = {}) {
+  const file = path.join(REC, name);
+  ffmpeg('-loop', '1', '-framerate', '1', '-i', image, ...(wav ? ['-i', wav] : []), '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-g', '5', '-pix_fmt', 'yuv420p', ...(wav ? AAC : []), '-t', String(seconds), file);
+  return () => { const at = momentIn(day, ZONE) / 1000; fs.utimesSync(file, at, at); };
+}
+/** 20 s of "stream" that arrives as fast as a real one: 6 Mbit/s and more. */
+const stream = (name, image) => ffmpeg('-loop', '1', '-framerate', '25', '-i', image, '-f', 'lavfi', '-i', 'sine=duration=20', '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p',
+  '-b:v', '6M', '-minrate', '6M', '-maxrate', '6M', '-bufsize', '3M', '-x264-params', 'nal-hrd=cbr', ...AAC, '-f', 'mpegts', path.join(tmp, name));
+
 console.log('Making the demo show…');
+const [main, forest, sunset, radio] = [await picture('main.png', 325, 1), await picture('forest.png', 150, 4), await picture('sunset.png', 25, 7), await picture('radio.png', 215, 3)];
 writeShowWav(path.join(tmp, 'show.wav'), SHOW);
-makeShowVideo(FFMPEG, path.join(tmp, 'show.wav'), path.join(REC, 'Neon Picnic Day 1.mp4'), { image: path.join(ROOT, 'assets', 'icon-256.png'), size: '1280x720' });
-execFileSync(FFMPEG, ['-v', 'error', '-i', path.join(REC, 'Neon Picnic Day 1.mp4'), '-c', 'copy', '-f', 'mpegts', path.join(REC, 'Neon Picnic Day 1.ts')]);
-makeClip(path.join(tmp, 'stream.ts'), { seconds: 120, format: 'mpegts', size: '640x360' }); // ~25 s to "stream"
+const DAY1 = 'Neon Picnic Day 1';
+const dates = [video(`${DAY1}.mp4`, main, SHOW.length, '2026-06-20T21:12', { wav: path.join(tmp, 'show.wav') }), video('Sunset Session.mp4', sunset, 3120, '2026-06-13T22:05'), video('forestradio 2026-06-06.mp4', radio, 5400, '2026-06-06T23:30'), video('Neon Picnic Warm-Up.mp4', forest, 2700, '2026-05-30T20:45')];
+ffmpeg('-i', path.join(REC, `${DAY1}.mp4`), '-c', 'copy', '-f', 'mpegts', path.join(REC, `${DAY1}.ts`));
+fs.utimesSync(path.join(REC, `${DAY1}.ts`), momentIn('2026-06-20T21:11', ZONE) / 1000, momentIn('2026-06-20T21:11', ZONE) / 1000);
+for (const set of dates) set();
+stream('stream.ts', main);
+stream('stream2.ts', forest);
+ffmpeg('-loop', '1', '-framerate', '25', '-i', sunset, '-t', '95', '-vf', 'scale=1920:1080', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', OWN);
 
 const srv = await startServer({
   config: { ...SHOWN, outputDir: REC, setsDir: SETS, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: false,
     presets: [{ name: 'Neon Picnic', settings: SHOWN }, ...builtInPresets()] },
-  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
+  files: { 'recordings.json': JSON.stringify({ [pathKey(path.join(REC, DAY1))]: { startedAt: momentIn('2026-06-20T19:57', ZONE), drops: [] } }) },
+  env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), FAKE_YT_TS: path.join(tmp, 'stream2.ts'), KANDI_RECONNECT_SECONDS: '0', FAKE_MODE: 'slow', REAL_FFMPEG: FFMPEG, SLOW_MS: '20000' },
 });
-// When the demo show was "recorded". The browser gets a time zone of its own, so this computer's isn't in the pictures.
-const ZONE = 'America/Los_Angeles';
-fs.writeFileSync(path.join(srv.dataDir, 'recordings.json'), JSON.stringify({ [pathKey(path.join(REC, 'Neon Picnic Day 1'))]: { startedAt: momentIn('2026-06-20T19:57', ZONE), drops: [] } }));
-const page = await openBrowser({ width: 1600, height: 2400, timezone: ZONE });
 
 /** Stop at once if the demo's settings ever point anywhere but the throwaway folders. */
 async function checkDemoSettings() {
@@ -78,11 +103,17 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [path.join(REC, '..', 'My Phone Video.mkv'), 'D:\\Camera\\My Phone Video.mkv']];
+  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [OWN, 'D:\\Camera\\My Phone Video.mkv']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
     const undo = (window.__unpretty = []);
+    // The Exports Folder is in two parts there, and each has only half of the path.
+    const [head, tail] = document.querySelectorAll('#export-dir > *');
+    if (tail && map.some(([a]) => a === head.textContent + tail.textContent)) {
+      const to = fix(head.textContent + tail.textContent), at = to.lastIndexOf('\\\\');
+      for (const [el, text] of [[head, to.slice(0, at)], [tail, to.slice(at)]]) { undo.push([el.firstChild, 'nodeValue', el.textContent]); el.firstChild.nodeValue = text; }
+    }
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode());) {
       if (map.some(([a]) => n.nodeValue.includes(a))) { undo.push([n, 'nodeValue', n.nodeValue]); n.nodeValue = fix(n.nodeValue); }
@@ -97,316 +128,272 @@ async function unprettify() {
   await page.evaluate(`for (const [node, key, value] of window.__unpretty || []) node[key] = value; window.__unpretty = [];`);
 }
 
-/**
- * Draw numbered labels: each callout outlines `sel` (or all matches with
- * all: true) and puts a numbered chip with `label` at `pos`.
- */
-async function annotate(callouts, { compact = false } = {}) {
+/** Draw a number at each callout: it outlines `sel` (or all matches with all: true). What it is goes in the table under the picture. */
+async function annotate(callouts) {
   const missing = await page.evaluate(`(() => {
     document.querySelector('#doc-ann')?.remove();
     const root = document.createElement('div');
     root.id = 'doc-ann';
-    // An open <dialog> sits above everything, so draw inside it (fixed = viewport coordinates).
+    // An open <dialog> sits above everything, so draw inside it.
     const dialog = document.querySelector('dialog[open]');
-    const fixed = Boolean(dialog);
     if (dialog) dialog.style.overflow = 'visible';
-    root.style.cssText = 'position:' + (fixed ? 'fixed' : 'absolute') + ';left:0;top:0;z-index:9999;pointer-events:none';
+    root.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none';
     (dialog || document.body).append(root);
-    const sx = fixed ? 0 : scrollX, sy = fixed ? 0 : scrollY;
     const missing = [];
     ${q(callouts)}.forEach((c, i) => {
       const els = [...document.querySelectorAll(c.sel)].filter((e) => e.getClientRects().length);
       if (!els.length) { missing.push(c.sel); return; }
       const rs = (c.all ? els : [els[0]]).map((e) => e.getBoundingClientRect());
       const pad = c.pad ?? 5;
-      const l = Math.min(...rs.map((r) => r.left)) - pad + sx, t = Math.min(...rs.map((r) => r.top)) - pad + sy;
-      const r = Math.max(...rs.map((r) => r.right)) + pad + sx, b = Math.max(...rs.map((r) => r.bottom)) + pad + sy;
+      const l = Math.max(2, Math.min(...rs.map((r) => r.left)) - pad), t = Math.max(2, Math.min(...rs.map((r) => r.top)) - pad);
+      const r = Math.min(innerWidth - 2, Math.max(...rs.map((r) => r.right)) + pad), b = Math.min(innerHeight - 2, Math.max(...rs.map((r) => r.bottom)) + pad);
       const box = document.createElement('div');
-      box.style.cssText = 'position:absolute;border:2.5px solid #ffd23f;border-radius:9px;box-shadow:0 0 0 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)';
+      box.style.cssText = 'position:absolute;border:2px solid #ffd23f;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.4)';
       Object.assign(box.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
-      root.append(box);
-      const chip = document.createElement('div');
-      chip.innerHTML = '<b>' + (i + 1) + '</b><span></span>';
-      chip.querySelector('span').textContent = ${compact} ? '' : c.label;
-      chip.style.cssText = 'position:absolute;white-space:nowrap;background:#ffd23f;color:#14121f;font:700 15px/1 "Segoe UI",Inter,sans-serif;padding:4px 11px 4px 4px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.7);display:flex;gap:7px;align-items:center';
-      chip.querySelector('b').style.cssText = 'background:#14121f;color:#ffd23f;border-radius:999px;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:14px';
-      root.append(chip);
-      const cw = chip.offsetWidth, ch = chip.offsetHeight;
-      if (${compact}) {
-        chip.style.padding = '3px';
-        chip.querySelector('span').remove();
-        chip.style.left = (l - 14) + 'px';
-        chip.style.top = (t - 14) + 'px';
-        return;
-      }
-      const pos = c.pos || 'top';
-      let x = l, y = t - ch - 5;
-      if (pos === 'bottom') { y = b + 5; }
-      if (pos === 'left') { x = l - cw - 8; y = t + (b - t - ch) / 2; }
-      if (pos === 'right') { x = r + 8; y = t + (b - t - ch) / 2; }
-      if (pos === 'inside') { x = l + 8; y = t + 8; }
-      if (pos === 'top-right') { x = r - cw; }
-      if (pos === 'bottom-right') { x = r - cw; y = b + 5; }
-      if (pos === 'inside-br') { x = r - cw - 8; y = b - ch - 8; }
-      if (pos === 'inside-center') { x = l + (r - l - cw) / 2; y = t + (b - t - ch) / 2; }
-      x = Math.max(6, Math.min(document.documentElement.clientWidth - cw - 6, x));
-      chip.style.left = x + 'px';
-      chip.style.top = Math.max(6, y) + 'px';
+      const chip = document.createElement('b');
+      chip.textContent = i + 1;
+      chip.style.cssText = 'position:absolute;background:#ffd23f;color:#14121f;font:700 15px/25px "Segoe UI",Inter,sans-serif;width:25px;height:25px;text-align:center;border-radius:50%;box-shadow:0 0 0 2px #14121f, 0 2px 8px rgba(0,0,0,.7)';
+      const [side, edge] = (c.at || 'left top').split(' ');
+      const low = b - t < 56; // one line: next to it, or the number hides the first word
+      const x = side === 'over' || side === 'under' ? (l + r) / 2 - 13 : side === 'right' ? r - (low ? 6 : 13) : l - 20;
+      const y = side === 'over' ? t - 20 : side === 'under' ? b - 7 : edge === 'bottom' ? b - 13 : low ? (t + b) / 2 - 13 : t - 12;
+      chip.style.left = Math.max(4, Math.min(innerWidth - 29, x)) + 'px';
+      chip.style.top = Math.max(4, Math.min(innerHeight - 29, y)) + 'px';
+      root.append(box, chip);
     });
+    // The numbers go over every outline.
+    root.append(...root.querySelectorAll('b'));
     return missing;
   })()`);
   if (missing.length) throw new Error(`no element for: ${missing.join(', ')}`);
 }
 
-/** The page area around `selectors`, plus a margin. */
-async function areaOf(selectors, margin = 24, widthOf = null) {
+/** The part of the window around `selectors`, plus a margin. Without selectors all of it. */
+async function areaOf(selectors, margin) {
   return page.evaluate(`(() => {
-    const rects = (sels) => sels.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
-    const rs = rects(${q(selectors)});
-    const ws = ${q(widthOf)} ? rects([${q(widthOf)}]) : rs;
-    const l = Math.max(0, Math.min(...ws.map((r) => r.left)) - ${margin}), t = Math.max(0, Math.min(...rs.map((r) => r.top)) - ${margin} + scrollY);
-    const r = Math.min(document.documentElement.clientWidth, Math.max(...ws.map((r) => r.right)) + ${margin}), b = Math.max(...rs.map((r) => r.bottom)) + ${margin} + scrollY;
-    return { x: l, y: t, width: r - l, height: b - t };
+    if (!${q(selectors)}) return { x: 0, y: 0, width: innerWidth, height: innerHeight };
+    const rs = ${q(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+    const l = Math.max(0, Math.min(...rs.map((r) => r.left)) - ${margin}), t = Math.max(0, Math.min(...rs.map((r) => r.top)) - ${margin});
+    return { x: l, y: t, width: Math.min(innerWidth, Math.max(...rs.map((r) => r.right)) + ${margin}) - l, height: Math.min(innerHeight, Math.max(...rs.map((r) => r.bottom)) + ${margin}) - t };
   })()`);
 }
 
-async function shot(name, { area, callouts, title, compact = false, margin = 24, widthOf = null }) {
-  await page.evaluate(`document.querySelector('#toasts').style.visibility = 'hidden'`);
-  // Bring the area into the window: only what's on screen can be captured.
-  await page.evaluate(`(() => {
-    const els = ${q(area)}.flatMap((s) => [...document.querySelectorAll('#page ' + s)]).filter((e) => e.getClientRects().length);
-    const pg = document.querySelector('#page');
-    if (els.length) pg.scrollTop += Math.min(...els.map((e) => e.getBoundingClientRect().top)) - pg.getBoundingClientRect().top - ${margin} - 10;
-  })()`);
-  await sleep(200);
+/** The bar the app has at the top, which a browser doesn't show. */
+async function appBar() {
+  await page.evaluate(`document.documentElement.classList.add('app'); document.querySelector('#titlebar').hidden = document.querySelector('#win-buttons').hidden = false;
+    document.querySelector('#menus').innerHTML = ['File', 'Edit', 'Help'].map((m) => '<div><button type="button">' + m + '</button></div>').join(''); dispatchEvent(new Event('resize'));`);
+}
+
+async function shot(name, { area = null, callouts = [], margin = 22, mouseAt = null }) {
+  await page.evaluate(`document.activeElement?.blur(); document.querySelector('#toasts').style.visibility = 'hidden'`);
+  const { x, y } = mouseAt ? await page.center(mouseAt) : { x: 2, y: 2 }; // nothing lights up under it
+  await page.mouse('mouseMoved', x, y, { button: 'none' });
+  await sleep(250);
   // The page may update in between and bring the real paths back: then once more.
   // They hold this computer's user name, so a picture with them is never kept.
   let clip;
   for (let i = 0; ; i++) {
     await prettify();
-    await annotate(callouts, { compact });
-    clip = await areaOf(area, margin, widthOf);
+    await annotate(callouts);
+    clip = await areaOf(area, margin);
     await page.screenshot(path.join(OUT, `${name}.png`), clip);
     const shown = await page.evaluate(`document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' ')`);
     if (![tmp, ROOT, os.homedir()].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
-    if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing`); }
+    if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing: ${shown.split('\n').filter((l) => [tmp, ROOT, os.homedir()].some((p) => l.toLowerCase().includes(p.toLowerCase()))).join(' | ').slice(0, 300)}`); }
     await unprettify();
     await sleep(120);
   }
   await page.evaluate(`document.querySelector('#doc-ann')?.remove()`);
   await unprettify();
   await page.evaluate(`document.querySelector('#toasts').style.visibility = ''`);
-  legends.push({ name, title, rows: callouts.map((c, i) => [i + 1, c.label, c.desc]) });
+  legends.push({ name, rows: callouts.map((c, i) => [i + 1, c.label, c.desc]) });
   console.log(`  docs/images/${name}.png (${Math.round(clip.width)}×${Math.round(clip.height)})`);
 }
 
 async function tab(view) {
   await page.click(`nav [data-view="${view}"]`);
   await page.waitFor(`!document.querySelector('#view-${view}').hidden`);
-  await page.evaluate(`document.querySelector('#page').scrollTop = 0`);
   await sleep(400);
 }
-
-async function closeJobs() {
-  await page.evaluate(`document.querySelector('#jobs').classList.remove('open')`);
-  await sleep(300);
-}
+const open = (what) => page.waitFor(`document.querySelector('${what}').open`, { what });
+const quiet = () => srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { timeout: 120000, what: 'the jobs' });
 
 // ---- the shots ------------------------------------------------------------------
 
 console.log('Taking screenshots…');
 try {
-  await page.goto(`${srv.url}/?demo=1#settings`);
-  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the first question' });
-  await sleep(800);
+  await page.viewport(WIDE, HIGH);
+  await page.goto(`${srv.url}/?demo=1`);
+  await open('#dlg');
+  await appBar();
+  await sleep(600);
   await shot('first-start', {
-    title: 'The first start',
     area: ['#dlg'],
     callouts: [
-      { sel: '#fs-out', label: 'Recordings Folder', pos: 'top-right', desc: 'Where whole streams are saved. Pick a drive with room: a few GB per hour.' },
-      { sel: '#fs-sets', label: 'Exports Folder', pos: 'top-right', desc: 'Where the sets you cut go.' },
-      { sel: '#dlg-ok', label: 'Save Folders', pos: 'left', desc: 'And you\'re in.' },
+      { sel: '.field:has(#fs-out)', label: 'Recordings Folder', desc: 'Where whole streams are saved. Pick a drive with room: a few GB per hour.' },
+      { sel: '.field:has(#fs-sets)', label: 'Exports Folder', desc: 'Where the sets you cut go.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Save Folders', desc: 'And you\'re in.' },
     ],
   });
-  await unprettify();
   await page.click('#dlg-ok');
   await srv.waitFor(async () => (await srv.state()).config.foldersConfirmed, { what: 'the folders to be saved' });
   await page.waitFor(`!document.querySelector('#dlg').open`);
   await checkDemoSettings();
-  await sleep(600);
 
-  // The colors, on their own.
-  await shot('colors', { title: 'Colors & Layout', area: ['.panel:has(#themes)'], callouts: [], margin: 12 });
-
-  // Settings → Presets and Folders.
-  await shot('settings-folders', {
-    title: 'Settings → Presets and Folders',
-    area: ['header', '#presets-panel', '#folders-panel'],
+  // Source, before a recording.
+  await tab('capture');
+  await page.type('[name="stage"]', 'Neon Picnic Day 2');
+  await page.waitFor(`document.querySelector('.ready.good')`);
+  await shot('capture', {
     callouts: [
-      { sel: '[name="outputDir"]', label: 'Recordings Folder', desc: 'Where captures (`.ts` and `.mp4`) are saved. Files and Cut Sets read from here.' },
-      { sel: '[name="setsDir"]', label: 'Exports Folder', desc: 'Where exported sets go, exactly. In a folder that MEGA or Dropbox syncs, they upload on their own.' },
-      { sel: '.preset-pick', label: 'Preset in Use', pos: 'left', desc: 'Which show you work on. Switches all its settings at once.' },
-      { sel: '#preset-list', label: 'Presets', pos: 'inside-center', pad: 3, desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* is the default and always stays.' },
-      { sel: '#preset-add', label: 'New Preset', pos: 'right', desc: 'Asks for a name, a stream and folders, and starts a new one.' },
-      { sel: '[data-browse="outputDir"]', label: 'Browse…', pos: 'top-right', desc: 'Pick a folder instead of typing it.' },
+      { sel: '.stream .names', label: 'Name', desc: 'What you record. The file is named after it.' },
+      { sel: '.stream .row:has([name="multi"])', label: 'Multi-Stream Event', desc: 'For the stages of one event: they share an **Event Name**, and each has its own **Stage Name**.' },
+      { sel: '.stream .linked', label: 'Link', desc: 'Of the live stream, or of a finished YouTube video.' },
+      { sel: '.stream .choices .row:first-child', label: 'Quality', desc: 'The best there is, or the best up to a size.' },
+      { sel: '.stream .row:has([name="convert"])', label: 'Convert to .mp4', desc: 'When the recording ends. **Cut Sets** needs the `.mp4`.' },
+      { sel: '.stream .row:has([name="retrySeconds"])', label: 'Check Every', desc: 'How often it looks whether the channel is live yet.' },
+      { sel: '.stream [data-schedule]', label: 'Schedule', desc: 'Start and stop at set times.' },
+      { sel: '.stream [data-start]', label: 'Start Capture', desc: 'Waits until the channel is live, then records.' },
+      { sel: '.add-tile', label: 'Add a Stream', desc: 'One more frame. Or paste a link anywhere on this screen.' },
+      { sel: '#open-video', label: 'Open Video', desc: 'Cut [a video you already have](open-video.md).' },
+      { sel: '#watch', label: 'Watch List', desc: 'Channels that are recorded by themselves whenever they go live.' },
+      { sel: '#capture-path', label: 'Saves To', desc: 'The Recordings Folder. Click it to change it.' },
+      { sel: '#capture-files', label: 'The Files', desc: 'What each recording will be called, as you type.' },
+      { sel: '#capture-space', label: 'Room Left', desc: 'And about how many hours of these streams that is.' },
+      { sel: '.preset-pick', label: 'Preset', desc: 'Which show you work on. Each has its own links, folders and names.' },
     ],
   });
-  await page.click('#settings-form button[type="submit"]');
-  await checkDemoSettings();
 
-  // Capture, recording.
-  await tab('capture');
-  await page.type('[name="event"]', 'Neon Picnic Day 2');
+  // Two stages of one event, being recorded.
+  await page.click('.stream [name="multi"]');
+  await page.type('.stream [name="event"]', 'Neon Picnic Day 2');
+  await page.type('.stream [name="stage"]', 'Main Stage');
+  await page.click('#stream-add');
+  await page.type('.stream[data-i="1"] [name="stage"]', 'Forest Stage');
+  await page.type('.stream[data-i="1"] [name="channelUrl"]', YOUTUBE);
   await checkDemoSettings();
-  await page.click('#capture-start');
-  await page.waitFor(`document.querySelector('.cap-state').textContent.includes('Recording') && document.querySelectorAll('.capture').length === 2`, { what: 'recording' });
-  await sleep(4500);
-  await shot('capture', {
-    title: 'Capture',
-    area: ['header', '#view-capture'],
+  await page.evaluate(`for (const b of document.querySelectorAll('.stream [data-start]')) b.click()`);
+  await page.waitFor(`document.querySelectorAll('.capture.recording').length === 2`, { what: 'recording' });
+  await page.waitFor(`[...document.querySelectorAll('.cap-pic img')].filter((i) => !i.hidden).length === 2`, { what: 'the pictures of the streams' });
+  await sleep(3000);
+  await shot('recording', {
     callouts: [
-      { sel: '[name="event"]', label: 'Event Name', desc: 'What you record. The files are named after it.' },
-      { sel: '.space[data-tool="streamlink"] .streams', label: 'Channels', pos: 'inside-center', pad: 2, desc: 'The link of each live stream on Twitch, Kick and other sites. With more than one link, each has a stage name.' },
-      { sel: '[name="streamQuality"]', label: 'Quality', pos: 'left', desc: 'The best there is, or the best up to a size. Each space has its own.' },
-      { sel: '#stream-add', label: 'Add a Stream', pos: 'right', desc: 'Record another one at the same time.' },
-      { sel: '.space[data-tool="yt-dlp"] .streams', label: 'YouTube', pos: 'inside-center', pad: 2, desc: 'YouTube live streams to record, and finished videos to download.' },
-      { sel: '#video-add', label: 'Add a YouTube Link', pos: 'right', desc: 'One more: a live stream, a channel or a finished video.' },
-      { sel: '[name="retrySeconds"]', label: 'Retry Every', desc: "How often to check whether the channel is live yet." },
-      { sel: '.saves', label: 'Saves To', desc: 'The Recordings Folder, and every file that goes in it. The names change as you type.' },
-      { sel: '#capture-space', label: 'Room Left', pos: 'left', desc: 'Free space on that disk, and about how many hours still fit. Turns amber when it gets tight.' },
-      { sel: '#schedule', label: 'Schedule', pos: 'right', desc: 'Start and stop at set times, also overnight and in another time zone.' },
-      { sel: '#capture-form label.check', label: 'Auto-Convert', pos: 'bottom-right', desc: 'Converts the `.ts` to `.mp4` as soon as the capture ends.' },
-      { sel: '#ways', label: 'Capture or Open Video', pos: 'inside-center', desc: 'Record a stream, or [open a video](open-video.md) from your computer.' },
-      { sel: '#capture-start', label: 'Start', pos: 'bottom', desc: 'Starts waiting for the streams, then records.' },
-      { sel: '#capture-stop', label: 'Stop All', pos: 'bottom', desc: 'Stops early. What was recorded is kept and converted.' },
-      { sel: '#capture-badge', label: 'Recording', pos: 'left', desc: 'Shows on every tab while a capture is running.' },
-      { sel: '.capture:first-child .cap-now', label: 'Status', desc: 'Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle.' },
-      { sel: '.capture:first-child .cap-big', label: 'Time Recorded', pos: 'top-right', desc: 'How long it has been recording.' },
-      { sel: '.capture:last-child [data-stop]', label: 'Stop One', pos: 'top-right', desc: 'Stops only this stream.' },
-      { sel: '#watch', label: 'Watch List', pos: 'inside-center', pad: 2, desc: 'Channels that are recorded by themselves whenever they go live.' },
-      { sel: '.capture:last-child summary', label: 'Log', pos: 'inside-center', pad: 2, desc: 'Exactly what streamlink or yt-dlp is doing, starting with the command it was given.' },
+      { sel: '#rec-count', at: 'right', label: 'How Many', desc: 'Are recording or waiting. The bar at the bottom says it on every screen.' },
+      { sel: '.capture:first-child .cap-pic', label: 'The Picture', desc: 'Out of the stream, about one a minute.' },
+      { sel: '.capture:first-child .cap-title', label: 'Name and Status', desc: 'Waiting for the stream, recording, reconnecting after a drop, or ended.' },
+      { sel: '.capture:first-child .cap-rate', label: 'What Arrives', desc: 'The more of the stream comes in, the more beads light up.' },
+      { sel: '.capture:first-child .cap-sum', at: 'right bottom', label: 'Time and Size', desc: 'Of the recording so far.' },
+      { sel: '.capture:last-child [data-stop]', at: 'right', label: 'Stop Capture', desc: 'Stops only this stream. What was recorded is kept.' },
+      { sel: '#capture-stop', at: 'right', label: 'Stop All', desc: 'When more than one is running.' },
+      { sel: '.capture:last-child summary', label: 'Log', desc: 'Exactly what streamlink or yt-dlp says, starting with the command.' },
+      { sel: '#capture-files', label: 'The Files', desc: 'The streams of one event are together.' },
     ],
   });
   await page.click('#capture-stop');
-  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the stop dialog' });
+  await open('#dlg');
   await page.click('#dlg-ok');
   await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
-  await srv.waitFor(async () => (await srv.state()).jobs.every((j) => !['queued', 'running'].includes(j.status)), { what: 'the convert' });
+  await quiet();
+  // They were only a few seconds long.
+  for (const f of fs.readdirSync(REC).filter((n) => n.includes('Day 2'))) fs.rmSync(path.join(REC, f), { force: true });
 
   // Open Video. Only looked at, not opened.
-  await page.click('[data-way="open"]');
-  const own = path.join(REC, '..', 'My Phone Video.mkv');
-  makeClip(own, { seconds: 95, size: '1920x1080', pix: 'yuv420p' });
-  await page.type('#video-path', own);
+  await page.evaluate(`location.hash = '#open'; location.reload()`);
+  await open('#video-dlg');
+  await appBar();
+  await page.type('#video-path', OWN);
   await page.evaluate('document.activeElement.blur()');
   await page.waitFor(`!document.querySelector('#video-open').disabled`, { what: 'the video to be read' });
   await shot('open-video', {
-    title: 'Open Video',
-    area: ['.capture-panel'],
+    area: ['#video-dlg'],
     callouts: [
-      { sel: '#video-path', label: 'Video', pos: 'top-right', desc: 'The file you want to cut. You can paste its path too.' },
-      { sel: '#video-browse', label: 'Browse…', pos: 'bottom-right', desc: 'Pick it in a window.' },
-      { sel: '#video-event input', label: 'Event Name', pos: 'top-right', desc: "Filled in from the file. It's in the sets' file names." },
-      { sel: '#video-how', label: 'What Happens', pos: 'bottom-right', desc: 'Whether it opens right away, or a copy is made first.' },
-      { sel: '#video-open', label: 'Open in Cut Sets', pos: 'right', desc: 'Goes on to Cut Sets as soon as the video is ready.' },
+      { sel: '#video-path', label: 'Video', desc: 'The file you want to cut. You can paste its path too.' },
+      { sel: '#video-browse', label: 'Browse…', at: 'right top', desc: 'Pick it in a window.' },
+      { sel: '#video-info', label: 'What It Is', desc: 'Its picture and length, once it was read.' },
+      { sel: '#video-event input', label: 'Event Name', desc: "Filled in from the file. It's in the sets' file names." },
+      { sel: '#video-how', label: 'What Happens', desc: 'Whether it opens right away, or a copy is made first.' },
+      { sel: '#video-open', at: 'right', label: 'Open in Cut Sets', desc: 'Goes on to Cut Sets as soon as the video is ready.' },
     ],
   });
-  await page.evaluate(`document.querySelector('#video-form').reset()`);
-  await page.click('[data-way="capture"]');
+  await page.click('#video-close');
 
-  // Cut Sets: open Vol 51, with its sets saved.
+  // Cut Sets, with its sets saved.
   const cuts = [SHOW.start, ...SHOW.breaks.map((t) => t + 25), SHOW.end];
-  await srv.api('PUT', '/api/project', { source: 'Neon Picnic Day 1.mp4', event: 'Neon Picnic Day 1', segments: DJS.map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1] })) });
+  await srv.api('PUT', '/api/project', { source: `${DAY1}.mp4`, event: DAY1, segments: ARTISTS.map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1], filename: `${name} - ${DAY1}.mp4` })) });
   await tab('files');
-  await page.click('[data-open="Neon Picnic Day 1.mp4"]');
-  await page.chooseVideo('Neon Picnic Day 1.mp4');
+  await page.openFile(`${DAY1}.mp4`);
   await page.waitFor(`document.querySelector('#video').readyState >= 1`, { what: 'the video' });
-  await page.waitFor(`document.querySelector('#loud-status').textContent.includes('louder')`, { timeout: 60000, what: 'the audio analysis' });
-  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${DJS.length}`, { what: 'the sets' });
-  await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 2050; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
+  await page.waitFor(`document.querySelector('#loud-status').dataset.state === 'done'`, { timeout: 60000, what: 'the audio analysis' });
+  await page.waitFor(`document.querySelectorAll('#sets .set').length === ${ARTISTS.length}`, { what: 'the sets' });
   await page.click('#sets .set:nth-child(3) .num');
-  await closeJobs();
-  await sleep(800);
+  await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 2050; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
+  await srv.api('POST', '/api/jobs/clear', {});
+  await sleep(1200);
+  await shot('overview', {}); // the README's: as you'd see it
+  await shot('cut-sets', {
+    callouts: [
+      { sel: '#cut-source + .select', label: 'Source Video', desc: 'Which recording to cut.' },
+      { sel: '.cut-top .ep', label: 'Event Name', desc: "Filled in from the recording. It's in the sets' file names." },
+      { sel: '#cut-close', label: 'Close Video', at: 'right top', desc: 'Puts the video away. Its sets are saved, and nothing is deleted.' },
+      { sel: '.time-box', label: 'Time', desc: 'Where you are. Type a time like `1:23:45` and press Enter to jump there.' },
+      { sel: '.jumps', label: 'Play and Jump', desc: 'Play or pause (Space), and 1 minute, 10 seconds or 1 second back or forward.' },
+      { sel: '.sound', label: 'Speed and Volume', at: 'right top', desc: '1× to 8×. Neither changes the export.' },
+      { sel: '#sets', label: 'The Sets', desc: 'One bead each. Click one to change it. Everything about them is [below](#making-sets).' },
+      { sel: '.export', label: 'Export', desc: 'The folder, the format, and **Export All Sets**. See [Exporting](#exporting).' },
+      { sel: '.tl-box.over', label: 'Whole Show', desc: 'The full recording. Click to jump.' },
+      { sel: '.tl-box.near', label: 'Zoomed Timeline', at: 'left bottom', desc: "Close up around the playhead, the red bead. Drag a set's edge to move a cut." },
+      { sel: '#keys', at: 'over', label: 'Keyboard Shortcuts', desc: 'All of them.' },
+      { sel: '#clip', at: 'over', label: 'Make a Clip', desc: 'A short clip of this moment, also upright for phones (C).' },
+      { sel: '.zoom', label: 'Zoom', at: 'right top', desc: 'How much the lower timeline shows. The mouse wheel does it too.' },
+    ],
+  });
 
-  // The README's picture, as you'd see it.
-  await page.viewport(1600, 1000);
-  await page.evaluate(`document.activeElement.blur(); document.querySelector('#page').scrollTop = 0; document.querySelector('#sets').scrollTop = 0`);
-  await sleep(500);
-  // With the bar the app has at the top, which a browser doesn't show.
-  await page.evaluate(`document.documentElement.classList.add('app'); document.querySelector('#titlebar').hidden = document.querySelector('#win-buttons').hidden = false;
-    document.querySelector('#menus').innerHTML = ['File', 'Edit', 'Help'].map((m) => '<div><button type="button">' + m + '</button></div>').join(''); dispatchEvent(new Event('resize'));`);
+  // Wider, so there's room for the numbers.
+  const edge = await page.center('[data-split="sets"]');
+  await page.drag(edge, { x: edge.x - 190, y: edge.y });
   await sleep(400);
-  await shot('overview', { title: 'Cut Sets in KandiCUT', area: ['body'], callouts: [], margin: 0 });
-  await page.evaluate(`document.documentElement.classList.remove('app'); document.querySelector('#titlebar').hidden = document.querySelector('#win-buttons').hidden = true; document.querySelector('#menus').innerHTML = '';`);
-  await page.viewport(1600, 2400);
+  await shot('cut-set', {
+    area: ['.sets-col'],
+    margin: 16,
+    callouts: [
+      { sel: '#undo, #redo', all: true, at: 'under', label: 'Undo and Redo', desc: 'Your last change to the sets, and the ones before it.' },
+      { sel: '#lineup', at: 'under', label: 'Paste Set Times', desc: 'Makes all the sets from a lineup with times.' },
+      { sel: '#set-add', at: 'under', label: 'New Set', desc: 'Starts at the playhead (N). The set before it ends there.' },
+      { sel: '.set.selected input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },
+      { sel: '.set.selected .sw', label: 'Export This Set', at: 'right top', desc: 'Turn it off to leave the set out.' },
+      { sel: '.set.selected .edge:first-child', label: 'Start', desc: 'Type a time, move it to where you are (I), or play from there.' },
+      { sel: '.set.selected .edge:nth-child(2)', label: 'End', desc: 'The same (O). Play starts 10 seconds before the end.' },
+      { sel: '.set.selected input.fn', label: 'File Name', at: 'left bottom', desc: 'From the artist and the event. Change it if you like.' },
+      { sel: '.set.selected [data-act="more"]', label: 'More', at: 'right bottom', desc: 'Merge Up and Delete Set. A right-click on a set has them too.' },
+      { sel: '#export-browse', label: 'Exports Folder', desc: 'Where the sets go. Click to change it.' },
+      { sel: '#format-change', at: 'over', label: 'Format', desc: 'What they are exported as. *Original* keeps the quality of the stream.' },
+      { sel: '#extras-change', at: 'over', label: 'Extras', desc: 'A cover, the same loudness, or fades.' },
+      { sel: '#export-more', at: 'over', label: 'More', desc: 'Copy Tracklist, and the ffmpeg commands to run by hand.' },
+      { sel: '#export', at: 'over', label: 'Export All Sets', desc: 'Shows everything once more before it starts.' },
+    ],
+  });
+
+  await page.click('#export');
+  await open('#dlg');
+  await shot('export-dialog', {
+    area: ['#dlg'],
+    callouts: [
+      { sel: '.to-export', label: 'The Sets', desc: 'With their file names and lengths, and whether one replaces an older one.' },
+      { sel: '#ex-format', label: 'Format', desc: 'Click to choose another one.' },
+      { sel: '.row:has(#ex-level)', label: 'Same Loudness', desc: 'Every set equally loud.' },
+      { sel: '#ex-folder', label: 'Saves To', desc: 'Click to choose another folder.' },
+      { sel: '#dlg-note', label: 'Size', desc: 'About how large they get together.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Export', desc: 'Starts the jobs. (Says Export and Replace if some already exist.)' },
+    ],
+  });
+  await page.click('#dlg-cancel');
   await sleep(300);
 
-  await shot('cut-player', {
-    title: 'Cut Sets: the player and timelines',
-    area: ['.player-col'],
-    widthOf: '.player-col',
-    callouts: [
-      { sel: '#cut-source', label: 'Source Video', desc: 'Which recording to cut.' },
-      { sel: '#cut-close', label: 'Close Video', desc: 'Puts the video away. Its sets are saved, and nothing is deleted.' },
-      { sel: '#cut-event', label: 'Event Name', desc: "Filled in from the recording. It's in the sets' file names." },
-      { sel: '.transport .seek-group', all: true, label: 'Jump', pos: 'top', desc: 'Back or forward 1 minute, 10 seconds or 1 second.' },
-      { sel: '#play', label: 'Play', pos: 'top', desc: 'Play / pause (Space).' },
-      { sel: '.time-box', label: 'Time', pos: 'bottom', desc: 'Where you are. Type a time like `1:23:45` and press Enter to jump there.' },
-      { sel: '#rate', label: 'Speed', pos: 'top', desc: '1× to 8×.' },
-      { sel: '.volume', label: 'Volume', pos: 'top-right', desc: 'Preview volume (doesn\'t change the export).' },
-      { sel: '#tl-overview', label: 'Whole Show', pos: 'top-right', pad: 3, desc: 'The full recording: each set is a bead on the string, and the small beads below show how loud it is. Click to jump.' },
-      { sel: '#zoom', label: 'Zoom', pos: 'right', desc: 'How much the timeline below shows: 2, 10 or 30 minutes.' },
-      { sel: '#clip', label: 'Make a Clip', pos: 'top-right', desc: 'A short clip of this moment, also upright for phones (C).' },
-      { sel: '#tl-detail', label: 'Zoomed Timeline', pos: 'inside-br', pad: 3, desc: "Close up around the playhead. Drag a set's edge to move a cut." },
-    ],
-  });
-
-  // The sets column, wide (one-column layout) so the labels have room.
-  await page.viewport(1100, 2400);
-  await page.evaluate(`document.querySelector('#sets .set:nth-child(2)').scrollIntoView({ block: 'nearest' })`);
-  await shot('cut-set', {
-    title: 'Cut Sets: one set',
-    area: ['.sets-col .panel-head', '#sets .set:nth-child(2)'],
-    compact: true,
-    margin: 30,
-    callouts: [
-      { sel: '#set-add', label: 'New Set', desc: 'New set at the playhead (N). The set before it ends there.' },
-      { sel: '#lineup', label: 'Paste Set Times', desc: 'Makes all the sets from a lineup with times.' },
-      { sel: '.history', label: 'Undo and Redo', desc: 'Takes back your last change to the sets, and the ones before it (Ctrl+Z, Ctrl+Y).' },
-      { sel: '#sets .set:nth-child(2) input.name', label: 'Artist', desc: 'Type the name. The file name fills itself in.' },
-      { sel: '#sets .set:nth-child(2) .include', label: 'Export', desc: 'Untick to leave this set out of the export.' },
-      { sel: '#sets .set:nth-child(2) [data-act="merge"]', label: 'Merge Up', desc: 'Removes this cut: the set joins the one above.' },
-      { sel: '#sets .set:nth-child(2) [data-act="del"]', label: 'Delete Set', desc: 'Removes the set (not any file).' },
-      { sel: '#sets .set:nth-child(2) [data-f="start"]', label: 'Start', desc: 'When the set starts. Type a time to change it.' },
-      { sel: '#sets .set:nth-child(2) [data-act="set-start"]', label: 'Use Playhead', desc: 'Moves the start to where you are (I). The End row has the same, with O.' },
-      { sel: '#sets .set:nth-child(2) [data-act="go-start"]', label: 'Go', desc: 'Jumps to the start to listen. (End\'s Go jumps to 10 s before the end.)' },
-      { sel: '#sets .set:nth-child(2) [data-f="end"]', label: 'End', desc: 'When the set ends. Back-to-back sets share this time.' },
-      { sel: '#sets .set:nth-child(2) input.fn', label: 'File Name', desc: 'Automatic from the artist and event. Edit it if you like (↺ Auto puts it back).' },
-    ],
-  });
-
-  await shot('cut-export', {
-    title: 'Cut Sets: exporting',
-    area: ['.export'],
-    margin: 50,
-    callouts: [
-      { sel: '#format-change', label: 'Change Format', pos: 'top-right', desc: 'What the sets are exported as. *Original* keeps the quality of the stream.' },
-      { sel: '#extras-change', label: 'Extras', pos: 'left', desc: 'A cover, the same loudness, or fades.' },
-      { sel: '.export-to:not(.format-now)', label: 'Saved To', pos: 'inside-center', desc: 'The Exports Folder. **Change Exports Folder** picks another one.' },
-      { sel: '#export', label: 'Export All Sets', pos: 'bottom', desc: 'Shows a summary, then runs one ffmpeg job per set.' },
-      { sel: '#copy-tracklist', label: 'Copy Tracklist', pos: 'top', desc: 'When each set starts, for the description of a video.' },
-      { sel: '#copy-cmds', label: 'Copy Commands', pos: 'bottom', desc: 'The ffmpeg commands, to run by hand (in Command Prompt on Windows).' },
-    ],
-  });
-  await page.viewport(1600, 2400);
-
   await page.click('#format-change');
-  await page.waitFor(`document.querySelector('#dlg').open`);
+  await open('#dlg');
   await page.evaluate(`document.querySelector('.format input[value="h264"]').click()`);
   await shot('format', {
-    title: 'Export Format',
     area: ['#dlg'],
-    compact: true,
     callouts: [
       { sel: '.formats fieldset:first-child', label: 'Video', desc: '*Original* copies the stream as it is. The others make a new video, for older or newer devices.' },
       { sel: '.formats fieldset:nth-child(2)', label: 'For a Video Editor', desc: 'Very large files that edit smoothly.' },
@@ -416,137 +403,135 @@ try {
       { sel: '[data-for="fps"]', label: 'Frames per Second', desc: 'Fewer make smaller files.' },
       { sel: '[data-for="quality"]', label: 'Quality', desc: 'Good is fine for nearly everything. *Fit a File Size…* aims at a number of MB per set.' },
       ...(await page.evaluate(`!document.querySelector('[data-for="gpu"]').hidden`) ? [{ sel: '[data-for="gpu"]', label: 'Graphics Card', desc: 'Much faster. Only there when yours can do the format.' }] : []),
-      { sel: '#dlg-ok', label: 'Use This Format', desc: 'Saves it with the preset. The file names get the right ending.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Use This Format', desc: 'Saves it with the preset. The file names get the right ending.' },
     ],
   });
   await page.click('#dlg-cancel');
   await sleep(300);
 
   await page.click('#extras-change');
-  await page.waitFor(`document.querySelector('#dlg').open`);
-  await page.evaluate('document.activeElement.blur()');
+  await open('#dlg');
   await shot('extras', {
-    title: 'Extras',
     area: ['#dlg'],
-    compact: true,
     callouts: [
       { sel: '.extra:has([name="level"])', label: 'Same Loudness', desc: 'Every set equally loud, at the level YouTube and Spotify use.' },
       { sel: '.extra-fades', label: 'Fades', desc: 'At the start and end of each file.' },
       { sel: '.extra:has([name="details"])', label: 'Artist and Event', desc: "Saved inside the file, so they're there even if it's renamed." },
       { sel: '.extra-cover', label: 'Cover Picture', desc: 'For .mp4, .m4a, .mp3 and .flac files.' },
-      { sel: '#dlg-ok', label: 'Use These', desc: 'Saves them with the preset.' },
-    ],
-  });
-  await page.click('#dlg-cancel');
-  await sleep(300);
-
-  await page.click('#clip');
-  await page.waitFor(`document.querySelector('#dlg').open`);
-  await page.click('label:has([name="shape"][value="upright"])');
-  await page.click('#clip-whole');
-  await page.evaluate('document.activeElement.blur()');
-  await sleep(500);
-  await shot('clip', {
-    title: 'Make a Clip',
-    area: ['#dlg'],
-    compact: true,
-    callouts: [
-      { sel: '#clip-canvas', label: 'The Picture', desc: 'What the clip shows, in its shape.' },
-      { sel: '#clip-play', label: 'Play the Clip', desc: 'From its start to its end.' },
-      { sel: '.clip-start', label: 'Start', desc: 'Where you were in the video. Move it, or type a time.' },
-      { sel: '.clip-length', label: 'Length', desc: '15, 30, 60 or 90 seconds, or up to 10 minutes.' },
-      { sel: '.segments:has([name="shape"])', label: 'Shape', desc: '*Upright* is for TikTok, Reels and Shorts.' },
-      { sel: '#clip-part', label: 'Part of the Picture', desc: 'Which side to keep, or all of it on a blurred background.' },
-      { sel: '#clip-name', label: 'File Name', desc: 'From the artist and the event, with a number.' },
-      { sel: '#dlg-ok', label: 'Make the Clip', desc: 'It goes in the Exports Folder. Jobs shows how far it is.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Use These', desc: 'Saves them with the preset.' },
     ],
   });
   await page.click('#dlg-cancel');
   await sleep(300);
 
   await page.click('#lineup');
-  await page.waitFor(`document.querySelector('#dlg').open`);
+  await open('#dlg');
   await page.evaluate(`{ const el = document.querySelector('#st-text'); el.value = ${q(LINEUP)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); }`);
   await shot('lineup', {
-    title: 'Paste Set Times',
     area: ['#dlg'],
-    compact: true,
     callouts: [
       { sel: '#st-text', label: 'The Lineup', desc: 'Paste it as you found it. A line needs a time and a name.' },
-      { sel: '#st-start', label: 'The Recording Started', desc: 'The app remembers this for everything it records. For other videos it guesses.' },
-      { sel: '#st-zone', label: 'The Times Are In', desc: 'The time zone of the show.' },
+      { sel: '.field:has(#st-start)', label: 'The Recording Started', desc: 'The app remembers this for everything it records. For other videos it guesses.' },
+      { sel: '.field:has(#st-zone)', label: 'The Times Are In', desc: 'The time zone of the show.' },
       { sel: '#st-found', label: 'The Sets', desc: 'Where each one is in the recording, before anything changes.' },
-      { sel: '#dlg-ok', label: 'Make the Sets', desc: 'Replaces the sets you have now, if there are any.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Make the Sets', desc: 'Says Replace With 6 Sets if there are some already. **Undo** brings those back.' },
     ],
   });
   await page.click('#dlg-cancel');
   await sleep(300);
 
-  // Export (with the confirm dialog), then Files.
-  await page.click('#export');
-  await page.waitFor(`document.querySelector('#dlg').open`);
-  await shot('export-dialog', {
-    title: 'Export All Sets: the check before it starts',
+  await page.click('#clip');
+  await open('#dlg');
+  await page.click('label:has([name="shape"][value="upright"])');
+  await sleep(500);
+  await shot('clip', {
     area: ['#dlg'],
     callouts: [
-      { sel: '#dlg-body table', label: 'The Sets', pos: 'top-right', desc: 'Every set that will be exported, with its file name and length.' },
-      { sel: '#dlg-body p.hint', label: 'Where', pos: 'bottom', desc: 'The format, and the folder they go in.' },
-      { sel: '#dlg-ok', label: 'Export', pos: 'left', desc: 'Starts the jobs. (Says Export and Replace if some already exist.)' },
+      { sel: '#clip-canvas', label: 'The Picture', desc: 'All of it. The clip gets what is in the pink frame: drag that to the part you want.' },
+      { sel: '#clip-play', label: 'Play the Clip', desc: 'From its start to its end.' },
+      { sel: '.segments:has([name="shape"])', label: 'Shape', desc: '*Upright* is for TikTok, Reels and Shorts.' },
+      { sel: '.clip-length', label: 'Length', desc: '15, 30, 60 or 90 seconds, or your own, up to 10 minutes.' },
+      { sel: '.clip-start', label: 'Start', desc: 'Where you were in the video. Move it, or type a time.' },
+      { sel: '#clip-part .segments', label: 'Part of the Picture', desc: 'Which side to keep, or all of it on a blurred background.' },
+      { sel: '#clip-name', label: 'File Name', desc: 'From the artist and the event, with a number.' },
+      { sel: '#dlg-ok', at: 'right', label: 'Make the Clip', desc: 'It goes in the Exports Folder. The bar at the bottom shows how far it is.' },
     ],
   });
-  await unprettify();
+  await page.click('#dlg-cancel');
+  await sleep(300);
+
+  // Export for real, then Files.
   await checkDemoSettings();
+  await page.click('#export');
+  await open('#dlg');
   await page.click('#dlg-ok');
   await srv.waitFor(async () => {
     const jobs = (await srv.state()).jobs.filter((j) => j.type === 'cut');
-    return jobs.length === DJS.length && jobs.every((j) => j.status === 'done');
+    return jobs.length === ARTISTS.length && jobs.every((j) => j.status === 'done');
   }, { timeout: 120000, what: 'the export' });
-
   await tab('files');
-  await page.waitFor(`document.querySelectorAll('#sets-body [data-delete]').length === ${DJS.length}`, { what: 'the exported sets' });
-  await closeJobs();
-  for (const i of [2, 3]) await page.click(`#sets-body tr:nth-child(${i}) [data-pick]`);
+  await page.click(`#files-list [data-file="${DAY1}.mp4"] .who`);
+  await page.waitFor(`document.querySelectorAll('#file-sets .ok-text').length === ${ARTISTS.length}`, { what: 'the exported sets' });
+  await page.waitFor(`[...document.querySelectorAll('#files-list .long')].every((el) => el.textContent) && [...document.querySelectorAll('#files-list .still img, #file-side .still img')].every((i) => i.naturalWidth)`, { timeout: 60000, what: 'the pictures' });
+  await page.click('#files-list .file:nth-child(4) [data-pick]');
+  await srv.api('POST', '/api/jobs/clear', {});
+  await page.evaluate(`document.querySelector('#jobs').classList.remove('open')`);
+  await sleep(500);
   await shot('files', {
-    title: 'Files',
-    area: ['#view-files'],
     callouts: [
-      { sel: '#files-dir', label: 'Recordings Folder', desc: 'Everything in it, newest first.' },
-      { sel: '#files-refresh', label: 'Refresh', pos: 'left', desc: 'Read the folder again.' },
-      { sel: '[data-open-folder="recordings"]', label: 'Open Folder', pos: 'top-right', desc: "Opens it in your computer's file manager." },
-      { sel: '#files-body [data-remux]', label: 'Convert', pos: 'left', desc: '`.ts` → `.mp4`, without re-encoding. (Convert Again if there\'s already an `.mp4`.)' },
-      { sel: '#files-body [data-open]', label: 'Open in Cutter', pos: 'left', desc: 'Opens the recording in Cut Sets.' },
-      { sel: '#sets-panel [data-pick-all]', label: 'Select', pos: 'bottom', desc: 'Tick files to delete several at once. The box on top ticks them all.' },
-      { sel: '[data-delete-selected="sets"]', label: 'Delete Selected', pos: 'top', desc: 'Deletes the ticked files, after one question that names them all.' },
-      { sel: '#files-body [data-delete]', label: 'Delete', pos: 'top-right', desc: 'Deletes the file for good, after you confirm.' },
-      { sel: '#sets-dir', label: 'Exports Folder', desc: 'The sets in it, newest first.' },
-      { sel: '#sets-body tr:first-child', label: 'An Exported Set', pos: 'top-right', desc: 'With its size, date and Delete button.' },
+      { sel: '.files-main .segments', label: 'Which Files', desc: 'Your recordings, the sets you exported, or your clips.' },
+      { sel: '#files-delete', at: 'over', label: 'Delete Selected', desc: 'The ticked files, after one question that names them all.' },
+      { sel: '#files-all', at: 'over', label: 'Select All', desc: 'Or what the search found. The same as Ctrl+A in the list.' },
+      { sel: '.files-main .search', at: 'over', label: 'Search', desc: 'By name.' },
+      { sel: '#files-refresh', at: 'over', label: 'Refresh', desc: 'Reads the folder again.' },
+      { sel: '#files-folder', label: 'Open Folder', at: 'right top', desc: "In your computer's file manager." },
+      { sel: '#files-list .file:nth-child(1)', label: 'A Recording', desc: 'Double-click it to cut it. A right-click, or ⋯, has everything you can do with it.' },
+      { sel: '#files-list .file:nth-child(1) .cuts', label: 'Its Sets', desc: 'A bead for each one, or *Not Cut Yet*.' },
+      { sel: '#files-list .file:nth-child(4) [data-pick]', label: 'Select', desc: 'Tick several files. With Shift, everything in between too.' },
+      { sel: '#file-side .file-about', label: 'The One You Chose', desc: 'Its length, size and sets. ✓ is an exported one.' },
+      { sel: '#file-acts', label: 'What You Can Do', desc: 'Cut it, convert it, show it in its folder, or delete it.' },
     ],
   });
 
-  // The Jobs drawer, with a slow export running.
-  await srv.api('POST', '/api/jobs/clear', {});
+  // The jobs, with a slow export running.
   await srv.api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
-  const slow = await srv.api('POST', '/api/export', {
-    source: 'Neon Picnic Day 1.mp4', overwrite: true,
-    segments: [{ name: 'Whole Show', start: 0, end: SHOW.length, filename: 'Whole Show.mp4' }],
-  });
-  await page.evaluate(`document.querySelector('#jobs').classList.add('open')`);
-  await page.waitFor(`document.querySelector('#jobs-list .bar i') && parseFloat(document.querySelector('#jobs-list .bar i').style.width) > 3`, { timeout: 60000, what: 'progress' });
-  await sleep(700); // the drawer finishes opening
+  const slow = await srv.api('POST', '/api/export', { source: `${DAY1}.mp4`, overwrite: true, segments: ARTISTS.slice(0, 2).map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1], filename: `${name} - ${DAY1}.mp4` })) });
+  await page.waitFor(`document.querySelector('#jobs.open #jobs-list .job')`, { what: 'the drawer, which opens by itself' });
+  await page.waitFor(`document.querySelector('#jobs-list .bar i') && parseFloat(document.querySelector('#jobs-list .bar i').style.width) > 30`, { timeout: 60000, what: 'progress' });
   await shot('jobs', {
-    title: 'The Jobs bar',
     area: ['#jobs'],
+    margin: 16,
+    mouseAt: '#jobs .jobs-actions h2', // it closes by itself when the mouse leaves
     callouts: [
-      { sel: '#jobs-summary', label: 'Jobs', pos: 'inside-center', pad: 2, desc: 'What is running and how far it is. Click to open or close.' },
-      { sel: '#jobs-list .job:first-child .job-status', label: 'Status', pos: 'top', desc: 'Queued, running, done, failed or canceled.' },
-      { sel: '#jobs-list .job:first-child .bar', label: 'Progress', pos: 'inside-center', pad: 2, desc: 'With the time left.' },
-      { sel: '#jobs-list [data-cancel]', label: 'Cancel', pos: 'left', desc: 'Stops the job. Nothing half-written is left behind.' },
-      { sel: '#jobs-list .job:first-child summary', label: 'Command & Log', pos: 'inside-br', pad: 2, desc: "The exact command and its output." },
-      { sel: '#jobs-clear', label: 'Clear Finished', pos: 'left', desc: 'Tidies the list.' },
+      { sel: '#jobs-toggle', label: 'Jobs', desc: 'What is running and how far it is. Click to open or close.' },
+      { sel: '#jobs-list .job:has(.bar) .job-status', label: 'Status', desc: 'Queued, running, done, failed or canceled.' },
+      { sel: '#jobs-list .job:has(.bar) .bar', label: 'Progress', desc: 'With the time left.' },
+      { sel: '#jobs-list [data-cancel]', label: 'Cancel', at: 'right top', desc: 'Stops the job. Nothing half-written is left behind.' },
+      { sel: '#jobs-list .job:has(.bar) summary', label: 'Command & Log', desc: 'The exact command and its output.' },
+      { sel: '#jobs-clear', label: 'Clear Finished', at: 'right top', desc: 'Tidies the list.' },
+      { sel: '#strip-space', label: 'Free Space', desc: 'On the disk with your recordings.' },
     ],
   });
-  await srv.api('POST', `/api/jobs/${slow.json[0].id}/cancel`, {});
-  await closeJobs();
+  for (const { id } of slow.json) await srv.api('POST', `/api/jobs/${id}/cancel`, {});
+  await quiet();
+
+  // Settings, over the screen you were on.
+  await page.evaluate(`document.querySelector('#jobs').classList.remove('open')`);
+  await page.click('#gear');
+  await page.waitFor(`!document.querySelector('#view-settings').hidden`);
+  await sleep(400);
+  await shot('settings', {
+    area: ['#settings-form'],
+    callouts: [
+      { sel: '#settings-tabs', label: 'Sections', desc: 'Everything there is to set.' },
+      { sel: '#preset-list', label: 'Presets', desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* always stays.' },
+      { sel: '#preset-add', label: 'New Preset', desc: 'Asks for a name, a stream and folders, and starts a new one.' },
+      { sel: '#settings-close', label: 'Close', at: 'right top', desc: 'Or press Esc. It asks first when something isn\'t saved.' },
+    ],
+  });
+  await page.click('[data-pane="look"]');
+  await sleep(300);
+  await shot('colors', { area: ['#settings-form'] });
 
   if (page.errors.length) console.log('Page errors:', page.errors);
 } catch (err) {

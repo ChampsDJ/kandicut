@@ -43,7 +43,7 @@ if (args.includes('--print')) {
   process.exit(0);
 }
 if (args[args.indexOf('-o') + 1] === '-') {
-  const data = fs.readFileSync(process.env.FAKE_STREAM_TS);
+  const data = fs.readFileSync(process.env.FAKE_YT_TS || process.env.FAKE_STREAM_TS);
   const slow = process.env.FAKE_MODE === 'slow'; // 15 s, for the screenshots
   const size = slow ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
   for (let i = 0; i < data.length; i += size) { fs.writeSync(1, data.subarray(i, i + size)); await sleep(slow ? 150 : 20); }

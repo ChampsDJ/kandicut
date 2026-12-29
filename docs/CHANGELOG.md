@@ -8,9 +8,7 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
-## [4.0]
-
-*Not released yet.*
+## [4.0] - 2026-12-29
 
 **A new design, for an app instead of a page.**
 
@@ -43,6 +41,7 @@ tagged afterward from the commit history, so `package.json` still says
   A downloaded update also survives turning the computer off. (This starts with the update after 4.0.)
 - **Get Fixes** is in the message when streamlink or yt-dlp may be too old for what Twitch or YouTube changed. A stream that's still waiting goes on with the newer one by itself.
 - While a stream waits, its frame says so when streamlink or yt-dlp can't look whether it's live, and why.
+- The tutorials are new, with all their pictures, and there are two more: [Your First Show](https://github.com/ChampsDJ/kandicut/blob/v4.0/docs/tutorials/first-show.md) and [Record a Festival](https://github.com/ChampsDJ/kandicut/blob/v4.0/docs/tutorials/festival.md).
 - KandiCUT opens on the screen you left. You can turn that off in Settings → **Look**.
 
 ### Changed
@@ -955,6 +954,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[4.0]: https://github.com/ChampsDJ/kandicut/compare/v3.10.1...v4.0
 [3.10.1]: https://github.com/ChampsDJ/kandicut/compare/v3.10...v3.10.1
 [3.10]: https://github.com/ChampsDJ/kandicut/compare/v3.9.1...v3.10
 [3.9.1]: https://github.com/ChampsDJ/kandicut/compare/v3.9...v3.9.1

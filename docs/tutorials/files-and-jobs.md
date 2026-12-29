@@ -6,35 +6,38 @@
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **Recordings Folder** | Everything in it, newest first. |
-| 2 | **Refresh** | Read the folder again. |
-| 3 | **Open Folder** | Opens it in your computer's file manager. |
-| 4 | **Convert** | `.ts` → `.mp4`, without re-encoding. (Convert Again if there's already an `.mp4`.) |
-| 5 | **Open in Cutter** | Opens the recording in Cut Sets. |
-| 6 | **Select** | Tick files to delete several at once. The box on top ticks them all. |
-| 7 | **Delete Selected** | Deletes the ticked files, after one question that names them all. |
-| 8 | **Delete** | Deletes the file for good, after you confirm. |
-| 9 | **Exports Folder** | The sets in it, newest first. |
-| 10 | **An Exported Set** | With its size, date and Delete button. |
+| 1 | **Which Files** | Your recordings, the sets you exported, or your clips. |
+| 2 | **Delete Selected** | The ticked files, after one question that names them all. |
+| 3 | **Select All** | Or what the search found. The same as Ctrl+A in the list. |
+| 4 | **Search** | By name. |
+| 5 | **Refresh** | Reads the folder again. |
+| 6 | **Open Folder** | In your computer's file manager. |
+| 7 | **A Recording** | Double-click it to cut it. A right-click, or ⋯, has everything you can do with it. |
+| 8 | **Its Sets** | A bead for each one, or *Not Cut Yet*. |
+| 9 | **Select** | Tick several files. With Shift, everything in between too. |
+| 10 | **The One You Chose** | Its length, size and sets. ✓ is an exported one. |
+| 11 | **What You Can Do** | Cut it, convert it, show it in its folder, or delete it. |
 
-- **Convert** remuxes a `.ts` to `.mp4` (`ffmpeg -c copy -movflags
-  +faststart`). It takes a few minutes and doesn't re-encode. This happens
-  automatically after each capture, unless you untick **Convert to .mp4
-  when it ends** on the Source tab.
-- **Delete** removes a file for good, not to the Recycle Bin or Trash. It
-  always asks first, and it refuses while the file is being recorded or used by a job.
-- **Sound** that you exported, like an `.mp3`, is listed under **Exported Sets**, when that's a folder
-  of its own.
-- **Several at once:** tick the files, or the box on top for all of them, and press
-  **Delete Selected**. One question names every file first.
-- **Convert Again** replaces the `.mp4` only once the new one is finished.
+**Recordings** has everything in the Recordings Folder, newest first. **Exported Sets** and **Clips** are what you made of it. When you keep
+everything in one folder, it's all under **Recordings**.
+
+- **Double-click** a recording to cut it. A `.ts` has to be an `.mp4` for that, and KandiCUT offers to convert it.
+- **Convert to .mp4** takes a few minutes and keeps the quality. The `.ts` stays. **Convert Again** replaces the `.mp4` only once the new one is finished.
+- **Show in Folder** goes to the file in your computer's file manager.
+- **Several at once:** tick the files, or press **Select All**, and then **Delete Selected**. With a search, Select All takes only what was found.
+- With the keyboard: ↑ and ↓ go through the list, Enter opens one, and Delete deletes it.
+
+### Deleting
+
+It always asks first, and names every file. They go to the Recycle Bin (on a Mac and Linux the Trash), and take up room until you empty that.
+**Delete Forever** in the same question skips it, and there's no way back.
+
+KandiCUT refuses while a file is being recorded or used by a job. If a file is too large for the bin, it asks you again.
 
 ## The Jobs Bar
 
-Converting, exporting, making clips, the audio analysis and downloading a video are jobs. They run one at a time, in order; only downloads run next to the others. The bar
-sits at the bottom of every tab and says what's going on, captures included: whether one is
-still waiting for the stream or recording. Its rainbow line only moves while something
-records or a job runs.
+Converting, exporting, making clips, reading the sound and downloading a video are jobs. They run one at a time, in order; only downloads
+run next to the others. The bar at the bottom of every screen says what's going on, recordings too.
 
 ![The Jobs bar](../images/jobs.png)
 
@@ -46,3 +49,9 @@ records or a job runs.
 | 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |
 | 5 | **Command & Log** | The exact command and its output. |
 | 6 | **Clear Finished** | Tidies the list. |
+| 7 | **Free Space** | On the disk with your recordings. |
+
+It opens when you start something, and closes by itself when nothing is left to do. KandiCUT's icon on the taskbar (on a Mac in the Dock)
+shows how far everything is, so you can do something else meanwhile.
+
+Next: [Settings, Presets and Colors](settings.md)

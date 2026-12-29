@@ -18,7 +18,7 @@
 - **The stream was away for more than 3 minutes:** the capture has ended. Start a
   new one with another name, like `Neon Picnic Day 2b`, so the first part isn't replaced.
 - **Captures stop working after Twitch or YouTube changes something:** press
-  **Get Fixes** in the message, or in Settings under **KandiCUT Updates**.
+  **Get Fixes** in the message, or in **Settings → Updates**. A stream that's still waiting goes on with the newer one by itself.
 - **The watch list says anything other than "Not live":** that's what streamlink or yt-dlp answered. The app
   keeps trying every minute.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
@@ -33,14 +33,18 @@
   downloading, you can delete it.
 - **Browse… doesn't open (running from Git on Linux):** install `zenity` or `kdialog`, or type the
   path.
+- **A stream says it can't look whether it's live:** the frame has the reason. KandiCUT keeps trying, and there's a **Get Fixes** button when a
+  newer streamlink or yt-dlp may help.
+- **A recording isn't on Cut Sets:** it's still a `.ts`. Double-click it in **Files** to convert it.
+- **The computer is full of `.ts` files:** once a recording is an `.mp4`, you can delete its `.ts` in **Files**.
 - **The video doesn't play in the cutter (running from Git):** the browser has no H.264 support,
   as in some Linux Chromium builds. Use the app or Chrome, or install your system's
   media codecs. Exporting works either way.
 - **"Already exists" when exporting:** the set is already in the Exports
-  Folder. Export again and choose **Export and Replace**, or delete it on
-  the Files tab.
-- **A cut is in the wrong place:** drag the edge on the zoomed timeline, or use **⤒ Merge Up**
-  to undo the cut.
+  Folder. Export again and choose **Export and Replace**, or delete it in
+  **Files**.
+- **A cut is in the wrong place:** drag the edge in the lower timeline, or right-click the set and choose
+  **Merge Up** to take the cut away.
 
 Still stuck? Tell us with **Help → Report a Problem**: by **Email**, no account needed, or with a **GitHub Issue**.
 It also has the versions you use, to copy into your message.

@@ -16,8 +16,6 @@ const guide = [readme, ...Object.values(guides)].join('\n');
 const changelog = read('docs', 'CHANGELOG.md');
 const shots = read('scripts', 'screenshots.mjs');
 const app = ['public/index.html', ...fs.readdirSync(path.join(ROOT, 'public', 'js')).map((f) => `public/js/${f}`)].map((f) => read(f)).join('\n').replaceAll('&amp;', '&');
-/** While 4.0 is being built the tutorials still show 3.10, where these had other names. Goes when they're redone. */
-const NOW = { 'Convert to .mp4 when it ends': 'Convert to .mp4', 'Schedule…': 'Schedule' };
 
 /** Each picture's labels, as the screenshots script draws them. */
 function pictures() {
@@ -48,10 +46,10 @@ test('no picture is left over', () => {
 });
 
 test('the buttons and tabs the guide names are in the app', () => {
-  const names = ['Restart to Update', 'Check for Updates', 'Every Hour', 'Later', 'Never', 'Close Video', 'Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set', 'Merge Up', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4 when it ends', 'Add a Stream', 'New Preset', 'Change Exports Folder', 'Change Format', 'Paste Set Times', 'Schedule…', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Get Fixes', 'Undo Fixes', 'Try One'];
+  const names = ['Restart to Update', 'Check for Updates', 'Later', 'Never', 'Close Video', 'Start Capture', 'Stop Capture', 'Export All Sets', 'Export and Replace', 'New Set', 'Merge Up', 'Save Settings', 'Check Again', 'Convert Again', 'Browse…', 'Save Folders', 'Display Size', 'Delete', 'Convert to .mp4', 'Multi-Stream Event', 'Check Every', 'Stop All', 'Select All', 'Delete Selected', 'Delete Forever', 'Show in Folder', 'Open Where I Left Off', 'Look Every Hour', 'Automatic File Name', 'Add a Stream', 'New Preset', 'Paste Set Times', 'Schedule', 'Schedule Capture', 'Open in Cut Sets', 'Fit a File Size…', 'Ocean', 'Extras', 'Same Loudness', 'Copy Tracklist', 'Make a Clip', 'Watch List', 'Add Channel', 'Get Fixes', 'Undo Fixes', 'Try One'];
   for (const n of names) {
     assert.ok(guide.replace(/\s+/g, ' ').includes(n), `the guide explains ${n}`);
-    assert.ok(app.includes(NOW[n] || n), `the app has ${NOW[n] || n}`);
+    assert.ok(app.includes(n), `the app has ${n}`);
   }
   for (const [, tab] of app.matchAll(/role="tab" data-view[^>]*>([^<]+)</g)) assert.match(guide, new RegExp(`^!\\[${tab}`, 'm'), `the guide has a picture of ${tab}`);
 });

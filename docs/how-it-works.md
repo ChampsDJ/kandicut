@@ -130,7 +130,7 @@ public/
   js/app.js      Cut Sets, the jobs, and what holds the screens together
   js/source.js   the Source screen: a tile for every stream
   js/files.js    the Files screen
-  js/settings.js  the Settings window
+  js/settings.js the Settings window
   js/addons.js   what add-ons show in the window
   js/addon-list.js  their panel in Settings, hidden for now
   js/timeline.js the timelines: waveform, beads and playhead
@@ -142,7 +142,7 @@ public/
   js/export-extras.js  the windows for extras and the tracklist
   js/clip.js     the window to make a clip
   js/undo.js     undo and redo
-  js/watch-list.js  the watch list in the Source tab
+  js/watch-list.js  the watch list on the Source screen
   js/tool-updates.js  Get Fixes, in Settings
   js/app-update.js  a new KandiCUT: the button in the bar and its windows
   js/lineup.js   reads set times and finds them in a recording

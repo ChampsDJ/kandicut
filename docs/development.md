@@ -74,9 +74,9 @@ Windows picker and planted programs) only on Windows.
 recording to measure where the cut really starts, which must be within 2 s. The
 recording is only read.
 
-`npm run screenshots` remakes the pictures in the tutorials. It builds a
-made-up show in temp folders (with the fake streamlink), drives the app in
-headless Chrome, draws the numbered labels and saves `docs/images/*.png`. It also writes
+`npm run screenshots` remakes the pictures in the tutorials, in about a minute and a half. It builds a
+made-up festival in temp folders (with the fake streamlink and yt-dlp, and stages from `test/fixtures/stage-picture.js`), drives the app in
+headless Chrome, draws the numbers and saves `docs/images/*.png`. It also writes
 the table under each picture, and `docs.test.js` fails if they differ.
 
 `npm run package` builds the app for each system in `dist/`. It gets the newest Electron, ffmpeg release,

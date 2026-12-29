@@ -1,135 +1,130 @@
 # Record a Stream
 
-This is **Capture**, on the **Source** tab. For a file you already have, use
-[Open Video](open-video.md) next to it.
+This is the **Source** screen. Every stream has a frame of its own.
 
-![Source: Capture](../images/capture.png)
+![Source: a new stream](../images/capture.png)
 
 | # | Control | What it does |
 | --- | --- | --- |
-| 1 | **Event Name** | What you record. The files are named after it. |
-| 2 | **Channels** | The link of each live stream on Twitch, Kick and other sites. With more than one link, each has a stage name. |
-| 3 | **Quality** | The best there is, or the best up to a size. Each space has its own. |
-| 4 | **Add a Stream** | Record another one at the same time. |
-| 5 | **YouTube** | YouTube live streams to record, and finished videos to download. |
-| 6 | **Add a YouTube Link** | One more: a live stream, a channel or a finished video. |
-| 7 | **Retry Every** | How often to check whether the channel is live yet. |
-| 8 | **Saves To** | The Recordings Folder, and every file that goes in it. The names change as you type. |
-| 9 | **Room Left** | Free space on that disk, and about how many hours still fit. Turns amber when it gets tight. |
-| 10 | **Schedule** | Start and stop at set times, also overnight and in another time zone. |
-| 11 | **Auto-Convert** | Converts the `.ts` to `.mp4` as soon as the capture ends. |
-| 12 | **Capture or Open Video** | Record a stream, or [open a video](open-video.md) from your computer. |
-| 13 | **Start** | Starts waiting for the streams, then records. |
-| 14 | **Stop All** | Stops early. What was recorded is kept and converted. |
-| 15 | **Recording** | Shows on every tab while a capture is running. |
-| 16 | **Status** | Waiting for the stream, recording (with the file size), reconnecting after a drop, or idle. |
-| 17 | **Time Recorded** | How long it has been recording. |
-| 18 | **Stop One** | Stops only this stream. |
-| 19 | **Watch List** | Channels that are recorded by themselves whenever they go live. |
-| 20 | **Log** | Exactly what streamlink or yt-dlp is doing, starting with the command it was given. |
+| 1 | **Name** | What you record. The file is named after it. |
+| 2 | **Multi-Stream Event** | For the stages of one event: they share an **Event Name**, and each has its own **Stage Name**. |
+| 3 | **Link** | Of the live stream, or of a finished YouTube video. |
+| 4 | **Quality** | The best there is, or the best up to a size. |
+| 5 | **Convert to .mp4** | When the recording ends. **Cut Sets** needs the `.mp4`. |
+| 6 | **Check Every** | How often it looks whether the channel is live yet. |
+| 7 | **Schedule** | Start and stop at set times. |
+| 8 | **Start Capture** | Waits until the channel is live, then records. |
+| 9 | **Add a Stream** | One more frame. Or paste a link anywhere on this screen. |
+| 10 | **Open Video** | Cut [a video you already have](open-video.md). |
+| 11 | **Watch List** | Channels that are recorded by themselves whenever they go live. |
+| 12 | **Saves To** | The Recordings Folder. Click it to change it. |
+| 13 | **The Files** | What each recording will be called, as you type. |
+| 14 | **Room Left** | And about how many hours of these streams that is. |
+| 15 | **Preset** | Which show you work on. Each has its own links, folders and names. |
 
-## Start
-
-1. Type the **Event Name**. The file is named after it.
-2. Paste the stream's link, like `https://www.twitch.tv/neonpicnic`. Twitch, Kick and
-   most other channels go in the first space, [YouTube](#youtube-and-finished-videos) in the second.
+1. Type a **Name**.
+2. Paste the link of the stream. It takes Twitch, Kick, YouTube and
+   [many others](https://streamlink.github.io/plugins.html).
 3. Press **Start Capture**. You can do this long before the show: until the channel is
-   live, the app checks again every 30 seconds.
+   live, KandiCUT looks again every 30 seconds.
 
-The bracelet shows what it's doing. A light runs around it while it waits, and all its
-beads are lit while it records.
+Press **Add a Stream** for one more, or paste a link anywhere on this screen.
+
+- **Quality** is *Best* unless you choose something else. Every channel offers other sizes, so
+  *Up to 720p* takes the best one that isn't larger. The next stream starts with the same choice.
+- **Convert to .mp4** makes a second file that Cut Sets can open. You can also do it later, in
+  [Files](files-and-jobs.md). The next stream starts with the same choice.
+- **Recorder** is only there for a site where both streamlink and yt-dlp may work. Try the other one if a stream doesn't.
+- KandiCUT never replaces an existing recording without asking.
+
+## While It Records
+
+![Source: two stages being recorded](../images/recording.png)
+
+| # | Control | What it does |
+| --- | --- | --- |
+| 1 | **How Many** | Are recording or waiting. The bar at the bottom says it on every screen. |
+| 2 | **The Picture** | Out of the stream, about one a minute. |
+| 3 | **Name and Status** | Waiting for the stream, recording, reconnecting after a drop, or ended. |
+| 4 | **What Arrives** | The more of the stream comes in, the more beads light up. |
+| 5 | **Time and Size** | Of the recording so far. |
+| 6 | **Stop Capture** | Stops only this stream. What was recorded is kept. |
+| 7 | **Stop All** | When more than one is running. |
+| 8 | **Log** | Exactly what streamlink or yt-dlp says, starting with the command. |
+| 9 | **The Files** | The streams of one event are together. |
+
+Everything else in KandiCUT works meanwhile. You can add another stream, or cut yesterday's show.
+
+## When the Stream Drops
+
+KandiCUT looks for it every few seconds, for 3 minutes. When it's back, it records on into
+the same file. Only what aired while it was away is missing, and the frame says
+when and for how long.
+
+## When the Show Is Over
+
+Those 3 minutes pass first. Then the capture ends, and is converted if you chose that. Press
+**Stop Capture** if you don't want to wait: it asks first, and what was recorded is kept.
+
+✕ puts the frame of an ended recording away. The file stays.
+
+## Several Streams of One Event
+
+Turn on **Multi-Stream Event** for the stages of a festival. You type the **Event Name** once, and it goes in front of every
+**Stage Name**: `Neon Picnic Day 2 - Main Stage.ts`. [Record a Festival](festival.md) has it step by step.
+
+Streams that have nothing to do with each other just get a name each.
 
 ## Start and Stop at Set Times
 
-Press **Schedule…** to choose when it starts, when it stops, or both. That's useful overnight, or
+Press **Schedule** in a frame to choose when it starts, when it stops, or both. That's useful overnight, or
 for a channel that's live all weekend when you only want one evening.
 
 - An empty **Start** is right away, and an empty **Stop** is when the stream ends.
-- Pick the show's time zone and type the times from its poster. The app shows them in your own time.
-- The button then says **Schedule**. The time left counts down on the right.
-- Leave the app open. It keeps the computer from falling asleep, but a laptop with its lid closed
-  sleeps anyway. If you run it [from Git](install.md#running-it-from-git-instead), keep the computer awake yourself.
-- A schedule is for one capture. The time zone is saved in the preset.
+- Choose the show's time zone and type the times from its poster. KandiCUT shows them in your own time.
+- The button then says **Schedule Capture**. Press it, and the frame counts down.
+- Leave KandiCUT open. It keeps the computer from falling asleep, but a laptop with its lid closed
+  sleeps anyway.
 
 ## The Watch List
 
-For channels you never want to miss. Paste a channel's link under **Watch List** and press **Add Channel**. The app looks
+For channels you never want to miss. Paste a channel's link under **Watch List** and press **Add Channel**. KandiCUT looks
 at each one every minute, and records it whenever it goes live, without you doing anything.
 
-- It works as long as KandiCUT is open, and goes on by itself the next time you start it. The app keeps the
-  computer awake for it. Running from Git, do that yourself.
+- It works as long as KandiCUT is open, and goes on by itself the next time you start it.
 - The files are named after the channel and the day, like `forestradio 2026-07-04.ts`. A second stream on the
   same day gets a 2, so nothing is ever replaced.
 - If you stop one of these recordings, it stays stopped until the channel's next stream.
-- **On** turns the whole list off and on again. ✕ takes a channel off. Neither stops a recording that's running.
-- It takes Twitch, Kick, YouTube and most other channels, up to 20. Paste the link of the channel, not of one video. The quality is the one you chose for that space.
+- The switch turns the whole list off and on again. ✕ takes a channel off. Neither stops a recording that's running.
+- It takes up to 20 channels. Paste the link of the channel, not of one video. The quality is the one you chose last.
 - It doesn't start when less than 2 GB is free on the disk.
 - The list belongs to the [preset](settings.md#presets), and only the one in use is watched.
 
-## Several Streams at Once
-
-Some festivals have a channel for every stage. Press **+ Add a Stream** for each extra one,
-give them all a **Stage Name** and paste their links. **Start 3 Captures** then starts them all.
-
-- Each stage gets its own file: the event name, then the stage name, like
-  `Neon Picnic Day 2 - Main Stage.ts`. **Saves To** lists them all before you start.
-- Each has its own **Stop** button, and stopping one leaves the others running.
-- You can add another while the first ones record.
-- The streams are saved in the [preset](settings.md#presets), so they're there again
-  the next day. Only *Any Show* never saves links: its boxes start empty.
-- Every stream needs its own share of your internet speed and disk space.
-
 ## YouTube and Finished Videos
 
-Paste the link in the second space. **Start Capture** looks at what it is:
+Paste the link like any other. **Start Capture** looks at what it is:
 
 - **A live stream** is recorded, in 1080p at most. A channel's own link, like
   `https://www.youtube.com/@neonpicnic`, means whatever it streams now.
 - **A live stream that hasn't begun** is waited for.
 - **A finished video** asks which of its sizes you want, with about how large the file gets, and is downloaded as an `.mp4` that's ready to
-  [cut](cut-sets.md). The **Jobs** bar shows how far it is.
+  [cut](cut-sets.md). The bar at the bottom shows how far it is.
 
-**+ Add a YouTube Link** adds a box for one more. Links in both spaces run at the same time.
-
-It takes finished videos from
+It takes finished videos from Twitch and
 [many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) too.
 Paste one video at a time, not a playlist. Private videos and ones that need an account
 don't work.
 
-## When the Stream Drops
-
-The app looks for it every 5 seconds, for 3 minutes. When it's back, it records on into
-the same file. Only what aired while it was away is missing, and the Source tab says
-when and for how long.
-
-## When the Show Is Over
-
-Those 3 minutes pass first. Then the capture ends and is converted to `.mp4`. Press
-**Stop Capture** if you don't want to wait: it asks first, and what was recorded is kept
-and converted.
-
 ## How Much Fits on the Disk
 
 **Saves To** says how much room is left, and about how many hours that is for the streams on the
-page. While it records, it goes by what they really take. Converting to `.mp4` needs room for a
+screen. While it records, it goes by what they really take. Converting to `.mp4` needs room for a
 second copy, so that's counted too. It turns amber under 3 hours, or when a schedule is longer than
-what fits, and warns you once more in the last hour.
+what fits. KandiCUT also warns you when the disk is 95% full.
 
-## Notifications
+## Messages
 
-KandiCUT tells you when a recording starts, when the stream drops or comes back, and when it ends or fails. The message is in
-KandiCUT itself, and if you're in another window, its icon blinks until you look. You can turn that off in
-[Settings](settings.md#notifications).
+KandiCUT tells you when a recording starts, when the stream drops or comes back, and when it ends or fails. If you're in another window,
+its icon blinks until you look. You can turn that off in [Settings](settings.md#notifications).
 
-## Good to Know
-
-- **Quality** is *Best* unless you choose something else. Every channel offers other sizes, so
-  *Up to 720p* takes the best one that isn't larger. A smaller one saves disk space and
-  internet speed.
-- It never replaces an existing recording without asking.
-- The first space works with Twitch and the other sites
-  [streamlink knows](https://streamlink.github.io/plugins.html). Twitch and YouTube are
-  the ones that are tested.
-- The command it runs is at the top of the **Log**.
-
-Next: [Cut and Export Sets](cut-sets.md)
+Next: [Record a Festival](festival.md), or [Cut and Export Sets](cut-sets.md)

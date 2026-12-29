@@ -17,17 +17,17 @@ KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stre
 go live, records it in the best quality there is, and helps you cut the recording into one
 video per artist. Use it for a weekly show or for a festival with five stages at once.
 
-**Current version: 3.10.1**
+**Current version: 4.0**
 
 ## What It Does
 
 - **Records on its own.** Start it before the show. It waits, records, and stops when
   the show is over. If the stream drops, it picks up again in the same file.
-- **Records several streams at once,** each stage in its own file.
+- **Records several streams at once,** each stage in its own file, and shows a picture of each one.
 - **Takes YouTube too:** it records live streams, and downloads finished videos to cut.
 - **Cuts videos you already have:** from a camera, a screen recording or a download.
-- **Shows the whole night as beads.** Every set is a bead on a string, and the sound
-  lights up below it, so you can see where one set ends and the next begins.
+- **Shows the whole night as beads.** Every set is a bead on a string, over the waveform of
+  the sound, so you can see where one set ends and the next begins.
 - **Exports in seconds,** in the quality that was streamed. Or as H.264, H.265, AV1,
   ProRes, DNxHR, MP3 and more.
 - **Makes clips:** a good moment, also upright for phones.
@@ -36,6 +36,7 @@ video per artist. Use it for a weekly show or for a festival with five stages at
 - **Watches your channels:** it records them whenever they go live, and tells you.
 - **Made for festivals:** paste the set times to get every cut, start and stop at
   set times, and see how many hours still fit on the disk.
+- **Keeps your files together:** recordings, sets and clips with a picture, their length and their sets.
 - **Updates itself** when you say so.
 - **Keeps each show's settings in a preset:** its links, folders and file names.
 - **Looks how you like it:** dark, light, and six more colors.
@@ -61,20 +62,23 @@ also covers updating.
 ## Your First Show
 
 1. **First start:** choose where recordings and finished sets go.
-2. **Source:** type the event's name, paste the stream's link and press
-   **Start Capture**.
-3. **Cut Sets:** open the recording, press **N** where each artist starts, and type
-   their names.
-4. Press **Export All Sets**.
+2. **Source:** type a name, paste the stream's link and press **Start Capture**.
+3. **Files:** double-click the recording.
+4. **Cut Sets:** press **N** where each artist starts, and type their names.
+5. Press **Export All Sets**.
+
+[Your First Show](docs/tutorials/first-show.md) has every step.
 
 ## Tutorials
 
 | Tutorial | For |
 | --- | --- |
 | [Install and Update](docs/tutorials/install.md) | every system, step by step |
-| [Record a Stream](docs/tutorials/capture.md) | one stream or several, YouTube, and what happens when a stream drops |
+| [Your First Show](docs/tutorials/first-show.md) | from a link to finished videos, in ten minutes |
+| [Record a Stream](docs/tutorials/capture.md) | the Source screen, YouTube, the watch list, and what happens when a stream drops |
+| [Record a Festival](docs/tutorials/festival.md) | several stages, set times, overnight |
 | [Open a Video You Already Have](docs/tutorials/open-video.md) | cutting a file from your own computer |
-| [Cut and Export Sets](docs/tutorials/cut-sets.md) | the player, the timelines, exporting |
+| [Cut and Export Sets](docs/tutorials/cut-sets.md) | the editor, formats, extras, clips |
 | [Files and Jobs](docs/tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](docs/tutorials/settings.md) | folders, file names, a preset per show |
 | [Troubleshooting](docs/tutorials/troubleshooting.md) | when something doesn't work |

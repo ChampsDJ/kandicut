@@ -14,7 +14,7 @@
 
    For a Mac with an Intel processor and Linux on ARM, 3.10.1 is the last version. It keeps working and doesn't look for newer ones, and
    its downloads stay on [its own page](https://github.com/ChampsDJ/kandicut/releases/tag/v3.10.1).
-   [Get Fixes](settings.md#get-fixes) still gets it newer versions of streamlink, yt-dlp and ffmpeg.
+   **Get Fixes** in its Settings still gets it newer versions of streamlink, yt-dlp and ffmpeg.
 
 2. Unpack it somewhere it can stay.
    - **Windows:** right-click the .zip and choose **Extract All**; don't run it
@@ -57,14 +57,14 @@
 
 ## Update
 
-**From 3.4 on, KandiCUT updates itself.** It looks for a new version when it starts and every hour. If there is one,
+**KandiCUT updates itself.** It looks for a new version when it starts and every hour. If there is one,
 **Update to …** shows next to the menu at the top. You can also look yourself: **Help → Check for Updates**, or **Check
-for Updates** in [Settings](settings.md#kandicut-updates).
+for Updates** in [Settings](settings.md#updates).
 
 1. Click it to see what's new, and press **Update**. Nothing is downloaded before that.
 2. It gets the right file for your computer and tries it. That takes a few minutes, and you can keep working.
 3. KandiCUT closes and opens again as the new version. If you pressed **Hide**, it's installed when you
-   close KandiCUT, or when you press **Restart to Update**.
+   close KandiCUT, or when you press **Restart to Update**. Closing it is enough: the next start is the new version.
 
 Not now? **Later** asks again when you open KandiCUT the next time. **Never** skips this version, and only tells
 you about the next one. You can still get it with **Help → Check for Updates**.
@@ -74,7 +74,7 @@ start on your computer, the old one comes back by itself. It needs about 1.5 GB 
 
 ### By Hand
 
-For 3.3.1 and older, for 3.8 and older on Windows and Linux, or when the app isn't allowed to change its own folder: close the app
+For versions up to 3.8 on Windows and Linux (3.3.1 on a Mac), or when the app isn't allowed to change its own folder: close the app
 (not during a capture or export), and replace its folder, or on a
 Mac the app itself, with the one from the new release. Keep it in the same place
 so your shortcut still works. On a Mac, do step 3 again.
@@ -95,13 +95,13 @@ by hand.
 
 ## The App's Window
 
-The menu is in the bar at the top. **Alt** opens it too.
+The menu is in the bar at the top. **Alt** opens it too. It also has **Help → What's New**.
 
 | Key | Does |
 | --- | --- |
 | Ctrl+Q (Mac: Cmd+Q) | Quit. It asks first when something is still running |
 
-Text too small or too big? **Settings → Colors & Layout → Display Size** has three sizes.
+Text too small or too big? **Settings → Look → Display Size** has three sizes.
 
 ## If You Used the Browser Version
 
