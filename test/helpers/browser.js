@@ -29,7 +29,7 @@ export function findChrome() {
 /** Drive the page at `wsUrl` (a DevTools address). `end` stops the program showing it. */
 async function drive(wsUrl, { width, height, timezone = '', end }) {
   const ws = new WebSocket(wsUrl);
-  await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
+  await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', () => j(new Error('the page doesn\'t answer'))); setTimeout(() => j(new Error('the page doesn\'t answer')), 20000).unref(); });
 
   let seq = 0;
   const pending = new Map();
@@ -44,9 +44,13 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
   });
+  // A page that's gone never answers, and a test that waits for it would hang without a word (4.0.1's check on Linux).
+  ws.addEventListener('close', () => { for (const { reject } of pending.values()) reject(new Error('the page closed')); pending.clear(); });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
+    if (ws.readyState !== WebSocket.OPEN) return reject(new Error(`the page closed before ${method}`));
     const id = ++seq;
-    pending.set(id, { resolve, reject });
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`no answer to ${method} ${String(params.expression || '').slice(0, 200)}`)); }, 90000);
+    pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
     ws.send(JSON.stringify({ id, method, params }));
   });
   await send('Runtime.enable');
@@ -223,7 +227,7 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
 
 /** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */
 export async function attach(port, { width = 1600, height = 1200 } = {}) {
-  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page' && t.url.startsWith('http'));
+  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(10000) })).json()).find((t) => t.type === 'page' && t.url.startsWith('http'));
   return drive(page.webSocketDebuggerUrl, { width, height, end: async () => {} });
 }
 

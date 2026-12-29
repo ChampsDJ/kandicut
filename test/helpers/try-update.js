@@ -58,9 +58,10 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
   }
 
   let release;
+  let hidden = Promise.resolve(); // the download waits for this
   const web = http.createServer((req, res) => {
     if (req.url === '/repos/ChampsDJ/kandicut/releases/latest') return res.end(JSON.stringify({ tag_name: `v${release.version}`, body: '## New\n\n- **Something** to try\n\n## Downloads\n\n- not this', assets: [{ name: fileFor(release.version), size: release.size, digest: `sha256:${release.sha256}` }] }));
-    if (req.url === `/ChampsDJ/kandicut/releases/download/v${release.version}/${fileFor(release.version)}`) return fs.createReadStream(release.out).pipe(res);
+    if (req.url === `/ChampsDJ/kandicut/releases/download/v${release.version}/${fileFor(release.version)}`) return void hidden.then(() => fs.createReadStream(release.out).pipe(res));
     res.writeHead(404).end();
   });
   await new Promise((r) => web.listen(0, '127.0.0.1', r));
@@ -117,6 +118,9 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     release = pack('98.0', (main) => fs.writeFileSync(main, 'process.exit(3);\n')); // starts as a program, but never opens
     page = await show();
     const update = async ({ onClose = false } = {}) => {
+      // A click takes about 3 seconds in a window nobody sees, and the download can be done by then: it would restart before Hide is pressed.
+      let go;
+      if (onClose) hidden = new Promise((r) => { go = r; });
       await page.click('#gear');
       await page.click('[data-pane="updates"]');
       await page.click('#update-now');
@@ -127,6 +131,8 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
       if (onClose) {
         await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-ok').textContent === 'Hide'`, { what: 'the progress' });
         await page.click('#dlg-ok');
+        await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the progress to be hidden' });
+        go();
         await until(async () => (await state())?.app.phase === 'ready', 'the update to be ready', 300);
         await page.evaluate(`document.title = 'close the window'`);
       }
@@ -215,6 +221,7 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     page = await show();
     say('turned an add-on off and restarted');
   } catch (err) {
+    say(`failed: ${err.message}`); // now, in case closing the app doesn't work either
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 'none'; } };
     throw new Error(`${err.message}\nthe update says: ${read(path.join(data, 'app-update.json'))}\nwhy it kept the old layout: ${read(path.join(data, 'layout.json'))}\nthe app says: ${JSON.stringify((await state())?.app ?? 'nothing')}\nnext to the app: ${fs.readdirSync(path.dirname(folder)).join(', ')}`);
   } finally {

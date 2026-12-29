@@ -70,7 +70,7 @@ export function fileSafe(name) {
 
 /** The number of an event: "51" and "Vol 51" are 51, "Festival Day 2" is 2. Without one, its name. */
 export function eventNumber(event) {
-  return /(\d+)(?!.*\d)/.exec(String(event ?? ''))?.[1] ?? fileSafe(event);
+  return String(event ?? '').match(/\d+/g)?.at(-1) ?? fileSafe(event);
 }
 
 /**
