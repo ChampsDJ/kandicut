@@ -6,7 +6,8 @@
 <a href="https://github.com/ChampsDJ/kandicut/releases/latest">Download</a> ·
 <a href="docs/tutorials/README.md">Tutorials</a> ·
 <a href="docs/CHANGELOG.md">What's New</a> ·
-<a href="docs/ROADMAP.md">Roadmap</a>
+<a href="docs/ROADMAP.md">Roadmap</a> ·
+<a href="https://ko-fi.com/champsdj">Leave a Tip</a>
 </p>
 
 ![Source in KandiCUT, ready for a link](docs/images/readme-source.png)
