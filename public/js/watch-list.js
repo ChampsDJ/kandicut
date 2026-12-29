@@ -1,7 +1,7 @@
 // The watch list in the Source tab: channels that are recorded whenever they go live.
-import { channelName, linkKey } from './time.js';
+import { channelName, fullLink, linkKey } from './time.js';
 import { icon } from './icons.js';
-import { $, api, esc, setRows, toast } from './ui.js';
+import { $, api, esc, setRows, toast, hint } from './ui.js';
 import { toolFor } from './source.js';
 
 function words({ status, note, checkedAt }) {
@@ -38,10 +38,9 @@ export function watchPanel({ S }) {
   $('#watch-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const box = $('#watch-url');
-    let url = box.value.trim();
-    if (/^[\w-]+(\.[\w-]+)+\//.test(url)) url = `https://${url}`;
-    if (!/^https?:\/\/[^\s/]+\/\S+/i.test(url)) return toast('Paste the link of a channel, like https://www.twitch.tv/name', 'error');
-    if (/youtu\.be\/|youtube\.com\/(watch|shorts|live\/)/i.test(url)) return toast('That\'s the link of one video. Paste the link of the channel, like https://www.youtube.com/@name', 'error', 7000);
+    const url = fullLink(box.value);
+    if (!/^https?:\/\/[^\s/]+\/\S+/i.test(url)) return hint('Paste the link of a channel, like https://www.twitch.tv/name', 'error');
+    if (/youtu\.be\/|youtube\.com\/(watch|shorts|live\/)/i.test(url)) return hint('That\'s the link of one video. Paste the link of the channel, like https://www.youtube.com/@name', 'error');
     const { on, list } = S.config.watch;
     if (list.some((c) => linkKey(c.url) === linkKey(url))) return toast('That channel is on the list already.', 'info');
     if (list.length >= 20) return toast('The list is full: 20 channels at most.', 'error');

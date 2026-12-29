@@ -215,7 +215,7 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
     await click(`#pop-menu [data-act="${act}"]`);
   }
 
-  return { evaluate, waitFor, chooseVideo, openFile, setAct, center, click, rightClick, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
+  return { send, mouse, evaluate, waitFor, chooseVideo, openFile, setAct, center, click, rightClick, type, key, drag, goto, initScript, viewport, screenshot, close, errors };
 }
 
 /** Drive the window of an app that was started with a debugging port (KANDI_DEBUG_PORT). */

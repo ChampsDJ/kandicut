@@ -21,6 +21,7 @@ export function settingsWindow({ S, browseFolder, about, save }) {
       el.value = S.config[el.name] ?? '';
       filled.set(el, el.value);
     }
+    checkNames();
   }
 
   function turnTo(name) {
@@ -94,7 +95,14 @@ export function settingsWindow({ S, browseFolder, about, save }) {
   });
   $('#settings-close').addEventListener('click', () => hide());
   over.addEventListener('pointerdown', (e) => { if (e.target === over) hide(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen() && !menuIsOpen() && !$('dialog[open]')) hide(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen() || menuIsOpen() || $('dialog[open]')) return;
+    e.preventDefault(); // or the same key also closes the question about what isn't saved
+    hide();
+  });
+  /** Without the artist every set gets the same name. That's allowed, but not without a word. */
+  function checkNames() { $('#names-note').hidden = !form.setTemplate.value.trim() || /\{artist(_slug)?\}/.test(form.setTemplate.value); }
+  form.setTemplate.addEventListener('input', checkNames);
 
   return { show, hide, close: () => hide(), isOpen, fill };
 }

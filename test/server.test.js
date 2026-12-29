@@ -145,7 +145,7 @@ const SETS = [
 test('export refuses bad sets before running anything', media, async () => {
   const cases = [
     [{ source: 'Neon-99.mp4', segments: [] }, /No sets/],
-    [{ source: 'Neon-99.mp4', segments: [{ name: 'A', start: '0:30', end: '0:10', filename: 'a.mp4' }] }, /after start/],
+    [{ source: 'Neon-99.mp4', segments: [{ name: 'A', start: '0:30', end: '0:10', filename: 'a.mp4' }] }, /ends before it starts/],
     [{ source: 'Neon-99.mp4', segments: [{ name: 'A', start: '5:00', end: '6:00', filename: 'a.mp4' }] }, /after the video ends/],
     [{ source: 'Neon-99.mp4', segments: [{ name: 'A', start: 'abc', end: '0:10', filename: 'a.mp4' }] }, /invalid/],
     [{ source: 'Neon-99.mp4', segments: [{ name: 'A', start: '-0:10', end: '0:10', filename: 'a.mp4' }] }, /invalid|before the start/],

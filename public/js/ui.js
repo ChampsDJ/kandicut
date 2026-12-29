@@ -27,7 +27,7 @@ export function once(fn) {
   return async (...args) => {
     if (busy) return;
     busy = true;
-    try { await fn(...args); } finally { busy = false; }
+    try { return await fn(...args); } finally { busy = false; }
   };
 }
 
@@ -51,13 +51,26 @@ export function setRows(list, rows) {
   next.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
 }
 
-export function toast(text, level = 'info', ms = 5000) {
+/**
+ * A message for a moment, the newest on top. One that's there already isn't shown twice, but stays longer. `id`: it takes the place of
+ * an older one about the same thing. `until`: when it's no longer true: 'typing' (it's about what's in a box, or what to do first) or
+ * 'video' (it's about the open video). Then doneWith() takes it away.
+ */
+export function toast(text, level = 'info', ms = 5000, { id = '', until = '' } = {}) {
+  for (const old of $$('#toasts .toast:not(.news)')) if (old.textContent === text || (id && old.dataset.id === id)) old.remove();
   const el = document.createElement('div');
   el.className = `toast ${level}`;
+  el.dataset.id = id;
+  el.dataset.until = until;
   el.textContent = text;
-  $('#toasts').append(el);
+  $('#toasts').prepend(el);
   setTimeout(() => el.remove(), ms);
 }
+/** Messages that did their job. */
+export const doneWith = (...what) => { for (const el of $$('#toasts .toast')) if (what.includes(el.dataset.until)) el.remove(); };
+document.addEventListener('input', () => doneWith('typing'), true);
+/** What to do first, or what's wrong with something you typed. */
+export const hint = (text, level = 'info', ms = 7000) => toast(text, level, ms, { until: 'typing' });
 
 const LOOKED = 10; // seconds
 /**
@@ -72,7 +85,7 @@ export function newsCard({ id, title, body, level = 'ok' }) {
   $('b', el).textContent = title;
   $('span', el).textContent = body;
   for (const old of $$('#toasts [data-news]')) if (old.dataset.news === String(id)) old.remove();
-  $('#toasts').append(el);
+  $('#toasts').prepend(el);
   let left = LOOKED;
   const timer = setInterval(() => {
     if (document.hasFocus() && !document.hidden) left -= 1;

@@ -6,6 +6,7 @@
 npm start          # start it, with the page in your browser
 npm run dev        # restart automatically when server files change
 npm test           # all tests, about a minute and a half (needs Node.js 22 or newer)
+npm run test:messy # somebody who clicks, types and drags at random, about a minute
 npm run test:real  # cut accuracy on one of your real recordings (read-only)
 npm run screenshots  # remake the labeled screenshots, and the tables under them
 npm run shortcut   # make the desktop shortcut
@@ -39,6 +40,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `show.test.js` | a generated 7-minute show: show start and end, through the real analysis |
 | `browser.test.js` | the page in headless Chrome: the first start, presets, one or more links, the app's menu and sizes, making sets with the mouse, keys and timeline drag, export, reload, delete, two questions at once |
 | `screens.test.js` | more of the page: the timeline that comes along with the playhead, cuts it holds on to, Play, menus on a right-click, unsaved settings, and the screen it opens on |
+| `small-things.test.js` | what somebody ran into by just using it: messages, links without https, sets on top of each other, the Jobs drawer after an export, a damaged video, and the length of a .ts after a drop |
 | `names.test.js` | file names: any show's are allowed on every system |
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `harness.test.js` | the helper that starts a server for a test, when its port was just taken |
@@ -51,6 +53,11 @@ folders, so your real settings, recordings and sets are never touched:
 | `themes.test.js` | every color theme is readable |
 | `config.test.js` | loading settings from an older version or another system, or a broken file, and values that make no sense |
 | `time.test.js` | the smaller pieces |
+
+`npm run test:messy` isn't part of `npm test`. Three messy users go through the page at once, with throwaway folders and a pretend
+stream. After every step it looks for errors, a page that stands still, sets that disappear or aren't saved, files that changed, and
+messages that make no sense. Every run is different: `npm run test:messy -- --seed 7` makes the same choices as the one that said
+*Seed 7*. `--users`, `--steps` and `--seconds` make it bigger. What each one did is in the file it names at the end.
 
 The media tests make short test videos, so they need an ffmpeg build with
 libx264: put the ones from a downloaded KandiCUT (`tools/ffmpeg`) in a folder `.ffmpeg` here, so the

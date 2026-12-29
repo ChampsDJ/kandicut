@@ -1,5 +1,5 @@
 // Open Video, a window from the Source screen: cut a video that's already on this computer.
-import { $, api, esc, toast } from './ui.js';
+import { $, api, esc, once, toast } from './ui.js';
 import { fileSafe, fillTemplate, formatBytes, formatTime } from './time.js';
 
 /** Whether this browser or app plays H.265: that depends on the computer. */
@@ -50,14 +50,14 @@ export function openVideoWindow({ S, open }) {
     render();
   }
 
-  async function choose() {
+  const choose = once(async () => {
     try {
       toast('Choose a video in the window that just opened.', 'info', 4000);
       const { path } = await api('POST', '/api/pick-video', { start: form.path.value.trim() });
       if (path) { form.path.value = seen = path; look(); }
     } catch (err) { toast(err.message, 'error'); }
-  }
-  $('#video-browse').addEventListener('click', choose);
+  });
+  $('#video-browse').addEventListener('click', () => choose());
   // Pasting a path is enough, and so is Enter.
   const changed = () => { if (form.path.value !== seen) { seen = form.path.value; look(); } };
   form.path.addEventListener('change', changed);

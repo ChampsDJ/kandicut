@@ -286,7 +286,7 @@ test('a stream that drops and comes back is recorded into the same file', needsM
   assert.equal(back.drops.length, 1);
   assert.ok(back.drops[0].seconds >= 1 && back.drops[0].seconds < 10, JSON.stringify(back.drops));
   const known = (await s.api('GET', '/api/recording?file=Neon-61.ts')).json;
-  assert.deepEqual(known, { startedAt: back.recordingSince, drops: [{ at: back.drops[0].at, seconds: back.drops[0].seconds }] }, 'set times can be found around it');
+  assert.deepEqual(known, { startedAt: back.recordingSince, drops: [{ at: back.drops[0].at, seconds: back.drops[0].seconds, bytes: back.drops[0].bytes }] }, 'set times can be found around it');
   // It ends (which looks like another drop), and Stop says: that was all.
   await statusIs(s, 'reconnecting');
   await s.api('POST', '/api/capture/stop', {});

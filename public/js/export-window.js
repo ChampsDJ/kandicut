@@ -13,7 +13,7 @@ const plural = (n) => `${n} Set${n > 1 ? 's' : ''}`;
  */
 export async function askExport({ files, extras, exportAs, dir, note, warnings, size, free, setLevel }) {
   const replaces = files.some((f) => f.replaces);
-  const row = (f, i) => `<li style="--c:${f.color};--next:${files[i + 1]?.color || f.color}" title="${esc(f.filename)}"><span class="num bead">${i + 1}</span><span class="what"><b>${esc(f.name || '(No Name)')}</b><code>${esc(f.filename)}</code></span>${f.replaces ? '<span class="note">Replaces the Old One</span>' : ''}<span class="mono">${formatTime(Math.max(0, f.end - f.start)).replace(/^(00:0?|0)/, '')}</span></li>`;
+  const row = (f, i) => `<li style="--c:${f.color};--next:${files[i + 1]?.color || f.color}" title="${esc(f.filename)}"><span class="num bead">${i + 1}</span><span class="what"><b>${esc(f.name.trim() || '(No Name)')}</b><code>${esc(f.filename)}</code></span>${f.replaces ? '<span class="note">Replaces the Old One</span>' : ''}<span class="mono">${formatTime(Math.max(0, f.end - f.start)).replace(/^(00:0?|0)/, '')}</span></li>`;
   const more = describeExtras({ ...extras, level: false }, exportAs);
   const full = size !== null && free !== null && size > free;
   const answer = await dialog({

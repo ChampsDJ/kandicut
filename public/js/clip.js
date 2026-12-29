@@ -119,7 +119,7 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
       // The frame can be dragged to anywhere in between.
       const canvas = $('#clip-canvas');
       let from = null;
-      canvas.onpointerdown = (e) => { if (room > 0) { canvas.setPointerCapture(e.pointerId); from = { x: e.clientX, at: x.at }; } };
+      canvas.onpointerdown = (e) => { if (room > 0 && !e.button) { canvas.setPointerCapture(e.pointerId); from = { x: e.clientX, at: x.at }; } };
       canvas.onpointermove = (e) => {
         if (!from) return;
         const scale = canvas.getBoundingClientRect().width / LOOK.width;

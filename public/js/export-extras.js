@@ -2,9 +2,9 @@
 import { canDo, cleanExtras, FADES, tracklist } from './extras.js';
 import { describe, formatOf } from './formats.js';
 import { niceSelect } from './menu.js';
-import { $, $$, api, dialog, esc, toast } from './ui.js';
+import { $, $$, api, dialog, esc, once, toast } from './ui.js';
 
-const browseImage = (start) => api('POST', '/api/pick-image', { start }).then((r) => r.path);
+const browseImage = once((start) => api('POST', '/api/pick-image', { start }).then((r) => r.path));
 
 /** Ask what to add. Resolves with the choice, or null. */
 export async function askExtras({ now, exportAs }) {

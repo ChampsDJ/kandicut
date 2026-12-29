@@ -32,6 +32,9 @@ h2 { font-size: 21px; font-weight: 700; margin: 0; letter-spacing: .005em; }
 h3 { font-size: 18px; margin: 0 0 14px; }
 .section-sub { color: var(--ink-soft); font-size: 14px; margin: 4px 0 0; }
 code, .log, .timecode, .mono { font-family: var(--mono); }
+/* It's an app, not a page: dragging the mouse doesn't turn labels blue. What somebody may want to copy can still be selected. */
+body { user-select: none; }
+input, textarea, pre, code, .job, #dlg-body, .news { user-select: text; }
 .hint { color: var(--ink-faint); font-size: 13px; font-weight: 400; }
 [hidden] { display: none !important; }
 
@@ -221,6 +224,8 @@ button.row:hover:not(:disabled) { background: none; color: var(--link); }
 .source-main > p { margin: 0; padding: 8px 16px; font-size: 13.5px; border-bottom: 1px solid var(--hair); }
 .tiles { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--line) transparent; background: var(--gap); padding-top: 4px; display: grid; grid-auto-rows: auto; gap: 4px; } /* the columns and rows: layOut() in source.js */
 #captures, #streams { display: contents; }
+.capture.idle { order: 1; } /* what ended comes after what you can start */
+.tiles .add-tile { order: 2; }
 .tile { min-width: 0; background: var(--panel); }
 :is(.stream, .capture).tile { display: flex; flex-direction: column; container: tile / inline-size; }
 .add-tile { display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--ink-faint); font-size: 13.5px; }
@@ -525,7 +530,7 @@ kbd { font: 12px var(--mono); background: var(--panel-3); border: 1px solid var(
 .recent li { flex: 1 1 0; min-width: 0; max-width: 276px; }
 .recent button { width: 100%; display: grid; justify-items: start; gap: 0; padding: 0; background: none; border-radius: 12px; font-weight: 400; color: var(--ink-faint); font-size: 13.5px; }
 .recent button:hover:not(:disabled) { background: none; }
-.recent img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 9px; border-radius: 11px; background: var(--well); }
+.recent .no-pic, .recent img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 9px; border-radius: 11px; background: var(--well); }
 .recent button:hover img { outline: 2px solid var(--link); outline-offset: 2px; }
 .recent b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: 14px; }
 .cut-empty .actions { margin-top: 28px; justify-content: center; }
@@ -614,8 +619,11 @@ html:not([data-view="cut"]) #cut-saved { display: none; }
 .job .err { color: var(--red); font-size: 14px; margin-top: 6px; }
 
 /* ---- toasts & dialog ---- */
-.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 70px; display: grid; gap: 10px; z-index: 30; justify-items: center; pointer-events: none; }
+/* At the top, under the header: there are pictures there, and the buttons are at the bottom. */
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--bar, 0px) / var(--size, 1) + 62px); display: grid; gap: 10px; z-index: 30; justify-items: center; pointer-events: none; }
 .toast { background: var(--panel-2); border: 1px solid var(--line); border-color: var(--link); padding: 12px 16px; border-radius: 14px; max-width: 460px; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.4); white-space: pre-line; }
+body:has(> .titlebar:not([hidden])) .toasts { --bar: 46px; }
+.toasts > :nth-child(n+4) { display: none; } /* until there's room */
 .toast.error { border-color: var(--red); }
 .toast.ok { border-color: var(--green); }
 /* Clicks go through it, except on its button: it can be there for a while. */

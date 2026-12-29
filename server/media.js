@@ -139,6 +139,16 @@ export function remuxArgs(input, output, overwrite, joined = false) {
 }
 
 /**
+ * Where a stream dropped, its .ts can have half a piece of sound, and ffmpeg gives up on the whole file there when it copies.
+ * The same command, but leaving out what's damaged. null if that wasn't why, or it was left out already.
+ */
+export function skipDamaged(args, log) {
+  const at = args.findIndex((a, i) => a === '-i' && /\.ts$/i.test(args[i + 1] || ''));
+  if (at < 0 || args.includes('+discardcorrupt') || !log.some((l) => /Error parsing ADTS|Error applying bitstream filters/.test(l))) return null;
+  return [...args.slice(0, at), '-fflags', '+discardcorrupt', ...args.slice(at)];
+}
+
+/**
  * Cut one set. -ss/-to go before -i so ffmpeg seeks straight to the set
  * instead of decoding everything before it. Without `encode` the video and audio
  * are copied, so nothing is lost; the cut snaps to the keyframe at or before the

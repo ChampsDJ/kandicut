@@ -268,7 +268,7 @@ export function createTimeline({ overview, detail, video, playhead, state: S, zo
       ctx.beginPath(); ctx.rect(x1 + 4, 0, Math.max(0, x2 - x1 - 10), row); ctx.clip();
       ctx.fillStyle = '#1c1f26';
       ctx.font = `700 ${isOverview ? 11.5 : 13.5}px ${FONT}`;
-      ctx.fillText(s.name || 'No Name Yet', Math.max(x1, 0) + 10, (row - 5) / 2 + 1);
+      ctx.fillText(s.name.trim() || 'No Name Yet', Math.max(x1, 0) + 10, (row - 5) / 2 + 1);
       ctx.restore();
       if (!isOverview) {
         ctx.fillStyle = s.color;

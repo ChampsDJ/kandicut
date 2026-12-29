@@ -1,10 +1,16 @@
 // Time helpers shared by the server and the browser.
 
-/** Parse "1:02:03.5", "62:03", "3723" or a number into seconds. Returns NaN if invalid. */
+/** Parse "1:02:03.5", "62:03", "010203", "3723" (seconds) or a number into seconds. Returns NaN if invalid. */
 export function parseTime(value) {
   if (typeof value === 'number') return value;
-  const s = String(value ?? '').trim();
+  let s = String(value ?? '').trim();
   if (!s) return NaN;
+  // The boxes show 01:10:00, so 011000 is that without the colons. Nobody means 11,000 seconds.
+  const digits = /^(\d{1,2})(\d\d)(\d\d)(\.\d+)?$/.exec(s);
+  if (digits) {
+    if (digits[2] > 59 || digits[3] > 59) return NaN;
+    s = `${digits[1]}:${digits[2]}:${digits[3]}${digits[4] || ''}`;
+  }
   const parts = s.split(':');
   if (parts.length > 3) return NaN;
   let total = 0;
@@ -113,5 +119,27 @@ export function onlyTool(url) {
   return /^twitch/i.test(host) && !/^(videos|[^/]+\/(v|video|clip))\//i.test(path || '') ? 'streamlink' : 'yt-dlp';
 }
 
-/** "https://www.twitch.tv/mossy_live" → "mossy_live" */
-export const channelName = (url) => { try { const u = new URL(url); return decodeURIComponent(u.pathname.split('/').filter((p) => p && !/^(live|channel|c|user)$/i.test(p))[0] || u.hostname).replace(/^@/, ''); } catch { return ''; } };
+/** A link the way it has to be: people also type "twitch.tv/mossy". */
+export const fullLink = (text) => { const s = String(text ?? '').trim(); return /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(:\d+)?\/\S/i.test(s) ? `https://${s}` : s; };
+
+/** Whether something can be recorded from it. The front page of Twitch or YouTube is no channel. */
+export function isLink(text) {
+  try {
+    const u = new URL(fullLink(text));
+    return /^https?:$/.test(u.protocol) && !/\s/.test(fullLink(text)) && !(onlyTool(u.href) && u.pathname === '/');
+  } catch { return false; }
+}
+
+/** What a tile or the watch list calls a link: "https://www.twitch.tv/mossy_live" → "mossy_live". A link of one video has no name in it: "Video". */
+export function channelName(url) {
+  try {
+    const u = new URL(fullLink(url));
+    const host = u.hostname.replace(/^(www|m)\./, '');
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (host === 'clips.twitch.tv') return 'Clip';
+    if (host === 'youtube.com' && parts[0] === 'playlist') return 'Playlist';
+    if (host === 'youtu.be' || (host === 'youtube.com' && (/^(watch|shorts|embed)$/i.test(parts[0]) || (/^live$/i.test(parts[0]) && parts[1])))
+      || (host === 'twitch.tv' && /^videos$/i.test(parts[0])) || (host === 'vimeo.com' && /^\d+$/.test(parts[0]))) return 'Video';
+    return decodeURIComponent(parts.find((p) => !/^(live|channel|c|user)$/i.test(p)) || host).replace(/^@/, '');
+  } catch { return ''; }
+}

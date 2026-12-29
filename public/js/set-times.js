@@ -28,7 +28,7 @@ export async function askLineup({ start, duration, zone, showEnd, stageHint = ''
     found = set && Number.isFinite(startedAt) ? findSets(set, { startedAt, duration, zone: $('#st-zone').value, drops: known ? start.drops : [], showEnd }) : [];
     const inside = found.filter((s) => s.inside).length;
     $('#st-found').innerHTML = found.length
-      ? `<table class="files"><tbody>${found.map((s) => `<tr class="${s.inside ? '' : 'faint'}"><td>${esc(s.name) || '<span class="hint">(no name)</span>'}</td><td class="mono nowrap">${s.inside ? `${formatTime(s.start)} → ${formatTime(s.end)}` : 'Not in this recording'}</td></tr>`).join('')}</tbody></table>`
+      ? `<table class="files"><tbody>${found.map((s) => `<tr class="${s.inside ? '' : 'faint'}"><td>${esc(s.name) || '<span class="hint">(no name)</span>'}</td><td class="mono nowrap">${s.inside ? `${formatTime(s.start)} → ${formatTime(s.end)}` : 'Not in this recording'}</td></tr>`).join('')}</tbody></table>${inside ? '' : '<p class="note">None of these are in this recording. Check when it started, and what time zone the times are in.</p>'}`
       : `<p class="hint">${!$('#st-text').value.trim() ? 'The sets show up here, with where they are in the recording.' : groups.length ? 'Fill in when the recording started.' : 'No times found yet. A line needs a time and a name, like “8:00 PM - 9:00 PM Neon Fox”.'}</p>`;
     $('#dlg-ok').disabled = !inside;
     $('#dlg-ok').textContent = !inside ? 'Make the Sets' : replaces ? `Replace With ${inside} Set${inside > 1 ? 's' : ''}` : `Make ${inside} Set${inside > 1 ? 's' : ''}`;

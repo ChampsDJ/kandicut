@@ -23,7 +23,7 @@ tagged afterward from the commit history, so `package.json` still says
 - Drag the lines between the panels to make them larger. The app remembers it, and a double-click brings the usual size back.
 - Drop a video anywhere on the window to open it.
 - With no video open, **Cut Sets** shows your newest recordings, each with a picture out of the video.
-- Right-click a set, a recording or an exported file for what you can do with it.
+- Right-click a set (also on the timeline), a recording or an exported file for what you can do with it.
 - The playhead holds on to the start and end of your sets, and the timeline comes along when you drag it past the edge.
 - **Source** has a frame for every stream. While it's recorded, the frame shows the whole picture of the stream, about one a minute, and how much of it arrives. One stream gets nearly the whole window, two are side by side.
 - Every frame has its own name, **Start Capture**, **Stop Capture** and **Schedule**. **Stop All** is there when several run.
@@ -48,6 +48,9 @@ tagged afterward from the commit history, so `package.json` still says
 - **One File With Chapters** is gone. The tracklist is still there.
 - Twitch is only recorded with streamlink, and YouTube with yt-dlp. For other sites you can still choose.
 - Times on the timeline are always written in full, like `01:05:00`.
+- Messages are at the top of the window, away from the buttons. The same one isn't shown twice, and it goes away once you did what it asks.
+- A link works without `https://`, and a time without the colons: `011000` is `01:10:00`.
+- Double-click a .ts in **Files** and KandiCUT offers to convert it, or opens the .mp4 that's there already.
 
 ### Upgrade notes
 
@@ -56,6 +59,9 @@ tagged afterward from the commit history, so `package.json` still says
 ### Fixed
 
 - Opening a very large video sat at 100% for minutes. It's ready sooner now, and says *Finishing…* while the file is closed.
+- A set that ends before it starts stopped the export only after you confirmed it. Now KandiCUT takes you to that set first.
+- After a stream dropped, converting to .mp4 or exporting could fail on a damaged piece of sound. KandiCUT now leaves out only that piece.
+- After a stream dropped, **Files** showed the wrong length for its .ts.
 - The timeline and the video keep up when you drag through a long recording.
 - Some Twitch streams arrive in another format. After a drop in one of those, converting lost everything that came later. Now all of it is there, and **Files** shows the right length.
 - Pictures in **Files** no longer hold up the rest of the page.

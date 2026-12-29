@@ -71,7 +71,8 @@ are made with web technology too. The difference is in the design.
 | Part | Where it is |
 | --- | --- |
 | The rail, Cut Sets | tried once, and everything from that round is fixed |
-| Source, Files, Settings, Open Video, Export, Make a Clip, small windows | built, not tried yet |
+| Source, Files | tried twice, and everything from that is fixed; also recorded real Twitch and YouTube streams |
+| Settings, Open Video, Export, Make a Clip, small windows | built, and tested by clicking through them; still to be tried by the people who use it |
 
 4. Trying them one by one, and changing what isn't right yet.
 5. The tutorials and all their pictures again.

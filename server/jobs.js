@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { skipDamaged } from './media.js';
 import { quoteArg, samePath, stopProcess } from './platform.js';
 
 const LOG_LINES = 200;
@@ -201,7 +202,21 @@ export class JobManager extends EventEmitter {
     });
     proc.stderr.on('data', (chunk) => { pushLog(job.log, chunk.toString()); throttled(); });
     proc.on('error', (err) => this.finish(job, -1, `${err.message} (is "${spec.bin}" installed and on PATH?)`));
-    proc.on('close', (code) => this.finish(job, code));
+    proc.on('close', (code) => this.again(job, code) || this.finish(job, code));
+  }
+
+  /** ffmpeg stopped at a damaged piece of a recording: once more without that. false if it was something else. */
+  again(job, code) {
+    const spec = job._spec;
+    const args = code !== 0 && !job._canceled && !job._finishing && skipDamaged(spec.args, job.log);
+    if (!args) return false;
+    if (spec.output && !spec.outputExisted) fs.rmSync(spec.output, { force: true, maxRetries: 5, retryDelay: 100 });
+    spec.args = args;
+    job.command = [spec.bin, ...args].map((a) => quoteArg(a)).join(' ');
+    job.progress = job._from || 0;
+    pushLog(job.log, 'KandiCUT: a piece of this recording is damaged. Trying again without that piece.');
+    this.main(job);
+    return true;
   }
 
   /** Its own last step, however it ended. */

@@ -16,7 +16,7 @@ import { muxerOf } from './encode.js';
 import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
 import { allCopies, copyOf, forgetCopy, rememberCopy, sameVideoThere } from './copies.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
-import { channelName, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
+import { channelName, fullLink, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
 import { CLIP_MAX, cleanExtras, shapeOf } from '../public/js/extras.js';
 import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/formats.js';
 import { qualityOr } from '../public/js/quality.js';
@@ -433,9 +433,9 @@ function validateSegments(segments, duration, ext = 'mp4') {
     if (!s || typeof s !== 'object') throw new HttpError(400, `Set ${i + 1} isn't a set`);
     const start = parseTime(s.start);
     const end = parseTime(s.end);
-    const label = String(s.name || `Set ${i + 1}`);
+    const label = String(s.name || '').trim() || `Set ${i + 1}`;
     if (!Number.isFinite(start) || !Number.isFinite(end)) throw new HttpError(400, `${label}: invalid start/end time`);
-    if (end <= start) throw new HttpError(400, `${label}: end must be after start`);
+    if (end <= start) throw new HttpError(400, `${label} ends before it starts`);
     if (duration && start >= duration) throw new HttpError(400, `${label}: starts after the video ends`);
     return { name: label, start, end, filename: setFileName(s.filename, ext) };
   });
@@ -495,7 +495,7 @@ function beginCapture(cfg, { stage = '', event = '', convert = cfg.autoRemux, to
     startAt,
     stopAt,
     onRecording: (state) => {
-      try { rememberStart(state.path, { startedAt: state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds }) => ({ at, seconds })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
+      try { rememberStart(state.path, { startedAt: state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds, bytes }) => ({ at, seconds, bytes })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
     },
     onEnd: (state) => {
       watch.ended(state);
@@ -813,7 +813,7 @@ const routes = {
     const event = fileSafe(body.event);
     if (!event) throw new HttpError(400, 'Enter an event name');
     if (event.length > 120) throw new HttpError(400, 'That event name is too long');
-    const link = String(body.channelUrl || cfg.channelUrl || '').trim();
+    const link = fullLink(body.channelUrl || cfg.channelUrl || '');
     const tool = onlyTool(link) || (body.tool === 'yt-dlp' ? 'yt-dlp' : 'streamlink');
     if (!/^https?:\/\/\S{1,2000}$/i.test(link)) throw new HttpError(400, 'Enter the link of the stream, starting with https://');
     const stage = fileSafe(body.stage || '').slice(0, 60);
@@ -881,7 +881,7 @@ const routes = {
     const folder = url.searchParams.get('folder');
     const file = existingIn(folder, name);
     // One that's still being written has no length yet.
-    const about = captures.writing(name) && samePath(path.dirname(file), outDir()) ? null : await aboutVideo(getConfig().ffprobePath, file);
+    const about = captures.writing(name) && samePath(path.dirname(file), outDir()) ? null : await aboutVideo(getConfig().ffprobePath, file, /\.ts$/i.test(name) && samePath(path.dirname(file), outDir()) ? startOf(file).drops.map((d) => d.bytes) : []);
     return { ...(about || {}), sets: folder === 'sets' ? [] : setsOf(name) };
   },
 

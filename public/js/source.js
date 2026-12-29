@@ -1,12 +1,12 @@
 // The Source screen: a tile for every stream, before and while it's recorded.
-import { channelName, eventFromFile, fileSafe, fillTemplate, formatBytes, formatTime, linkKey, onlyTool } from './time.js';
+import { channelName, eventFromFile, fileSafe, fillTemplate, formatBytes, formatTime, fullLink, isLink, linkKey, onlyTool } from './time.js';
 import { QUALITIES, QUALITY_KEYS, qualityLabel, qualityOr } from './quality.js';
 import { askSchedule, shortWhen } from './set-times.js';
 import { FULL, hoursLeft, hoursText, NEARLY_FULL, TIGHT, usualRate } from './space.js';
 import { COLORS } from './timeline.js';
 import { icon } from './icons.js';
 import { niceSelect } from './menu.js';
-import { $, $$, api, dialog, dlg, esc, toast } from './ui.js';
+import { $, $$, api, dialog, dlg, esc, hint, toast } from './ui.js';
 
 /** What usually works best with a link: yt-dlp for YouTube and finished videos, streamlink for everything else. */
 export const toolFor = (url) => onlyTool(url) || (/^(https?:\/\/)?([\w-]+\.)*vimeo\.com\//i.test(url.trim()) ? 'yt-dlp' : 'streamlink');
@@ -140,7 +140,7 @@ export function sourceView({ S, onChange }) {
       quality.value = qualityOf(s);
       $('[name="tool"]', el).value = s.tool;
       const mine = names[used().indexOf(s)];
-      const [state, words] = !url ? ['', 'Paste a Link'] : !s.stage.trim() ? ['wait', s.multi ? 'Needs a Stage Name' : 'Needs a Name'] : !eventOf(s) ? ['wait', 'Needs an Event Name'] : names.filter((n) => n === mine).length > 1 ? ['wait', 'Needs a Different Name']
+      const [state, words] = !url ? ['', 'Paste a Link'] : !isLink(url) ? ['wait', 'Check the Link'] : !s.stage.trim() ? ['wait', s.multi ? 'Needs a Stage Name' : 'Needs a Name'] : !eventOf(s) ? ['wait', 'Needs an Event Name'] : names.filter((n) => n === mine).length > 1 ? ['wait', 'Needs a Different Name']
         : s.tool === 'yt-dlp' && S.tools?.ytdlp.ok === false ? ['wait', 'yt-dlp Isn\'t Working'] : ['good', whenOf(s) || 'Ready'];
       s.problem = state === 'good' ? '' : words;
       $('.ready', el).className = `ready ${state}`;
@@ -204,6 +204,7 @@ export function sourceView({ S, onChange }) {
     const s = streamAt(e.target);
     let more = {};
     if (e.target.name === 'event') return; // for this time only
+    if (e.target.name === 'channelUrl') s.url = fullLink(s.url);
     if (e.target.name === 'multi') { s.multi = e.target.checked; s.spare = false; guessNames(); }
     if (e.target.name === 'tool') { setTool(s, e.target.value); s.picked = s.tool !== toolFor(s.url); }
     // What you choose is also what the next stream starts with, and the watch list goes by.
@@ -363,9 +364,11 @@ export function sourceView({ S, onChange }) {
   async function start(s) {
     if (s.starting || isRecording(s)) return;
     const box = (name) => $(`[name="${name}"]`, tiles.get(s)).focus();
-    if (!s.url.trim()) { box('channelUrl'); return toast('Paste the link of a stream first.', 'error'); }
-    if (!isNamed(s)) { box(s.stage.trim() ? 'event' : 'stage'); return toast(`Give ${s.stage.trim() ? 'the event' : 'it'} a name first. The recording is named after it.`, 'error'); }
-    if (/Different/.test(s.problem)) { box('stage'); return toast('Another stream here has that name. Give this one its own.', 'error', 7000); }
+    if (!s.url.trim()) { box('channelUrl'); return hint('Paste the link of a stream first.', 'error'); }
+    if (!isLink(s.url)) { box('channelUrl'); return hint('That isn\'t the link of a stream. Paste one like https://www.twitch.tv/name', 'error'); }
+    s.url = fullLink(s.url);
+    if (!isNamed(s)) { box(s.stage.trim() ? 'event' : 'stage'); return hint(`Give ${s.stage.trim() ? 'the event' : 'it'} a name first. The recording is named after it.`, 'error'); }
+    if (/Different/.test(s.problem)) { box('stage'); return hint('Another stream here has that name. Give this one its own.', 'error'); }
     const body = { event: eventOf(s), stage: stageOf(s), channelUrl: s.url.trim(), tool: s.tool, quality: qualityOf(s), convert: Boolean(s.convert), retrySeconds: Number(s.retrySeconds) || 30, startAt: s.startAt || null, stopAt: s.stopAt || null };
     s.starting = true;
     renderStreams();
@@ -392,7 +395,7 @@ export function sourceView({ S, onChange }) {
     if (!list.length) return;
     const many = list.length > 1;
     stopAsking = list.map((c) => c.id);
-    const ok = await dialog({ title: many ? `Stop All ${list.length} Captures?` : 'Stop the Capture?', html: `<p>${!many && list[0].stage ? `<b>${esc(list[0].stage)}:</b> recording` : 'Recording'} stops now, without looking for the stream again. Everything recorded so far is kept.</p>`, ok: 'Stop Capture', slim: true });
+    const ok = await dialog({ title: many ? `Stop All ${list.length} Captures?` : 'Stop the Capture?', html: `<p>${!many && list[0].stage ? `<b>${esc(list[0].stage)}:</b> recording` : 'Recording'} stops now, without looking for the stream again. Everything recorded so far is kept.</p>`, ok: many ? 'Stop All' : 'Stop Capture', slim: true });
     const ids = stopAsking;
     stopAsking = null;
     if (ok) for (const c of running().filter((x) => ids.includes(x.id))) api('POST', '/api/capture/stop', { id: c.id }).catch((err) => toast(err.message, 'error'));

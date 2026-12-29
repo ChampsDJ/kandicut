@@ -151,7 +151,7 @@ export function filesView({ S, refresh, open, closing, isWritten }) {
     setRows($('#file-sets'), (a?.sets || []).map((s, i) => {
       const job = s.file && jobs.find((j) => (j.target || '').split(/[\\/]/).at(-1).toLowerCase() === s.file.toLowerCase());
       const how = job ? `<b class="now">${job.status === 'queued' ? 'Next' : `${Math.round(job.progress * 100)}%`}</b>` : s.done ? '<span class="ok-text" title="Exported">✓</span>' : `<span class="mono">${formatTime(s.length).replace(/^(00:0?|0)/, '')}</span>`;
-      return `<li class="${s.on ? '' : 'off'}" style="--c:${COLORS[i % COLORS.length]};--next:${COLORS[(i + 1) % COLORS.length]}"><span class="num bead">${i + 1}</span><span class="name">${esc(s.name || `Set ${i + 1}`)}</span>${how}</li>`;
+      return `<li class="${s.on ? '' : 'off'}" style="--c:${COLORS[i % COLORS.length]};--next:${COLORS[(i + 1) % COLORS.length]}"><span class="num bead">${i + 1}</span><span class="name">${esc(s.name.trim() || `Set ${i + 1}`)}</span>${how}</li>`;
     }));
   }
   side.addEventListener('click', (e) => {
@@ -177,7 +177,17 @@ export function filesView({ S, refresh, open, closing, isWritten }) {
     choose(f);
     popMenu($('[data-more]', e.target.closest('.file')), acts(f), { x: e.clientX, y: e.clientY });
   });
-  const main = (f) => acts(f).find((x) => x.act === 'open')?.run();
+  /** A double-click on a recording: cut it. A .ts has to be an .mp4 for that. */
+  async function main(f) {
+    if (tab !== 'recordings') return;
+    if (isWritten(f.name)) return toast('This one is still being recorded.', 'info');
+    if (canCut(f.name)) return open(f.name);
+    if (endingOf(f.name) !== 'ts') return;
+    const mp4 = S.files.find((x) => x.name.toLowerCase() === `${baseOf(f.name)}.mp4`.toLowerCase());
+    if (mp4) return open(mp4.name);
+    if ([...S.jobs.values()].some((j) => j.type === 'remux' && j.file === f.name && ['queued', 'running'].includes(j.status))) return toast('It\'s being converted. You can cut it when that\'s done.', 'info');
+    if (await dialog({ title: 'Convert It First?', html: `<p>Cut Sets needs an .mp4. <code>${esc(f.name)}</code> stays as it is.</p>`, ok: 'Convert to .mp4', slim: true })) convert(f.name);
+  }
   list.addEventListener('dblclick', (e) => { const f = fileAt(e); if (f && !e.target.closest('button, input')) main(f); });
   list.addEventListener('keydown', (e) => {
     const f = e.target.matches('.file') && fileAt(e);
