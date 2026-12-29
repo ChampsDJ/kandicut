@@ -41,8 +41,7 @@ test('every picture in the guide has the table that matches its labels', () => {
 });
 
 test('no picture is left over', () => {
-  const several = [...shots.matchAll(/await together\(\w+, '([^']+)'\)/g)].map((m) => m[1]); // more screens in one
-  const used = [...pictures().map((p) => p.name), ...several].map((n) => `${n}.png`).sort();
+  const used = pictures().map((p) => `${p.name}.png`).sort();
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'docs', 'images')).filter((f) => f.endsWith('.png')).sort(), used);
 });
 
