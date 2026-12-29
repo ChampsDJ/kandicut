@@ -18,12 +18,20 @@ const exe = (dir) => path.join(dir, 'KandiCUT.exe');
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(kandi_|electron_)/i.test(k)));
 let count = 0;
 
+/** Node as a program with windows, like Electron is: a console program would open an empty console on the screen. */
+function windowed(data) {
+  const at = data.readUInt32LE(0x3c) + 0x5c; // "Subsystem" in the header: 3 is a console, 2 is windows
+  assert.equal(data.readUInt16LE(at), 3);
+  data.writeUInt16LE(2, at);
+  return data;
+}
+
 before(() => {
   if (only.skip) return;
   for (const d of [asNode, asApp]) fs.mkdirSync(d, { recursive: true });
   buildLauncher(exe(asNode));
   fs.copyFileSync(exe(asNode), exe(asApp));
-  fs.copyFileSync(process.execPath, path.join(asNode, 'KandiCUT-app.exe'));
+  fs.writeFileSync(path.join(asNode, 'KandiCUT-app.exe'), windowed(fs.readFileSync(process.execPath)));
   execFileSync(path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), ['/nologo', '/target:winexe', '/platform:x64', `/out:${path.join(asApp, 'KandiCUT-app.exe')}`, '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', path.join(ROOT, 'test', 'fixtures', 'splash-app.cs')]);
   for (const f of ['ffmpeg.dll', 'icudtl.dat', 'dxcompiler.dll', 'notes.txt']) fs.writeFileSync(path.join(asApp, f), 'x'.repeat(1000));
 });
