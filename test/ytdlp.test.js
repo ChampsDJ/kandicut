@@ -134,8 +134,12 @@ test('a video in several sizes: the page is told which, and gets the one you cho
   const { download } = (await start('58', 'sized-video', { choose: true, size: 1080 })).json;
   const [job] = await srv.waitJobs([download.id]);
   assert.match(job.command, /-S res:1080,fps/);
-  assert.ok((await start('59', 'video', { choose: true })).json.download, 'nothing to choose from');
-  assert.match((await start('60', 'sized-video', { size: '1;x' })).json.download.command || '', /^(?!.*1;x)/);
+  const only = (await start('59', 'video', { choose: true })).json.download;
+  assert.ok(only, 'nothing to choose from');
+  await srv.waitJobs([only.id]);
+  const odd = (await start('60', 'sized-video', { size: '1;x' })).json.download;
+  const [safe] = await srv.waitJobs([odd.id]); // the next test counts what's left of downloads
+  assert.doesNotMatch(safe.command, /1;x/);
   // Upright, one file with picture and sound, and sites that say nothing.
   assert.deepEqual(sizesOf([{ height: 1920, width: 1080, fps: 30, vcodec: 'avc1', acodec: 'mp4a', filesize_approx: 5 }], 10), [{ size: 1080, fps: 30, bytes: 5 }]);
   assert.deepEqual([sizesOf(undefined), sizesOf([{ vcodec: 'avc1' }]), sizesOf([{ height: 480, width: 854 }])], [[], [], [{ size: 480, fps: 0, bytes: 0 }]]);
