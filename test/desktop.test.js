@@ -9,7 +9,8 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, statusOf, tutorialsLink } from '../desktop/logic.mjs';
+import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
+import { overallProgress } from '../server/desktop.js';
 import { reportLink } from '../public/js/links.js';
 import { sizeFactor } from '../public/js/themes.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
@@ -209,6 +210,46 @@ test('the icon only blinks when nobody is looking', () => {
   const main = fs.readFileSync(path.join(ROOT, 'desktop', 'main.mjs'), 'utf8');
   assert.match(main, /win\.on\('focus', \(\) => win\.flashFrame\(false\)\)/, 'and stops once you do');
   assert.doesNotMatch(main, /\bNotification\b/, 'nothing goes through the system');
+});
+
+test('one bar for everything that is going on, and a new one after that', () => {
+  const far = overallProgress();
+  const job = (id, status, progress = 0, type = 'cut') => ({ id, status, progress, type });
+  assert.equal(far([]), -1);
+  assert.equal(far([job(1, 'running', 0.5, 'loudness')]), -1, 'reading the sound is not something to wait for');
+  assert.equal(far([job(2, 'running'), job(3, 'queued')]), 0);
+  assert.equal(far([job(2, 'running', 0.5), job(3, 'queued')]), 0.25);
+  assert.equal(far([job(2, 'done', 1), job(3, 'running')]), 0.5);
+  assert.equal(far([job(3, 'running', 0.5)]), 0.75, 'also when the finished one was cleared');
+  assert.equal(far([job(3, 'running', 0.5), job(4, 'queued')]), 0.5);
+  assert.equal(far([job(3, 'running', 0.5), job(4, 'canceled')]), 0.75, 'a canceled one no longer counts');
+  assert.equal(far([job(3, 'failed', 0.5)]), -1);
+  assert.equal(far([job(3, 'failed', 0.5), job(5, 'running', 0.1)]), 0.1, 'and starts again');
+});
+
+test('the icon shows it, and nothing afterward', () => {
+  const win = { calls: [], isDestroyed: () => false, setProgressBar: (...a) => win.calls.push(a) };
+  for (const p of [0, 0.4, 1, -1]) showProgress(win, p);
+  assert.deepEqual(win.calls, [[2, { mode: 'indeterminate' }], [0.4, { mode: 'normal' }], [1, { mode: 'normal' }], [-1]]);
+  showProgress(null, 0.5);
+  showProgress({ isDestroyed: () => true }, 0.5);
+});
+
+test('an export tells the window how far it is, and when it is done', needsMedia, async () => {
+  const d = await asDesktop({ config: { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') }, env: { REAL_FFMPEG: FFMPEG } });
+  try {
+    await d.message((m) => m.type === 'ready', 'ready');
+    makeClip(path.join(d.data, 'Neon-72.mp4'), { seconds: 5 });
+    await d.api('/api/export', { source: 'Neon-72.mp4', segments: [{ name: 'A', start: 0, end: 2, filename: 'a.mp4' }, { name: 'B', start: 2, end: 4, filename: 'b.mp4' }] });
+    await d.message((m) => m.type === 'status' && m.progress === 0, 'that it started');
+    await d.message((m) => m.type === 'status' && m.progress >= 0.5 && m.progress < 1, 'that the first one is done');
+    await d.message((m) => m.type === 'status' && !m.working && m.progress === -1 && d.got.indexOf(m) > d.got.findIndex((x) => x.progress >= 0.5), 'the end');
+    const bar = d.got.filter((m) => m.type === 'status' && m.progress >= 0).map((m) => m.progress);
+    assert.deepEqual(bar, [...bar].sort((a, b) => a - b), 'never back');
+  } finally {
+    d.proc.send({ type: 'quit' });
+    await d.exited;
+  }
 });
 
 test('a notification makes the icon blink, and a watch list keeps the computer awake', async () => {

@@ -64,8 +64,20 @@ export function toast(text, level = 'info', ms = 5000, { id = '', until = '' } =
   el.dataset.until = until;
   el.textContent = text;
   $('#toasts').prepend(el);
+  said = performance.now();
+  lift();
   setTimeout(() => el.remove(), ms);
 }
+let said = -Infinity; // when the last message came
+/** A question covers the whole page and darkens it, so a message about it goes over the question until that closes. */
+function lift() {
+  const box = $('#toasts');
+  if (!$('dialog[open]')) return;
+  box.removeAttribute('popover'); // or it stays under a question that was opened later
+  box.popover = 'manual';
+  box.showPopover();
+}
+document.addEventListener('close', () => { if (!$('dialog[open]')) $('#toasts').removeAttribute('popover'); }, true);
 /** Messages that did their job. */
 export const doneWith = (...what) => { for (const el of $$('#toasts .toast')) if (what.includes(el.dataset.until)) el.remove(); };
 document.addEventListener('input', () => doneWith('typing'), true);
@@ -110,6 +122,7 @@ export function dialog({ first = false, ...question }) {
       asking = true;
       fillDialog(question);
       dlg.showModal();
+      if (performance.now() - said < 500) lift(); // it's about this question, which was asked again
       if (document.activeElement?.matches('a, #dlg-x')) $('#dlg-ok').focus(); // that isn't what a question is about
       question.onShow?.();
       dlg.addEventListener('close', () => {

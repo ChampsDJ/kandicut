@@ -116,6 +116,7 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
         if (t.name === 'part') { x.whole = t.value === 'whole'; if (!x.whole) x.at = Number(t.value); }
         if (t.id !== 'clip-start') show();
       };
+      $('#clip-seconds').onchange = (e) => { e.target.value = x.length; }; // what it really takes
       // The frame can be dragged to anywhere in between.
       const canvas = $('#clip-canvas');
       let from = null;

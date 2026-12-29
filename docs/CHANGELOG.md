@@ -37,6 +37,7 @@ tagged afterward from the commit history, so `package.json` still says
 - **Settings** and **Open Video** are windows over the screen you're on. Settings asks before it closes with changes you didn't save.
 - **Export** shows every set, the format, the folder and the size before it starts, and you can still change them there.
 - **Make a Clip** shows the whole picture with a frame that you drag to the part you want.
+- KandiCUT's icon on the taskbar (on a Mac in the Dock) shows how far exports, converts and downloads are, all of them together.
 - KandiCUT opens on the screen you left. You can turn that off in Settings → **Look**.
 
 ### Changed
@@ -66,6 +67,11 @@ tagged afterward from the commit history, so `package.json` still says
 - Some Twitch streams arrive in another format. After a drop in one of those, converting lost everything that came later. Now all of it is there, and **Files** shows the right length.
 - Pictures in **Files** no longer hold up the rest of the page.
 - Play showed Pause while nothing was playing.
+- A video without sound no longer says that reading its sound failed.
+- A message about something in a window is no longer dark behind that window.
+- Making a clip again under a name with characters like `?` or `:` asks before it replaces the first one.
+- **Make a Clip** shows its choices next to the picture in a small window too, and **Settings** no longer scrolls sideways there.
+- What's wrong with a folder or a damaged video is said in plain words.
 
 ## [3.10] - 2026-12-26
 

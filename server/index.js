@@ -29,7 +29,7 @@ import { captureNews } from './notify.js';
 import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
-import { inDesktop, listenToDesktop, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
+import { inDesktop, listenToDesktop, overallProgress, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
 import { addonFile, addonRoutes } from './addons.js';
 import { AddonFiles } from './addon-files.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath, showFile } from './platform.js';
@@ -66,9 +66,11 @@ captures.on('list', (list) => broadcast('captures', list));
 /** What add-ons are in the middle of, that mustn't be cut short: each a line like "The page is being published". */
 const held = new Set();
 let lastStatus = '';
+const howFar = overallProgress();
 function tellStatus() {
-  const working = jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
-  const s = { type: 'status', capturing: captures.busy, working, held: [...held].map((h) => h.what), watching: watch.active };
+  const list = jobs.list();
+  const working = list.some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness');
+  const s = { type: 'status', capturing: captures.busy, working, held: [...held].map((h) => h.what), watching: watch.active, progress: howFar(list) };
   if (JSON.stringify(s) !== lastStatus) tellDesktop(s);
   lastStatus = JSON.stringify(s);
 }
@@ -208,7 +210,8 @@ function checkFolder(value, label, { optional = false } = {}) {
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch (err) {
-    throw new HttpError(400, `Can't use ${dir} as the ${label}: ${err.message}`);
+    const why = { ENOENT: "that drive isn't there", EPERM: "KandiCUT isn't allowed to make it", EACCES: "KandiCUT isn't allowed to make it", EROFS: 'nothing can be saved on that drive', EEXIST: "that's a file, not a folder", ENOTDIR: 'part of it is a file, not a folder' }[err.code] || err.message;
+    throw new HttpError(400, `Can't use ${dir} as the ${label}: ${why}.`);
   }
 }
 
@@ -399,6 +402,7 @@ async function lookAtVideo(body) {
   if (!path.isAbsolute(file)) throw new HttpError(400, 'Type the full path of the video, or use Browse…');
   let st;
   try { st = fs.statSync(file); } catch { throw new HttpError(404, "That file isn't there. Check the path, or use Browse…"); }
+  if (st.isDirectory()) throw new HttpError(400, "That's a folder. Choose a video in it.");
   if (!st.isFile() || !isVideoFile(file)) throw new HttpError(400, `That isn't a video the app can open. It takes ${VIDEO_EXTS.map((e) => `.${e}`).join(', ')}.`);
   const info = await probe(getConfig().ffprobePath, file).catch((err) => { throw new HttpError(400, err.message); });
   if (!info.video || !info.duration) throw new HttpError(400, 'There is no picture in that file, or it has no length.');
@@ -904,6 +908,7 @@ const routes = {
     if (running) return running;
     const cfg = getConfig();
     const info = await probe(cfg.ffprobePath, file);
+    if (!info.audio) throw new HttpError(400, `${body.file} has no sound.`);
     return jobs.add(loudnessJob(cfg.ffmpegPath, file, info.duration));
   },
 

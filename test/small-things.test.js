@@ -293,4 +293,96 @@ test('a recording that dropped in the middle of a piece of sound', ready, async 
   assert.doesNotMatch(fine.command, /discardcorrupt/, 'nothing is left out of a good one');
 });
 
+test('a video without sound is no failure', ready, async () => {
+  assert.equal(spawnSync(FFMPEG, ['-v', 'error', '-y', '-i', path.join(REC, 'Friday.mp4'), '-an', '-c', 'copy', path.join(REC, 'Quiet.mp4')]).status, 0);
+  await page.goto(`${srv.url}/?quiet#files`);
+  await page.openFile('Quiet.mp4');
+  await page.waitFor(`document.querySelector('#loud-status').dataset.state === 'none'`, { what: 'the video' });
+  assert.equal(await js(`document.querySelector('#loud-status').textContent`), '');
+  await sleep(500);
+  assert.ok(!(await srv.state()).jobs.some((j) => j.type === 'loudness' && j.file === 'Quiet.mp4'));
+  assert.ok(!(await toasts()).some((t) => /Failed/.test(t)));
+  const asked = await srv.api('POST', '/api/loudness', { file: 'Quiet.mp4' });
+  assert.deepEqual([asked.status, asked.json.error], [400, 'Quiet.mp4 has no sound.']);
+});
+
+test('a message over a question can be read, and is an ordinary one again afterward', ready, async () => {
+  await page.goto(`${srv.url}/?over#settings`);
+  await page.click('[data-pane="presets"]');
+  await noToasts();
+  await page.click('#preset-add');
+  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'New Preset' });
+  await page.click('#dlg-ok');
+  await page.waitFor(`document.querySelector('#toasts').textContent.includes('Give the preset a name')`, { what: 'the message' });
+  assert.ok(await js(`document.querySelector('#toasts').matches(':popover-open')`), 'on top of the question');
+  await page.click('#dlg-cancel');
+  await page.waitFor(`!document.querySelector('#toasts').hasAttribute('popover')`, { what: 'the question to be gone' });
+  assert.ok(await js(`document.querySelector('#toasts .toast').getBoundingClientRect().height > 0`), 'still there');
+});
+
+test('what is wrong with a folder or a video, in plain words', ready, async () => {
+  const file = path.join(tmp, 'a file');
+  fs.writeFileSync(file, 'x');
+  const folder = await srv.api('PUT', '/api/config', { outputDir: path.join(file, 'in it') });
+  assert.equal(folder.status, 400);
+  assert.doesNotMatch(folder.json.error, /ENO|EEXIST|mkdir/, folder.json.error);
+  const look = async (p) => (await srv.api('POST', '/api/video/look', { path: p })).json.error;
+  assert.match(await look(REC), /That's a folder/);
+  const cut = path.join(tmp, 'Cut Off.mp4');
+  fs.writeFileSync(cut, fs.readFileSync(path.join(REC, 'Friday.mp4')).subarray(0, 60000));
+  assert.match(await look(cut), /Cut Off\.mp4.*part of it is missing/);
+});
+
+test('a clip with odd characters in its name is found again, and its length says what it takes', ready, async () => {
+  await page.goto(`${srv.url}/?clip#files`);
+  await page.openFile('Friday.mp4');
+  await page.waitFor(`document.querySelector('#duration').textContent.includes('00:30')`, { what: 'the video' });
+  const make = async () => {
+    await page.click('#clip');
+    await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#clip-name')`, { what: 'Make a Clip' });
+    await page.click('label:has([name="length"][value="own"])');
+    await page.type('#clip-seconds', '99999');
+    await js(`document.querySelector('#clip-seconds').blur()`);
+    assert.equal(await js(`document.querySelector('#clip-seconds').value`), '600');
+    await page.type('#clip-seconds', '2');
+    await page.type('#clip-name', 'What? 1:2');
+    await page.click('#dlg-ok');
+  };
+  await make();
+  await page.waitFor(`document.querySelector('#toasts').textContent.includes('Making What_ 1_2.mp4')`, { what: 'its real name' });
+  await srv.waitFor(async () => (await srv.state()).jobs.some((j) => j.type === 'clip' && j.status === 'done'), { what: 'the clip', timeout: 60000 });
+  await make();
+  await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Replace That File?'`, { what: 'the question' });
+  await page.click('#dlg-cancel');
+});
+
+test('the smallest window, also with everything larger', ready, async () => {
+  await page.viewport(720, 500);
+  for (const size of ['normal', 'large']) {
+    await page.goto(`${srv.url}/?small-${size}#files`);
+    await page.openFile('Friday.mp4');
+    await page.waitFor(`document.querySelector('#duration').textContent.includes('00:30')`, { what: 'the video' });
+    await page.click('#gear');
+    await page.click('[data-pane="look"]');
+    await js(`document.querySelector('[name="size"][value="${size}"]').click()`);
+    for (const pane of ['presets', 'folders', 'names', 'look', 'notify', 'updates']) {
+      await js(`document.querySelector('[data-pane="${pane}"]').click()`);
+      assert.ok(await js(`(() => { const b = document.querySelector('.settings-body'); return b.scrollWidth <= b.clientWidth + 1; })()`), `${pane}, ${size}: not sideways`);
+    }
+    await page.key('Escape');
+    await page.click('#clip');
+    await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#clip-play')`, { what: 'Make a Clip' });
+    const seen = JSON.parse(await js(`JSON.stringify((() => {
+      const body = document.querySelector('#dlg-body').getBoundingClientRect();
+      const inside = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top >= body.top - 1 && r.bottom <= body.bottom + 1 && r.right <= body.right + 1; };
+      const [no, ok] = ['#dlg-cancel', '#dlg-ok'].map((q) => document.querySelector(q).getBoundingClientRect());
+      return { play: inside('#clip-play'), shape: inside('#dlg-body .segments'), row: Math.abs(no.bottom - ok.bottom) < 8 };
+    })())`));
+    assert.deepEqual(seen, { play: true, shape: true, row: true }, size);
+    await page.key('Escape');
+  }
+  await js(`document.querySelector('[name="size"][value="normal"]').click()`);
+  await page.viewport(1500, 950);
+});
+
 test('no errors in the page', ready, () => assert.deepEqual(page.errors, []));

@@ -83,6 +83,14 @@ export function electronLanguage(preferred, platform = process.platform) {
   return platform === 'darwin' || /^en$|[-_]US\b/i.test(first) ? null : 'en-GB';
 }
 
+/** How far the work is, on the app's icon on the taskbar or in the Dock. Below 0: nothing to show. Until something is known, it only shows that it's busy. */
+export function showProgress(win, progress) {
+  if (!win || win.isDestroyed()) return;
+  if (progress < 0) win.setProgressBar(-1);
+  else if (progress === 0) win.setProgressBar(2, { mode: 'indeterminate' });
+  else win.setProgressBar(progress, { mode: 'normal' });
+}
+
 /** Blink the app's icon (on a Mac it jumps) until somebody looks, unless they already do. The same on every system. */
 export function blink(win) {
   if (!win || win.isDestroyed() || win.isFocused()) return false;

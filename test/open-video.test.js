@@ -111,7 +111,7 @@ test('it never replaces a recording, whichever way it would be made', media, asy
 test('what it can\'t open, it says', media, async () => {
   fs.writeFileSync(own('notes.txt'), 'x');
   fs.writeFileSync(own('list.mp4'), `ffconcat version 1.0\nfile '${own('Neon Picnic.mp4').replaceAll('\\', '/')}'\n`);
-  for (const [file, status, why] of [['Neon Picnic.mp4', 400, /full path/], [own('gone.mp4'), 404, /isn't there/], [own('notes.txt'), 400, /isn't a video/], [OWN, 400, /isn't a video/],
+  for (const [file, status, why] of [['Neon Picnic.mp4', 400, /full path/], [own('gone.mp4'), 404, /isn't there/], [own('notes.txt'), 400, /isn't a video/], [OWN, 400, /That's a folder/],
     [own('only sound.mp4'), 400, /no picture/], [own('list.mp4'), 400, /Couldn't read/], ['', 400, /full path/]]) {
     for (const res of [await look(file), await open(file, 'x')]) assert.deepEqual([res.status, why.test(res.json.error)], [status, true], `${file}: ${res.text}`);
   }

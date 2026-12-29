@@ -48,7 +48,7 @@ are made with web technology too. The difference is in the design.
 
 - Right-click menus, double-click to open, dragging a video in, selecting several with Shift and Ctrl.
 - A normal arrow over buttons, no text that gets selected by accident, and resizing without jumps.
-- Progress on the taskbar.
+- ~~Progress on the taskbar.~~ Done.
 - It opens where you left off, with the window as you had it.
 
 **Personality**
@@ -72,11 +72,11 @@ are made with web technology too. The difference is in the design.
 | --- | --- |
 | The rail, Cut Sets | tried once, and everything from that round is fixed |
 | Source, Files | tried twice, and everything from that is fixed; also recorded real Twitch and YouTube streams |
-| Settings, Open Video, Export, Make a Clip, small windows | built, and tested by clicking through them; still to be tried by the people who use it |
+| Settings, Open Video, Export, Make a Clip, small windows | built, tried by hand with good and bad input, and everything from that is fixed; still to be tried by the people who use it |
 
 4. Trying them one by one, and changing what isn't right yet.
 5. The tutorials and all their pictures again.
-6. Still open: progress on the taskbar, signing, and the downloads that end with 3.10 (Intel Macs, Linux on ARM).
+6. Still open: signing, and the downloads that end with 3.10 (Intel Macs, Linux on ARM).
 7. The release, once it all feels right.
 
 ## Ideas, Not Planned Yet

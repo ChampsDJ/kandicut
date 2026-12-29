@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fork, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { portTaken, runningState } from '../server/already-running.js';
+import { overallProgress } from '../server/desktop.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
 import { appFolder } from '../server/layout.js';
@@ -15,7 +16,7 @@ import { themeOf } from '../public/js/themes.js';
 import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, statusOf, tutorialsLink } from './logic.mjs';
+import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -34,6 +35,7 @@ const BOUNDS = path.join(WINDOW_DIR, 'bounds.json');
 let win = null;
 let server = null; // our server's process; null when showing one that was already running
 let status = { capturing: false, working: false, held: [] };
+let shown = -1; // the progress on the icon
 let leaving = false;
 let startAgain = false; // opened again while still closing
 let awake = null;
@@ -90,11 +92,13 @@ function startServer() {
 async function checkRunning() {
   const state = await otherState();
   if (!state) throw new Error(portTaken(PORT));
-  setStatus(statusOf(state));
+  follow(state);
   watchOther();
 }
 
 const otherState = () => runningState(PORT);
+const otherProgress = overallProgress();
+const follow = (state) => setStatus({ ...statusOf(state), progress: otherProgress(state.jobs || []) });
 
 /** Follow a server we didn't start. When it's closed, start our own and carry on. */
 async function watchOther() {
@@ -102,7 +106,7 @@ async function watchOther() {
     await new Promise((r) => setTimeout(r, 2000));
     const state = await otherState();
     missed = state ? 0 : missed + 1;
-    if (state) setStatus(statusOf(state));
+    if (state) follow(state);
   }
   if (leaving) return;
   setStatus({});
@@ -112,7 +116,8 @@ async function watchOther() {
   } catch (err) { fail(err); }
 }
 
-function setStatus({ capturing = false, working = false, held = [], watching = false }) {
+function setStatus({ capturing = false, working = false, held = [], watching = false, progress = -1 }) {
+  if (progress !== shown) showProgress(win, shown = progress);
   status = { capturing, working, held };
   // Don't let the computer go to sleep in the middle of a show.
   const busy = capturing || working || watching;
@@ -188,6 +193,7 @@ function openWindow() {
   win.once('ready-to-show', () => {
     if (saved?.maximized) win.maximize();
     if (!process.env.KANDI_HIDDEN) win.show();
+    showProgress(win, shown); // there's no icon before that
   });
   win.on('focus', () => win.flashFrame(false));
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });

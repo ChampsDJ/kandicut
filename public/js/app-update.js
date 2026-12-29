@@ -19,6 +19,7 @@ export function appUpdate({ S }) {
     badge.hidden = !u.mine || tidying || (!u.phase && (!u.newest || said())); // Later: quiet until the next start. Never: until the next version.
     badge.textContent = u.phase === 'getting' ? `Updating… ${u.progress}%` : u.phase ? 'Restart to Update' : `Update to ${u.newest?.version}`;
     $('#update-panel').hidden = !u.mine;
+    $('#update-git').hidden = Boolean(u.mine);
     $('#update-on').checked = Boolean(S.config?.appUpdates);
     $('#update-now').hidden = $('#update-on').parentElement.hidden = Boolean(u.ended);
     $('#update-about').textContent = u.ended ? `You have ${u.current}, the last version for this kind of computer.` : u.newest ? `You have ${u.current}. Version ${u.newest.version} is out.` : u.looked ? `You have ${u.current}, the newest version.` : `You have ${u.current}. Looks for a new version every hour. Nothing is installed before you say so.`;

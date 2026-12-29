@@ -8,6 +8,25 @@ export function tellDesktop(message) {
   if (inDesktop && process.connected) process.send(message, () => {});
 }
 
+/**
+ * How far everything is that runs or waits, for the icon on the taskbar: 0 to 1, or -1 when there's nothing. Jobs that overlap or follow each
+ * other share one bar, so ten sets fill it once. Give it the list of jobs after every change. Reading a video's sound is only preparation.
+ */
+export function overallProgress() {
+  const batch = new Map(); // id → how far, since the last time nothing was going on
+  return (jobs) => {
+    const mine = jobs.filter((j) => j.type !== 'loudness');
+    const going = (j) => ['queued', 'running'].includes(j.status);
+    if (!mine.some(going)) { batch.clear(); return -1; }
+    for (const j of mine) {
+      if (going(j)) batch.set(j.id, Math.min(1, Math.max(0, Number(j.progress) || 0)));
+      else if (j.status === 'canceled') batch.delete(j.id);
+      else if (batch.has(j.id)) batch.set(j.id, 1);
+    }
+    return Math.round([...batch.values()].reduce((a, b) => a + b, 0) / batch.size * 100) / 100;
+  };
+}
+
 const waiting = new Map(); // pickers that are open: id → { resolve, reject }
 const going = new Map(); // files on their way to the bin: id → resolve
 let lastId = 0;

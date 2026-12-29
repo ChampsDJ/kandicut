@@ -619,6 +619,7 @@ function closeSource() {
   S.duration = 0;
   S.info = null;
   S.loudness = S.wave = null;
+  S.silent = false;
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -659,6 +660,7 @@ async function selectSource(name) {
   S.duration = 0;
   S.info = null;
   S.loudness = S.wave = null;
+  S.silent = false;
   S.showEnd = null;
   S.showStart = null;
   S.segments = [];
@@ -703,7 +705,8 @@ async function selectSource(name) {
     renderWarnings();
   } else { S.unreadable = true; sayFormat(''); }
   sayCantPlay();
-  loadLoudness(Boolean(info)); // a video that can't be read has no sound to analyze
+  S.silent = Boolean(info && !info.audio);
+  loadLoudness(Boolean(info?.audio)); // nothing to read without sound, or in a video that can't be read
 }
 
 async function loadLoudness(startIfMissing = false) {
@@ -729,8 +732,8 @@ function loudJob() {
 function renderLoudStatus() {
   const j = loudJob();
   const el = $('#loud-status');
-  el.dataset.state = S.wave ? 'done' : j ? 'busy' : 'missing';
-  if (!S.source || S.wave) el.textContent = '';
+  el.dataset.state = S.wave ? 'done' : j ? 'busy' : S.silent ? 'none' : 'missing';
+  if (!S.source || S.wave || S.silent) el.textContent = '';
   else if (j) el.textContent = j.status === 'queued' ? 'Reading the Sound Next…' : `Reading the Sound… ${Math.round(j.progress * 100)}%`;
   else el.innerHTML = '<button class="link" id="loud-run">Read the Sound</button>';
   $('#loud-run')?.addEventListener('click', () => api('POST', '/api/loudness', { file: S.source }).catch((err) => toast(err.message, 'error')));
@@ -1109,7 +1112,7 @@ const makeClip = once(async () => {
   };
   const clip = await askClip({ video, start: playhead(), duration: S.duration, seek, nameFor, dir: S.setsDir });
   if (!clip) return;
-  const file = withExt(clip.name, 'mp4');
+  const file = withExt(fileSafe(clip.name).replace(/^\.+/, ''), 'mp4'); // as the server calls it
   const overwrite = taken(file) && await dialog({ title: 'Replace That File?', html: `<p><b>${esc(file)}</b> is already in the Exports Folder.</p>`, ok: 'Replace', danger: true, slim: true });
   if (taken(file) && !overwrite) return;
   try {
