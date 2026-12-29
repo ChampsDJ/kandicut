@@ -8,6 +8,20 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [3.10.1] - 2026-12-28
+
+**A recording that dropped can be converted again.**
+
+### Fixed
+
+- After a stream dropped and came back, converting the recording to .mp4 or cutting it could fail on a damaged piece of sound. KandiCUT now
+  leaves out only that piece. The recording itself was always complete: convert it again from **Files**.
+
+### Upgrade notes
+
+- This is now the last version for Macs with an Intel processor and for Linux on ARM. KandiCUT doesn't look for new versions there, so download
+  this one yourself.
+
 ## [3.10] - 2026-12-26
 
 **Fewer words, fewer bugs, and tools that all stay up to date.**
@@ -870,6 +884,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.10.1]: https://github.com/ChampsDJ/kandicut/compare/v3.10...v3.10.1
 [3.10]: https://github.com/ChampsDJ/kandicut/compare/v3.9.1...v3.10
 [3.9.1]: https://github.com/ChampsDJ/kandicut/compare/v3.9...v3.9.1
 [3.9]: https://github.com/ChampsDJ/kandicut/compare/v3.8.1...v3.9

@@ -28,7 +28,7 @@ export function realArch(platform = process.platform, arch = process.arch, ask =
 }
 
 /**
- * Is 3.10 the last version for this computer? Then the app never looks for another one, and never mentions one. An Intel app on Apple Silicon
+ * Is 3.10.1 the last version for this computer? Then the app never looks for another one, and never mentions one. An Intel app on Apple Silicon
  * still gets the right one. The tests' pretend GitHub has versions for everybody.
  */
 export function isLast({ platform = process.platform, arch = process.arch, env = process.env, ask } = {}) {
