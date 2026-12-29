@@ -5,6 +5,8 @@
 //   /hiccup      not live, then twice no internet, then as /live
 //   /video       a finished video: "downloads" the clip as video.mp4 here
 //   /slow-video  the same, but it takes until it's stopped
+//   /sized-video a finished video in several sizes
+//   /outdated    a link that only a newer one understands
 //   /list        a playlist
 //   anything else: a link it can't use
 import fs from 'node:fs';
@@ -30,7 +32,13 @@ if (mode === 'hiccup') {
 const say = (o) => console.log(JSON.stringify(o));
 if (args.includes('--print')) {
   if (mode === 'live') say({ live_status: 'is_live', title: 'Neon Picnic Live', _type: 'video' });
-  else if (mode.endsWith('video')) say({ live_status: 'not_live', title: 'Neon Picnic 2025', _type: 'video' });
+  else if (mode.endsWith('video')) {
+    say({ live_status: 'not_live', title: 'Neon Picnic 2025', _type: 'video', duration: 100 });
+    say({ formats: mode !== 'sized-video' ? [] : [
+      { height: 90, width: 160, vcodec: 'none', acodec: 'none' }, { vcodec: 'none', acodec: 'mp4a.40.2', filesize: 1e6, tbr: 128 }, { vcodec: 'none', acodec: 'opus', filesize: 9e6, tbr: 160 },
+      { height: 720, width: 1280, fps: 30, vcodec: 'avc1.4D401F', acodec: 'none', filesize: 40e6, tbr: 900 }, { height: 1080, width: 1920, fps: 60, vcodec: 'avc1.64002a', acodec: 'none', filesize: 99e6, tbr: 5000 },
+      { height: 1080, width: 1920, fps: 60, vcodec: 'vp09.00', acodec: 'none', filesize: 70e6, tbr: 3000 }, { height: 2160, width: 3840, fps: 60, vcodec: 'vp09.00', acodec: 'none', tbr: 16000 }] });
+  } else if (mode === 'outdated') { console.error('ERROR: [youtube] xx: Unable to extract player response; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues'); process.exit(1); }
   else if (mode === 'list') { say({ title: 'One', _type: 'url' }); say({ title: 'Two', _type: 'url' }); } else { console.error('ERROR: [youtube] xx: This video is unavailable'); process.exit(1); }
   process.exit(0);
 }

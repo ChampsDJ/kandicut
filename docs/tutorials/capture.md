@@ -86,7 +86,7 @@ Paste the link in the second space. **Start Capture** looks at what it is:
 - **A live stream** is recorded, in 1080p at most. A channel's own link, like
   `https://www.youtube.com/@neonpicnic`, means whatever it streams now.
 - **A live stream that hasn't begun** is waited for.
-- **A finished video** is downloaded in the **Quality** you chose, as an `.mp4` that's ready to
+- **A finished video** asks which of its sizes you want, with about how large the file gets, and is downloaded as an `.mp4` that's ready to
   [cut](cut-sets.md). The **Jobs** bar shows how far it is.
 
 **+ Add a YouTube Link** adds a box for one more. Links in both spaces run at the same time.

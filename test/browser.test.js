@@ -6,6 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseTime } from '../public/js/time.js';
@@ -896,7 +897,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     assert.ok(large[3] > usual[3] * 1.05, `${large} after ${usual}`);
     await srv.waitFor(async () => (await srv.state()).config.size === 'large', { what: 'the size to be saved' });
     await app.click('#size label:nth-child(2)');
-    // What's New: from the menu and from About, for the version that's running, without leaving the app.
+    // What's New: for the version that's running, without leaving the app.
     const { version } = await srv.state();
     const news = `document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === "What's New in KandiCUT ${version}"`;
     await app.evaluate(`void askPage('news')`);
@@ -904,14 +905,24 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     assert.ok(await app.evaluate(`document.querySelectorAll('#dlg .news li').length`) > 0);
     await app.click('#dlg-ok');
     await app.evaluate(`void askPage('about')`);
-    await app.waitFor(`document.querySelector('#about-news')`, { what: 'About' });
+    await app.waitFor(`document.querySelector('#dlg').open && document.querySelector('.about')`, { what: 'About' });
     assert.equal(await app.evaluate('document.activeElement.id'), 'dlg-ok', 'Close has the focus, not a link');
-    assert.equal(await app.evaluate(`[...document.querySelectorAll('.about a')].find((a) => a.textContent === 'Report a Problem').href`), reportLink(version));
-    await app.click('#about-news');
-    await app.waitFor(news, { what: "What's New from About" });
+    assert.deepEqual(await app.evaluate(`[...document.querySelectorAll('.about a')].map((a) => a.href)`), ['https://github.com/ChampsDJ/kandicut'], 'the rest is in the menu');
     await app.click('#dlg-ok');
-    await app.evaluate(`void askPage('report')`);
-    await app.waitFor(`document.querySelector('#dlg-body').textContent.includes('webdev@champsentertainment.com')`, { what: 'the address' });
+    await app.waitFor(`!document.querySelector('#dlg').open`);
+    // Report a Problem: nothing opens by itself.
+    await app.evaluate(`window.copied = [], navigator.clipboard.writeText = async (t) => { copied.push(t); }, void askPage('report')`);
+    await app.waitFor(`document.querySelector('#dlg').open && document.querySelector('#report-email')`, { what: 'the window about a problem' });
+    assert.equal(await app.evaluate(`document.querySelector('#report-email').href`), reportLink(version));
+    const issue = new URL(await app.evaluate(`document.querySelector('#report-issue').href`));
+    assert.equal(issue.origin + issue.pathname, 'https://github.com/ChampsDJ/kandicut/issues/new');
+    assert.ok(issue.searchParams.get('body').includes(`KandiCUT ${version}`));
+    await app.click('#report-address');
+    await app.click('#report-details');
+    const [address, details] = await app.evaluate('copied');
+    assert.equal(address, 'webdev@champsentertainment.com');
+    assert.match(details, new RegExp(`^KandiCUT ${version}\\n(Windows|macOS|Linux)\\n`));
+    assert.ok(!details.includes(os.homedir()) && !/[\\\\/]/.test(details), 'nothing about this computer');
     await app.click('#dlg-ok');
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }

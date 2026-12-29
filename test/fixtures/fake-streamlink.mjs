@@ -7,6 +7,7 @@
 //   /offline           never goes live (keeps retrying until stopped)
 //   /drops             live, stops halfway; back after 2 checks with the rest
 //   /drops-for-good    live, stops halfway and never comes back
+//   /outdated          every check fails, until there is a file $FAKE_FIXED: then as /live
 //   /no-streams        fails: the channel doesn't offer the quality asked for
 // With --json it only says whether that channel is live, as for the watch list:
 //   /by-file/<name>    live while there is a file $FAKE_LIVE_DIR/<name>
@@ -47,6 +48,13 @@ if (out && fs.existsSync(out) && !args.includes('--force')) {
   process.exit(1);
 }
 
+if (mode === 'outdated' && !fs.existsSync(process.env.FAKE_FIXED)) {
+  for (let i = 0; ; i++) {
+    say('[cli][error] Unable to validate response text: ValidationError(dict):');
+    if (!i) say(`[cli][info] Waiting for streams, retrying every ${retry} second(s)`);
+    await sleep(retry * 1000);
+  }
+}
 const offlineChecks = mode === 'offline' || (again && mode === 'drops-for-good') ? Infinity : again ? 2 : mode === 'offline' ? Infinity : mode === 'offline-then-live' ? 2 : 0;
 for (let i = 0; i < offlineChecks; i++) {
   say(`[cli][info] Waiting for streams, retrying every ${retry} second(s)`);

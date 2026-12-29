@@ -38,10 +38,16 @@ tagged afterward from the commit history, so `package.json` still says
 - **Export** shows every set, the format, the folder and the size before it starts, and you can still change them there.
 - **Make a Clip** shows the whole picture with a frame that you drag to the part you want.
 - KandiCUT's icon on the taskbar (on a Mac in the Dock) shows how far exports, converts and downloads are, all of them together.
+- A finished YouTube video asks in which size you want it, with the sizes that video has and about how large each file gets.
+- An update that's downloaded is installed when you close KandiCUT, and the next start is the new version. It's still tried first, and if it doesn't work here, the old one stays.
+  A downloaded update also survives turning the computer off. (This starts with the update after 4.0.)
+- **Get Fixes** is in the message when streamlink or yt-dlp may be too old for what Twitch or YouTube changed. A stream that's still waiting goes on with the newer one by itself.
+- While a stream waits, its frame says so when streamlink or yt-dlp can't look whether it's live, and why.
 - KandiCUT opens on the screen you left. You can turn that off in Settings → **Look**.
 
 ### Changed
 
+- **Report a Problem** is a window in the app, with an email, a GitHub issue, and your versions to copy. It no longer opens another program by itself.
 - **Display Size** no longer changes the menu bar, the logo and the window's buttons.
 - The Jobs drawer closes by itself when nothing is left to do, and the bar says how it went, like *2 jobs finished · 1 job canceled*.
 - Files you delete go to the Recycle Bin or Trash. **Delete Forever** in the same question skips it.

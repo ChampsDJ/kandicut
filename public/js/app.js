@@ -8,6 +8,7 @@ import { askExport } from './export-window.js';
 import { createHistory } from './undo.js';
 import { watchPanel } from './watch-list.js';
 import { toolUpdates } from './tool-updates.js';
+import { looksOutdated } from './trouble.js';
 import { appUpdate } from './app-update.js';
 import { askLineup, shortWhen } from './set-times.js';
 import { THEMES } from './themes.js';
@@ -124,7 +125,7 @@ function connect() {
   es.addEventListener('watch', (e) => { S.watching = JSON.parse(e.data); watchList.render(); });
   es.addEventListener('update', (e) => updates.progress(JSON.parse(e.data)));
   es.addEventListener('app', (e) => app.take(JSON.parse(e.data)));
-  es.addEventListener('notify', (e) => newsCard(JSON.parse(e.data)));
+  es.addEventListener('notify', (e) => { const n = JSON.parse(e.data); newsCard({ ...n, action: fixFor(n.fix) }); });
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
   es.onerror = () => {
     $('#conn').textContent = 'Not Responding';
@@ -287,7 +288,7 @@ function onJob(job) {
   if (job.type !== 'loudness') tuckJobs();
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
     if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok', 5000, { id: 'done' }); } // the cutter shows that one itself
-    else { const [why, ...more] = (job.error || '').split(' | '); toast(`Failed: ${job.label}\n${why}${more.length ? '. Jobs has the rest.' : ''}`, 'error', 9000); }
+    else { const [why, ...more] = (job.error || '').split(' | '); toast(`Failed: ${job.label}\n${why}${more.length ? '. Jobs has the rest.' : ''}`, 'error', 9000, { action: job.type === 'download' && looksOutdated([job.error, ...(job.log || []).filter((l) => /^ERROR/.test(l))].join('\n')) ? fixFor('yt-dlp') : null }); }
     if (job.type !== 'loudness') refreshFiles();
     addons.job(job);
     if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
@@ -303,7 +304,9 @@ function onJob(job) {
 // source and files (source.js, files.js)
 // ---------------------------------------------------------------------------
 
-const source = sourceView({ S, onChange: () => { renderBusy(); watchList.render(); } });
+/** For a message about a streamlink or yt-dlp that may be too old: the button that helps. Nothing for the ones that aren't KandiCUT's. */
+const fixFor = (tool) => (tool && updates.can(tool) ? { label: 'Get Fixes', run: () => { settings.show('updates'); updates.get(); } } : null);
+const source = sourceView({ S, fixFor, onChange: () => { renderBusy(); watchList.render(); } });
 const { running } = source;
 const files = filesView({
   S,

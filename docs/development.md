@@ -154,7 +154,7 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
 - one of the layouts in `server/layout.js`. Since 3.9.1, downloads have the second one, with everything in `app/`. 3.8.1 and 3.9 can update to that; 3.8 and older can't,
   and say that you can download it yourself. An app that still has the first layout moves its own files when it starts (`tidyUp` in `server/app-update.js`), as if it were an
   update to itself: with the same swap, and the same way back,
-- that a version started with `KANDI_UPDATED` writes that file once its window is open.
+- that a version started with `KANDI_UPDATED` writes that file once its window is open, and since 4.0 that with `KANDI_TRY` as well it shows no window and closes again.
 
 `KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer. With `KANDI_KEEP_LAYOUT` the app
 leaves its files where they are: the release scripts use it, because they look at the download as it is.

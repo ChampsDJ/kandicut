@@ -113,6 +113,8 @@ test('messages: when a recording starts, drops, comes back, ends or fails', () =
     [undefined, 'Recording Started', undefined, 'The Stream Dropped', 'The Stream Is Back', 'Recording Ended']);
   say('waiting');
   assert.equal(say('idle'), 'Nothing Was Recorded');
+  say('waiting');
+  assert.deepEqual(news({ ...c, status: 'idle', tool: 'streamlink', trouble: { text: 'Something changed', fix: true } }), { title: 'Nothing Was Recorded', body: 'a.ts: Something changed', level: 'error', fix: 'streamlink' });
   say('recording');
   assert.equal(say('idle', { bytes: 5, stopped: 'by hand' }), undefined);
 });

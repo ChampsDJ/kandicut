@@ -331,6 +331,71 @@ test('Get Fixes gets what is newer, says what failed, and can be undone', ready,
   } finally { await one.close(); }
 });
 
+test('a tool that may be too old: the messages lead to Get Fixes, and a finished video asks which size', ready, async () => {
+  const s = await startServer({ config: { outputDir: REC, setsDir: SETS, retrySeconds: 1, streamlinkPath: path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs'), ytdlpPath: path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs') }, env: { FAKE_FIXED: path.join(tmp, 'never'), FAKE_STREAM_TS: path.join(REC, 'Vol 7.mp4') } });
+  const one = await openBrowser({ width: 1500, height: 950 });
+  try {
+    await one.initScript(`{
+      const real = window.fetch;
+      window.asked = [];
+      window.sent = [];
+      window.fetch = async (url, opts) => {
+        const at = String(url);
+        const tool = { mine: true, builtIn: '1.0', version: '1.0', downloaded: false };
+        if (at.startsWith('/api/state')) return Response.json({ ...await (await real(url, opts)).json(), updates: window.own === false ? {} : { streamlink: tool, 'yt-dlp': tool } });
+        if (at === '/api/capture/start') sent.push(JSON.parse(opts.body));
+        if (!at.startsWith('/api/tools/')) return real(url, opts);
+        asked.push(at.split('/').pop());
+        return Response.json({});
+      };
+    }`);
+    await one.goto(`${s.url}/#capture`);
+    const start = async (link, name) => {
+      await one.waitFor(`document.querySelector('[name="channelUrl"]')`);
+      await one.type('[name="channelUrl"]', link);
+      await one.type('[name="stage"]', name);
+      await one.evaluate('document.activeElement.blur()');
+      await one.click('[data-start]');
+    };
+    const inSettings = `!document.querySelector('#view-settings').hidden && document.querySelector('[data-pane="updates"]').getAttribute('aria-selected') === 'true' && window.asked.join() === 'newest'`;
+    // yt-dlp can't read the link.
+    await start('https://www.youtube.com/outdated', 'Old');
+    await one.waitFor(`document.querySelector('.toast.error .act')`, { what: 'the button in the message' });
+    assert.match(await one.evaluate(`document.querySelector('.toast.error').textContent`), /Unable to extract player response/);
+    await one.click('.toast.error .act');
+    await one.waitFor(inSettings, { what: 'Get Fixes to begin' });
+    await one.evaluate(`asked.length = 0, document.querySelector('#toasts').replaceChildren()`);
+    await one.key('Escape');
+    // One it can't use for another reason has no button.
+    await start('https://www.youtube.com/gone', 'Gone');
+    await one.waitFor(`/unavailable/.test(document.querySelector('#toasts').textContent)`, { what: 'why not' });
+    assert.equal(await one.evaluate(`document.querySelectorAll('#toasts .act').length`), 0);
+    // A video in several sizes.
+    await start('https://www.youtube.com/sized-video', 'Sized');
+    await one.waitFor(`document.querySelector('#dlg').open && document.querySelector('.sizes')`, { what: 'the sizes' });
+    assert.deepEqual(await one.evaluate(`[...document.querySelectorAll('.sizes label')].map((l) => l.textContent.replace(/\\s+/g, ' ').trim() + (l.querySelector('input').checked ? ' *' : ''))`), ['2160p604K · Bestabout 191.7 MB *', '1080p60about 95.4 MB', '720pabout 39.1 MB']);
+    await one.click('#dlg-cancel');
+    await one.waitFor(`!document.querySelector('#dlg').open`);
+    await sleep(200);
+    assert.equal((await s.state()).jobs.filter((j) => j.type === 'download').length, 0, 'Cancel downloads nothing');
+    await one.click('[data-start]');
+    await one.waitFor(`document.querySelector('#dlg').open && document.querySelector('.sizes')`, { what: 'the sizes again' });
+    await one.click('.sizes label:nth-child(2)');
+    await one.click('#dlg-ok');
+    await s.waitFor(async () => (await s.state()).jobs.some((j) => j.type === 'download'), { what: 'the download' });
+    const [job] = (await s.state()).jobs.filter((j) => j.type === 'download');
+    assert.match(job.command, /-S res:1080,/);
+    await s.waitJobs([job.id]);
+    // streamlink waits, but every look fails.
+    await start('https://www.twitch.tv/outdated', 'Broken');
+    await one.waitFor(`document.querySelector('.capture [data-fix]')`, { what: 'the button in the frame' });
+    assert.match(await one.evaluate(`document.querySelector('.cap-text').textContent`), /^streamlink couldn't look whether it's live: Unable to validate response text/);
+    await one.click('.capture [data-fix]');
+    await one.waitFor(inSettings, { what: 'Get Fixes to begin again' });
+    assert.deepEqual(one.errors, []);
+  } finally { await one.close(); await s.stop(); }
+});
+
 test('undo in numbers: typing is one step, and a new change ends redo', () => {
   const h = createHistory();
   h.reset('a');

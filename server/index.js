@@ -113,6 +113,7 @@ const appUpdate = new AppUpdate({
   busy: appBusy,
   ended: inDesktop && isLast(),
   swap: (plan) => tellDesktop({ type: 'swap', ...plan }),
+  hold: (plan) => tellDesktop({ type: 'update-ready', ...plan }),
 });
 appUpdate.on('change', (status) => broadcast('app', status));
 
@@ -365,6 +366,15 @@ function viaTemp(final, overwrite) {
 }
 
 /** Download a finished video as the recording of this event. It's made in a folder of its own, so nothing half-done shows up. */
+let lastLook = null; // { link, at, found }
+/** What yt-dlp says about a link. `again`: it's the answer to a question about it, so what it said a moment ago still counts. */
+async function lookedUp(cfg, link, again) {
+  if (again && lastLook?.link === link && Date.now() - lastLook.at < 10 * 60000) return lastLook.found;
+  const found = await lookUp(cfg, link);
+  lastLook = { link, at: Date.now(), found };
+  return found;
+}
+
 function queueDownload(cfg, { link, title, wentLive, event, stage, quality = cfg.videoQuality, overwrite }) {
   const base = fillTemplate(cfg.captureName, { event, artist: '' });
   const name = safeFileName(stage ? `${base} - ${stage}` : base, '.mp4');
@@ -594,6 +604,7 @@ const routes = {
       await install(name, version, { root: ROOT, onProgress: (p) => { const now = Math.round(p * 100); if (now !== shown) broadcast('update', { name, progress: shown = now }); } });
       setPath();
       await refreshTools({ autoFix: false });
+      captures.tryAgain(name);
     } catch (err) { throw new HttpError(502, err.message); } finally { updating = false; }
     return { updates: toolUpdates() };
   },
@@ -827,9 +838,13 @@ const routes = {
     if (stopAt !== null && stopAt <= Math.max(Date.now(), startAt ?? 0)) throw new HttpError(400, startAt ? 'The stop time has to be after the start time, and still to come' : 'The stop time is already over');
     // yt-dlp does both: a live stream is recorded, a finished video downloaded.
     if (tool === 'yt-dlp' && !captures.recording(link)) {
-      const { kind, title, wentLive } = await lookUp(cfg, link).catch((err) => { throw new HttpError(400, err.message); });
+      const { kind, title, wentLive, sizes } = await lookedUp(cfg, link, Boolean(body.size)).catch((err) => { throw Object.assign(new HttpError(400, err.message), { fix: err.fix }); });
       cfg = getConfig(); // that can take a while, and Settings may have been saved meanwhile
-      if (kind === 'video') return { download: queueDownload(cfg, { link, title, wentLive, event, stage, quality: qualityOf(cfg), overwrite: Boolean(body.overwrite) }) };
+      if (kind === 'video') {
+        if (body.choose && !body.size && sizes?.length > 1) return { choose: { title, sizes } };
+        const size = Number.isInteger(body.size) && body.size > 0 && body.size < 20000 ? String(body.size) : '';
+        return { download: queueDownload(cfg, { link, title, wentLive, event, stage, quality: size || qualityOf(cfg), overwrite: Boolean(body.overwrite) }) };
+      }
     }
     const running = captures.recording(link);
     if (running) throw new HttpError(409, `That stream is being recorded right now (${running.state.file}).`);
@@ -1073,7 +1088,7 @@ async function handle(req, res) {
       const result = await route(req, url, res);
       if (result !== SENT) send(res, 200, result);
     } catch (err) {
-      send(res, err.status || 500, { error: err.message });
+      send(res, err.status || 500, { error: err.message, fix: err.fix });
     }
     return;
   }
@@ -1135,8 +1150,10 @@ server.listen(PORT, HOST, () => {
   console.log(`KandiCUT running at ${link}  (Ctrl+C to quit)`);
   setPath({ tidy: true });
   try { tidyCovers([getConfig().extras, ...getConfig().presets.map((p) => p.settings.extras)].map((x) => x?.cover)); } catch (err) { console.error(`Couldn't tidy up covers: ${err.message}`); }
-  watch.refresh();
-  appUpdate.begin();
+  if (!process.env.KANDI_TRY) { // otherwise it only shows that it can start (desktop/swap.mjs)
+    watch.refresh();
+    appUpdate.begin();
+  }
   // In the app they're checked once the page is up: on a hard disk, all of them starting at once would hold it back.
   const quiet = inDesktop ? Promise.race([firstPage.then(() => new Promise((r) => setTimeout(r, 700))), new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve();
   quiet.then(() => closing || refreshTools({ autoFix: true })).catch((err) => console.error('Tool check failed:', err.message));

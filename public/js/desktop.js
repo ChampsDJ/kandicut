@@ -4,7 +4,7 @@
 import { $, $$, api, dialog, dlg, esc, once, toast } from './ui.js';
 import { sizeFactor } from './themes.js';
 import { newsHtml } from './app-update.js';
-import { REPORT_TO, reportLink } from './links.js';
+import { REPORT_TO, issueLink, reportLink, systemDetails } from './links.js';
 import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
 
 const kandi = window.kandi;
@@ -38,18 +38,39 @@ export const whatsNew = once(async () => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
+/** Report a problem: by email or on GitHub. Nothing opens before you choose. */
+export function report(state) {
+  const details = systemDetails(state);
+  const copy = (sel, text) => $(sel).addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { toast(`Couldn't copy it: ${text}`, 'error', 9000); }
+  });
+  return dialog({
+    title: 'Report a Problem',
+    html: `<div class="report">
+      <p>Tell us what happened, and what you did just before.</p>
+      <div class="ways">
+        <a class="btn" id="report-email" href="${esc(reportLink(state.version || ''))}" target="_blank" rel="noopener">Email</a>
+        <a class="btn" id="report-issue" href="${esc(issueLink(details))}" target="_blank" rel="noopener">GitHub Issue</a></div>
+      <p class="copyable"><b>${esc(REPORT_TO)}</b><button type="button" class="small" id="report-address" aria-label="Copy the Address">Copy</button></p>
+      <div class="copyable"><span>${esc(details).replaceAll('\n', ' · ')}</span><button type="button" class="small" id="report-details" aria-label="Copy the Details">Copy</button></div></div>`,
+    ok: 'Close',
+    cancel: '',
+    slim: true,
+    onShow: () => { copy('#report-address', REPORT_TO); copy('#report-details', details); },
+  });
+}
+
 export function about({ version }) {
   dialog({
     title: '',
     html: `<div class="about"><img src="/logo.svg" alt="KandiCUT">
       <p><b>Version ${esc(version || '')}</b></p>
       <p>Records live streams and cuts them into sets. Free and open source, under the MIT license.</p>
-      <p class="actions"><a href="https://github.com/ChampsDJ/kandicut" target="_blank" rel="noopener">KandiCUT on GitHub</a><a href="#" role="button" id="about-news">What's New</a><a href="${esc(reportLink(version || ''))}" target="_blank" rel="noopener">Report a Problem</a></p>
+      <p class="actions"><a href="https://github.com/ChampsDJ/kandicut" target="_blank" rel="noopener">KandiCUT on GitHub</a></p>
       <p class="hint">Made with streamlink, yt-dlp and ffmpeg.</p></div>`,
     ok: 'Close',
     cancel: '',
     slim: true,
-    onShow: () => $('#about-news').addEventListener('click', (e) => { e.preventDefault(); dlg.close(''); whatsNew(); }),
   });
 }
 
@@ -117,7 +138,8 @@ export async function initDesktop({ getState, edit, update }) {
   kandi.onAsk(async ({ what, id, ...m }) => {
     if (what === 'about') { if (!dlg.open) about(getState()); return; }
     if (what === 'news') { if (!dlg.open) whatsNew(); return; }
-    if (what === 'report') return void dialog({ title: 'Report a Problem', html: `<p>No email program opened. Write to <b>${esc(REPORT_TO)}</b> and say which version you have: ${esc(getState().version || '')}.</p>`, ok: 'Close', cancel: '', slim: true });
+    if (what === 'report') { if (!dlg.open) report(getState()); return; }
+    if (what === 'no-email') return toast(`No email program opened. Write to ${REPORT_TO}`, 'info', 12000);
     if (what === 'undo' || what === 'redo') return edit(what);
     if (what === 'shortcut') return makeShortcut();
     if (what === 'update') return update();

@@ -1,7 +1,7 @@
 // The KandiCUT app: the page in its own window.
 // It starts server/index.js, shows its page, and stops it again on quit.
 // Runs in Electron, which scripts/package.mjs puts around it.
-import { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, powerMonitor, powerSaveBlocker, shell } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,12 +11,11 @@ import { portTaken, runningState } from '../server/already-running.js';
 import { overallProgress } from '../server/desktop.js';
 import { moveOldData, userDataDir } from '../server/platform.js';
 import { installLinux } from '../scripts/shortcut-files.mjs';
-import { appFolder } from '../server/layout.js';
+import { appFolder, strangers } from '../server/layout.js';
 import { themeOf } from '../public/js/themes.js';
-import { reportLink } from '../public/js/links.js';
 import { shortVersion } from '../public/js/time.js';
 import { startPage, warmUp } from './warm.mjs';
-import { blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from './logic.mjs';
+import { beingUpdated, blink, electronLanguage, frameColors, isOwnPage, mayOpen, opener, quitQuestion, relaunchWith, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from './logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 4545;
@@ -39,7 +38,13 @@ let shown = -1; // the progress on the icon
 let leaving = false;
 let startAgain = false; // opened again while still closing
 let awake = null;
-let swap = null; // an update that's ready: { runtime, script, plan } (server/app-update.js)
+let swap = null; // an update to restart into: { runtime, script, plan } (server/app-update.js)
+let ready = null; // the same for one that's ready, and waits until the app closes
+let shuttingDown = false; // the computer
+const UPDATE = path.join(DATA, 'app-update.json');
+const TRYING = Boolean(process.env.KANDI_TRY); // desktop/swap.mjs looks whether this version works: no window, and it closes again
+
+function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } }
 
 app.setName('KandiCUT');
 app.setAppUserModelId('ChampsDJ.KandiCUT');
@@ -74,6 +79,7 @@ function startServer() {
       if (m.type === 'blink' && !process.env.KANDI_HIDDEN) blink(win);
       if (m.type === 'restart') { startAgain = true; leave().then(() => { startAgain = leaving; }); } // not if you'd rather stay
       if (m.type === 'swap') { swap = m; leave(); }
+      if (m.type === 'update-ready') ready = m;
       if (m.type === 'trash') proc.send({ type: 'trashed', id: m.id, error: await shell.trashItem(m.file).then(() => '', (err) => err.message || 'no answer') });
       if (m.type === 'pick') proc.send({ type: 'picked', id: m.id, ...await pick(m) });
     });
@@ -150,7 +156,7 @@ let frame = {}; // the colors of the system's buttons
 const overlay = () => ({ ...frame, height: BAR });
 const lights = () => ({ x: 14, y: (BAR - 14) / 2 }); // a Mac's three buttons, in the middle of the bar
 
-const savedConfig = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch { return {}; } }; // {}: the first start
+const savedConfig = () => readJson(path.join(DATA, 'config.json')); // {}: the first start
 
 /** On a slow disk: a small window with the logo, until the real one is there. */
 function showStarting() {
@@ -191,11 +197,11 @@ function openWindow() {
   if (process.platform === 'win32') win.setAppDetails({ appId: 'ChampsDJ.KandiCUT', appIconPath: OPENER, appIconIndex: 0, relaunchCommand: `"${OPENER}"`, relaunchDisplayName: 'KandiCUT' });
   // Maximizing shows a window, so that waits as well: the splash screen goes when there's something to see.
   win.once('ready-to-show', () => {
-    if (saved?.maximized) win.maximize();
-    if (!process.env.KANDI_HIDDEN) win.show();
+    if (!process.env.KANDI_HIDDEN) { if (saved?.maximized) win.maximize(); win.show(); }
     showProgress(win, shown); // there's no icon before that
   });
   win.on('focus', () => win.flashFrame(false));
+  for (const end of ['query-session-end', 'session-end']) win.on(end, () => { shuttingDown = true; }); // Windows
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); leave(); } });
 
   // Only our own page opens in here. Links to the web go to the browser, and the report to the email program.
@@ -235,6 +241,12 @@ async function askQuit(question) {
   return response === 1;
 }
 
+/** Install the update that's ready, now that the app closes? Not while the computer shuts down, and never over somebody's own files. The next start still has it. */
+function mayInstall() {
+  if (!ready || shuttingDown || TRYING) return false;
+  try { return !strangers(appFolder(ROOT), ROOT).length; } catch { return false; }
+}
+
 /** Close the app: ask if something is running, save, stop the server, quit. */
 async function leave() {
   if (leaving) return;
@@ -242,7 +254,7 @@ async function leave() {
   if (!swap && server && question && !await askQuit(question)) return;
   if (leaving) return;
   leaving = true;
-  try { fs.writeFileSync(BOUNDS, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch { /* the usual size next time */ }
+  if (!TRYING) try { fs.writeFileSync(BOUNDS, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch { /* the usual size next time */ }
   try {
     // The page saves what was just typed when it's told it's closing.
     await Promise.race([
@@ -257,10 +269,15 @@ async function leave() {
     server.send({ type: 'quit' });
     await Promise.race([gone, new Promise((r) => setTimeout(r, status.held.length ? 65000 : 12000))]);
   }
-  if (swap) {
-    // It waits until we're gone, puts the new version in our place and starts it.
+  const onClose = !swap && mayInstall();
+  if (swap || onClose) {
+    // It waits until we're gone and puts the new version in our place. After a restart it opens it, and after closing it only tries it.
     const { KANDI_UPDATED, ...env } = process.env;
-    spawn(swap.runtime, [swap.script, swap.plan, ...pids.map(String)], { cwd: os.tmpdir(), detached: true, stdio: 'ignore', windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+    const { runtime, script, plan } = swap || ready;
+    const helper = spawn(runtime, [script, plan, ...pids.map(String)], { cwd: os.tmpdir(), detached: true, stdio: 'ignore', windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1', ...(onClose && !startAgain ? { KANDI_ON_CLOSE: '1' } : {}) } });
+    helper.on('error', (err) => console.error(err.message));
+    helper.unref();
+    if (onClose && helper.pid) try { fs.writeFileSync(UPDATE, JSON.stringify({ ...JSON.parse(fs.readFileSync(UPDATE, 'utf8')), helper: { pid: helper.pid, at: Date.now() } })); } catch { /* opening it right now may be too early then */ }
   } else if (startAgain) app.relaunch(...relaunchWith(OPENER));
   app.exit(0);
 }
@@ -288,7 +305,7 @@ function makeShortcut(replace) {
 const ask = (what) => () => win?.webContents.send('ask', { what });
 /** Hand a link to the system. Without an email program, the page shows the address. */
 function goOut(url) {
-  if (mayOpen(url, VERSION)) shell.openExternal(url).catch(() => { if (url.startsWith('mailto:')) ask('report')(); });
+  if (mayOpen(url, VERSION)) shell.openExternal(url).catch(() => { if (url.startsWith('mailto:')) ask('no-email')(); });
 }
 const page = (fn) => () => fn(win.webContents);
 const edit = (label, accelerator, fn) => ({ label, accelerator, registerAccelerator: false, click: page(fn) }); // the page handles these keys itself
@@ -310,7 +327,7 @@ const MENU = [
   { label: 'Help', ...(MAC ? { role: 'help' } : {}), submenu: [
     { label: 'Tutorials', click: () => shell.openExternal(tutorialsLink(VERSION, fs.existsSync(path.join(ROOT, 'tools')))) },
     { label: 'What\'s New', click: ask('news') },
-    { label: 'Report a Problem', click: () => goOut(reportLink(VERSION)) },
+    { label: 'Report a Problem', click: ask('report') },
     LINE,
     ...(MAC ? [] : [about]), // a Mac has it in the first menu
     { label: 'Check for Updates', click: ask('update') },
@@ -343,7 +360,12 @@ function listenToPage() {
 
 // ---- start -----------------------------------------------------------------------
 
-if (!app.requestSingleInstanceLock()) {
+const updating = TRYING || process.env.KANDI_UPDATED ? '' : beingUpdated(readJson(UPDATE), { alive: (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } } });
+if (updating) {
+  // Closed a moment ago, and the new version is being put in place. It opens when that's done.
+  try { fs.writeFileSync(path.join(updating, 'open'), ''); } catch { /* it just finished */ }
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
   app.exit(0); // already open: that one comes to the front instead
 } else {
   app.on('second-instance', () => {
@@ -355,6 +377,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (e) => { if (!leaving && win) { e.preventDefault(); leave(); } });
   app.on('window-all-closed', () => { if (!leaving) app.exit(0); });
   app.whenReady().then(async () => {
+    if (TRYING) app.dock?.hide();
+    powerMonitor.on('shutdown', () => { shuttingDown = true; }); // macOS and Linux
     Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
     listenToPage();
     let small = null;
@@ -366,5 +390,6 @@ if (!app.requestSingleInstanceLock()) {
     // After an update: tells desktop/swap.mjs that this version works. Without it, the old one comes back.
     if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');
     delete process.env.KANDI_UPDATED;
+    if (TRYING) leave();
   }).catch(fail);
 }

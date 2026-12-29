@@ -56,7 +56,8 @@ takes only the file with that name, and compares it with the checksum GitHub has
 checks the version inside, and starts it once as a trial. A running app can't replace itself, so a small script
 (`desktop/swap.mjs`) does the rest once the app has closed: it gives the old folder another name, the new one its place,
 and starts it. The new version reports back when its window is open. If it doesn't within a minute and a half, the old one gets its
-place back. Because the old folder is deleted afterward, an update refuses to start when there's a file in it that didn't come with
+place back. When you just closed the app, the new version does the same without a window (`KANDI_TRY`) and closes again. Opening the app in the
+meantime waits for that (`beingUpdated` in `desktop/logic.mjs`). Because the old folder is deleted afterward, an update refuses to start when there's a file in it that didn't come with
 the app (`files.txt` lists those that did).
 
 **Set times:** when a capture starts, and when its stream comes back after a drop, the server writes
@@ -151,6 +152,7 @@ public/
   js/themes.js   the colors (shared with the server)
   js/desktop.js  the bar and menu of the app window, About, What's New
   js/links.js    where a problem is reported (shared with the window)
+  js/trouble.js  what streamlink and yt-dlp say when something is wrong (shared with the server)
   js/menu.js     menus: under a button, on a right-click, and the app's own lists
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls

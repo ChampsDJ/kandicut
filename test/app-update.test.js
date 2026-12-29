@@ -418,6 +418,63 @@ test('a new version that quits or hangs is replaced by the old one again', async
   }));
 });
 
+test('closing the app installs an update without opening it, and opens it only if you do meanwhile', async () => {
+  const tried = `if (process.env.KANDI_TRY) { if (!process.env.KANDI_HIDDEN) process.exit(4); fs.appendFileSync(${'LOG'}, 'only tried\\n'); }`;
+  const works = `if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`;
+  const fails = 'if (process.env.KANDI_UPDATED) process.exit(3);';
+  await Promise.all([
+    ['closed', works, false, ['2.0.0 after an update', 'only tried'], '2.0.0'],
+    ['closed, bad version', fails, false, ['2.0.0 after an update', 'only tried'], '1.0.0'],
+    ['closed and opened', works, true, ['2.0.0 after an update'], '2.0.0'],
+    ['closed and opened, bad version', fails, true, ['2.0.0 after an update', '1.0.0'], '1.0.0'],
+    ['opened during the try', `if (process.env.KANDI_TRY) fs.writeFileSync(process.env.KANDI_UPDATED.replace(/started$/, 'open'), ''); ${works}`, false, ['2.0.0 after an update', 'only tried', '2.0.0'], '2.0.0'],
+  ].map(async ([name, script, open, says, version]) => {
+    const s = await scene(name);
+    const { plan } = await prepare({ ...s, file: await s.file });
+    if (open) fs.writeFileSync(path.join(path.dirname(plan), 'open'), '');
+    const log = JSON.stringify(`${s.dir}.log`);
+    assert.deepEqual(await swap(s, plan, tried.replace('LOG', () => log) + script, {}, { opens: says.length, env: { KANDI_ON_CLOSE: '1' } }), says, name);
+    assert.equal(versionOf(s), version, name);
+    const last = lastUpdate(s.state);
+    assert.deepEqual([last.onClose, Boolean(last.done), Boolean(last.error)], [true, version === '2.0.0', version !== '2.0.0'], name);
+    // The next start says how it went, however long after.
+    const next = new AppUpdate({ root: s.root, version: version.slice(0, 3), dataDir: path.dirname(s.state), wanted: () => false, busy: () => '', swap: () => {} });
+    next.state = s.state;
+    process.env.KANDI_KEEP_LAYOUT = '1';
+    try { next.begin(); } finally { delete process.env.KANDI_KEEP_LAYOUT; }
+    assert.equal(next.status().last.version, '2.0', name);
+    assert.equal(Boolean(next.status().last.error), version !== '2.0.0', name);
+    assert.ok(tidyUpdate(s.state, s.folder));
+    assert.deepEqual(fs.readdirSync(s.dir), [path.basename(s.folder)], name);
+  }));
+});
+
+test('an update that was ready still is after the computer was turned off, unless something changed', async () => {
+  const s = await scene('kept ready');
+  const data = path.join(tmp, 'kept ready data');
+  fs.mkdirSync(data);
+  process.env.KANDI_KEEP_LAYOUT = '1';
+  try {
+    const held = [];
+    const open = (version = '1.0') => { const u = new AppUpdate({ root: s.root, version, dataDir: data, wanted: () => false, busy: () => '', swap: () => {}, hold: (p) => held.push(p), find: async () => ({ version: '2.0', news: [], page: 'x', file: await s.file }) }); u.begin(); return u; };
+    const first = open();
+    first.start();
+    for (let i = 0; first.status().phase !== 'ready'; i++) { if (i > 400 || first.status().error) throw new Error(JSON.stringify(first.status())); await sleep(50); }
+    assert.equal(held.length, 1, 'the window knows it, for when it closes');
+    const again = open().status();
+    assert.deepEqual([again.phase, again.newest.version, again.last], ['ready', '2.0', null]);
+    assert.deepEqual(held[1], held[0]);
+    assert.equal(open('2.0').status().phase, '', 'updated by hand meanwhile');
+    const state = path.join(data, 'app-update.json');
+    const kept = fs.readFileSync(state, 'utf8');
+    fs.writeFileSync(state, JSON.stringify({ ...JSON.parse(kept), helper: { pid: 1, at: 1 } }));
+    assert.equal(open().status().phase, '', 'the computer went off in the middle of it');
+    fs.writeFileSync(state, kept);
+    fs.rmSync(JSON.parse(fs.readFileSync(held[0].plan, 'utf8')).fresh, { recursive: true, force: true });
+    assert.equal(open().status().phase, '', 'it was deleted');
+  } finally { delete process.env.KANDI_KEEP_LAYOUT; }
+});
+
 test('a home folder that isn\'t there doesn\'t keep the app from opening', async () => {
   const s = await scene('no home');
   const { plan } = await prepare({ ...s, file: await s.file });

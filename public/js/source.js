@@ -25,8 +25,8 @@ const METER = 14; // beads
 const FULL_RATE = 10e6; // bits a second that light all of them
 const STILL_EVERY = 50000; // ms between two pictures of a stream
 
-/** `S` is the page's state, `onChange()` runs when what's being recorded changes. */
-export function sourceView({ S, onChange }) {
+/** `S` is the page's state, `onChange()` runs when what's being recorded changes, `fixFor(tool)` is the button that gets a newer one, or null. */
+export function sourceView({ S, onChange, fixFor = () => null }) {
   const form = $('#capture-form');
   const running = () => S.captures.filter((c) => c.status !== 'idle');
   const sameLink = (a, b) => linkKey(a) === linkKey(b);
@@ -372,22 +372,43 @@ export function sourceView({ S, onChange }) {
     const body = { event: eventOf(s), stage: stageOf(s), channelUrl: s.url.trim(), tool: s.tool, quality: qualityOf(s), convert: Boolean(s.convert), retrySeconds: Number(s.retrySeconds) || 30, startAt: s.startAt || null, stopAt: s.stopAt || null };
     s.starting = true;
     renderStreams();
+    let picked = null; // the size of a finished video
     const begin = async (more) => {
-      const { download } = await api('POST', '/api/capture/start', { ...body, ...more });
+      const { download, choose } = await api('POST', '/api/capture/start', { ...body, choose: true, ...picked, ...more });
+      if (choose) {
+        picked = await askSize(choose, body.quality);
+        return picked ? begin(more) : false;
+      }
       if (download) toast('This is a finished video, so it\'s being downloaded. The Jobs bar shows how far it is.', 'ok', 8000);
+      return true;
     };
     try {
       S.config = await api('PUT', '/api/config', { streams: plain(used()) });
       let ok = true;
-      try { await begin(); } catch (err) {
+      try { ok = await begin(); } catch (err) {
         if (err.status !== 409 || !/already exist/.test(err.message)) throw err;
         ok = await dialog({ title: 'Record This Event Again?', html: `<p>${esc(err.message)} in the recordings folder. This capture will replace ${/ and /.test(err.message) ? 'them' : 'it'}.</p>`, ok: 'Overwrite', danger: true });
         if (ok) await begin({ overwrite: true });
       }
       if (ok) Object.assign(s, { startAt: null, stopAt: null }); // they were for this one
-    } catch (err) { toast(err.message, 'error', 8000); }
+    } catch (err) { toast(err.message, 'error', err.fix ? 15000 : 8000, { action: fixFor(err.fix) }); }
     s.starting = false;
     renderStreams();
+  }
+
+  /** A finished video: which of its sizes? Gives { size }, or null. */
+  async function askSize({ title, sizes }, quality) {
+    const first = sizes.find((x) => quality === 'best' || x.size <= Number(quality)) || sizes.at(-1);
+    const row = (x) => `<label><input type="radio" name="size" value="${x.size}"${x === first ? ' checked' : ''}><b>${x.size}p${x.fps > 30 ? x.fps : ''}</b><span>${[{ 4320: '8K', 2160: '4K' }[x.size], x === sizes[0] && 'Best'].filter(Boolean).join(' · ')}</span><span>${x.bytes ? `about ${formatBytes(x.bytes)}` : ''}</span></label>`;
+    let size = first.size;
+    const ok = await dialog({
+      title: 'Download This Video?',
+      html: `<p>${esc(title)}</p><div class="sizes" role="radiogroup" aria-label="Quality">${sizes.map(row).join('')}</div>`,
+      ok: 'Download',
+      slim: true,
+      onShow: () => $('.sizes').addEventListener('change', (e) => { size = Number(e.target.value); }),
+    });
+    return ok ? { size } : null;
   }
 
   let stopAsking = null; // the captures the "Stop the Capture?" dialog is about
@@ -410,16 +431,18 @@ export function sourceView({ S, onChange }) {
   $('#captures').addEventListener('click', (e) => {
     const id = Number(e.target.closest('.capture')?.dataset.id);
     if (e.target.closest('[data-stop]')) askStop(running().filter((x) => x.id === id));
+    if (e.target.closest('[data-fix]')) fixFor(S.captures.find((x) => x.id === id)?.tool)?.run();
     if (e.target.closest('[data-away]')) { away.add(id); render(); }
   });
 
   function meta(c) {
     let text = '';
     if (c.status === 'scheduled') text = `Starts ${shortWhen(c.startAt)}. Saving to ${c.file}. Leave the app open.`;
+    else if (c.status === 'waiting' && c.trouble) text = `${c.tool} couldn't look whether it's live: ${c.trouble.text}. Trying again every ${c.retrySeconds}s.`;
     else if (c.status === 'waiting') text = `Channel isn't live yet. Checking every ${c.retrySeconds}s. Saving to ${c.file}.`;
     else if (c.status === 'reconnecting') text = `Everything so far is safe in ${c.file} (${formatBytes(c.bytes)}). Checking every few seconds until ${new Date(c.reconnectUntil).toLocaleTimeString()}, then the capture ends.`;
     else if (c.status === 'recording' || c.status === 'stopping') text = `${c.file} · ${formatBytes(c.bytes)}`;
-    else text = c.bytes ? `Saved ${c.file} · ${formatBytes(c.bytes)}` : 'Ended without recording anything. The log says more.';
+    else text = c.bytes ? `Saved ${c.file} · ${formatBytes(c.bytes)}` : `Ended without recording anything${c.trouble ? `: ${c.trouble.text}` : ''}. The log says more.`;
     if (c.stopAt && c.status !== 'idle') text += ` Stops ${shortWhen(c.stopAt)}.`;
     // Drops that it got over: where in the recording, and how much is missing.
     const drops = (c.drops || []).filter((d) => d.seconds !== null);
@@ -442,7 +465,7 @@ export function sourceView({ S, onChange }) {
       <div class="cap-pic">
         <img alt="" hidden>
         <svg class="bracelet" viewBox="0 0 64 64" aria-hidden="true">${BRACELET}</svg>
-        <span class="cap-meta"></span>
+        <div class="cap-meta"><span class="cap-text"></span></div>
         <details><summary title="What ${esc(c.tool || 'streamlink')} says">Log</summary><pre class="log"></pre></details>
       </div>
       <div class="cap-foot">
@@ -479,7 +502,10 @@ export function sourceView({ S, onChange }) {
       put('.cap-name b', stage || name);
       $('.cap-name', el).title = name;
       put('.cap-state', LABELS[c.status]);
-      put('.cap-meta', meta(c));
+      put('.cap-text', meta(c));
+      const fix = c.trouble?.fix && !c.bytes && fixFor(c.tool);
+      const has = $('[data-fix]', el);
+      if (!fix) has?.remove(); else if (!has) $('.cap-meta', el).insertAdjacentHTML('beforeend', ` <button type="button" class="small" data-fix>${esc(fix.label)}</button>`);
       // While all is well the picture says enough.
       $('.cap-meta', el).classList.toggle('calm', c.status === 'recording' && !c.drops?.length && !$('img', el).hidden);
       put('.cap-size', c.bytes ? formatBytes(c.bytes) : '');

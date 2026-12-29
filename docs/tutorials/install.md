@@ -65,8 +65,8 @@ for Updates** in [Settings](settings.md#kandicut-updates).
 
 1. Click it to see what's new, and press **Update**. Nothing is downloaded before that.
 2. It gets the right file for your computer and tries it. That takes a few minutes, and you can keep working.
-3. KandiCUT closes and opens again as the new version. If you pressed **Hide**, it waits until you
-   press **Restart to Update**.
+3. KandiCUT closes and opens again as the new version. If you pressed **Hide**, it's installed when you
+   close KandiCUT, or when you press **Restart to Update**.
 
 Not now? **Later** asks again when you open KandiCUT the next time. **Never** skips this version, and only tells
 you about the next one. You can still get it with **Help → Check for Updates**.

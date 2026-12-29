@@ -83,6 +83,15 @@ export function electronLanguage(preferred, platform = process.platform) {
   return platform === 'darwin' || /^en$|[-_]US\b/i.test(first) ? null : 'en-GB';
 }
 
+/**
+ * Is an update being installed that began when the app was closed? Gives its folder, or ''. `state` is app-update.json. After a crash or a power cut
+ * the number of that process can belong to another program, so it only counts for a few minutes.
+ */
+export function beingUpdated(state, { now = Date.now(), alive }) {
+  const { work, helper } = state || {};
+  return work && helper?.pid && now - helper.at >= 0 && now - helper.at < 5 * 60000 && alive(helper.pid) ? work : '';
+}
+
 /** How far the work is, on the app's icon on the taskbar or in the Dock. Below 0: nothing to show. Until something is known, it only shows that it's busy. */
 export function showProgress(win, progress) {
   if (!win || win.isDestroyed()) return;

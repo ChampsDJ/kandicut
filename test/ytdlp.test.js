@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, makeClip, needsMedia, FFMPEG, ROOT, tempDir } from './helpers/harness.js';
 import { pickStream } from '../server/capture.js';
-import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from '../server/ytdlp.js';
+import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv, sizesOf } from '../server/ytdlp.js';
 import { Capture } from '../server/capture.js';
 
 const tmp = tempDir('ytdlp-test');
@@ -125,6 +125,22 @@ test('a finished video is downloaded, as an .mp4 of this event', needsMedia, asy
   await srv.api('PUT', '/api/config', { videoQuality: 'best' });
 });
 
+test('a video in several sizes: the page is told which, and gets the one you chose', needsMedia, async () => {
+  const { choose } = (await start('58', 'sized-video', { choose: true })).json;
+  assert.equal(choose.title, 'Neon Picnic 2025');
+  // Of two pictures the one yt-dlp takes too, with the sound that goes with it. Without a size it's worked out.
+  assert.deepEqual(choose.sizes, [{ size: 2160, fps: 60, bytes: 201e6 }, { size: 1080, fps: 60, bytes: 100e6 }, { size: 720, fps: 30, bytes: 41e6 }]);
+  assert.deepEqual((await srv.state()).jobs.filter((j) => /Neon-58/.test(j.label)), [], 'nothing is downloaded yet');
+  const { download } = (await start('58', 'sized-video', { choose: true, size: 1080 })).json;
+  const [job] = await srv.waitJobs([download.id]);
+  assert.match(job.command, /-S res:1080,fps/);
+  assert.ok((await start('59', 'video', { choose: true })).json.download, 'nothing to choose from');
+  assert.match((await start('60', 'sized-video', { size: '1;x' })).json.download.command || '', /^(?!.*1;x)/);
+  // Upright, one file with picture and sound, and sites that say nothing.
+  assert.deepEqual(sizesOf([{ height: 1920, width: 1080, fps: 30, vcodec: 'avc1', acodec: 'mp4a', filesize_approx: 5 }], 10), [{ size: 1080, fps: 30, bytes: 5 }]);
+  assert.deepEqual([sizesOf(undefined), sizesOf([{ vcodec: 'avc1' }]), sizesOf([{ height: 480, width: 854 }])], [[], [], [{ size: 480, fps: 0, bytes: 0 }]]);
+});
+
 test("a download doesn't hold up the other jobs, and canceling it leaves nothing behind", needsMedia, async () => {
   const { download } = (await start('54', 'slow-video')).json;
   await srv.waitFor(async () => (await srv.state()).jobs.find((j) => j.id === download.id).progress > 0.4, { what: 'progress' });
@@ -166,6 +182,9 @@ test('links it can’t use say why', needsMedia, async () => {
   const bad = await start('56', 'nothing');
   assert.equal(bad.status, 400);
   assert.match(bad.text, /yt-dlp can't use that link: xx: This video is unavailable/);
+  assert.equal(bad.json.fix, undefined, 'a newer yt-dlp changes nothing about that');
+  const old = await start('56', 'outdated');
+  assert.deepEqual([old.status, old.json.error, old.json.fix], [400, "yt-dlp can't use that link: xx: Unable to extract player response", 'yt-dlp']);
   assert.match((await start('56', 'list')).text, /list of videos/);
   assert.deepEqual(fs.readdirSync(REC).filter((n) => n.includes('56')), []);
 });

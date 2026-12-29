@@ -13,7 +13,7 @@ export function toolUpdates({ S }) {
   }
 
   /** Get whatever is newer, one after the other. One that fails doesn't stop the other. */
-  $('#fixes-get').addEventListener('click', once(async () => {
+  const get = once(async () => {
     busy = {};
     render();
     const got = [], failed = [];
@@ -35,7 +35,8 @@ export function toolUpdates({ S }) {
     if (got.length) toast(`Got ${got.length > 2 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}` : got.join(' and ')}. Used from the next recording or export on.`, 'ok', 9000);
     if (failed.length) toast([...new Set(failed)].join(' '), 'error', 9000);
     if (!got.length && !failed.length) toast('You already have the newest ones.', 'ok');
-  }));
+  });
+  $('#fixes-get').addEventListener('click', get);
 
   $('#fixes-undo').addEventListener('click', once(async () => {
     try {
@@ -45,5 +46,5 @@ export function toolUpdates({ S }) {
     render();
   }));
 
-  return { render, progress: (p) => { if (busy?.name === p.name) { busy = p; render(); } } };
+  return { render, get, can: (name) => Boolean(S.updates[name]?.mine), progress: (p) => { if (busy?.name === p.name) { busy = p; render(); } } };
 }

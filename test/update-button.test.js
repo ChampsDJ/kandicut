@@ -304,22 +304,36 @@ test('during a capture the update waits; after it, one click restarts into it', 
   assert.deepEqual(page.errors.filter((e) => !/503|502/.test(e)), []);
 });
 
-test('with the newest version, checking says so', ready, async () => {
-  // Another start: the last test left an update ready.
+/** Quit and open the app again, without the window that would install an update. */
+async function reopen() {
   await stopTree(proc);
-  github.version = '3.4';
   const env = { ...process.env, KANDI_DESKTOP: '1', PORT: new URL(url).port, KANDI_DATA_DIR: DATA, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` };
   sent.length = 0;
   proc = fork(path.join(root, 'server', 'index.js'), [], { execArgv: CAN_STOP, cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   proc.on('message', (m) => sent.push(m));
   for (let i = 0; i < 200 && !sent.some((m) => m.type === 'ready'); i++) await sleep(50);
-  await page.goto(`${url}/?again#settings`);
+  await page.goto(`${url}/?again${Date.now()}#settings`);
   await page.click('[data-pane="updates"]');
   await page.waitFor(`!document.querySelector('#update-panel').hidden`);
+}
+
+test('an update that was ready is still there after another start, and closing the app can install it', ready, async () => {
+  await reopen();
+  assert.equal(await badge(), 'Restart to Update');
+  assert.equal(sent.filter((m) => m.type === 'update-ready' && fs.existsSync(m.plan)).length, 1, 'the window knows it too');
+  assert.equal(left().length, 2);
+});
+
+test('with the newest version, checking says so', ready, async () => {
+  // The update that's ready was made for another version of the app, like after a new download.
+  const state = path.join(DATA, 'app-update.json');
+  fs.writeFileSync(state, q({ ...JSON.parse(fs.readFileSync(state, 'utf8')), from: '3.3' }));
+  await reopen();
+  github.version = '3.4';
   assert.equal(await badge(), '');
   await page.click('#update-now');
   await says('You have the newest version, 3.4.');
   assert.equal(await title(), '');
   for (let i = 0; i < 200 && left().length > 1; i++) await sleep(100);
-  assert.deepEqual(left(), [NAME], 'an update that was ready but never used is tidied up');
+  assert.deepEqual(left(), [NAME], 'an update that no longer fits is tidied up');
 });

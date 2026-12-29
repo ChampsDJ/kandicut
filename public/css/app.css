@@ -63,7 +63,7 @@ input:hover, select:hover { border-color: var(--ink-faint); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 25%, transparent); }
 input:disabled, select:disabled { opacity: .55; cursor: default; }
 
-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 6px 14px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; border-color: transparent; }
+button, a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 6px 14px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; border-color: transparent; }
 button .i { flex: none; }
 button:hover:not(:disabled) { background: var(--panel-3); }
 button:disabled { opacity: .45; cursor: default; }
@@ -631,7 +631,14 @@ body:has(> .titlebar:not([hidden])) .toasts { --bar: 46px; }
 /* Clicks go through it, except on its button: it can be there for a while. */
 .toast.news { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; min-width: 300px; border-width: 2px; overflow-wrap: anywhere; }
 .toast.news span { grid-column: 1 / -1; }
-.toast.news button { pointer-events: auto; }
+.toast button { pointer-events: auto; }
+.toast .act { display: flex; margin-top: 10px; background: var(--panel-3); }
+.toast.news .act { margin-top: 6px; justify-self: start; }
+.sizes { display: grid; gap: 2px; margin: 12px 0 4px; }
+.sizes label { display: grid; grid-template-columns: auto 72px 1fr auto; gap: 10px; align-items: center; margin: 0; padding: 7px 10px; border-radius: 9px; cursor: pointer; color: var(--ink); }
+.sizes label:hover, .sizes label:has(:checked) { background: var(--panel-2); }
+.sizes input { width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.sizes span { color: var(--ink-soft); }
 dialog { position: fixed; background: var(--panel); color: var(--ink); border: 0; border-radius: 16px; max-width: 1000px; width: calc(92vw / var(--size, 1)); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); padding: 0; overflow: hidden; font-size: 15px; }
 /* Only what's between the title and the buttons scrolls, so the buttons are always in view. */
 dialog[open] { display: flex; }
@@ -685,6 +692,15 @@ dialog.wide { max-width: 900px; }
 .about img { width: min(420px, 100%); height: auto; }
 .about p { margin: 0; color: var(--ink-soft); max-width: 46ch; }
 .about .actions { margin-top: 4px; justify-content: center; }
+.report { display: grid; gap: 12px; }
+.report p { margin: 0; }
+a.btn { background: var(--panel-2); color: var(--ink); border-radius: 9px; text-decoration: none; }
+a.btn:hover { background: var(--panel-3); }
+a.btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.report .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.report .copyable { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel-2); overflow-wrap: anywhere; }
+.report .copyable span { color: var(--ink-soft); font-size: 13px; }
+.report .copyable button { flex: none; }
 .about a, .linkish { color: var(--link); font-weight: 600; }
 .extras { display: grid; gap: 8px; margin-top: 12px; }
 .extra, .extra-fades, .extra-cover { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; }

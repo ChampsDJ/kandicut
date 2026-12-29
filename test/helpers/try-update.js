@@ -116,13 +116,20 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
     }
     release = pack('98.0', (main) => fs.writeFileSync(main, 'process.exit(3);\n')); // starts as a program, but never opens
     page = await show();
-    const update = async () => {
-      await page.click('nav [data-view="settings"]');
+    const update = async ({ onClose = false } = {}) => {
+      await page.click('#gear');
+      await page.click('[data-pane="updates"]');
       await page.click('#update-now');
       await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Update to KandiCUT ${release.version}?'`, { what: 'the question' });
       const text = await page.evaluate(`document.querySelector('#dlg-body').textContent`);
       assert.ok(text.includes('Something to try') && !text.includes('not this'), text);
       await page.click('#dlg-ok');
+      if (onClose) {
+        await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#dlg-ok').textContent === 'Hide'`, { what: 'the progress' });
+        await page.click('#dlg-ok');
+        await until(async () => (await state())?.app.phase === 'ready', 'the update to be ready', 300);
+        await page.evaluate(`document.title = 'close the window'`);
+      }
       await page.close();
       fs.rmSync(debugFile);
       page = null;
@@ -160,9 +167,44 @@ export async function tryUpdate({ folder, dir, env, port, tar, say = () => {} })
       say('updated to a download in the old layout, and stayed tidy with one restart');
     }
 
+    // Closing the app installs it too. It isn't open afterward, and the next start is the new version.
+    const note = () => { try { return JSON.parse(fs.readFileSync(path.join(data, 'app-update.json'), 'utf8')); } catch { return {}; } };
+    const start = () => spawn(starts, [], { env: { ...env, PORT: String(port), KANDI_HIDDEN: '1', KANDI_DEBUG_PORT: '0', KANDI_DATA_DIR: data, KANDI_UPDATE_SITE: `http://127.0.0.1:${web.address().port}` }, stdio: 'ignore' });
+    const later = async (version) => {
+      await page?.close();
+      page = null;
+      release = pack(version);
+      page = await show();
+      await update({ onClose: true });
+    };
+    await later('101.0');
+    await until(() => note().done || note().error, 'the update after closing', 180);
+    assert.deepEqual([note().error, note().onClose], [undefined, true]);
+    await sleep(3000);
+    assert.equal(await state(), null, 'it stays closed');
+    fs.rmSync(debugFile, { force: true });
+    start();
+    await until(async () => (await state())?.version === '101.0', 'the version that was installed on closing');
+    page = await show();
+    assert.match(await about(page), /KandiCUT is now version 101\.0/);
+    await hasAddon();
+    await until(() => !leftovers().length, 'the old version to go');
+    say('closing it installed an update, and the next start was the new version');
+    // Opened again before that's done: it opens when it is.
+    await later('102.0');
+    await until(() => note().helper, 'the update to begin');
+    start();
+    await until(async () => (await state())?.version === '102.0' && !leftovers().some((f) => !fs.existsSync(path.join(path.dirname(folder), f, 'open'))), 'the new version to open by itself', 180);
+    await until(() => note().done || !note().work, 'the update to finish');
+    page = await show();
+    await until(() => !leftovers().length, 'the old version to go');
+    assert.equal((await state()).version, '102.0');
+    say('opened again in the middle of that, it came up as the new version');
+
     // The Add-Ons panel, hidden for now: off, and the app restarts by itself.
-    await page.click('nav [data-view="settings"]');
+    await page.click('#gear');
     await page.evaluate("document.querySelector('#addons-panel').hidden = false");
+    await page.click(`[data-pane="${await page.evaluate("document.querySelector('#addons-panel').closest('[data-pane-of]').dataset.paneOf")}"]`);
     await page.click('[data-addon-on="roof"]');
     await page.waitFor("/Off after a restart/.test(document.querySelector('#addon-list').textContent)", { what: 'the add-on to be turned off' });
     fs.rmSync(debugFile);

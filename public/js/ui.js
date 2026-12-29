@@ -16,6 +16,7 @@ export async function api(method, url, body) {
   if (!res.ok) {
     const err = new Error(data.error || res.statusText);
     err.status = res.status;
+    err.fix = data.fix; // the tool that may need a newer version
     throw err;
   }
   return data;
@@ -54,19 +55,29 @@ export function setRows(list, rows) {
 /**
  * A message for a moment, the newest on top. One that's there already isn't shown twice, but stays longer. `id`: it takes the place of
  * an older one about the same thing. `until`: when it's no longer true: 'typing' (it's about what's in a box, or what to do first) or
- * 'video' (it's about the open video). Then doneWith() takes it away.
+ * 'video' (it's about the open video). Then doneWith() takes it away. `action`: { label, run }, a button in it.
  */
-export function toast(text, level = 'info', ms = 5000, { id = '', until = '' } = {}) {
+export function toast(text, level = 'info', ms = 5000, { id = '', until = '', action = null } = {}) {
   for (const old of $$('#toasts .toast:not(.news)')) if (old.textContent === text || (id && old.dataset.id === id)) old.remove();
   const el = document.createElement('div');
   el.className = `toast ${level}`;
   el.dataset.id = id;
   el.dataset.until = until;
   el.textContent = text;
+  if (action) el.append(button(action, el));
   $('#toasts').prepend(el);
   said = performance.now();
   lift();
   setTimeout(() => el.remove(), ms);
+}
+/** A button in a message. The message has done its job then. */
+function button({ label, run }, el) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'small act';
+  b.textContent = label;
+  b.addEventListener('click', () => { el.remove(); run(); });
+  return b;
 }
 let said = -Infinity; // when the last message came
 /** A question covers the whole page and darkens it, so a message about it goes over the question until that closes. */
@@ -89,13 +100,14 @@ const LOOKED = 10; // seconds
  * News about a recording. You may be doing something else, so unlike a toast it stays until this window was in front for a
  * while, or you close it. Newer news about the same thing (`id`) takes its place.
  */
-export function newsCard({ id, title, body, level = 'ok' }) {
+export function newsCard({ id, title, body, level = 'ok', action = null }) {
   const el = document.createElement('div');
   el.className = `toast news ${level}`;
   el.dataset.news = id;
   el.innerHTML = '<b></b><button type="button" class="small" title="Close" aria-label="Close">✕</button><span></span>';
   $('b', el).textContent = title;
   $('span', el).textContent = body;
+  if (action) el.append(button(action, el));
   for (const old of $$('#toasts [data-news]')) if (old.dataset.news === String(id)) old.remove();
   $('#toasts').prepend(el);
   let left = LOOKED;
@@ -104,7 +116,7 @@ export function newsCard({ id, title, body, level = 'ok' }) {
     if (left <= 0) el.remove();
     if (!el.isConnected) clearInterval(timer);
   }, 1000);
-  $('button', el).addEventListener('click', () => el.remove());
+  $('[aria-label="Close"]', el).addEventListener('click', () => el.remove());
 }
 
 export const dlg = $('#dlg');

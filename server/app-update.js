@@ -215,9 +215,10 @@ export function tidyUpdate(state, folder) {
 
 /** Looks for a new KandiCUT, gets it and hands it over. Emits 'change' with its status. */
 export class AppUpdate extends EventEmitter {
-  constructor({ root, version, dataDir, wanted, busy, swap, every = 3600e3, find = newestApp, ended = false }) {
+  /** `swap(plan)` restarts into the new version. `hold(plan)`: it's ready, so closing the app installs it (desktop/main.mjs). */
+  constructor({ root, version, dataDir, wanted, busy, swap, hold = () => {}, every = 3600e3, find = newestApp, ended = false }) {
     super();
-    Object.assign(this, { root, version, wanted, busy, swap, every, find });
+    Object.assign(this, { root, version, wanted, busy, swap, hold, every, find });
     this.state = path.join(dataDir, 'app-update.json');
     this.gaveUp = path.join(dataDir, 'layout.json'); // the version that couldn't get the tidy layout here
     this.folder = appFolder(root);
@@ -237,7 +238,7 @@ export class AppUpdate extends EventEmitter {
     const worked = last?.version === this.version;
     if (last?.tidy && last.error) this.giveUp(last.error); // it was only about the layout, and the old one is back
     let news = null;
-    if (last && (last.error || justNow) && !(last.tidy && last.from === this.version)) news = { from: last.from, version: last.version, error: worked ? '' : last.error || '' };
+    if (last && (last.error || justNow || (last.onClose && last.done)) && !(last.tidy && last.from === this.version)) news = { from: last.from, version: last.version, error: worked ? '' : last.error || '' };
     if (this.untidy()) {
       this.is.phase = 'tidying'; // from the first moment, so nobody has started anything yet
       this.tidyUp({ last, justNow, from: news && !news.error ? news.from : this.version }).catch((err) => {
@@ -248,6 +249,7 @@ export class AppUpdate extends EventEmitter {
       return;
     }
     this.is.last = news;
+    if (this.stillReady(last)) return this.later();
     if (last) {
       let tries = 0;
       const timer = setInterval(() => {
@@ -259,6 +261,20 @@ export class AppUpdate extends EventEmitter {
       timer.unref();
     }
     this.later();
+  }
+
+  /** An update that was ready when the app closed without installing it, like when the computer was turned off: it still is. */
+  stillReady(last) {
+    const { plan, newest } = last?.ready || {};
+    if (!plan || last.error || last.helper || last.from !== this.version || !newer(last.version, this.version)) return false;
+    try {
+      const { folder, fresh } = JSON.parse(fs.readFileSync(plan.plan, 'utf8'));
+      if (path.resolve(folder) !== path.resolve(this.folder) || ![fresh, plan.runtime, plan.script].every((f) => fs.existsSync(f))) return false;
+    } catch { return false; }
+    this.plan = plan;
+    Object.assign(this.is, { phase: 'ready', progress: 100, newest });
+    this.hold(plan);
+    return true;
   }
 
   /** Look for a new version, soon and then every hour. */
@@ -320,7 +336,9 @@ export class AppUpdate extends EventEmitter {
       this.set({ newest: { version: found.version, size: found.file.size, news: found.news, page: found.page, here: true } });
       let shown = 0;
       this.plan = await prepare({ folder: this.folder, root: this.root, from: this.version, version: found.version, file: found.file, state: this.state, signal: stop.signal, onProgress: (p) => { const now = Math.round(p * 100); if (now !== shown) this.set({ progress: shown = now }); } });
+      try { saveJson(this.state, { ...lastUpdate(this.state), ready: { plan: this.plan, newest: this.is.newest } }); } catch { /* then a computer that's turned off costs another download */ }
       this.set({ phase: 'ready', progress: 100 });
+      this.hold(this.plan);
     })().catch((err) => this.set({ phase: '', progress: 0, error: stop.signal.aborted ? '' : err.message }));
     return this.status();
   }

@@ -6,7 +6,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Captures } from '../server/capture.js';
+import { Capture, Captures } from '../server/capture.js';
+import { troubleIn } from '../public/js/trouble.js';
 import { startServer, makeClip, mediaDuration, needsMedia, FFMPEG, ROOT, tempDir, sleep } from './helpers/harness.js';
 
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
@@ -309,6 +310,47 @@ test('a stream that stays away ends the capture, keeps the recording and convert
   assert.ok(end.bytes > 0 && end.bytes < fs.statSync(STREAM).size);
   await s.waitFor(() => fs.existsSync(path.join(rec, 'Neon-63.mp4')), { what: 'the .mp4' });
 }));
+
+test('an error while it waits is shown, goes when checks work again, and a newer streamlink is used right away', needsMedia, async () => {
+  const fixed = path.join(tmp, 'fixed');
+  const file = path.join(tmp, 'outdated.ts');
+  process.env.FAKE_FIXED = fixed;
+  process.env.FAKE_STREAM_TS = STREAM;
+  const captures = new Captures();
+  const over = new Promise((onEnd) => { captures.start({ tool: 'streamlink', bin: FAKE, url: 'https://fake.test/outdated', retrySeconds: 1, outPath: file, fileName: 'outdated.ts', reconnectSeconds: 0, onEnd }); });
+  const [c] = captures.all;
+  try {
+    for (let i = 0; !c.state.trouble; i++) { assert.ok(i < 200, c.state.log.join('\n')); await sleep(50); }
+    assert.deepEqual([c.state.status, c.state.trouble.text, c.state.trouble.fix], ['waiting', 'Unable to validate response text: ValidationError(dict)', true]);
+    captures.tryAgain('yt-dlp');
+    assert.ok(c.state.trouble, 'that was another tool');
+    fs.writeFileSync(fixed, '');
+    captures.tryAgain('streamlink');
+    const state = await over;
+    assert.equal(state.bytes, fs.statSync(STREAM).size, state.log.join('\n'));
+    assert.equal(state.trouble, null);
+  } finally { captures.stop(); delete process.env.FAKE_FIXED; delete process.env.FAKE_STREAM_TS; }
+  // streamlink doesn't say when a check works again.
+  const one = new Capture();
+  Object.assign(one, { active: true, opts: { retrySeconds: 10 } });
+  Object.assign(one.state, { status: 'waiting', path: file, bytes: fs.statSync(file).size, trouble: { text: 'x', at: Date.now() - 60000 } });
+  one.check();
+  assert.ok(one.state.trouble, 'two checks can fail in a row');
+  one.state.trouble.at -= 6000;
+  one.check();
+  assert.equal(one.state.trouble, null);
+});
+
+test('what went wrong in few words, and whether a newer tool may help', () => {
+  const of = (text) => { const t = troubleIn(text); return t && [t.text, t.fix]; };
+  assert.equal(of('[cli][info] Waiting for streams, retrying every 30 second(s)'), null);
+  assert.deepEqual(of('[cli][error] Unable to open URL: https://gql.twitch.tv/gql (400 Client Error: Bad Request for url: https://gql.twitch.tv/gql?token=secret)'), ['Unable to open URL: gql.twitch.tv (400 Client Error: Bad Request for url: gql.twitch.tv', true]);
+  assert.deepEqual(of("[cli][error] Unable to open URL: https://x.tv (HTTPSConnectionPool(host='x.tv', port=443): Max retries exceeded: getaddrinfo failed)"), ['no internet, or the site gives no answer', false]);
+  assert.deepEqual(of("error: The specified stream(s) '9p' could not be found"), ["The specified stream(s) '9p' could not be found", false]);
+  assert.deepEqual(of('Traceback (most recent call last):\n  File "x"\nKeyError: 1'), ['it stopped with an error of its own', true]);
+  for (const no of ['Private video. Sign in if you\'ve been granted access', 'This video has been removed by the uploader', 'Join this channel to get access to members-only content', 'Unsupported URL: https://x.y', "Sign in to confirm you're not a bot"]) assert.equal(of(`ERROR: [youtube] xx: ${no}`)[1], false, no);
+  for (const yes of ['Requested format is not available', 'unable to download video data: HTTP Error 403: Forbidden', 'Signature extraction failed']) assert.equal(of(`ERROR: [youtube] xx: ${yes}`)[1], true, yes);
+});
 
 test('streamlink errors end the capture with the reason in the log', needsMedia, async () => {
   assert.equal((await start('55', { channelUrl: 'https://fake.test/no-streams' })).status, 200);

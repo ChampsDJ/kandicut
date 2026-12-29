@@ -64,7 +64,7 @@ export function appUpdate({ S }) {
     if (u.phase !== 'getting') return;
     const keep = await dialog({
       title: `Getting KandiCUT ${u.newest?.version || ''}`,
-      html: '<div class="bar"><i id="app-progress" style="width:0"></i></div><p class="hint" id="app-step"></p><p>KandiCUT restarts when it\'s ready. Hide this to choose the moment yourself.</p>',
+      html: '<div class="bar"><i id="app-progress" style="width:0"></i></div><p class="hint" id="app-step"></p><p>KandiCUT restarts when it\'s ready. If you hide this, it\'s installed when you close KandiCUT.</p>',
       ok: 'Hide',
       cancel: 'Cancel Update',
       must: true, // Escape mustn't cancel it
@@ -97,7 +97,7 @@ export function appUpdate({ S }) {
   async function askRestart() {
     if (u.phase !== 'ready') return;
     const busy = (await api('GET', '/api/app')).busy;
-    if (busy) return void await dialog({ title: 'The Update Is Waiting', html: `<p>${esc(busy)}</p><p>After that, press <b>Restart to Update</b> in the bar at the top.</p>`, ok: 'OK', cancel: '', slim: true });
+    if (busy) return void await dialog({ title: 'The Update Is Waiting', html: `<p>${esc(busy)}</p><p>After that, press <b>Restart to Update</b> in the bar at the top, or just close KandiCUT.</p>`, ok: 'OK', cancel: '', slim: true });
     if (await dialog({ title: 'Restart Now?', html: `<p>KandiCUT closes and opens again as version ${esc(u.newest?.version)}.</p>`, ok: 'Restart', cancel: 'Later', slim: true })) await restart();
   }
 
@@ -147,7 +147,7 @@ export function appUpdate({ S }) {
       if (wasOpen) dlg.close('ok');
       if (u.error) return toast(u.error, 'error', 15000);
       if (u.phase !== 'ready') return;
-      if (!wasOpen) return toast(`KandiCUT ${u.newest.version} is ready. Press Restart to Update when it suits you.`, 'ok', 9000);
+      if (!wasOpen) return toast(`KandiCUT ${u.newest.version} is ready. It's installed when you close KandiCUT, or press Restart to Update.`, 'ok', 9000);
       if (u.busy) askRestart(); else restart();
     },
   };

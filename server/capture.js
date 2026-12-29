@@ -6,6 +6,7 @@ import { quoteArg, stopProcess } from './platform.js';
 import { isFmp4, wholeLength } from './fmp4.js';
 import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime, linkKey } from '../public/js/time.js';
+import { troubleIn } from '../public/js/trouble.js';
 
 /** The link and which of its streams: the best, or the best up to a size (any, if all are larger). */
 export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['--stream-sorting-excludes', `>${quality}p60`, url, 'best,best-unfiltered'] : [url, 'best']);
@@ -26,7 +27,7 @@ export class Capture extends EventEmitter {
   }
 
   reset() {
-    this.state = { status: 'idle', file: null, path: null, startedAt: null, recordingSince: null, bytes: 0, command: null, log: this.state?.log || [], exitCode: null, drops: [], reconnectUntil: null };
+    this.state = { status: 'idle', file: null, path: null, startedAt: null, recordingSince: null, bytes: 0, command: null, log: this.state?.log || [], exitCode: null, drops: [], reconnectUntil: null, trouble: null };
     this.proc = null;
   }
 
@@ -56,6 +57,8 @@ export class Capture extends EventEmitter {
     this.begin = begin;
 
     this.opts = opts;
+    this.args = args;
+    this.renew = false;
     this.active = true;
     this.misses = null; // failed checks in a row, counted once the stream is known to be still to come
     this.state = {
@@ -79,6 +82,7 @@ export class Capture extends EventEmitter {
       exitCode: null,
       drops: [], // { at, bytes, seconds: how long it was away }
       reconnectUntil: null,
+      trouble: null, // { text, fix, at }: why it couldn't look whether the stream is live (trouble.js)
     };
     pushLog(this.state.log, `> ${this.state.command}`);
     if (!later) {
@@ -101,11 +105,16 @@ export class Capture extends EventEmitter {
     }
     this.proc = proc;
     this.offline = false;
+    let rest = ''; // half a line
     const onOutput = (chunk) => {
       const yt = this.state.tool === 'yt-dlp';
       const text = yt ? withoutAddresses(chunk) : chunk.toString();
       if (yt && notLiveYet(text)) this.offline = true;
       pushLog(this.state.log, text);
+      const lines = (rest + text).split('\n');
+      rest = lines.pop();
+      if (this.offline) this.state.trouble = null;
+      else this.hear(lines.join('\n'));
       if (/Opening stream|Writing output to/i.test(text)) this.markRecording();
       this.emitState();
     };
@@ -115,7 +124,24 @@ export class Capture extends EventEmitter {
       pushLog(this.state.log, `${err.message} (is ${this.state.tool} installed and on PATH?)`);
       this.ended(proc, -1);
     });
-    proc.on('close', (code) => this.ended(proc, code));
+    proc.on('close', (code) => { if (!this.offline) this.hear(rest); this.ended(proc, code); });
+  }
+
+  /** An error while it waits. streamlink only says that and looks again, forever. */
+  hear(text) {
+    const trouble = this.state.status === 'waiting' && troubleIn(text);
+    if (trouble) this.state.trouble = { ...trouble, at: Date.now() };
+  }
+
+  /** There's a newer tool. If this one waits with an error, look again with that. */
+  tryAgain() {
+    if (this.state.status !== 'waiting' || !this.state.trouble) return;
+    pushLog(this.state.log, `Looking again with the newer ${this.state.tool}.`);
+    this.state.trouble = null;
+    this.emitState();
+    if (this.proc) { this.renew = true; return void stopProcess(this.proc); }
+    clearTimeout(this.retry);
+    this.reconnect();
   }
 
   size() {
@@ -143,6 +169,11 @@ export class Capture extends EventEmitter {
       this.givingUp = true;
       return stopProcess(this.proc);
     }
+    // streamlink says nothing when a check works again, only when it doesn't.
+    if (this.state.trouble && this.state.status === 'waiting' && Date.now() - this.state.trouble.at > (this.opts.retrySeconds * 2 + 45) * 1000) {
+      this.state.trouble = null;
+      this.emitState();
+    }
     const bytes = this.size();
     if (bytes > 0 && bytes !== this.state.bytes) {
       this.state.bytes = bytes;
@@ -152,6 +183,7 @@ export class Capture extends EventEmitter {
   }
 
   markRecording() {
+    this.state.trouble = null;
     if (this.state.status === 'waiting') {
       this.state.status = 'recording';
       this.state.recordingSince = Date.now();
@@ -187,6 +219,10 @@ export class Capture extends EventEmitter {
     if (bytes > this.state.bytes) this.markRecording(); // it came and went between two looks at the file
     const wasRecording = this.state.status === 'recording';
     this.state.bytes = bytes;
+    if (this.renew) {
+      this.renew = false;
+      if (this.state.status === 'waiting') return void (this.state.tool === 'yt-dlp' ? this.reconnect() : this.run(this.args));
+    }
     // yt-dlp doesn't wait for a live stream by itself.
     const notYet = this.offline || (code === 0 && this.state.tool === 'yt-dlp');
     if (this.state.status === 'waiting' && !bytes && (notYet || (this.misses !== null && ++this.misses <= MISSES))) {
@@ -284,6 +320,9 @@ export class Captures extends EventEmitter {
     this.emit('list', this.list());
     return capture.snapshot();
   }
+
+  /** This tool was just replaced by a newer one. */
+  tryAgain(tool) { for (const c of this.active) if (c.state.tool === tool) c.tryAgain(); }
 
   /** Stop one, or all of them. */
   stop(id) {

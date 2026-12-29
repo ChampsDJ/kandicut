@@ -9,7 +9,7 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
+import { beingUpdated, blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
 import { overallProgress } from '../server/desktop.js';
 import { reportLink } from '../public/js/links.js';
 import { sizeFactor } from '../public/js/themes.js';
@@ -65,6 +65,15 @@ test('a Start menu shortcut to a copy that is gone gets the running one, any oth
   assert.deepEqual(run('/old/K.exe', ['/menu/K.lnk', '/old/K.exe']), [false, []], 'the other copy is still there');
   assert.deepEqual(run('/old/K.exe', []), [false, []], 'never makes one');
   assert.deepEqual(run(null, ['/menu/K.lnk']), [false, []], 'broken');
+});
+
+test('opening the app while its update is put in place waits for that, but never for another program', () => {
+  const state = { work: 'w', helper: { pid: 7, at: 1000 } };
+  const alive = (pid) => pid === 7;
+  assert.equal(beingUpdated(state, { now: 2000, alive }), 'w');
+  assert.equal(beingUpdated(state, { now: 2000, alive: () => false }), '');
+  assert.equal(beingUpdated(state, { now: 1000 + 6 * 60000, alive }), '', 'after a restart of the computer the number can be anyone\'s');
+  for (const none of [{}, null, { work: 'w' }]) assert.equal(beingUpdated(none, { now: 2000, alive }), '');
 });
 
 test('quitting asks first only while something is running', () => {
