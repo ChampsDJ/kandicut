@@ -10,8 +10,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [4.0.2] - 2026-12-29
 
-*Not released yet.*
-
 ### Fixed
 
 - A very long event name no longer holds the app up for a moment.
