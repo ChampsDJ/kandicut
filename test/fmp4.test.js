@@ -16,10 +16,33 @@ const at = (name) => path.join(tmp, name);
 const FAKE = path.join(ROOT, 'test', 'fixtures', 'fake-streamlink.mjs');
 let srv;
 
+/** Sets the clock of every piece later. ffmpeg can't: it lets these files start at 0, whatever -output_ts_offset says. */
+function later(data, seconds) {
+  const scale = {};
+  let id = 0;
+  const walk = (from, to) => {
+    for (let p = from; p + 8 <= to; p += data.readUInt32BE(p)) {
+      const type = data.toString('latin1', p + 4, p + 8);
+      const wide = data[p + 8] === 1; // version 1 has times of 8 bytes
+      if (['moov', 'trak', 'mdia', 'moof', 'traf'].includes(type)) walk(p + 8, p + data.readUInt32BE(p));
+      if (type === 'tkhd') id = data.readUInt32BE(p + (wide ? 28 : 20));
+      if (type === 'mdhd') scale[id] = data.readUInt32BE(p + (wide ? 28 : 20));
+      if (type === 'tfhd') id = data.readUInt32BE(p + 12);
+      if (type === 'tfdt' && wide) data.writeBigUInt64BE(data.readBigUInt64BE(p + 12) + BigInt(seconds * scale[id]), p + 12);
+      if (type === 'tfdt' && !wide) data.writeUInt32BE(data.readUInt32BE(p + 12) + seconds * scale[id], p + 12);
+    }
+  };
+  walk(0, data.length);
+  return data;
+}
 /** 8 s, a keyframe every second, in pieces of a fifth of a second. `from`: what its clock starts at. */
-const stream = (file, { from = 0, color = 'red' } = {}) => execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=${color}:s=320x180:r=25:d=8`, '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=8',
-  '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-aac_coder', 'twoloop', '-output_ts_offset', String(from),
+function stream(file, { from = 0, color = 'red' } = {}) {
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=${color}:s=320x180:r=25:d=8`, '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=8',
+  '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-aac_coder', 'twoloop',
   '-f', 'mp4', '-movflags', 'empty_moov+default_base_moof+frag_custom', '-frag_duration', '200000', '-movflags', '+frag_keyframe+empty_moov+default_base_moof', file]);
+  if (from) fs.writeFileSync(file, later(fs.readFileSync(file), from));
+}
+const startTime = (file) => Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=start_time', '-of', 'csv=p=0', file], { encoding: 'utf8' }));
 const decode = (file) => execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-f', 'null', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const frames = (file) => Number(execFileSync(FFPROBE, ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().replace(/,$/, ''));
 
@@ -28,6 +51,7 @@ before(async () => {
   fs.mkdirSync(REC);
   stream(at('a.ts'), { from: 3600 });
   stream(at('b.ts'), { color: 'blue' });
+  stream(at('soon.ts'), { from: 5 }); // the stream was live for less time than this part is long
   srv = await startServer({ config: { outputDir: REC, captureName: '{event}', setsDir: at('sets'), streamlinkPath: FAKE, retrySeconds: 1 }, env: { FAKE_STREAM_TS: at('a.ts'), KANDI_RECONNECT_SECONDS: '0' } });
 });
 after(async () => {
@@ -53,23 +77,29 @@ test('its picture from the middle, its length, and where it can go on', media, a
   }
   fs.writeFileSync(at('bit.ts'), data.subarray(0, 300));
   assert.equal(endOf(at('bit.ts'), 6000), null, 'not even its header yet');
-  const { duration } = await probe(FFPROBE, at('a.ts'));
-  assert.ok(Math.abs(duration - 8) < 0.2, `not an hour: ${duration}`);
+  for (const [name, from] of [['a.ts', 3600], ['soon.ts', 5]]) {
+    assert.equal(startTime(at(name)), from, 'its clock really starts late');
+    const { duration } = await probe(FFPROBE, at(name));
+    assert.ok(Math.abs(duration - 8) < 0.2, `${name}: ${duration}`);
+  }
 });
 
 test('after a drop everything is still there, also when its clock starts over', media, async () => {
-  const file = path.join(REC, 'Drop.ts');
-  fs.writeFileSync(file, Buffer.concat([fs.readFileSync(at('a.ts')), fs.readFileSync(at('b.ts'))]));
-  assert.equal((await partsOf(file)).length, 2);
-  const { json } = await srv.api('POST', '/api/remux', { file: 'Drop.ts' });
-  const job = json.id ?? json.job;
-  assert.ok(job, JSON.stringify(json));
-  const [done] = await srv.waitJobs([job]);
-  assert.equal(done.status, 'done', `${done.error}\n${done.command}`);
-  const mp4 = path.join(REC, 'Drop.mp4');
-  assert.equal(frames(mp4), 400);
-  assert.ok(Math.abs((await probe(FFPROBE, mp4)).duration - 16) < 0.4);
-  assert.equal(decode(mp4), '');
+  for (const [name, first] of [['Drop', 'a.ts'], ['Soon', 'soon.ts']]) {
+    const file = path.join(REC, `${name}.ts`);
+    fs.writeFileSync(file, Buffer.concat([fs.readFileSync(at(first)), fs.readFileSync(at('b.ts'))]));
+    assert.equal((await partsOf(file)).length, 2);
+    const { json } = await srv.api('POST', '/api/remux', { file: `${name}.ts` });
+    const job = json.id ?? json.job;
+    assert.ok(job, JSON.stringify(json));
+    const [done] = await srv.waitJobs([job]);
+    assert.equal(done.status, 'done', `${done.error}\n${done.command}`);
+    const mp4 = path.join(REC, `${name}.mp4`);
+    assert.equal(frames(mp4), 400);
+    const { duration } = await probe(FFPROBE, mp4);
+    assert.ok(Math.abs(duration - 16) < 0.4, `${name}: ${duration}`);
+    assert.equal(decode(mp4), '');
+  }
   assert.deepEqual(fs.readdirSync(path.join(srv.dataDir, 'cache')).filter((f) => f.startsWith('parts-')), [], 'its list is gone');
   assert.match(joinList("/it's/x.ts", [{ start: 0, end: 5 }], [2]), /file 'subfile,,start,0,end,5,,:\/it'\\''s\/x\.ts'\nduration 2\.000000/);
   assert.ok(remuxArgs('l', 'o', true, true).includes('file,subfile'), 'nothing but files');

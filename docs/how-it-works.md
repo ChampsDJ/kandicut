@@ -105,6 +105,7 @@ server/
   stills.js      a picture from a random moment of a video, made once, and one of a stream that's being recorded
   fmp4.js        streams that come as fragmented MP4, in a .ts by name: a picture out of the middle, and joining the parts after a drop
   copies.js      which videos in the recordings folder are copies of one on another disk
+  readers.js     stops what looks at a file before that's deleted
   about.js       how long the videos in Files are, asked once
   addons.js      loads add-ons, their routes and their files
   addon-files.js adds, turns off and removes them (its panel in Settings is hidden for now)

@@ -25,6 +25,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
+| `readers.test.js` | looking at a file for its picture never keeps it from being deleted, and a stream without a picture is asked less and less often |
 | `fmp4.test.js` | streams that come as fragmented MP4, like Twitch's newer ones: their picture, their length, and what's left after a drop |
 | `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades. Also clips and the tracklist |
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |

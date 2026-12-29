@@ -93,6 +93,13 @@ test('messages: at the top, the same one once, and gone when you did what it ask
 
 test('a link that cannot work never says Ready, and one without https does', ready, async () => {
   await open('capture');
+  await js(`document.querySelector('${TILE}[name="convert"]').focus()`);
+  await page.key('Enter');
+  await sleep(300);
+  assert.deepEqual(await toasts(), [], 'Enter on a switch starts nothing');
+  await js(`document.querySelector('${TILE}[name="channelUrl"]').focus()`);
+  await page.key('Enter');
+  await page.waitFor(`document.querySelector('#toasts .toast')`, { what: 'Enter in the link to try it' });
   await page.type(`${TILE}[name="stage"]`, 'Mossy');
   await page.type(`${TILE}[name="channelUrl"]`, 'hello');
   const says = () => js(`document.querySelector('#streams .ready span').textContent`);

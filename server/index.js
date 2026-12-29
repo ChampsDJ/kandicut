@@ -15,6 +15,7 @@ import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, send
 import { muxerOf } from './encode.js';
 import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
 import { allCopies, copyOf, forgetCopy, rememberCopy, sameVideoThere } from './copies.js';
+import { withoutReaders } from './readers.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
 import { channelName, fullLink, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
 import { CLIP_MAX, cleanExtras, shapeOf } from '../public/js/extras.js';
@@ -304,8 +305,8 @@ async function joinParts(cfg, input) {
   if (parts.length < 2) return null;
   const good = [];
   for (const p of parts) {
-    const { duration, start } = await probe(cfg.ffprobePath, partName(input, p)).catch(() => ({ duration: 0 }));
-    if (duration > 0) good.push({ ...p, seconds: duration > start ? duration - start : duration });
+    const { duration } = await probe(cfg.ffprobePath, partName(input, p)).catch(() => ({ duration: 0 }));
+    if (duration > 0) good.push({ ...p, seconds: duration }); // probe() leaves out what the clock starts at
   }
   if (good.length < 2) return null;
   const list = path.join(CACHE_DIR, `parts-${crypto.randomUUID()}.txt`);
@@ -782,7 +783,7 @@ const routes = {
     if (!sameVideoThere(from)) throw new HttpError(409, `The original isn't at ${from.path} any more, so this copy stays.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status) && j.file === name);
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}).`);
-    try { fs.unlinkSync(file); } catch (err) { throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`); }
+    try { await withoutReaders(file, () => fs.unlinkSync(file)); } catch (err) { throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`); }
     forgetCopy(file);
     return { deleted: name };
   },
@@ -801,12 +802,12 @@ const routes = {
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
     if (inDesktop && forGood !== true) {
       // A copy from Git has no window that could do this.
-      const why = await trashInDesktop(file);
+      const why = await withoutReaders(file, () => trashInDesktop(file));
       if (!fs.existsSync(file)) { forgetCopy(file); return { deleted: name, trashed: true }; }
       return { stays: name, why: why || 'it is still there' };
     }
     try {
-      fs.unlinkSync(file);
+      await withoutReaders(file, () => fs.unlinkSync(file));
       forgetCopy(file);
     } catch (err) {
       throw new HttpError(500, `Couldn't delete ${name}: ${process.platform === 'win32' && ['EBUSY', 'EPERM'].includes(err.code) ? 'another program has it open' : err.message}`);

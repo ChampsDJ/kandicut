@@ -17,9 +17,10 @@ function rate(text) {
   return a > 0 && b > 0 ? a / b : 0;
 }
 
-export function probe(ffprobe, file) {
+/** `own` gets the program that reads the file (readers.js). */
+export function probe(ffprobe, file, own = () => {}) {
   return new Promise((resolve, reject) => {
-    execFile(
+    own(execFile(
       ffprobe,
       ['-v', 'error', ...ONLY_VIDEO, '-show_entries', 'format=duration,start_time,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,pix_fmt', '-of', 'json', file],
       { windowsHide: true, timeout: 120000, maxBuffer: 1 << 20 },
@@ -49,7 +50,7 @@ export function probe(ffprobe, file) {
           reject(e);
         }
       },
-    );
+    ));
   });
 }
 

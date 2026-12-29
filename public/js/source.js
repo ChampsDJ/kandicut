@@ -230,7 +230,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
   });
 
   $('#streams').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); start(streamAt(e.target)); }
+    if (e.key === 'Enter' && e.target.matches('input:not([type="checkbox"])')) { e.preventDefault(); start(streamAt(e.target)); }
   });
 
   /** One more tile, with a link in it if there is one. */
@@ -554,8 +554,12 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     if (c.status !== 'recording' || c.bytes < 100000 || document.hidden || !el.getClientRects().length || now < Number(img.dataset.next || 0)) return;
     img.dataset.next = now + STILL_EVERY;
     const next = new Image();
-    next.onload = () => { img.src = next.src; img.hidden = false; $('.cap-meta', el).classList.toggle('calm', !c.drops?.length); };
-    next.onerror = () => { img.dataset.next = Date.now() + (img.hidden ? 1500 : 8000); };
+    next.onload = () => { img.dataset.failed = 0; img.src = next.src; img.hidden = false; $('.cap-meta', el).classList.toggle('calm', !c.drops?.length); };
+    next.onerror = () => { // a stream with only sound never has one
+      const failed = Number(img.dataset.failed || 0);
+      img.dataset.failed = failed + 1;
+      img.dataset.next = Date.now() + Math.min(STILL_EVERY, (img.hidden ? 1500 : 8000) * 2 ** failed);
+    };
     next.src = `/api/capture/still?id=${c.id}&at=${now}`;
   }
 
