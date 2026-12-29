@@ -11,7 +11,7 @@
 <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
-![Cut Sets in KandiCUT](docs/images/overview.png)
+![Cut Sets in KandiCUT, ready for a video](docs/images/overview.png)
 
 KandiCUT is a free desktop app for Windows, macOS and Linux. It waits for a stream to
 go live, records it in the best quality there is, and helps you cut the recording into one

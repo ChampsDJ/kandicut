@@ -33,6 +33,7 @@ const tmp = tempDir('screenshots');
 const REC = path.join(tmp, 'rec');
 const SETS = path.join(tmp, 'sets');
 const OWN = path.join(tmp, 'My Phone Video.mkv');
+const NONE = path.join(tmp, 'nothing yet'); // the folders of somebody new
 const SHOW = { length: 4500, start: 180, end: 4380, breaks: [870, 1590, 2260, 2960, 3680] };
 const ARTISTS = ['Velvet Comet', 'Mossy', 'Night Kite', 'Solara', 'Big Dipper', 'LUMEN8'];
 const TWITCH = 'https://www.twitch.tv/neonpicnic';
@@ -103,7 +104,7 @@ const q = JSON.stringify;
  * the page saves or sends ever has the real folders in it.
  */
 async function prettify() {
-  const map = [[SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [OWN, 'D:\\Camera\\My Phone Video.mkv']];
+  const map = [[NONE, 'D:\\Recordings'], [SETS, 'D:\\Finished Sets'], [REC, 'D:\\Recordings'], [FAKE, 'streamlink'], [FAKE_YT, 'yt-dlp'], [path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs'), 'ffmpeg'], [FFMPEG, 'ffmpeg'], [OWN, 'D:\\Camera\\My Phone Video.mkv']];
   await page.evaluate(`(() => {
     const map = ${q(map)};
     const fix = (s) => map.reduce((acc, [a, b]) => acc.split(a).join(b), s);
@@ -223,6 +224,19 @@ const quiet = () => srv.waitFor(async () => (await srv.state()).jobs.every((j) =
 console.log('Taking screenshots…');
 try {
   await page.viewport(WIDE, HIGH);
+
+  // The README's: Cut Sets with nothing in it yet, not even a recording to pick.
+  fs.mkdirSync(NONE);
+  const empty = await startServer({ config: { outputDir: NONE, setsDir: NONE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: true, presets: builtInPresets() } });
+  try {
+    await page.goto(`${empty.url}/?demo=1`);
+    await page.waitFor(`document.querySelector('.stream [data-start]')`, { what: 'the page' });
+    await appBar();
+    await tab('cut');
+    await shot('overview', {});
+    await page.goto('about:blank');
+  } finally { await empty.stop(); }
+
   await page.goto(`${srv.url}/?demo=1`);
   await open('#dlg');
   await appBar();
@@ -295,7 +309,7 @@ try {
   await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the captures to stop' });
   await quiet();
   // They were only a few seconds long.
-  for (const f of fs.readdirSync(REC).filter((n) => n.includes('Day 2'))) fs.rmSync(path.join(REC, f), { force: true });
+  for (const f of fs.readdirSync(REC).filter((n) => n.includes('Day 2'))) fs.rmSync(path.join(REC, f), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows may hold them for a moment
 
   // Open Video. Only looked at, not opened.
   await page.evaluate(`location.hash = '#open'; location.reload()`);
@@ -329,7 +343,6 @@ try {
   await page.evaluate(`(async () => { const v = document.querySelector('#video'); v.currentTime = 2050; await new Promise((r) => v.addEventListener('seeked', r, { once: true })); })()`);
   await srv.api('POST', '/api/jobs/clear', {});
   await sleep(1200);
-  await shot('overview', {}); // the README's: as you'd see it
   await shot('cut-sets', {
     callouts: [
       { sel: '#cut-source + .select', label: 'Source Video', desc: 'Which recording to cut.' },
