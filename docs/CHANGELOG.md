@@ -61,13 +61,13 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### Upgrade notes
 
+- There are three downloads now: Windows, Macs with Apple Silicon, and Linux. On a Mac with an Intel processor and on Linux on ARM, [3.10.1](https://github.com/ChampsDJ/kandicut/releases/tag/v3.10.1) is the last version, and it keeps working.
 - Only if you run a copy from Git: `start.cmd` and `start.sh` are in `scripts` now. Run `npm run shortcut` again to make a new desktop shortcut.
 
 ### Fixed
 
 - Opening a very large video sat at 100% for minutes. It's ready sooner now, and says *Finishing…* while the file is closed.
 - A set that ends before it starts stopped the export only after you confirmed it. Now KandiCUT takes you to that set first.
-- After a stream dropped, converting to .mp4 or exporting could fail on a damaged piece of sound. KandiCUT now leaves out only that piece.
 - After a stream dropped, **Files** showed the wrong length for its .ts.
 - The timeline and the video keep up when you drag through a long recording.
 - Some Twitch streams arrive in another format. After a drop in one of those, converting lost everything that came later. Now all of it is there, and **Files** shows the right length.
@@ -78,6 +78,20 @@ tagged afterward from the commit history, so `package.json` still says
 - Making a clip again under a name with characters like `?` or `:` asks before it replaces the first one.
 - **Make a Clip** shows its choices next to the picture in a small window too, and **Settings** no longer scrolls sideways there.
 - What's wrong with a folder or a damaged video is said in plain words.
+
+## [3.10.1] - 2026-12-28
+
+**A recording that dropped can be converted again.**
+
+### Fixed
+
+- After a stream dropped and came back, converting the recording to .mp4 or cutting it could fail on a damaged piece of sound. KandiCUT now
+  leaves out only that piece. The recording itself was always complete: convert it again from **Files**.
+
+### Upgrade notes
+
+- This is now the last version for Macs with an Intel processor and for Linux on ARM. KandiCUT doesn't look for new versions there, so download
+  this one yourself.
 
 ## [3.10] - 2026-12-26
 
@@ -941,6 +955,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[3.10.1]: https://github.com/ChampsDJ/kandicut/compare/v3.10...v3.10.1
 [3.10]: https://github.com/ChampsDJ/kandicut/compare/v3.9.1...v3.10
 [3.9.1]: https://github.com/ChampsDJ/kandicut/compare/v3.9...v3.9.1
 [3.9]: https://github.com/ChampsDJ/kandicut/compare/v3.8.1...v3.9

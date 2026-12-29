@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { Capture, Captures } from '../server/capture.js';
 import { troubleIn } from '../public/js/trouble.js';
 import { startServer, makeClip, mediaDuration, needsMedia, FFMPEG, ROOT, tempDir, sleep } from './helpers/harness.js';
@@ -387,4 +388,38 @@ test('every stream is recorded in its own quality, and nonsense is the best ther
     await srv.api('POST', '/api/capture/stop', {});
     await srv.waitFor(async () => (await captureOf()).status === 'idle', { what: 'it to stop' });
   }
+});
+
+test('a recording that dropped in the middle of a piece of sound can be converted and cut', needsMedia, async () => {
+  const whole = fs.readFileSync(STREAM);
+  const file = path.join(REC, 'Halfway.ts');
+  const copies = () => spawnSync(FFMPEG, ['-v', 'error', '-y', '-i', file, '-c', 'copy', '-f', 'mp4', path.join(tmp, 'halfway.mp4')]).status === 0;
+  const middle = Math.floor(whole.length / 188 / 2);
+  let broken = false;
+  for (let n = 0; n < 200 && !broken; n++) { // not every place is in the middle of some sound
+    fs.writeFileSync(file, Buffer.concat([whole.subarray(0, (middle + n) * 188), whole]));
+    broken = !copies();
+  }
+  assert.ok(broken, 'ffmpeg by itself gives up on it');
+  const before = fs.readFileSync(file);
+  const sets = path.join(tmp, 'sets');
+  await srv.api('PUT', '/api/config', { setsDir: sets });
+
+  const asked = await srv.api('POST', '/api/remux', { file: 'Halfway.ts' });
+  assert.equal(asked.status, 200, asked.text);
+  const cut = await srv.api('POST', '/api/export', { source: 'Halfway.ts', segments: [{ name: 'Across', start: 5, end: 15, filename: 'Across.mp4' }] });
+  assert.equal(cut.status, 200, cut.text);
+  const jobs = await srv.waitJobs([asked.json.id, cut.json[0].id]);
+  for (const j of jobs) assert.equal(j.status, 'done', `${j.label}: ${j.error}`);
+  assert.ok(jobs[0].log.some((l) => /Trying again without that piece/.test(l)));
+  const seconds = mediaDuration(path.join(REC, 'Halfway.mp4'));
+  assert.ok(Math.abs(seconds - 30) < 1.5, `all of it: ${seconds}`);
+  assert.ok(fs.readdirSync(sets).join() === 'Across.mp4', fs.readdirSync(sets).join());
+  assert.ok(before.equals(fs.readFileSync(file)), 'the recording stays as it was');
+
+  // Nothing is left out of a good one.
+  fs.copyFileSync(STREAM, path.join(REC, 'Good.ts'));
+  const [good] = await srv.waitJobs([(await srv.api('POST', '/api/remux', { file: 'Good.ts' })).json.id]);
+  assert.equal(good.status, 'done', good.error);
+  assert.doesNotMatch(good.command, /discardcorrupt/);
 });

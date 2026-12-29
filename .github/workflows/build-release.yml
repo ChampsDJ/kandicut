@@ -84,7 +84,7 @@ jobs:
           path: dist
       - name: Publish the pre-release
         run: |
-          (cd dist && sha256sum -c SHA256SUMS.txt && [ "$(ls kandicut-* | wc -l)" = 5 ])
+          (cd dist && sha256sum -c SHA256SUMS.txt && [ "$(ls kandicut-* | wc -l)" = 3 ])
           node scripts/release-notes.mjs dist/CHECKSUMS.md > notes.md
           gh release create "v$VERSION" --prerelease --target "$GITHUB_SHA" --title "KandiCUT $VERSION: $TITLE" --notes-file notes.md dist/kandicut-* dist/SHA256SUMS.txt
       - name: Try it on real machines
