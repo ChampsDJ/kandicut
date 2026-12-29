@@ -53,7 +53,7 @@ needs is inside.
 | Mac with Apple Silicon (M1 or newer) | `macos-arm64.tar.gz` |
 | Linux | `linux-x64.tar.gz` |
 
-3.10.1 is the last version for Intel Macs and Linux on ARM. It keeps working there.
+For Intel Macs and Linux on ARM, the last version is [3.10.1](https://github.com/ChampsDJ/kandicut/releases/tag/v3.10.1). It keeps working there.
 
 Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you the
 first time: [Install and Update](docs/tutorials/install.md) shows how to get past that. It
