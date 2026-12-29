@@ -922,7 +922,7 @@ test('the page inside the app: its menu, sizes, and what moves the window', read
     const [address, details] = await app.evaluate('copied');
     assert.equal(address, 'webdev@champsentertainment.com');
     assert.match(details, new RegExp(`^KandiCUT ${version}\\n(Windows|macOS|Linux)\\n`));
-    assert.ok(!details.includes(os.homedir()) && !/[\\\\/]/.test(details), 'nothing about this computer');
+    assert.ok(!details.includes(os.homedir()) && !/[\\\\/]/.test(details.replace(/https:\/\/[\w.-]+/g, '')), 'nothing about this computer'); // the Mac's ffmpeg has its maker's website in its version
     await app.click('#dlg-ok');
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }

@@ -123,6 +123,9 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
       ({ x, y } = b);
     }
     await mouse('mouseMoved', x, y, { button: 'none' });
+    // A person sees it when the page moved in the meantime. Once the mouse moves, the page stays where it is.
+    const now = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`);
+    if (now) ({ x, y } = now);
     await mouse('mousePressed', x, y);
     await mouse('mouseReleased', x, y);
     await sleep(50);

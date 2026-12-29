@@ -212,6 +212,18 @@ test('after an export the Jobs drawer closes, also with the mouse resting where 
   await page.waitFor(`!document.querySelector('#jobs').classList.contains('open')`, { what: 'the drawer to close', timeout: 12000 });
 });
 
+test('the Jobs drawer stays open while the mouse is on its way to a button: closing it moves the page', ready, async () => {
+  await openFriday([]);
+  await srv.api('POST', '/api/clip', { source: 'Friday.mp4', event: 'Friday', start: 1, length: 1, shape: 'same', at: 0.5, name: 'on the way', overwrite: true });
+  await srv.waitFor(() => fs.existsSync(path.join(SETS, 'on the way.mp4')), { what: 'the clip' });
+  const isOpen = () => js(`document.querySelector('#jobs').classList.contains('open')`);
+  const { x, y } = await page.center('#clip');
+  for (let i = 0; i < 20; i++) { await page.mouse('mouseMoved', x - 40 + 2 * i, y, { button: 'none' }); await sleep(200); }
+  assert.ok(await isOpen(), 'still open after four seconds');
+  assert.equal((await page.center('#clip')).y, y, 'the button is where it was');
+  await page.waitFor(`!document.querySelector('#jobs').classList.contains('open')`, { what: 'the drawer to close once the mouse rests' });
+});
+
 test('Files: a double-click on a .ts offers to convert it, and then opens the .mp4', ready, async () => {
   await open('files');
   await page.openFile('Raw.ts');

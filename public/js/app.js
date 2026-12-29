@@ -1519,19 +1519,19 @@ $('#jobs-toggle').addEventListener('click', () => { $('#jobs').classList.toggle(
 
 const isBusy = () => [...S.jobs.values()].some((j) => j.type !== 'loudness' && ['queued', 'running'].includes(j.status));
 let tucking = null;
-let pressed = 0; // when the mouse was last used
-document.addEventListener('pointerdown', () => { pressed = Date.now(); }, true);
+let used = 0; // when the mouse last moved or clicked, anywhere
+for (const type of ['pointerdown', 'pointermove']) document.addEventListener(type, (e) => { if (type === 'pointerdown' || e.movementX || e.movementY) used = Date.now(); }, true);
 let moved = 0; // when the mouse last moved inside the drawer
 $('#jobs').addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) moved = Date.now(); });
 /** The mouse may only be there because the drawer opened under it, like after a click on Export. */
 const reading = () => $('#jobs').matches(':hover') && (Date.now() - moved < 4000 || Boolean($('#jobs-list details[open]')));
-/** Once nothing runs anymore the drawer closes by itself, and the bar says how it went. Not while you're in it, or clicking somewhere: closing moves the page. */
+/** Once nothing runs anymore the drawer closes by itself, and the bar says how it went. Not while you're in it, or on your way to a button: closing moves the page. */
 function tuckJobs() {
   clearInterval(tucking);
   if (isBusy() || !$('#jobs').classList.contains('open')) return;
   tucking = setInterval(() => {
     if (isBusy()) return clearInterval(tucking); // the next one is here
-    if (reading() || Date.now() - pressed < 1500) return;
+    if (reading() || Date.now() - used < 1500) return;
     clearInterval(tucking);
     $('#jobs').classList.remove('open');
     fitJobs();
