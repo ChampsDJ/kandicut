@@ -9,7 +9,7 @@ import { execFileSync, spawn } from 'node:child_process';
 
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const pids = process.argv.slice(3).map(Number).filter((n) => n > 0);
-const { folder, fresh, work, addons, start, args = [], started, state, from, version, tidy = false, wait = 90000 } = plan;
+const { folder, fresh, work, addons, start, args = [], started, state, from, version, tidy = false, wait = 90000, patience = 30000 } = plan;
 const old = path.join(work, 'old');
 const onClose = Boolean(process.env.KANDI_ON_CLOSE);
 delete process.env.KANDI_ON_CLOSE; // not for the app
@@ -23,7 +23,7 @@ function tell(more) {
 }
 
 /** Give a folder another name. A virus scanner or a program that's still closing can hold it for a moment. */
-async function move(a, b, ms = 30000) {
+async function move(a, b, ms = patience) {
   for (const end = Date.now() + ms; ;) {
     try { return fs.renameSync(a, b); } catch (err) { if (Date.now() > end) throw err; }
     await sleep(300);

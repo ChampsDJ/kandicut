@@ -418,6 +418,24 @@ test('a new version that quits or hangs is replaced by the old one again', async
   }));
 });
 
+test('a new version that can\'t take its place, or a folder in use: the old one stays and opens again', async () => {
+  const s = await scene('gone');
+  const { plan } = await prepare({ ...s, file: await s.file });
+  fs.rmSync(JSON.parse(fs.readFileSync(plan, 'utf8')).fresh, { recursive: true }); // like a virus scanner that took it
+  assert.deepEqual(await swap(s, plan, '', { patience: 500 }), ['1.0.0']);
+  assert.equal(versionOf(s), '1.0.0');
+  assert.match(lastUpdate(s.state).error, /couldn't take its place/);
+  if (!WIN) return; // elsewhere a folder in use can be moved
+  const held = await scene('in use');
+  const { plan: second } = await prepare({ ...held, file: await held.file });
+  const holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: held.folder, stdio: 'ignore' });
+  const gone = new Promise((r) => holder.once('exit', r));
+  try {
+    assert.deepEqual(await swap(held, second, '', { patience: 500 }), ['1.0.0']);
+    assert.match(lastUpdate(held.state).error, /Another program uses KandiCUT's folder, so nothing was changed/);
+  } finally { holder.kill(); await gone; }
+});
+
 test('closing the app installs an update without opening it, and opens it only if you do meanwhile', async () => {
   const tried = `if (process.env.KANDI_TRY) { if (!process.env.KANDI_HIDDEN) process.exit(4); fs.appendFileSync(${'LOG'}, 'only tried\\n'); }`;
   const works = `if (process.env.KANDI_UPDATED) fs.writeFileSync(process.env.KANDI_UPDATED, 'yes');`;

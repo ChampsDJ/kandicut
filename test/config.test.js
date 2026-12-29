@@ -39,6 +39,17 @@ test('settings from version 2 become the default preset, with the same file name
   assert.deepEqual(fromSaved(JSON.parse(JSON.stringify(cfg))), cfg, 'only converted once');
 });
 
+test('settings from 3.10 keep what was chosen, without what 4.0 no longer has', () => {
+  const show = { channelUrl: 'https://www.twitch.tv/neonpicnic', streams: [{ stage: 'Main', url: 'https://www.twitch.tv/neonpicnic', tool: 'streamlink' }, { stage: 'Beach', url: 'https://www.youtube.com/@beach', tool: 'yt-dlp' }], outputDir: tmp, setsDir: tmp, captureName: '{event}', setTemplate: '{artist}.mp4', autoRemux: true, streamQuality: '720',
+    extras: { details: true, cover: '', level: true, fadeIn: 2, fadeOut: 0, oneFile: true } };
+  const cfg = fromSaved({ ...show, preset: 'Neon Picnic', presets: [{ name: 'Any Show', settings: { outputDir: tmp, autoRemux: false } }, { name: 'Neon Picnic', settings: show }], theme: 'peach', size: 'large', foldersConfirmed: true });
+  assert.deepEqual([cfg.preset, cfg.theme, cfg.size, cfg.foldersConfirmed, cfg.autoRemux, cfg.streamQuality], ['Neon Picnic', 'peach', 'large', true, true, '720'], 'no first start again, and it still converts');
+  assert.deepEqual(cfg.streams, show.streams);
+  assert.deepEqual(cfg.extras, { details: true, cover: '', level: true, fadeIn: 2, fadeOut: 0 });
+  assert.equal(cfg.presets.find((p) => p.name === 'Any Show').settings.autoRemux, false);
+  assert.deepEqual([cfg.resume, cfg.lastView, cfg.panels], [true, '', { sets: 0, timeline: 0 }]);
+});
+
 test('Any Show never keeps a link, and other presets do', async () => {
   const link = { channelUrl: 'https://old.test/x', streams: [{ stage: 'Stage 1', url: 'https://old.test/x', tool: 'streamlink' }, { stage: '', url: 'https://old.test/y', tool: 'yt-dlp' }] };
   const presets = [{ name: 'Any Show', settings: { ...link } }, { name: 'Mine', settings: { ...link } }];

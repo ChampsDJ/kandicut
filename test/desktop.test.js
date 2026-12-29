@@ -9,9 +9,9 @@ import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
-import { beingUpdated, blink, electronLanguage, isOwnPage, isWebLink, mayOpen, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
+import { beingUpdated, blink, electronLanguage, frameColors, isOwnPage, isWebLink, mayOpen, opener, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
 import { overallProgress } from '../server/desktop.js';
-import { reportLink } from '../public/js/links.js';
+import { issueLink, reportLink, systemDetails } from '../public/js/links.js';
 import { sizeFactor } from '../public/js/themes.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
@@ -41,6 +41,26 @@ test('the only email that may be started is the report, with its subject', () =>
   assert.deepEqual([url.protocol, url.pathname, url.searchParams.get('subject')], ['mailto:', 'webdev@champsentertainment.com', 'KandiCUT 3.4.2: Problem Report']);
   assert.ok(mayOpen(link, '3.4.2') && mayOpen('https://github.com/ChampsDJ/kandicut', '3.4.2'));
   for (const other of [`${link}&attach=C:/secret.txt`, 'mailto:someone@else.test', 'file:///C:/x']) assert.ok(!mayOpen(other, '3.4.2'), other);
+});
+
+test('a GitHub issue starts with the versions, and nothing about whoever writes it', () => {
+  const state = { version: '4.0', platform: { os: 'win32', home: 'C:/Users/Mossy' }, config: { outputDir: 'C:/Users/Mossy/Videos' }, tools: { streamlink: { ok: true, version: '8.1', bin: 'C:/Users/Mossy/streamlink.exe' }, ytdlp: { ok: false, bin: 'x' }, ffmpeg: { ok: true, version: '9.1' } } };
+  const details = systemDetails(state);
+  assert.equal(details, 'KandiCUT 4.0\nWindows\nstreamlink 8.1\nyt-dlp not working\nffmpeg 9.1');
+  const link = issueLink(details);
+  assert.ok(mayOpen(link, '4.0') && !link.includes('Mossy'));
+  assert.ok(new URL(link).searchParams.get('body').endsWith(details), 'also with the line breaks');
+  assert.equal(systemDetails({}), 'KandiCUT', 'before anything is known');
+});
+
+test('the window only takes real colors, and shortcuts open the program with the splash screen', () => {
+  assert.deepEqual(frameColors({ color: '#1C1F26', symbolColor: '#ffffff', more: 1 }), { color: '#1C1F26', symbolColor: '#ffffff' });
+  for (const bad of [undefined, {}, { color: 'red', symbolColor: '#ffffff' }, { color: '#1c1f26;x', symbolColor: '#ffffff' }]) assert.equal(frameColors(bad), null);
+  const at = (program, ...there) => opener(program, { platform: 'win32', exists: (f) => there.includes(f) });
+  assert.equal(at('D:\\K\\app\\KandiCUT-app.exe', 'D:\\K\\KandiCUT.exe'), 'D:\\K\\KandiCUT.exe');
+  assert.equal(at('D:\\K\\KandiCUT-app.exe', 'D:\\K\\KandiCUT.exe'), 'D:\\K\\KandiCUT.exe');
+  assert.equal(at('D:\\K\\electron.exe', 'D:\\KandiCUT.exe'), 'D:\\K\\electron.exe', 'never one from somewhere else');
+  assert.equal(opener('/opt/k/kandicut-app', { platform: 'linux', exists: () => true }), '/opt/k/kandicut-app');
 });
 
 test('the Help menu: what to read first, then About and Check for Updates', () => {

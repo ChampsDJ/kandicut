@@ -9,6 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { shortVersion } from '../public/js/time.js';
 import { ROOT, startServer, makeClip, mediaDuration as duration, needsMedia as media, FFMPEG, tempDir, realConfigStamp } from './helpers/harness.js';
 
 const tmp = tempDir('server-test');
@@ -297,6 +298,12 @@ test('Copy ffmpeg Commands uses this system\'s quoting, one command per set', me
 test('says how much room is left on the disks', async () => {
   const { json } = await api('GET', '/api/space');
   assert.ok(json.recordings > 0 && json.sets > 0, JSON.stringify(json));
+});
+
+test('What\'s New is about the version that runs', async () => {
+  const { json } = await api('GET', '/api/news');
+  assert.equal(json.version, shortVersion(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version));
+  assert.ok(json.news.length && json.news.every((p) => !/Not released yet/.test(JSON.stringify(p))), 'something to read');
 });
 
 test('the page is told what system it runs on', async () => {

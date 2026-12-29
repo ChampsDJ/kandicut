@@ -117,6 +117,26 @@ test('while it records: a picture, no .mp4 unless asked for, and its own choice 
   assert.equal(fs.existsSync(path.join(REC, 'Live.mp4')), false);
 });
 
+test('a real drop: half a piece at the end goes, and the rest is recorded behind it', media, async () => {
+  const s = await startServer({ config: { outputDir: at('drop'), captureName: '{event}', streamlinkPath: FAKE, retrySeconds: 1 }, env: { FAKE_STREAM_TS: at('soon.ts'), FAKE_STREAM_2: at('b.ts'), KANDI_RECONNECT_SECONDS: '15' } });
+  try {
+    const { json } = await s.api('POST', '/api/capture/start', { channelUrl: 'https://example.com/drops-later', event: 'Drop', retrySeconds: 1, convert: true });
+    const now = async () => (await s.state()).captures.find((c) => c.id === json.id);
+    const file = path.join(at('drop'), 'Drop.ts');
+    const rest = fs.statSync(at('b.ts')).size;
+    await s.waitFor(async () => { const c = await now(); return c?.drops?.[0]?.seconds != null && fs.statSync(file).size > rest; }, { what: 'the stream to come back', timeout: 15000 });
+    const parts = await partsOf(file);
+    assert.equal(parts.length, 2);
+    assert.ok(parts[1].start < fs.statSync(at('soon.ts')).size / 2, 'only the first half, and not the piece it stopped in');
+    await s.api('POST', '/api/capture/stop', { id: json.id });
+    const mp4 = path.join(at('drop'), 'Drop.mp4');
+    await s.waitFor(() => fs.existsSync(mp4), { what: 'the .mp4', timeout: 15000 });
+    assert.equal(decode(mp4), '');
+    const { duration } = await probe(FFPROBE, mp4);
+    assert.ok(duration > 10.5 && duration < 13, `about half of 8 s, and 8 s: ${duration}`);
+  } finally { await s.stop(); }
+});
+
 test('damaged pieces never make it hang or crash', () => {
   const junk = [Buffer.alloc(0), Buffer.from('ftyp'), Buffer.from('\0\0\0\x10ftypisom\0\0\0\0', 'latin1'), Buffer.concat([Buffer.from('\0\0\0\x08ftyp\0\0\0\x08moov\0\0\0\0moof', 'latin1'), Buffer.alloc(5000)]),
     Buffer.concat([Buffer.from('\0\0\0\x08ftyp\0\0\0\x08moov\xff\xff\xff\xffmoof', 'latin1'), Buffer.alloc(5000, 'moof')])];

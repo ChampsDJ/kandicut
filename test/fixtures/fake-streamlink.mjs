@@ -6,6 +6,7 @@
 //   /slow              live, but streams the clip slowly (to stop it mid-way)
 //   /offline           never goes live (keeps retrying until stopped)
 //   /drops             live, stops halfway; back after 2 checks with the rest
+//                     (all of $FAKE_STREAM_2 if that's set: a stream that starts over with a header of its own)
 //   /drops-for-good    live, stops halfway and never comes back
 //   /outdated          every check fails, until there is a file $FAKE_FIXED: then as /live
 //   /no-streams        fails: the channel doesn't offer the quality asked for
@@ -66,7 +67,7 @@ say(`[cli][info] Opening stream: ${quality} (hls)`);
 if (out) say(`[cli][info] Writing output to\n${out}`);
 let data = fs.readFileSync(process.env.FAKE_STREAM_TS);
 const half = Math.floor(data.length / 2 / 188) * 188;
-if (mode.startsWith('drops')) data = again ? data.subarray(half) : data.subarray(0, half);
+if (mode.startsWith('drops')) data = again ? (process.env.FAKE_STREAM_2 ? fs.readFileSync(process.env.FAKE_STREAM_2) : data.subarray(half)) : data.subarray(0, half);
 const fd = again ? 1 : fs.openSync(out, 'w');
 // Whole TS packets. A slow one always takes 15 s, however small this ffmpeg made the clip.
 const chunk = mode === 'slow' || mode.startsWith('by-file') ? Math.ceil(data.length / 100 / 188) * 188 : 188 * 200;
