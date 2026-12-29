@@ -9,7 +9,7 @@ import { shortVersion } from '../public/js/time.js';
 import { changeLayout } from './change-layout.js';
 import { appFolder, layoutOf, layoutsOf, listAll, strangers } from './layout.js';
 import { saveJson } from './save.js';
-import { download, get, newer, run } from './updates.js';
+import { download, get, listOf, newer, run } from './updates.js';
 
 const REPO = 'ChampsDJ/kandicut';
 const WORK = '.kandicut-update-'; // the folder it's prepared in, next to the app: on the same disk, a swap is only a new name
@@ -43,7 +43,7 @@ export function fileFor(version, platform = process.platform, arch = process.arc
 
 /** What's new, from the release notes: [{ title, items }]. Plain text, without the downloads and checksums. */
 export function newsFrom(body) {
-  const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/\*\*|`/g, '').replace(/(^|\W)\*([^*]+)\*(?=\W|$)/g, '$1$2').replace(/\s+/g, ' ').trim();
+  const plain = (s) => s.replace(/!?\[([^[\]]*)\]\([^()]*\)/g, '$1').replace(/<[^<>]*>/g, '').replace(/\*\*|`/g, '').replace(/(^|\W)\*([^*]+)\*(?=\W|$)/g, '$1$2').replace(/\s+/g, ' ').trim();
   const parts = [{ title: '', items: [] }];
   let on = false; // in a list item, which can go on in the next line
   for (const line of String(body ?? '').slice(0, 60000).split(/\r?\n/)) {
@@ -90,7 +90,7 @@ export async function newestApp({ current = '', platform = process.platform, arc
   const version = versionOf(release);
   if (!version) throw new Error("GitHub's answer has no version in it. Try again later.");
   const name = fileFor(version, platform, arch);
-  const asset = name && release.assets?.find((a) => a.name === name);
+  const asset = name && listOf(release.assets).find((a) => a.name === name);
   const sha256 = /^sha256:([0-9a-f]{64})$/.exec(asset?.digest || '')?.[1];
   return {
     version,
@@ -205,7 +205,7 @@ export function lastUpdate(state) {
 /** Delete the folder an update was prepared in. Only one that's really ours, next to this app. Returns whether it's gone. */
 export function tidyUpdate(state, folder) {
   const { work } = lastUpdate(state) || {};
-  if (!work) return true;
+  if (!work || typeof work !== 'string') return true;
   if (path.basename(work).startsWith(WORK) && path.resolve(path.dirname(work)) === path.resolve(path.dirname(folder))) {
     try { fs.rmSync(work, { recursive: true, force: true }); } catch { return false; } // a program in it may still be closing
   }

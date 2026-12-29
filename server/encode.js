@@ -79,6 +79,7 @@ export function customArgs(text) {
     if (!WITH_VALUE.includes(name)) throw new Error(`${word} can't be used here. Only options for the picture, the sound and their quality can.`);
     const value = list[++i];
     if (value === undefined) throw new Error(`${word} needs a value.`);
+    const bare = value.replace(/[\\']/g, ''); // ffmpeg reads st\ats and 'st'ats as stats, and =/name=file takes the value from a file
     if (['vf', 'af', 'filter'].includes(name)) {
       // Read it as ffmpeg does, from left to right: what's in quotes or behind a \ is plain text. A filter's name has to be written out.
       const plain = value.replace(/'[^']*'|\\./g, (m) => (m[0] === "'" ? '"' : '\\'));
@@ -86,10 +87,10 @@ export function customArgs(text) {
         const filter = part.replace(/\[[^\]]*\]/g, '').trim().split(/[=@]/)[0];
         if (!FILTERS.includes(filter)) throw new Error(`The filter ${filter || '(none)'} can't be used here.`);
       }
-      if (TOUCHES_FILES.test(value)) throw new Error("Filters that read or write other files can't be used here.");
+      if (TOUCHES_FILES.test(bare) || /[=:]\s*\//.test(bare)) throw new Error("Filters that read or write other files can't be used here.");
     }
     // x265's film grain is a file, SVT-AV1's is a number.
-    if (name.endsWith('-params') && (TOUCHES_FILES.test(value) || (name === 'x265-params' && /film-grain/i.test(value)))) throw new Error(`${word} can't read or write other files here.`);
+    if (name.endsWith('-params') && (TOUCHES_FILES.test(bare) || (name === 'x265-params' && /film-grain/i.test(bare)))) throw new Error(`${word} can't read or write other files here.`);
   }
   return list;
 }

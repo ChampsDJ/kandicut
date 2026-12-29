@@ -298,11 +298,12 @@ function listFiles() {
   return { dir, exists: rec.exists, files: rec.files.map((f) => (copies.has(f.name) ? { ...f, copyOf: copies.get(f.name) } : f)), setsDir: setsDir(), setsSeparate: separate, setFiles: listDir(setsDir(), isSet).files };
 }
 
+const MOST_PARTS = 1000; // each is looked at by itself
 /** A recording that dropped, of a stream that comes as fragmented .mp4: every part of it starts its clock over, so ffmpeg gets a list of them. null for all others. */
 async function joinParts(cfg, input) {
   if (/[\r\n]/.test(input) || !isFmp4(input)) return null; // a line break would start a line of its own in ffmpeg's list
   const parts = await partsOf(input);
-  if (parts.length < 2) return null;
+  if (parts.length < 2 || parts.length > MOST_PARTS) return null; // that many aren't drops
   const good = [];
   for (const p of parts) {
     const { duration } = await probe(cfg.ffprobePath, partName(input, p)).catch(() => ({ duration: 0 }));
@@ -436,7 +437,9 @@ function readProject(source) {
     try {
       const { episode, ...project } = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (project.source !== undefined && project.source !== source) continue; // another recording's
-      return { event: String(episode ?? ''), ...project }; // saved before 3.0: a Vol number
+      const plain = (v) => v === null || typeof v !== 'object';
+      const segments = (Array.isArray(project.segments) ? project.segments : []).filter((s) => s && typeof s === 'object' && ['name', 'start', 'end', 'filename'].every((k) => plain(s[k])));
+      return { ...project, event: String((plain(project.event) ? project.event : null) ?? episode ?? ''), segments }; // `episode`: saved before 3.0, a Vol number
     } catch { /* not there, or not readable */ }
   }
   return null;
@@ -796,9 +799,10 @@ const routes = {
     const file = resolveIn(dir, name);
     if (!(folder === 'sets' ? isSet : isVideo)(name)) throw new HttpError(400, 'Only recordings and sets can be deleted here');
     if (!fs.existsSync(file)) throw new HttpError(404, `${name} is already gone`);
-    if (captures.busy && samePath(dir, outDir()) && captures.writing(name)) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
+    const inRecordings = samePath(dir, outDir()) || sameFile(dir, outDir());
+    if (captures.busy && inRecordings && captures.writing(name)) throw new HttpError(409, `${name} is being recorded right now. Stop the capture first.`);
     const busy = jobs.list().find((j) => ['queued', 'running'].includes(j.status)
-      && ((j.file === name && samePath(dir, outDir())) || [j.output, j.target].some((o) => o && samePath(o, file))));
+      && ((j.file === name && inRecordings) || [j.output, j.target].some((o) => o && (samePath(o, file) || sameFile(o, file)))));
     if (busy) throw new HttpError(409, `${name} is in use by a job (${busy.label}). Wait for it or cancel it first.`);
     if (inDesktop && forGood !== true) {
       // A copy from Git has no window that could do this.
@@ -978,7 +982,8 @@ const routes = {
     }
     const target = setsDir();
     for (const s of segs) {
-      if (samePath(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) throw new HttpError(400, `${s.name} would overwrite the source video`);
+      // The Exports Folder can be the Recordings Folder under another name (a link to it).
+      if ((samePath(target, outDir()) && s.filename.toLowerCase() === body.source.toLowerCase()) || sameFile(path.join(target, s.filename), input)) throw new HttpError(400, `${s.name} would overwrite the source video`);
     }
     try {
       fs.mkdirSync(target, { recursive: true });
@@ -1030,7 +1035,7 @@ const routes = {
     const end = Math.min(start + length, info.duration);
     const name = setFileName(body.name, 'mp4');
     const target = path.join(setsDir(), name);
-    if (samePath(target, input)) throw new HttpError(400, 'That name is the recording itself. Type another one.');
+    if (samePath(target, input) || sameFile(target, input)) throw new HttpError(400, 'That name is the recording itself. Type another one.');
     if (jobs.writing(target)) throw new HttpError(409, `${name} is being made right now.`);
     if (fs.existsSync(target) && !body.overwrite) throw new HttpError(409, `${name} already exists`);
     fs.mkdirSync(setsDir(), { recursive: true });
@@ -1068,7 +1073,8 @@ async function handle(req, res) {
   for (const [name, value] of Object.entries(SAFE_HEADERS)) res.setHeader(name, value);
   const no = refuse(req, PORT);
   if (no) return send(res, no.status, { error: no.error });
-  const url = new URL(req.url, `http://localhost:${PORT}`);
+  let url;
+  try { url = new URL(req.url, `http://localhost:${PORT}`); } catch { return send(res, 400, { error: 'Bad URL' }); }
 
   if (url.pathname === '/api/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

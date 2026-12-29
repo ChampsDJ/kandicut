@@ -129,10 +129,17 @@ export function findOnPath(name, { platform = process.platform, env = process.en
   return found;
 }
 
-/** Quote one argument for the terminal: Command Prompt on Windows, sh elsewhere. */
+/**
+ * Quote one argument for the terminal: Command Prompt on Windows, sh elsewhere. A set's name can come from anywhere, so nothing in it may
+ * run. Command Prompt doesn't know \" and also fills in %NAMES% between quotes, so for a " or % the quotes are closed for a moment.
+ */
 export function quoteArg(arg, platform = process.platform) {
-  const a = String(arg);
-  if (platform === 'win32') return a === '' || /[\s"&^|<>()]/.test(a) ? `"${a.replaceAll('"', '\\"').replace(/\\$/, '\\\\')}"` : a;
+  const a = String(arg).replace(/[\x00-\x1f\x7f]+/g, ' '); // a line break or Ctrl+U in a pasted text is a key that's pressed
+  if (platform === 'win32') {
+    if (a !== '' && !/[\s"%&^|<>()]/.test(a)) return a;
+    // Backslashes right before a quote count double.
+    return `"${a.replace(/(\\*)(["%])/g, (_, slashes, c) => `${slashes}${slashes}"${c === '"' ? '\\^"' : '^%'}"`).replace(/\\+$/, '$&$&')}"`;
+  }
   return /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`;
 }
 

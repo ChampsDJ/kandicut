@@ -1,7 +1,7 @@
 // yt-dlp: records YouTube live streams, and downloads finished videos.
 import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { toolCommand } from './jobs.js';
+import { halfLine, toolCommand } from './jobs.js';
 import { looksOutdated } from '../public/js/trouble.js';
 
 /**
@@ -41,7 +41,7 @@ const codecRank = (f) => { const i = CODECS.findIndex((c) => c.test(f.vcodec)); 
 export function sizesOf(formats, duration) {
   const bytes = (f) => f?.filesize || f?.filesize_approx || (f?.tbr > 0 && duration > 0 ? (f.tbr * 1000 * duration) / 8 : 0);
   const has = (codec) => Boolean(codec) && codec !== 'none';
-  const list = Array.isArray(formats) ? formats : [];
+  const list = Array.isArray(formats) ? formats.filter((f) => f && typeof f === 'object') : [];
   const sounds = list.filter((f) => !has(f.vcodec) && has(f.acodec));
   const sound = sounds.findLast((f) => /^(mp4a|aac)/.test(f.acodec)) || sounds.at(-1); // yt-dlp puts what it likes best last
   const best = new Map(); // size → format
@@ -57,6 +57,9 @@ export function sizesOf(formats, duration) {
   });
 }
 
+/** A title comes from the site: only text, and not a book of it. */
+export const titleOf = (title) => (typeof title === 'string' ? title.slice(0, 300) : '');
+
 /**
  * What a link is: { kind: 'live' | 'soon' | 'video', title, wentLive: when, for a live stream that's over, sizes: for a video }.
  * Throws with the reason if it's nothing we can use, and with `fix` if a newer yt-dlp may help.
@@ -65,11 +68,11 @@ export function lookUp(cfg, url) {
   const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type,release_timestamp,duration})j', '--print', '{"formats":%(formats.:.{height,width,fps,filesize,filesize_approx,vcodec,acodec,tbr}|[])j}', '--', liveLink(url)];
   return new Promise((resolve, reject) => {
     execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 60000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
-      const lines = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+      const lines = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }).filter((l) => l && typeof l === 'object');
       const found = lines.filter((l) => !('formats' in l));
       const [first] = found;
       if (found.length > 1 || first?._type === 'url') return reject(new Error('That link is a list of videos. Open one of them and paste its link.'));
-      if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: first.title || '', sizes: sizesOf(lines.find((l) => 'formats' in l)?.formats, first.duration), wentLive: /^(was|post)_live$/.test(first.live_status) && first.release_timestamp > 0 ? first.release_timestamp * 1000 : null });
+      if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: titleOf(first.title), sizes: sizesOf(lines.find((l) => 'formats' in l)?.formats, first.duration), wentLive: /^(was|post)_live$/.test(first.live_status) && first.release_timestamp > 0 ? first.release_timestamp * 1000 : null });
       if (notLiveYet(stderr)) return resolve({ kind: 'soon', title: '' });
       if (err?.code === 'ENOENT') return reject(new Error("yt-dlp wasn't found on this computer."));
       if (err?.killed) return reject(new Error("yt-dlp got no answer about that link within a minute. Try again."));
@@ -85,7 +88,7 @@ export function downloadProgress(onLine) {
   let part = 0;
   return (chunk, job) => {
     const lines = (rest + chunk).split(/\r?\n|\r/);
-    rest = lines.pop();
+    rest = halfLine(lines.pop());
     for (const line of lines) {
       const percent = /^kandi\s+([\d.]+)%/.exec(line)?.[1];
       if (percent === undefined) {

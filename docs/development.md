@@ -20,6 +20,7 @@ folders, so your real settings, recordings and sets are never touched:
 | File | What it checks |
 | --- | --- |
 | `full-show.test.js` | a whole show from start to finish, clicked through in Chrome: the real streamlink waits for a live channel on your computer (`test/helpers/live-channel.js`) and records it, also after the stream drops, then it's converted, cut into sets and exported |
+| `hacking.test.js` | attacks that were really tried on 4.0, and mostly worked: commands hidden in names, ffmpeg options that reach other files, tools and sites that answer nonsense or never stop, damaged settings, evil .zip files, and text in the page |
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, videos that are really lists of other files, links that are really scripts, planted programs, the app window's limits, and private things in the repo or the downloads |
 | `addons.test.js` | add-ons, with a made-up one (`test/fixtures/addon`): what it adds, only with its own preset, several at once, one that's broken, and one that's gone and comes back. |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |

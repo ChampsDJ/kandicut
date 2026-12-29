@@ -59,10 +59,13 @@ export function slugify(name) {
     .replace(/^_+|_+$/g, '');
 }
 
+/** Names Windows keeps for itself, with any ending. ¹²³ count as digits there. */
+export const isReserved = (name) => /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[\d¹²³]) *(\.|$)/i.test(name);
+
 /** A name without the characters file systems don't allow. Keeps spaces, accents and emoji. */
 export function fileSafe(name) {
-  const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
-  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(safe) ? `_${safe}` : safe; // names Windows keeps for itself
+  const safe = String(name ?? '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ').trim().replace(/(?<![. ])[. ]+$/, ''); // looks at every run only once
+  return isReserved(safe) ? `_${safe}` : safe;
 }
 
 /** The number of an event: "51" and "Vol 51" are 51, "Festival Day 2" is 2. Without one, its name. */

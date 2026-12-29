@@ -93,6 +93,8 @@ function load() {
   }
 }
 
+function kindOf(v) { return v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v; } // a function: load() needs it before this line runs
+
 /**
  * Saved settings on top of the defaults. Drops settings that no longer exist,
  * and folders from another system. Settings from before 3.0 become a preset.
@@ -100,8 +102,8 @@ function load() {
 export function fromSaved(saved) {
   if (!Array.isArray(saved.presets)) saved = fromVersion2(saved);
   const cfg = structuredClone(DEFAULTS);
-  for (const key of Object.keys(DEFAULTS)) if (key in saved) cfg[key] = saved[key];
-  cfg.presets = cfg.presets.filter((p) => p?.name && p.settings);
+  for (const [key, usual] of Object.entries(DEFAULTS)) if (key in saved && kindOf(saved[key]) === kindOf(usual)) cfg[key] = saved[key]; // a damaged file can have anything
+  cfg.presets = cfg.presets.filter((p) => p?.name && typeof p.name === 'string' && kindOf(p.settings) === 'object');
   if (!cfg.presets.some((p) => p.name === cfg.preset)) cfg.presets.push({ name: cfg.preset, settings: pick(cfg) });
   // The default one is always there, on top.
   const [any] = builtInPresets();

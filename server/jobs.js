@@ -5,6 +5,8 @@ import { skipDamaged } from './media.js';
 import { quoteArg, samePath, stopProcess } from './platform.js';
 
 const LOG_LINES = 200;
+const LINE = 2000; // characters: the log goes to the page every time something is added
+const REST = 1e5; // characters to wait for the end of a line
 
 /**
  * [command, args] to run a tool. A tool path ending in .js/.mjs is a Node
@@ -17,10 +19,13 @@ export function toolCommand(bin, args) {
 /** ffmpeg puts "[in#0 @ 00000242084a9fc0]" in front of what it says. That's for the log, not for a message. */
 const lastWords = (log, n) => log.slice(-n).map((l) => l.replace(/^(\[[^\]]*@[^\]]*\]\s*)+/, '')).join(' | ');
 
+/** Half a line that's waiting for the rest. A program that never ends one can't fill the memory. */
+export const halfLine = (text) => text.slice(-REST);
+
 export function pushLog(log, text) {
   for (const line of String(text).split(/\r?\n|\r/)) {
     if (!line.trim()) continue;
-    log.push(line);
+    log.push(line.length > LINE ? `${line.slice(0, LINE)}…` : line);
   }
   if (log.length > LOG_LINES) log.splice(0, log.length - LOG_LINES);
 }
@@ -193,7 +198,7 @@ export class JobManager extends EventEmitter {
       // ffmpeg -progress pipe:1 output: key=value lines.
       stdoutBuf += chunk.toString();
       const lines = stdoutBuf.split('\n');
-      stdoutBuf = lines.pop();
+      stdoutBuf = halfLine(lines.pop());
       for (const line of lines) {
         const m = /^out_time_us=(\d+)/.exec(line.trim());
         if (m && spec.duration > 0) job.progress = (job._from || 0) + (1 - (job._from || 0)) * Math.min(1, Number(m[1]) / 1e6 / spec.duration);

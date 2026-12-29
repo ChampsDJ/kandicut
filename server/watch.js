@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { toolCommand } from './jobs.js';
-import { lookUp } from './ytdlp.js';
+import { lookUp, titleOf } from './ytdlp.js';
 import { linkKey } from '../public/js/time.js';
 
 const EVERY = 60; // seconds
@@ -18,10 +18,11 @@ export async function isLive(cfg, { url, tool }) {
     execFile(...toolCommand(cfg.streamlinkPath, ['--json', url]), { windowsHide: true, timeout: 45000, maxBuffer: 8 << 20 }, (err, stdout) => {
       let said;
       try { said = JSON.parse(stdout); } catch { /* below */ }
-      if (said?.streams && Object.keys(said.streams).length) return resolve({ live: true, title: String(said.metadata?.title || '') });
-      if (said && /no playable streams/i.test(said.error || '')) return resolve({ live: false, title: '' });
+      if (said?.streams && Object.keys(said.streams).length) return resolve({ live: true, title: titleOf(said.metadata?.title) });
+      const error = typeof said?.error === 'string' ? said.error : '';
+      if (/no playable streams/i.test(error)) return resolve({ live: false, title: '' });
       if (err?.code === 'ENOENT') return reject(new Error("streamlink isn't installed"));
-      const why = String(said?.error || '').split('\n')[0].slice(0, 200);
+      const why = error.split('\n')[0].slice(0, 200);
       reject(new Error(/no plugin can handle/i.test(why) ? "streamlink can't record that site" : why || 'streamlink gave no answer'));
     });
   });

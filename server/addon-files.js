@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readZip } from './zip.js';
+import { isReserved } from '../public/js/time.js';
 
 const MOST_FILES = 2000;
 const MOST_BYTES = 100 * 1024 * 1024;
 const JUNK = /(^|\/)(__MACOSX|\.git)(\/|$)|(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 export const isAddonId = (id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -15,13 +15,13 @@ const tooMuch = () => fail(400, "That's too large for an add-on. Choose the fold
 
 /** A name every system can have in a folder, and that stays inside it. */
 export function isPlainPath(name) {
-  return !/[<>:"|?*\\\x00-\x1f]/.test(name) && name.split('/').every((part) => part && part !== '.' && part !== '..' && !/[. ]$/.test(part) && !RESERVED.test(part));
+  return !/[<>:"|?*\\\x00-\x1f]/.test(name) && name.split('/').every((part) => part && part !== '.' && part !== '..' && !/[. ]$/.test(part) && !isReserved(part));
 }
 
 /** The folder for an add-on that came as `name`: "Neon Picnic (1)" and "neon-picnic-main" (GitHub's .zip) are neon-picnic. */
 export function idFrom(name) {
   const id = name.replace(/\.zip$/i, '').replace(/\s*\(\d+\)$/, '').replace(/-(main|master)$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
-  return id && !RESERVED.test(id) ? id : 'add-on';
+  return id && !isReserved(id) ? id : 'add-on';
 }
 
 /** [{ name, data }] of a folder, without following links. */
@@ -181,6 +181,7 @@ export class AddonFiles {
   write(what) {
     try { fs.mkdirSync(this.home, { recursive: true }); what(); } catch (err) {
       if (['EACCES', 'EPERM', 'EROFS'].includes(err.code)) fail(403, "KandiCUT isn't allowed to change its own folder. Move KandiCUT somewhere of your own, like your home folder.");
+      if (['EEXIST', 'ENOENT', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'EINVAL'].includes(err.code)) fail(400, "It has files that can't be saved here, so nothing was changed.");
       throw err;
     }
   }

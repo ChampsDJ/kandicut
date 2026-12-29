@@ -95,6 +95,9 @@ export async function get(url, { signal, minutes = 20, redirect = 'follow' } = {
 }
 const SITES = { github: 'https://api.github.com', pypi: 'https://pypi.org', mac: 'https://ffmpeg.martin-riedl.de' };
 
+/** The files of a release, whatever a site answers. */
+export const listOf = (assets) => (Array.isArray(assets) ? assets.filter((a) => a && typeof a === 'object') : []);
+
 /** The newest numbered ffmpeg release (not the daily "master" build) for a system. */
 export function newestFfmpeg(assets, kind) {
   const found = assets
@@ -109,7 +112,7 @@ export function newestFfmpeg(assets, kind) {
 async function newestFfmpegFor(platform, arch, sites) {
   if (platform !== 'darwin') {
     const kind = { 'win32-x64': 'win64-gpl', 'linux-x64': 'linux64-gpl', 'linux-arm64': 'linuxarm64-gpl' }[`${platform}-${arch}`];
-    const file = newestFfmpeg((await (await get(`${sites.github}/repos/BtbN/FFmpeg-Builds/releases/tags/latest`)).json()).assets || [], kind);
+    const file = newestFfmpeg(listOf((await (await get(`${sites.github}/repos/BtbN/FFmpeg-Builds/releases/tags/latest`)).json())?.assets), kind);
     if (!file.digest?.startsWith('sha256:')) throw new Error("The newest ffmpeg has no checksum to compare with, so it isn't used.");
     return { version: file.version, files: [{ name: file.name, url: file.browser_download_url, sha256: file.digest.slice(7), size: file.size }] };
   }
@@ -133,7 +136,7 @@ export async function newest(name, { platform = process.platform, arch = process
   const { win, packages } = UPDATES[name];
   if (platform === 'win32') {
     const release = await (await get(`${sites.github}/repos/${win.repo}/releases/latest`)).json();
-    const file = release.assets?.find((a) => win.file.test(a.name));
+    const file = listOf(release?.assets).find((a) => win.file.test(a.name));
     if (!file?.digest?.startsWith('sha256:')) throw new Error(`The newest ${name} has no checksum to compare with, so it isn't used.`);
     return { version: release.tag_name, files: [{ name: file.name, url: file.browser_download_url, sha256: file.digest.slice(7), size: file.size }] };
   }
@@ -159,7 +162,9 @@ export async function download(file, to, onBytes, { signal, quiet = 60 } = {}) {
   const hash = crypto.createHash('sha256');
   const stuck = new AbortController();
   const timer = setTimeout(() => stuck.abort(), quiet * 1000);
-  const count = new Transform({ transform(chunk, _, next) { timer.refresh(); hash.update(chunk); onBytes(chunk.length); next(null, chunk); } });
+  const most = file.size > 0 ? file.size * 3 + 1e8 : Infinity; // some sizes are only about right
+  let got = 0;
+  const count = new Transform({ transform(chunk, _, next) { timer.refresh(); if ((got += chunk.length) > most) return next(new Error(`${file.name} is much larger than it should be, so it isn't used.`)); hash.update(chunk); onBytes(chunk.length); next(null, chunk); } });
   const stop = signal ? AbortSignal.any([signal, stuck.signal]) : stuck.signal;
   try {
     await pipeline(Readable.fromWeb((await get(file.url, { signal: stop, minutes: 360 })).body), count, fs.createWriteStream(to));

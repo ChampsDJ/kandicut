@@ -32,7 +32,7 @@ export function forgetStart(file) {
 /** { startedAt, drops }, or { endedAt } from the file itself: the page knows how long it is. */
 export function startOf(file) {
   const known = readAll()[keyOf(file)];
-  if (Number.isFinite(known?.startedAt)) return { startedAt: known.startedAt, drops: Array.isArray(known.drops) ? known.drops : [] };
+  if (Number.isFinite(known?.startedAt)) return { startedAt: known.startedAt, drops: Array.isArray(known.drops) ? known.drops.filter((d) => d && typeof d === 'object') : [] };
   for (const f of [file.replace(/\.[^.\\/]+$/, '.ts'), file]) {
     try { return { startedAt: null, endedAt: Math.round(fs.statSync(f).mtimeMs), drops: [] }; } catch { /* the next one */ }
   }

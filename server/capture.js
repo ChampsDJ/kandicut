@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import { pushLog, toolCommand } from './jobs.js';
+import { halfLine, pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
 import { isFmp4, wholeLength } from './fmp4.js';
 import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
@@ -112,7 +112,7 @@ export class Capture extends EventEmitter {
       if (yt && notLiveYet(text)) this.offline = true;
       pushLog(this.state.log, text);
       const lines = (rest + text).split('\n');
-      rest = lines.pop();
+      rest = halfLine(lines.pop());
       if (this.offline) this.state.trouble = null;
       else this.hear(lines.join('\n'));
       if (/Opening stream|Writing output to/i.test(text)) this.markRecording();

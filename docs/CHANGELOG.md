@@ -8,6 +8,23 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [4.0.1] - 2026-12-29
+
+*Not released yet.*
+
+**Harder to break.** KandiCUT was attacked on purpose, and what got through is closed.
+
+### Fixed
+
+- One odd answer from streamlink or yt-dlp could stop the whole app, and every recording with it.
+- A tool that floods its log no longer holds the app up.
+- An export or clip never replaces its own recording, also when the Exports Folder is a link to the Recordings Folder.
+- The commands you can copy never run anything out of a set's name when you paste them in Command Prompt.
+- Your own ffmpeg options can't read or write other files anymore, however they're written.
+- Damaged settings, set lists or lists of recordings no longer keep the app or a tab from working.
+- A download that's much larger than it should be is stopped.
+- An add-on with files that can't be saved here says so, and file names that Windows keeps for itself are all avoided.
+
 ## [4.0] - 2026-12-29
 
 **A new design, for an app instead of a page.**
@@ -954,6 +971,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[4.0.1]: https://github.com/ChampsDJ/kandicut/compare/v4.0...v4.0.1
 [4.0]: https://github.com/ChampsDJ/kandicut/compare/v3.10.1...v4.0
 [3.10.1]: https://github.com/ChampsDJ/kandicut/compare/v3.10...v3.10.1
 [3.10]: https://github.com/ChampsDJ/kandicut/compare/v3.9.1...v3.10

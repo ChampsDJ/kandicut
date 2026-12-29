@@ -31,14 +31,14 @@ const isIt = (file, c) => { try { const st = fs.statSync(file); return st.size =
 /** Where a copy came from, or null for any other file. */
 export function copyOf(file) {
   const c = readAll()[pathKey(file)];
-  return c?.from?.path && isIt(file, c) ? c.from : null;
+  return typeof c?.from?.path === 'string' && c.from.path && isIt(file, c) ? c.from : null;
 }
 
 /** The copies in a folder: name → path of the original. */
 export function allCopies(dir) {
   const here = new Map();
   for (const c of Object.values(readAll())) {
-    const from = c?.name && copyOf(path.join(dir, c.name));
+    const from = typeof c?.name === 'string' && copyOf(path.join(dir, c.name));
     if (from) here.set(c.name, from.path);
   }
   return here;
