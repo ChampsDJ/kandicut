@@ -8,6 +8,14 @@ only fixes things gets a third, like `3.2.1`. (Up to 3.1 there was always a thir
 tagged afterward from the commit history, so `package.json` still says
 `0.1.0` in those.
 
+## [4.0.2] - 2026-12-29
+
+*Not released yet.*
+
+### Fixed
+
+- A very long event name no longer holds the app up for a moment.
+
 ## [4.0.1] - 2026-12-29
 
 **Harder to break.** KandiCUT was attacked on purpose, and what got through is closed.
@@ -969,6 +977,7 @@ browser.**
 - Node.js 20 or newer, streamlink, and a full ffmpeg build with libx264. There
   are no packages to install.
 
+[4.0.2]: https://github.com/ChampsDJ/kandicut/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/ChampsDJ/kandicut/compare/v4.0...v4.0.1
 [4.0]: https://github.com/ChampsDJ/kandicut/compare/v3.10.1...v4.0
 [3.10.1]: https://github.com/ChampsDJ/kandicut/compare/v3.10...v3.10.1
