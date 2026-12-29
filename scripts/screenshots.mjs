@@ -185,7 +185,7 @@ async function appBar() {
     document.querySelector('#menus').innerHTML = ['File', 'Edit', 'Help'].map((m) => '<div><button type="button">' + m + '</button></div>').join(''); dispatchEvent(new Event('resize'));`);
 }
 
-async function shot(name, { area = null, callouts = [], margin = 22, mouseAt = null }) {
+async function shot(name, { area = null, callouts = [], margin = 22, mouseAt = null, dir = OUT }) {
   await page.evaluate(`document.activeElement?.blur(); document.querySelector('#toasts').style.visibility = 'hidden'`);
   const { x, y } = mouseAt ? await page.center(mouseAt) : { x: 2, y: 2 }; // nothing lights up under it
   await page.mouse('mouseMoved', x, y, { button: 'none' });
@@ -197,10 +197,10 @@ async function shot(name, { area = null, callouts = [], margin = 22, mouseAt = n
     await prettify();
     await annotate(callouts);
     clip = await areaOf(area, margin);
-    await page.screenshot(path.join(OUT, `${name}.png`), clip);
+    await page.screenshot(path.join(dir, `${name}.png`), clip);
     const shown = await page.evaluate(`document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' ')`);
     if (![tmp, ROOT, os.homedir()].some((p) => shown.toLowerCase().includes(p.toLowerCase()))) break;
-    if (i > 8) { fs.rmSync(path.join(OUT, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing: ${shown.split('\n').filter((l) => [tmp, ROOT, os.homedir()].some((p) => l.toLowerCase().includes(p.toLowerCase()))).join(' | ').slice(0, 300)}`); }
+    if (i > 8) { fs.rmSync(path.join(dir, `${name}.png`)); throw new Error(`${name}: this computer's own paths keep showing: ${shown.split('\n').filter((l) => [tmp, ROOT, os.homedir()].some((p) => l.toLowerCase().includes(p.toLowerCase()))).join(' | ').slice(0, 300)}`); }
     await unprettify();
     await sleep(120);
   }
@@ -208,7 +208,25 @@ async function shot(name, { area = null, callouts = [], margin = 22, mouseAt = n
   await unprettify();
   await page.evaluate(`document.querySelector('#toasts').style.visibility = ''`);
   legends.push({ name, rows: callouts.map((c, i) => [i + 1, c.label, c.desc]) });
-  console.log(`  docs/images/${name}.png (${Math.round(clip.width)}×${Math.round(clip.height)})`);
+  if (dir === OUT) console.log(`  docs/images/${name}.png (${Math.round(clip.width)}×${Math.round(clip.height)})`);
+}
+
+/** Four pictures of the whole window as one, two by two. Between them it's see-through: GitHub has a light and a dark page. */
+async function together(names, name) {
+  const gap = 40, size = { width: 2 * WIDE + gap, height: 2 * HIGH + gap };
+  const images = names.map((n) => `<img src="data:image/png;base64,${fs.readFileSync(path.join(tmp, `${n}.png`)).toString('base64')}" style="display:block;border-radius:16px">`).join('');
+  await page.goto('about:blank');
+  await page.viewport(size.width, size.height);
+  await page.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+  await page.evaluate(`(async () => {
+    document.body.style.cssText = 'margin:0;display:grid;grid-template-columns:${WIDE}px ${WIDE}px;gap:${gap}px';
+    document.body.innerHTML = ${q(images)};
+    await Promise.all([...document.images].map((i) => i.decode()));
+  })()`);
+  await page.screenshot(path.join(OUT, `${name}.png`), { x: 0, y: 0, ...size });
+  await page.send('Emulation.setDefaultBackgroundColorOverride', {});
+  await page.viewport(WIDE, HIGH);
+  console.log(`  docs/images/${name}.png (${size.width}×${size.height})`);
 }
 
 async function tab(view) {
@@ -225,16 +243,20 @@ console.log('Taking screenshots…');
 try {
   await page.viewport(WIDE, HIGH);
 
-  // The README's: Cut Sets with nothing in it yet, not even a recording to pick.
+  // The README's: the four screens with nothing in them yet, in one picture.
   fs.mkdirSync(NONE);
   const empty = await startServer({ config: { outputDir: NONE, setsDir: NONE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, foldersConfirmed: true, presets: builtInPresets() } });
   try {
     await page.goto(`${empty.url}/?demo=1`);
     await page.waitFor(`document.querySelector('.stream [data-start]')`, { what: 'the page' });
     await appBar();
-    await tab('cut');
-    await shot('overview', {});
-    await page.goto('about:blank');
+    const four = ['source', 'files', 'cut', 'settings'].map((n) => `four-${n}`);
+    for (const [i, view] of ['capture', 'files', 'cut'].entries()) { await tab(view); await shot(four[i], { dir: tmp }); }
+    await page.click('#gear');
+    await page.waitFor(`!document.querySelector('#view-settings').hidden`);
+    await sleep(400);
+    await shot(four[3], { dir: tmp });
+    await together(four, 'overview');
   } finally { await empty.stop(); }
 
   await page.goto(`${srv.url}/?demo=1`);
