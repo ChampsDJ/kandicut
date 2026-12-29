@@ -68,46 +68,62 @@ const LETTERS = {
   I: 'M20 4V44M11 4H29M11 44H29', C: 'M34 12C31 7 26 4 21 4C11 4 5 12 5 24S11 44 21 44C26 44 31 41 34 36', U: 'M7 4V29C7 39 12 44 20 44S33 39 33 29V4', T: 'M4 4H36M20 4V44',
 };
 
+const ROOM = 32; // next to the beads, for the knots
 const CORD = ['#ff3b8d', '#8f5bff', '#2fd8ff']; // the string's colors, from left to right
 
-/** The point at t (0 to 1) of a curve through four control points, and its direction there. */
-function onCurve([a, b, c, d], t) {
-  const u = 1 - t;
-  const at = (i) => u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i];
-  const slope = (i) => u * u * (b[i] - a[i]) + 2 * u * t * (c[i] - b[i]) + t * t * (d[i] - c[i]);
-  return [at(0), at(1), Math.atan2(slope(1), slope(0))];
-}
-
-/** A twisted cord along a curve: a dark string with light strands wound around it. `shows(x)`: not behind a bead. */
-function cord(curve, { width = 10, twist = 7, shows = () => true } = {}) {
-  const strands = [];
-  let [px, py] = onCurve(curve, 0), length = 0, next = twist / 2;
-  for (let i = 1; i <= 2000; i++) {
-    const [x, y, angle] = onCurve(curve, i / 2000);
-    length += Math.hypot(x - px, y - py);
-    [px, py] = [x, y];
-    if (length < next) continue;
-    next += twist;
-    if (!shows(x)) continue;
-    const point = (along, across) => `${n(x + along * Math.cos(angle) - across * Math.sin(angle))} ${n(y + along * Math.sin(angle) + across * Math.cos(angle))}`;
-    strands.push(`M${point(-1.5, width * 0.24)}L${point(1.5, -width * 0.24)}`);
+/** A smooth line through points, as many small steps. */
+function through(points) {
+  const at = (i) => points[Math.max(0, Math.min(points.length - 1, i))];
+  const line = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const steps = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.6));
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      line.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
+    }
   }
-  const [a, b, c, d] = curve.map((p) => p.map(n).join(' '));
-  return `<path d="M${a}C${b} ${c} ${d}" stroke="url(#cord-dark)" stroke-width="${width}"/><path d="${strands.join('')}" stroke="url(#cord)" stroke-width="${n(twist * 0.74)}"/>`;
+  return [...line, points.at(-1)];
 }
 
-/** The knot that keeps the beads on: two turns of the cord. */
-function knot(x, y, turn, color) {
-  const wrap = (cx, h) => `<rect x="${n(cx - 4)}" y="${-h / 2}" width="8" height="${h}" rx="4" fill="${shade(color, 0.4)}" stroke="${shade(color, -0.35)}" stroke-width="2"/>`;
-  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)})">${wrap(-3.5, 20)}${wrap(3.5, 24)}</g>`;
+/** Where a line crosses itself: the two places along it, for every crossing. */
+function crossings(line) {
+  const found = [];
+  for (let i = 0; i < line.length - 1; i++) {
+    for (let j = i + 2; j < line.length - 1; j++) {
+      const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = [line[i], line[i + 1], line[j], line[j + 1]];
+      const det = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+      const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / det, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / det;
+      if (t >= 0 && t < 1 && u >= 0 && u < 1) found.push(i, j);
+    }
+  }
+  return found.sort((a, b) => a - b);
+}
+
+/**
+ * Stretchy cord, as on real kandi: smooth and round, with a shine. Where it
+ * crosses itself it goes over and under in turn, and that's what makes a knot.
+ */
+function cord(points) {
+  const line = through(points);
+  const path = (part, up) => `M${part.map(([x, y]) => `${n(x)} ${n(y - up)}`).join('L')}`;
+  const draw = (from, to) => {
+    const part = (more) => line.slice(Math.max(0, from - more), to + more);
+    return `<path d="${path(part(0), 0)}" stroke="url(#cord-dark)" stroke-width="10.5"/><path d="${path(part(1), 0)}" stroke="url(#cord)" stroke-width="7"/><path d="${path(part(2), 1.3)}" stroke="url(#cord-shine)" stroke-width="2"/>`;
+  };
+  // Cut off straight: you look at the end of the cord.
+  const [[ax, ay], [bx, by]] = [line.at(-3), line.at(-1)];
+  const end = `<ellipse cx="${n(bx)}" cy="${n(by)}" rx="2.4" ry="4.4" transform="rotate(${n(Math.atan2(by - ay, bx - ax) * 57.3)} ${n(bx)} ${n(by)})" fill="url(#cord-shine)" stroke="url(#cord-dark)" stroke-width="1.7"/>`;
+  const over = crossings(line).filter((_, i) => i % 2 === 0);
+  return draw(0, line.length) + end + over.map((i) => draw(Math.max(0, i - 3), i + 5)).join('');
 }
 
 /** The name as letter beads on a string. KANDI has dark letters, CUT is lit up. */
 function logo() {
   const size = 84, gap = 5, ponyW = 27, ponyH = 70, cy = 86;
   let x = 34;
-  const parts = [], gaps = [x]; // where the cord shows: next to every bead
-  const add = (w, draw) => { parts.push(draw(x + w / 2)); x += w + gap; gaps.push(x - gap); };
+  const parts = [];
+  const add = (w, draw) => { parts.push(draw(x + w / 2)); x += w + gap; };
   const p = (i) => add(ponyW, (cx) => pony(cx, sag(cx), ponyW, ponyH, `b${i}`, tilt(cx)));
   const width = 2 * 34 + 8 * (size + gap) + 9 * (ponyW + gap) - gap;
   const sag = (cx) => cy + 13 * (1 - ((cx - width / 2) / (width / 2)) ** 2);
@@ -121,22 +137,28 @@ function logo() {
       + `<g transform="translate(-20.8 -22) scale(1.04)" fill="none" stroke="${cut ? '#fff' : '#25104d'}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><path d="${LETTERS[letter]}"/></g></g>`);
   });
   p(9);
-  // The cord runs through the middle of every bead, with a knot at both ends and what's left of it hanging down.
-  const from = 20, to = width - from, slope = (sag(from + 1) - sag(from)) * (to - from) / 3;
-  const run = cord([[from, sag(from)], [from + (to - from) / 3, sag(from) + slope], [to - (to - from) / 3, sag(to) + slope], [to, sag(to)]], { shows: (at) => gaps.some((edge) => Math.abs(at - edge) < 9) });
-  const tails = cord([[from, sag(from)], [7, sag(from) + 1], [3, 106], [12, 128]]) + cord([[to, sag(to)], [width - 7, sag(to) + 1], [width - 3, 106], [width - 12, 128]]);
+  // The cord runs through the middle of every bead. On the left it ends in an overhand knot with a long loose end, on the right in a figure 8 that's cut short.
+  const from = 34, to = width - 34;
+  const place = (x, points) => points.map(([dx, dy]) => [x + dx, sag(x) + dy]);
+  const middle = `M${from + 6} ${n(sag(from + 6))}Q${width / 2} ${n(2 * sag(width / 2) - sag(from + 6))} ${n(to - 6)} ${n(sag(to - 6))}`;
+  const run = [['cord-dark', 10.5], ['cord', 7]].map(([color, w]) => `<path d="${middle}" stroke="url(#${color})" stroke-width="${w}"/>`).join('')
+    + `<path d="${middle}" transform="translate(0 -1.3)" stroke="url(#cord-shine)" stroke-width="2"/>`;
+  // Three loops around the middle, open at the bottom: that's what an overhand knot is.
+  const loops = Array.from({ length: 17 }, (_, i) => Math.PI + 0.6 + i * (2 * Math.PI - 1.2) / 16).map((t) => [5.6 * (Math.sin(t) + 2 * Math.sin(2 * t)), -5.2 * (Math.cos(t) - 2 * Math.cos(2 * t)) - 5]);
+  const overhand = cord(place(9, [[32, 0], [25, 1], [17, 5], ...loops, [-19, 8], [-28, 16], [-32, 27], [-30, 38], [-34, 47]]));
+  const eight = cord(place(width - 7, [[-36, -1], [-28, 1], [-18, 6], [-8, 6], [0, -1], [7, -10], [16, -12], [24, -5], [23, 6], [14, 11], [5, 7], [-2, -2], [-8, -11], [-17, -12], [-24, -4], [-22, 8], [-13, 15], [-1, 15], [9, 8], [17, -2], [25, -12], [32, -20]]));
   // Measured over the whole logo, because a box as flat as a straight string has no gradient of its own.
   const rainbow = (id, amount) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${n(width)}" y2="0">${CORD.map((c, i) => `<stop offset="${i / 2}" stop-color="${shade(c, amount)}"/>`).join('')}</linearGradient>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 34 ${n(width)} 118" width="${n(width)}" height="118" role="img" aria-label="KandiCUT">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-ROOM} 34 ${n(width + 2 * ROOM)} 118" width="${n(width + 2 * ROOM)}" height="118" role="img" aria-label="KandiCUT">
   <defs>
     ${WHITE}
     ${CUT}
-    ${rainbow('cord', 0.4)}
-    ${rainbow('cord-dark', -0.35)}
+    ${rainbow('cord', 0.25)}
+    ${rainbow('cord-shine', 0.7)}
+    ${rainbow('cord-dark', -0.45)}
     ${COLORS.map((c, i) => gradient(`b${i}`, c)).join('\n    ')}
   </defs>
-  <g fill="none" stroke-linecap="round">${tails}${run}</g>
-  ${knot(from + 3, sag(from + 3), 10, CORD[0])}${knot(to - 3, sag(to - 3), -10, CORD[2])}
+  <g fill="none" stroke-linejoin="round">${run}${overhand}${eight}</g>
   ${parts.join('\n  ')}
 </svg>
 `;

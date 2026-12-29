@@ -56,7 +56,7 @@ try {
     pngs.push([size, Buffer.from(shot.data, 'base64')]);
   }
   await send('Emulation.setDeviceMetricsOverride', { width: 1063, height: 118, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `data:text/html,${encodeURIComponent(`<html><body style="margin:0;background:transparent"><img src="data:image/svg+xml;base64,${fs.readFileSync(path.join(ASSETS, 'logo.svg')).toString('base64')}" style="display:block"></body></html>`)}` });
+  await send('Page.navigate', { url: `data:text/html,${encodeURIComponent(`<html><body style="margin:0;background:transparent"><img src="data:image/svg+xml;base64,${fs.readFileSync(path.join(ASSETS, 'logo.svg')).toString('base64')}" width="1063" height="118" style="display:block"></body></html>`)}` });
   await sleep(400);
   const logo = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1063, height: 118, scale: 1 } });
   fs.writeFileSync(path.join(ASSETS, 'splash.png'), Buffer.from(logo.data, 'base64'));
