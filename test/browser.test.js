@@ -445,7 +445,7 @@ test('the Jobs bar waits with the stream, and flows once it records', ready, asy
       };
     }`);
     await page.goto(`${srv.url}/?bar=${status}`);
-    await page.waitFor(`document.querySelector('#capture-path').textContent && document.querySelector('#jobs-summary').textContent`, { what: 'the page to load' });
+    await page.waitFor(`!['', '…'].includes(document.querySelector('#capture-path').textContent) && document.querySelector('#jobs-summary').textContent`, { what: 'the page to load' });
     return [await text('#jobs-summary'), await busy()];
   };
   assert.deepEqual(await at([]), ['Ready', false]);

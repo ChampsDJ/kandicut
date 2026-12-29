@@ -47,7 +47,7 @@ const dialogTitle = () => js(`document.querySelector('#dlg').open ? document.que
 const TILE = '#streams .stream:not([hidden]) ';
 async function open(hash) {
   await page.goto(`${srv.url}/?at=${Date.now()}#${hash}`);
-  await page.waitFor(`document.querySelector('#capture-path').textContent`, { what: 'the settings' });
+  await page.waitFor(`!['', '…'].includes(document.querySelector('#capture-path').textContent)`, { what: 'the settings' });
 }
 async function openFriday(segments) {
   await open('capture'); // a page that closes saves its own sets first
