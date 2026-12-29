@@ -10,8 +10,6 @@ tagged afterward from the commit history, so `package.json` still says
 
 ## [4.0.1] - 2026-12-29
 
-*Not released yet.*
-
 **Harder to break.** KandiCUT was attacked on purpose, and what got through is closed.
 
 ### Fixed
