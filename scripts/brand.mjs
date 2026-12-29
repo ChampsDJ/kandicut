@@ -68,12 +68,46 @@ const LETTERS = {
   I: 'M20 4V44M11 4H29M11 44H29', C: 'M34 12C31 7 26 4 21 4C11 4 5 12 5 24S11 44 21 44C26 44 31 41 34 36', U: 'M7 4V29C7 39 12 44 20 44S33 39 33 29V4', T: 'M4 4H36M20 4V44',
 };
 
+const CORD = ['#ff3b8d', '#8f5bff', '#2fd8ff']; // the string's colors, from left to right
+
+/** The point at t (0 to 1) of a curve through four control points, and its direction there. */
+function onCurve([a, b, c, d], t) {
+  const u = 1 - t;
+  const at = (i) => u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i];
+  const slope = (i) => u * u * (b[i] - a[i]) + 2 * u * t * (c[i] - b[i]) + t * t * (d[i] - c[i]);
+  return [at(0), at(1), Math.atan2(slope(1), slope(0))];
+}
+
+/** A twisted cord along a curve: a dark string with light strands wound around it. `shows(x)`: not behind a bead. */
+function cord(curve, { width = 10, twist = 7, shows = () => true } = {}) {
+  const strands = [];
+  let [px, py] = onCurve(curve, 0), length = 0, next = twist / 2;
+  for (let i = 1; i <= 2000; i++) {
+    const [x, y, angle] = onCurve(curve, i / 2000);
+    length += Math.hypot(x - px, y - py);
+    [px, py] = [x, y];
+    if (length < next) continue;
+    next += twist;
+    if (!shows(x)) continue;
+    const point = (along, across) => `${n(x + along * Math.cos(angle) - across * Math.sin(angle))} ${n(y + along * Math.sin(angle) + across * Math.cos(angle))}`;
+    strands.push(`M${point(-1.5, width * 0.24)}L${point(1.5, -width * 0.24)}`);
+  }
+  const [a, b, c, d] = curve.map((p) => p.map(n).join(' '));
+  return `<path d="M${a}C${b} ${c} ${d}" stroke="url(#cord-dark)" stroke-width="${width}"/><path d="${strands.join('')}" stroke="url(#cord)" stroke-width="${n(twist * 0.74)}"/>`;
+}
+
+/** The knot that keeps the beads on: two turns of the cord. */
+function knot(x, y, turn, color) {
+  const wrap = (cx, h) => `<rect x="${n(cx - 4)}" y="${-h / 2}" width="8" height="${h}" rx="4" fill="${shade(color, 0.4)}" stroke="${shade(color, -0.35)}" stroke-width="2"/>`;
+  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)})">${wrap(-3.5, 20)}${wrap(3.5, 24)}</g>`;
+}
+
 /** The name as letter beads on a string. KANDI has dark letters, CUT is lit up. */
 function logo() {
   const size = 84, gap = 5, ponyW = 27, ponyH = 70, cy = 86;
   let x = 34;
-  const parts = [];
-  const add = (w, draw) => { parts.push(draw(x + w / 2)); x += w + gap; };
+  const parts = [], gaps = [x]; // where the cord shows: next to every bead
+  const add = (w, draw) => { parts.push(draw(x + w / 2)); x += w + gap; gaps.push(x - gap); };
   const p = (i) => add(ponyW, (cx) => pony(cx, sag(cx), ponyW, ponyH, `b${i}`, tilt(cx)));
   const width = 2 * 34 + 8 * (size + gap) + 9 * (ponyW + gap) - gap;
   const sag = (cx) => cy + 13 * (1 - ((cx - width / 2) / (width / 2)) ** 2);
@@ -87,15 +121,22 @@ function logo() {
       + `<g transform="translate(-20.8 -22) scale(1.04)" fill="none" stroke="${cut ? '#fff' : '#25104d'}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><path d="${LETTERS[letter]}"/></g></g>`);
   });
   p(9);
-  const string = `M0 ${n(sag(0) - 4)}Q${width / 2} ${n(cy + 26)} ${n(width)} ${n(sag(width) - 4)}`;
+  // The cord runs through the middle of every bead, with a knot at both ends and what's left of it hanging down.
+  const from = 20, to = width - from, slope = (sag(from + 1) - sag(from)) * (to - from) / 3;
+  const run = cord([[from, sag(from)], [from + (to - from) / 3, sag(from) + slope], [to - (to - from) / 3, sag(to) + slope], [to, sag(to)]], { shows: (at) => gaps.some((edge) => Math.abs(at - edge) < 9) });
+  const tails = cord([[from, sag(from)], [7, sag(from) + 1], [3, 106], [12, 128]]) + cord([[to, sag(to)], [width - 7, sag(to) + 1], [width - 3, 106], [width - 12, 128]]);
+  // Measured over the whole logo, because a box as flat as a straight string has no gradient of its own.
+  const rainbow = (id, amount) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${n(width)}" y2="0">${CORD.map((c, i) => `<stop offset="${i / 2}" stop-color="${shade(c, amount)}"/>`).join('')}</linearGradient>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 34 ${n(width)} 118" width="${n(width)}" height="118" role="img" aria-label="KandiCUT">
   <defs>
     ${WHITE}
     ${CUT}
-    <linearGradient id="string" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff3b8d"/><stop offset=".5" stop-color="#8f5bff"/><stop offset="1" stop-color="#2fd8ff"/></linearGradient>
+    ${rainbow('cord', 0.4)}
+    ${rainbow('cord-dark', -0.35)}
     ${COLORS.map((c, i) => gradient(`b${i}`, c)).join('\n    ')}
   </defs>
-  <path d="${string}" fill="none" stroke="url(#string)" stroke-width="6" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round">${tails}${run}</g>
+  ${knot(from + 3, sag(from + 3), 10, CORD[0])}${knot(to - 3, sag(to - 3), -10, CORD[2])}
   ${parts.join('\n  ')}
 </svg>
 `;
@@ -110,7 +151,7 @@ export const drawings = () => ({
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dir = path.resolve(process.argv[2] || path.join(root, 'assets'));
-  if (!process.argv[2]) fs.writeFileSync(path.join(root, 'public', 'favicon.svg'), icon()); // the page's own copy
+  if (!process.argv[2]) for (const [name, svg] of [['favicon.svg', icon()], ['logo.svg', logo()]]) fs.writeFileSync(path.join(root, 'public', name), svg); // the page's own copies
   for (const [name, svg] of Object.entries(drawings())) fs.writeFileSync(path.join(dir, name), svg);
   console.log(`Wrote ${Object.keys(drawings()).join(', ')} to ${dir}`);
 }
