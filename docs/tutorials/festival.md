@@ -3,6 +3,8 @@
 Several stages at once, a stream that runs all weekend, set times from a poster: this is how it goes together.
 The basics are in [Record a Stream](capture.md).
 
+**Is there an add-on for it?** Then its [Timetable](add-ons.md#the-timetable) fills in the stages, links and times for you.
+
 ## Before It Starts
 
 1. Make a [preset](settings.md#presets) for the festival. The stages and their links are then there every day.

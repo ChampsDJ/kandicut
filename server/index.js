@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { CACHE_DIR, ADDON_FOLDERS, ADDONS, ADDONS_DIR, ROOT, OWN_TOOLS, DATA_DIR, PROJECTS_DIR, getConfig, updateConfig, usePreset, addPreset, deletePreset } from './config.js';
 import { SAFE_HEADERS, isJson, refuse } from './guard.js';
@@ -13,10 +14,11 @@ import { isFmp4, joinList, partName, partsOf } from './fmp4.js';
 import { keepStills, liveStill, stillOf } from './stills.js';
 import { probe, readLoudness, loudnessJob, remuxArgs, cutArgs, replaceFile, sendFile } from './media.js';
 import { muxerOf } from './encode.js';
-import { coverPath, exportArgs, keepCover, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
+import { clipPicture, coverPath, exportArgs, keepCover, pictureFilter, needsPreparing, prepareSet, shapeFilters, tidyCovers } from './extras.js';
 import { allCopies, copyOf, forgetCopy, rememberCopy, sameVideoThere } from './copies.js';
 import { withoutReaders } from './readers.js';
 import { forgetStart, rememberStart, startOf } from './recordings.js';
+import { joinArgs, partsOf as liveParts, unfinished } from './from-start.js';
 import { channelName, fullLink, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
 import { CLIP_MAX, cleanExtras, shapeOf } from '../public/js/extras.js';
 import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/formats.js';
@@ -27,11 +29,12 @@ import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useB
 import { AppUpdate, changesIn, isLast } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
-import { downloadArgs, downloadProgress, lookUp, ytdlpEnv } from './ytdlp.js';
+import { downloadArgs, downloadProgress, listStreams, lookUp, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, overallProgress, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
 import { addonFile, addonRoutes } from './addons.js';
+import { festivalStore } from './festival.js';
 import { AddonFiles } from './addon-files.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath, showFile } from './platform.js';
 
@@ -141,6 +144,12 @@ const pickedImages = new Set();
 
 /** Add-ons are programs, so only one that was chosen in the picker can be added, never a path a page asks for. */
 const pickedAddons = new Set();
+const festivals = festivalStore(DATA_DIR);
+function festivalOf(id) {
+  const a = ADDONS.find((x) => x.id === id && x.festival && !x.error);
+  if (!a) throw new HttpError(404, "There's no festival with that name.");
+  return a;
+}
 const addonFiles = new AddonFiles({ home: ADDONS_DIR, loaded: ADDONS, off: () => getConfig().addonsOff, setOff: (addonsOff) => updateConfig({ addonsOff }) });
 
 /** Pictures an <img> can show. */
@@ -495,8 +504,9 @@ async function freeSpace(dir) {
 /** Which of the files a capture would make are there already. Converting afterwards writes the .mp4 too, so an old one counts as well. */
 const wouldReplace = (cfg, fileName) => [fileName, ...(cfg.autoRemux ? [fileName.replace(/\.ts$/i, '.mp4')] : [])].filter((n) => fs.existsSync(resolveMedia(n)));
 
-function beginCapture(cfg, { stage = '', event = '', convert = cfg.autoRemux, tool, quality = tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality, link, fileName, retrySeconds = cfg.retrySeconds, overwrite = false, startAt = null, stopAt = null }) {
+function beginCapture(cfg, { stage = '', event = '', convert = cfg.autoRemux, tool, quality = tool === 'yt-dlp' ? cfg.videoQuality : cfg.streamQuality, link, fileName, retrySeconds = cfg.retrySeconds, overwrite = false, startAt = null, stopAt = null, fromStart = false }) {
   return captures.start({
+    fromStart,
     stage,
     event,
     convert,
@@ -513,15 +523,64 @@ function beginCapture(cfg, { stage = '', event = '', convert = cfg.autoRemux, to
     startAt,
     stopAt,
     onRecording: (state) => {
-      try { rememberStart(state.path, { startedAt: state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds, bytes }) => ({ at, seconds, bytes })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
+      try { rememberStart(state.path, { startedAt: state.began || state.recordingSince, drops: state.drops.filter((d) => d.seconds !== null).map(({ at, seconds, bytes }) => ({ at, seconds, bytes })) }); } catch (err) { console.error(`Couldn't save when ${state.file} started: ${err.message}`); }
     },
     onEnd: (state) => {
       watch.ended(state);
       prepareFiles();
-      if (closing || !state.bytes || !state.convert) return;
+      if (closing || !state.bytes) return; // one from the beginning is put together at the next start
+      if (state.work) return void queueJoin(state.work, { fileName: state.file, convert: state.convert, force: overwrite });
+      if (!state.convert) return;
       queueRemux(state.file, overwrite).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` }));
     },
   });
+}
+
+/** What was recorded from the beginning of a stream becomes one .ts. If that fails, everything stays in `work` and it's tried again at the next start. */
+function queueJoin(work, { fileName, convert = false, force = false }) {
+  const parts = liveParts(work);
+  const total = parts.reduce((n, p) => n + p.size, 0);
+  const dir = path.dirname(work);
+  const made = path.join(work, 'joined.ts');
+  const name = safeFileName(String(fileName).replace(/\.ts$/i, ''), '.ts');
+  let target = path.join(dir, name);
+  // The empty file with its name was made when it started. Anything else there isn't ours, unless you said to replace it.
+  for (let i = 2; !force && fs.statSync(target, { throwIfNoEntry: false })?.size; i++) target = path.join(dir, name.replace(/\.ts$/i, ` (${i}).ts`));
+  let rest = '';
+  return jobs.add({
+    type: 'join',
+    label: `Put together ${path.basename(target)}`,
+    file: path.basename(target),
+    bin: getConfig().ffmpegPath,
+    args: joinArgs(parts, made),
+    beside: true,
+    target,
+    onStdout(chunk, job) {
+      const lines = (rest + chunk).split(/\r?\n/);
+      rest = lines.pop();
+      for (const line of lines) { const at = /^total_size=(\d+)/.exec(line); if (at && total) job.progress = Math.min(1, Number(at[1]) / total); }
+    },
+    finalize: async () => {
+      if (!(fs.statSync(made).size > total * 0.5)) throw new Error(`Most of it is missing, so everything stays in ${work}`);
+      await replaceFile(made, target);
+      await fs.promises.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((err) => console.error(`Couldn't remove ${work}: ${err.message}`));
+    },
+    onClose(job) {
+      if (job.status === 'done') { if (convert && !closing && samePath(dir, outDir())) queueRemux(path.basename(target), force).catch((err) => broadcast('notice', { level: 'error', text: `Auto-convert failed: ${err.message}` })); return; }
+      fs.rmSync(made, { force: true, maxRetries: 5, retryDelay: 200 });
+    },
+  });
+}
+
+/** Recordings from the beginning that the app couldn't finish last time. */
+const joining = new Set(); // their folders: each is tried once
+function finishRecordings() {
+  const cfg = getConfig();
+  for (const { work, about } of unfinished([cfg.outputDir, ...cfg.presets.map((p) => p.settings.outputDir)].filter(Boolean))) {
+    if (joining.has(work) || closing || captures.list().some((c) => c.work === work)) continue;
+    joining.add(work);
+    queueJoin(work, about);
+  }
 }
 
 const LITTLE = 2e9; // bytes: not worth starting a recording by itself
@@ -568,7 +627,7 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error }) => ({ id, preset: preset?.name, page, error })), addonFiles: addonFiles.status(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error, festival }) => ({ id, preset: preset?.name, page, error, festival: Boolean(festival) })), addonFiles: addonFiles.status(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -665,6 +724,22 @@ const routes = {
   },
 
   // Settings → Add-Ons. Each answers with the list as it is now.
+  /** The festival of an add-on, with what you chose in its Timetable. */
+  'GET /api/festival': (req, url) => { const a = festivalOf(url.searchParams.get('id')); return festivals.get(a.id, a.festival); },
+  'PUT /api/festival': async (req) => {
+    const body = await readJson(req);
+    const a = festivalOf(body.id);
+    festivals.save(a.id, body);
+    return festivals.get(a.id, a.festival);
+  },
+  /** What its channel streams now, or soon. */
+  'POST /api/festival/streams': async (req) => {
+    const { festival } = festivalOf((await readJson(req)).id);
+    if (!festival.channel) throw new HttpError(400, 'This festival has no channel to look at.');
+    const list = await listStreams(getConfig(), festival.channel).catch((err) => { throw Object.assign(new HttpError(502, err.message), { fix: err.fix }); });
+    return { channel: festival.channel, streams: list.filter((s) => s.status !== 'over') };
+  },
+
   'POST /api/addons/pick': async (req) => {
     const kind = (await readJson(req)).kind === 'folder' ? 'folder' : 'addon';
     const picked = await (inDesktop ? pickInDesktop(kind, '') : kind === 'folder' ? pickFolder('') : pickAddon(''));
@@ -862,7 +937,7 @@ const routes = {
     const convert = typeof body.convert === 'boolean' ? body.convert : cfg.autoRemux;
     const old = wouldReplace({ autoRemux: convert }, fileName);
     if (old.length && !body.overwrite) throw new HttpError(409, `${old.join(' and ')} already exist${old.length > 1 ? '' : 's'}`);
-    return beginCapture(cfg, { stage, event: stage && event, convert, tool, quality: qualityOf(cfg), link, fileName, retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)), overwrite: Boolean(body.overwrite), startAt, stopAt });
+    return beginCapture(cfg, { fromStart: tool === 'yt-dlp' && body.fromStart === true, stage, event: stage && event, convert, tool, quality: qualityOf(cfg), link, fileName, retrySeconds: Math.min(3600, Math.max(1, Math.round(Number(body.retrySeconds)) || cfg.retrySeconds)), overwrite: Boolean(body.overwrite), startAt, stopAt });
   },
 
   /** What a stream that's being recorded looks like, about every minute. */
@@ -871,7 +946,7 @@ const routes = {
     const c = all.find((x) => x.id === Number(url.searchParams.get('id')));
     if (!c?.bytes || !fs.existsSync(c.path)) throw new HttpError(404, 'No picture');
     keepStills(all.map((x) => x.id));
-    const image = await liveStill(getConfig().ffmpegPath, c);
+    const image = await liveStill(getConfig().ffmpegPath, c.work ? { ...c, path: liveParts(c.work)[0]?.file || c.path } : c);
     if (!image) throw new HttpError(404, 'No picture');
     res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.length, 'Cache-Control': 'no-store' }).end(image);
     return SENT;
@@ -1043,21 +1118,33 @@ const routes = {
     const at = Number(body.at);
     const event = fileSafe(body.event).slice(0, 200);
     const artist = String(body.artist ?? '').trim().slice(0, 200);
+    let picture;
+    try { picture = clipPicture(body.picture); } catch (err) { throw new HttpError(400, err.message); }
+    const first = shapeFilters(shape.id, info.video, { at: Number.isFinite(at) ? Math.min(1, Math.max(0, at)) : 0.5, whole: body.whole === true });
+    if (picture) {
+      if (!first.length) first.push('crop=trunc(iw/2)*2:trunc(ih/2)*2');
+      first.push(pictureFilter('name.png', picture, shape.width || info.video.width - (info.video.width % 2)));
+    }
     const encode = exportArgs({
       exportAs: { ...DEFAULT_EXPORT, format: 'h264', quality: 'high' }, extras: cleanExtras({ details: cfg.extras.details }), info, length: end - start, gpu: tools?.gpu,
       tags: { title: [artist, event].filter(Boolean).join(' - '), artist },
-      first: shapeFilters(shape.id, info.video, { at: Number.isFinite(at) ? Math.min(1, Math.max(0, at)) : 0.5, whole: body.whole === true }),
+      first,
     });
+    let cwd;
+    if (picture) {
+      cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'kandicut-clip-'));
+      fs.writeFileSync(path.join(cwd, 'name.png'), picture.png);
+    }
     const temp = viaTemp(target, Boolean(body.overwrite));
-    return jobs.add({ type: 'clip', label: `Clip → ${name}`, file: body.source, bin: cfg.ffmpegPath, args: cutArgs({ input, output: temp.output, start, end, overwrite: true, format: 'mp4', encode }), duration: end - start, ...temp });
+    return jobs.add({ type: 'clip', label: `Clip → ${name}`, file: body.source, bin: cfg.ffmpegPath, args: cutArgs({ input, output: temp.output, start, end, overwrite: true, format: 'mp4', encode }), duration: end - start, cwd, cleanup: () => { if (cwd) fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }, ...temp });
   },
 
   'POST /api/jobs/clear': () => { jobs.clearFinished(); return { ok: true }; },
 };
 
-/** What an add-on's routes get to work with. Changing any of it needs a new ADDON_API. */
+/** What an add-on's routes get to work with. Taking something away or changing it needs a new ADDON_API. */
 Object.assign(routes, addonRoutes(ADDONS, {
-  config: getConfig, dataDir: DATA_DIR, jobs, HttpError, SENT, readJson, saveJson, sendFile,
+  listStreams: (url, most) => listStreams(getConfig(), url, most), config: getConfig, dataDir: DATA_DIR, jobs, HttpError, SENT, readJson, saveJson, sendFile,
   wasPicked: (file) => pickedImages.has(pathKey(file)),
   /** Something mustn't be cut short: the app asks before it closes. Returns the function to call when it's done. */
   hold(what) {
@@ -1167,6 +1254,7 @@ server.listen(PORT, HOST, () => {
   if (process.argv.includes('--open')) openBrowser(link);
   tellDesktop({ type: 'ready' });
   setTimeout(prepareFiles, 6000).unref(); // the start comes first
+  if (!process.env.KANDI_TRY) for (const ms of [Number(process.env.KANDI_FINISH_MS) || 8000, 140000]) setTimeout(finishRecordings, ms).unref(); // one from a moment ago may still be in use
 });
 
 // Ctrl+C, or the terminal window closing: stop streamlink and ffmpeg, give them

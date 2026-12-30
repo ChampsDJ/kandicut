@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHistory } from '../public/js/undo.js';
@@ -211,6 +212,15 @@ test('a clip from the playhead, upright, with a name of its own', ready, async (
   await page.drag({ x, y }, { x: x + 20, y });
   assert.equal(await part(), '', 'somewhere in between');
   await page.click('label:has([name="part"][value="0.5"])');
+  // The name of who plays then, on the picture. What's in the window is what's in the clip.
+  await page.click('#clip-tag-on');
+  assert.equal(await value('#clip-tag'), 'Ada Vale');
+  await page.click('.clip-start [data-move="-5"]');
+  assert.equal(await value('#clip-tag'), '', 'nobody plays then');
+  await page.click('.clip-start [data-move="5"]');
+  await page.type('#clip-tag', 'Ada Väle 日本 🎧');
+  await sleep(500);
+  const looks = await page.evaluate(`document.querySelector('#clip-canvas').toDataURL('image/png')`);
   assert.ok(await page.evaluate(`document.querySelector('#clip-canvas').getContext('2d').getImageData(200, 208, 1, 1).data[3]`), 'and something in it');
   await shut('#dlg-ok');
   const file = path.join(SETS, 'Ada Vale - Vol 7 - Clip 1.mp4');
@@ -218,6 +228,18 @@ test('a clip from the playhead, upright, with a name of its own', ready, async (
   const said = execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'stream=width,height:format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
   assert.match(said, /1080,1920/);
   assert.ok(Math.abs(Number(said.trim().split('\n').at(-1)) - 3) < 0.1, said);
+  // Where the letters are white in the window, they're white in the clip, and nowhere else.
+  fs.writeFileSync(path.join(tmp, 'looks.png'), Buffer.from(looks.split(',')[1], 'base64'));
+  if (process.env.KEEP_CLIP) { fs.copyFileSync(file, path.join(process.env.KEEP_CLIP, 'clip.mp4')); fs.copyFileSync(path.join(tmp, 'looks.png'), path.join(process.env.KEEP_CLIP, 'looks.png')); }
+  const gray = (args) => execFileSync(FFMPEG, ['-v', 'error', ...args, '-frames:v', '1', '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 });
+  const box = 'crop=200:60:100:262'; // the window's frame is 234 × 416 in the middle of 400 × 416
+  const window = gray(['-i', path.join(tmp, 'looks.png'), '-vf', box]);
+  const clip = gray(['-i', file, '-vf', 'scale=234:416,pad=400:416:83:0,' + box]);
+  const letters = [...window].map((v) => v > 235);
+  const same = [...clip].filter((v, i) => (v > 150) === letters[i] || Math.abs(v - window[i]) < 70).length / clip.length;
+  assert.ok(letters.filter(Boolean).length > 200, 'there are letters');
+  assert.ok(same > 0.97, `${same}`);
+  await srv.waitFor(() => !fs.readdirSync(os.tmpdir()).some((n) => n.startsWith('kandicut-clip-')), { what: 'nothing to be left behind' });
   assert.equal(await page.evaluate(`document.querySelector('#video').playbackRate`), 4, 'and back to yours');
   await page.waitFor(`document.querySelector('#jobs-list li .job-label').textContent.startsWith('Clip') && !document.querySelector('#jobs-list .bar')`, { what: 'the clip on top of the jobs' });
   assert.equal(await page.evaluate('job.isConnected && job.querySelector("details").open && job.querySelector("pre").textContent.length > 50'), true, 'the other jobs were left alone');

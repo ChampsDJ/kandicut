@@ -107,6 +107,9 @@ Paste the link like any other. **Start Capture** looks at what it is:
 - **A live stream** is recorded, in 1080p at most. A channel's own link, like
   `https://www.youtube.com/@neonpicnic`, means whatever it streams now.
 - **A live stream that hasn't begun** is waited for.
+- **You're late?** For a YouTube link there's **Live Stream From**. *Its Start* also gets what was streamed before you pressed **Start Capture**, if the
+  channel lets people go back. This is an experimental part of yt-dlp: it may miss parts or not work at all, so choose *Now* for anything you can't miss.
+  It needs about twice the room until it's done, and doesn't go on by itself after a drop.
 - **A finished video** asks which of its sizes you want, with about how large the file gets, and is downloaded as an `.mp4` that's ready to
   [cut](cut-sets.md). The bar at the bottom shows how far it is.
 

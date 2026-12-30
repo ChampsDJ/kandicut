@@ -39,6 +39,12 @@ keyframe first and starts the sound there too.
 header, so the picture of a running capture gets the header and the end of the file. After a drop a second header follows, with a clock that starts
 over. Converting then joins the parts one after the other, or everything after the drop would be lost.
 
+**A live stream from its start** (`from-start.js`): yt-dlp gets picture and sound as two growing files, in a hidden folder next to the recordings. When it ends, or
+you stop it, ffmpeg joins them without re-encoding. If KandiCUT was closed in the middle, it joins what's there the next time it starts.
+
+**The artist's name on a clip** (`clip-name.js`): the page draws it, with the fonts of your computer, and sends the picture along. ffmpeg only lays it over the clip, so it looks like
+the preview.
+
 **Deleting** goes through the app window to the system's bin. *Delete Forever* skips it. A video from another disk that had to be copied is remembered
 (`copies.js`), and that copy can go only while the original is still there, unchanged.
 
@@ -91,6 +97,7 @@ server/
   guard.js       who may talk to the server
   index.js       routes, file serving (with Range support for video seeking)
   capture.js     recording with streamlink or yt-dlp (start, stop, progress)
+  from-start.js  a live stream from its start: picture and sound apart, joined when it's over
   ytdlp.js       what a YouTube link is, and the yt-dlp commands
   jobs.js        ffmpeg job queue (one at a time, progress, cancel)
   encode.js      the ffmpeg options of every export format, graphics cards, your own options
@@ -108,7 +115,8 @@ server/
   readers.js     stops what looks at a file before that's deleted
   about.js       how long the videos in Files are, asked once
   addons.js      loads add-ons, their routes and their files
-  addon-files.js adds, turns off and removes them (its panel in Settings is hidden for now)
+  festival.js    the festival of an add-on: its stages, set times, and what you chose
+  addon-files.js adds, turns off and removes them
   zip.js         reads a .zip
   layout.js      where things are in the app of each system
   presets.js     the preset that comes with the app, and settings from version 2
@@ -132,7 +140,7 @@ public/
   js/files.js    the Files screen
   js/settings.js the Settings window
   js/addons.js   what add-ons show in the window
-  js/addon-list.js  their panel in Settings, hidden for now
+  js/addon-list.js  their panel in Settings
   js/timeline.js the timelines: waveform, beads and playhead
   js/icons.js    every icon
   js/formats.js  the export formats, and how large they get (shared with the server)
@@ -141,6 +149,9 @@ public/
   js/extras.js   what can be added to a set, the tracklist, clip shapes (shared with the server)
   js/export-extras.js  the windows for extras and the tracklist
   js/clip.js     the window to make a clip
+  js/clip-name.js  the artist's name on the picture of a clip
+  js/festival.js  the Timetable of a festival add-on
+  js/timetable.js  reads its set times, and which stream is which stage (shared with the tests)
   js/undo.js     undo and redo
   js/watch-list.js  the watch list on the Source screen
   js/tool-updates.js  Get Fixes, in Settings
@@ -163,6 +174,48 @@ scripts/         downloads, desktop shortcut, screenshots, icon; start.cmd (Wind
 docs/            the tutorials, the changelog, the roadmap, and this
 data/            (git-ignored) settings, saved sets and audio cache of a copy from Git
 ```
+
+## Add-ons
+
+An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a page, a button, the Timetable of a festival. All of it
+only shows while its preset is in use. [Add-Ons](tutorials/add-ons.md) in the tutorials shows how to add one and make your own, step by step;
+this is the full list of what one can use. The ones in `test/fixtures/addon` and `test/fixtures/festival` are small examples.
+
+They all sit in one place inside KandiCUT, each in a folder of its own (small letters, digits and `-`), and are read when it starts:
+
+| KandiCUT | Its add-ons |
+| --- | --- |
+| Windows | `KandiCUT\addons` |
+| macOS | `KandiCUT.app/Contents/Resources/addons` (right-click the app → **Show Package Contents**) |
+| Linux | `kandicut-app/addons` |
+| a copy from Git | `addons` (git ignores what's in it) |
+
+**Settings → Add-Ons** (`addon-files.js`) puts them there from a .zip or a folder. Because an add-on is a program, the server only takes one that was
+chosen in the system's own picker, never a path the page sends. It refuses links, names that lead out of the folder or don't work on every system,
+and anything over 100 MB, and runs nothing of it before the next start. The ones that are off are in `addonsOff` in the settings.
+
+An update copies them to the new version before it takes over. Two add-ons can't have the same preset name or the same extra setting: the second one is turned off.
+
+- **`addon.mjs`** runs in the server. It exports `api` (the version of this interface: `1`), `preset` (`{ name, settings }`)
+  and, if it needs them:
+  - `folders`: `{ key: name }`, folder settings that only this preset has.
+  - `festival`: `{ name, channel, stages, about, source, timetable }`, for the Timetable (`festival.js`). Without `timetable`, it's read from
+    `timetable.txt`. What somebody changes there is in the settings folder, in `festivals/<folder>.json`, so a new version of the add-on doesn't undo it.
+  - `fix(settings, { chosen })`: returns settings to change, each time they're saved. `chosen` is true when the preset was just picked.
+  - `routes(kit)`: `{ 'GET name': (req, url, res) => answer }`, at `/api/addons/<folder>/name`. The kit has `config()`, `dataDir`,
+    `jobs`, `readJson`, `saveJson`, `sendFile`, `SENT`, `HttpError`, `wasPicked(file)` (did somebody choose this picture in the picker?) and `hold(text)`
+    (something mustn't be cut short: returns the function to call when it's done), and since 4.1 `listStreams(link, most)` (what a channel streams, will stream and
+    has streamed, from yt-dlp).
+- **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html, icon, full })`
+  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), and `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source. It can return
+  `used()`, `show(view)`, `job(job)` `folderNote()` and `timesFor(name, start, seconds)` (the text for **Paste Set Times**), which are called when its preset is chosen, its tab opens, a job
+  changes, and before an export.
+
+The preset is copied into the settings the first time, and from then on that copy counts: later changes to `preset.settings` don't reach it. `fix` does.
+
+An add-on that doesn't load is turned off, and the app says why. Its preset and settings are kept.
+
+**An add-on is a program.** It can do everything KandiCUT can, with your files too. Only use one from somebody you trust.
 
 ## Safety
 

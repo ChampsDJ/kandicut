@@ -3,10 +3,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { startServer, makeClip, needsMedia, FFMPEG, ROOT, tempDir } from './helpers/harness.js';
 import { pickStream } from '../server/capture.js';
 import { downloadArgs, downloadProgress, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv, sizesOf } from '../server/ytdlp.js';
 import { Capture } from '../server/capture.js';
+import { unfinished } from '../server/from-start.js';
 
 const tmp = tempDir('ytdlp-test');
 const REC = path.join(tmp, 'rec');
@@ -15,9 +17,10 @@ let srv;
 before(async () => {
   fs.mkdirSync(REC, { recursive: true });
   if (FFMPEG) makeClip(STREAM, { seconds: 5, format: 'mpegts' });
+  if (FFMPEG) makeParts(path.join(tmp, 'parts'));
   srv = await startServer({
     config: { outputDir: REC, ytdlpPath: path.join(ROOT, 'test', 'fixtures', 'fake-yt-dlp.mjs'), retrySeconds: 1, autoRemux: false },
-    env: { FAKE_STREAM_TS: STREAM, FAKE_YT_COUNT: path.join(tmp, 'count'), KANDI_RECONNECT_SECONDS: '0' },
+    env: { FAKE_STREAM_TS: STREAM, FAKE_YT_COUNT: path.join(tmp, 'count'), FAKE_YT_PARTS: path.join(tmp, 'parts'), KANDI_RECONNECT_SECONDS: '0' },
   });
 });
 after(async () => {
@@ -98,6 +101,64 @@ test('a live that has not begun is waited for', needsMedia, async () => {
   const c = await ended();
   assert.equal(c.bytes, fs.statSync(STREAM).size);
   assert.match(c.log.join('\n'), /Not live yet\. Checking again in 1 seconds/);
+});
+
+/** What yt-dlp leaves behind of a live stream: picture and sound as fragmented .mp4 files of their own. */
+function makeParts(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const whole = path.join(tmp, 'whole.mp4');
+  if (!fs.existsSync(whole)) makeClip(whole, { seconds: 5 });
+  for (const [name, map] of [['picture.mp4', '0:v:0'], ['sound.mp4', '0:a:0']]) execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', whole, '-map', map, '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', path.join(dir, name)]);
+}
+const joined = (event) => srv.waitFor(async () => (await srv.state()).jobs.find((j) => j.type === 'join' && j.label.includes(event) && !['queued', 'running'].includes(j.status)), { what: 'the parts to be put together' });
+
+test('a live stream from its start: stopped or ended, picture and sound become one .ts', needsMedia, async () => {
+  for (const [event, mode] of [['61', 'live'], ['62', 'ends-live']]) {
+    const res = await start(event, mode, { fromStart: true, convert: event === '62' });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.fromStart, true);
+    const c = await srv.waitFor(async () => (await srv.state()).captures.find((x) => x.file === `Neon-${event}.ts` && x.status === 'recording'), { what: 'it to record' });
+    assert.ok(c.bytes > 10000);
+    assert.equal(leftovers().length, 1, 'in a hidden folder');
+    if (mode === 'live') {
+      const still = await fetch(`${srv.url}/api/capture/still?id=${c.id}`);
+      assert.equal(still.headers.get('content-type'), 'image/jpeg', 'with a picture of it');
+      await srv.api('POST', '/api/capture/stop', {});
+    }
+    await ended();
+    const job = await joined(event);
+    assert.equal(job.status, 'done', job.error);
+    const info = await srv.api('GET', `/api/probe?file=Neon-${event}.ts`);
+    assert.ok(Math.abs(info.json.duration - 5) < 0.5, `${info.json.duration} s`);
+    assert.deepEqual([info.json.video.codec, info.json.audio.codec], ['h264', 'aac']);
+    assert.deepEqual(leftovers(), []);
+    // Set times are found by when the stream began, not when you pressed Start.
+    const began = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'recordings.json'), 'utf8'));
+    const [, { startedAt }] = Object.entries(began).find(([k]) => k.toLowerCase().includes(`neon-${event}`));
+    assert.ok(Math.abs(Date.now() - 3600000 - startedAt) < 60000, 'an hour ago');
+  }
+  await srv.waitFor(async () => fs.existsSync(path.join(REC, 'Neon-62.mp4')), { what: 'the .mp4' });
+  assert.equal((await start('61', 'live', { fromStart: true })).status, 409, 'never replaced without asking');
+  assert.equal((await start('63', 'video', { fromStart: true })).json.download?.file ?? 'Neon-63.mp4', 'Neon-63.mp4', 'a finished video is just downloaded');
+});
+
+test('a recording from the start that was never finished is finished at the next start', needsMedia, async () => {
+  const work = path.join(REC, '.kandicut-live-old');
+  makeParts(work);
+  fs.renameSync(path.join(work, 'picture.mp4'), path.join(work, 'live.f299.mp4.part'));
+  fs.renameSync(path.join(work, 'sound.mp4'), path.join(work, 'live.f140.mp4.part'));
+  fs.writeFileSync(path.join(work, 'about.json'), JSON.stringify({ fileName: 'Neon-64.ts' }));
+  fs.writeFileSync(path.join(REC, 'Neon-64.ts'), 'somebody else\'s');
+  assert.deepEqual(unfinished([REC]), [], 'somebody may still be recording into it');
+  const old = (Date.now() - 600000) / 1000;
+  for (const f of [...fs.readdirSync(work).map((n) => path.join(work, n)), work]) fs.utimesSync(f, old, old);
+  const other = await startServer({ config: { outputDir: REC }, env: { KANDI_FINISH_MS: '100' } });
+  try {
+    await other.waitFor(async () => (await other.state()).jobs.some((j) => j.type === 'join' && j.status === 'done'), { what: 'it to be put together' });
+  } finally { await other.stop(); }
+  assert.equal(fs.readFileSync(path.join(REC, 'Neon-64.ts'), 'utf8'), 'somebody else\'s');
+  assert.ok(fs.readdirSync(REC).some((n) => /^.*Neon-64 \(2\)\.ts$/.test(n)), fs.readdirSync(REC).join());
+  assert.equal(fs.existsSync(work), false);
 });
 
 test('waiting can be stopped, and leaves no empty file', needsMedia, async () => {

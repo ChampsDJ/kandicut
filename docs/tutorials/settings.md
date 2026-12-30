@@ -9,9 +9,9 @@
 | 1 | **Sections** | Everything there is to set. |
 | 2 | **Presets** | Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* always stays. |
 | 3 | **New Preset** | Asks for a name, a stream and folders, and starts a new one. |
-| 4 | **Close** | Or press Esc. It asks first when something isn't saved. |
+| 4 | **Close** | Or press Esc. |
 
-In **Folders** and **File Names**, press **Save Settings** when you're done. Everything else works right away.
+There's no button to save: everything is saved right away. A folder or file name is saved when you leave its box or press Enter.
 
 ## Presets
 

@@ -111,7 +111,7 @@ test('a right-click on a recording says what you can do with it, also where Cut 
   } finally { fs.rmSync(path.join(REC, 'Raw.ts'), { force: true }); }
 });
 
-test('Settings asks about what isn\'t saved, and KandiCUT opens on the screen you left', ready, async () => {
+test('Settings saves what you type, and KandiCUT opens on the screen you left', ready, async () => {
   const { config } = await srv.state();
   await page.goto(`${srv.url}/?left=1`);
   await page.click('nav [data-view="files"]');
@@ -127,21 +127,36 @@ test('Settings asks about what isn\'t saved, and KandiCUT opens on the screen yo
   await page.click('#gear');
   await page.click('[data-pane="names"]');
   const typed = () => value('#settings-form [name="captureName"]');
-  const ask = async () => { await page.click('#settings-close'); await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' }); };
+  const said = (text) => page.waitFor(`document.querySelector('#toasts').innerText.includes(${JSON.stringify(text)})`, { what: text });
+  const is = (name) => srv.waitFor(async () => (await srv.state()).config.captureName === name, { what: `${name} to be saved` });
+  // By leaving the box, with Enter, and by closing Settings.
+  await page.type('#settings-form [name="captureName"]', 'Left {event}');
+  await page.click('#settings-form [name="setTemplate"]');
+  await is('Left {event}');
+  await said('Settings saved');
+  await page.type('#settings-form [name="captureName"]', 'Enter {event}');
+  await page.key('Enter');
+  await is('Enter {event}');
+  assert.ok(await visible('#view-settings'), 'Enter saves, and Settings stays open');
   await page.type('#settings-form [name="captureName"]', 'Other {event}');
-  await ask();
-  await page.click('#dlg-cancel');
-  assert.deepEqual([await visible('#view-settings'), await typed()], [true, 'Other {event}'], 'Keep Editing');
-  await ask();
-  await page.click('#dlg-other');
+  await page.key('Escape');
   await page.waitFor(`document.querySelector('#view-settings').hidden`, { what: 'it to close' });
-  assert.equal((await srv.state()).config.captureName, config.captureName, "Don't Save");
+  await is('Other {event}');
+  // An empty name can't be saved, and neither can a folder that isn't one.
   await page.click('#gear');
-  assert.equal(await typed(), config.captureName);
-  await page.type('#settings-form [name="captureName"]', 'Other {event}');
-  await ask();
-  await page.click('#dlg-ok');
-  await srv.waitFor(async () => (await srv.state()).config.captureName === 'Other {event}', { what: 'it to be saved' });
+  await page.type('#settings-form [name="captureName"]', ' ');
+  await page.key('Enter');
+  await said("Capture File Name can't be empty");
+  assert.equal(await typed(), 'Other {event}');
+  await page.click('[data-pane="folders"]');
+  await page.type('#settings-form [name="outputDir"]', 'not/a/whole/path');
+  await page.key('Enter');
+  await page.waitFor(`document.querySelector('[name="outputDir"]').getAttribute('aria-invalid') === 'true'`, { what: 'the box to say no' });
+  assert.equal(await value('[name="outputDir"]'), 'not/a/whole/path', 'what was typed can be mended');
+  await page.key('Escape');
+  await page.click('#gear');
+  assert.equal(await value('[name="outputDir"]'), config.outputDir, 'let go when Settings closed');
+  assert.equal((await srv.state()).config.outputDir, config.outputDir);
   await srv.api('PUT', '/api/config', { captureName: config.captureName, resume: true });
   assert.deepEqual(page.errors, []);
 });

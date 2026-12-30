@@ -156,3 +156,22 @@ export function shapeFilters(id, video, { at = 0.5, whole = false } = {}) {
   const c = cropOf(shape, video, at);
   return [`crop=${c.width}:${c.height}:${c.x}:${c.y}`, `scale=${w}:${h}`, 'setsar=1'];
 }
+
+const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+/** The name that goes on a clip, as the page drew it: { png: a Buffer, x, y, width: of the whole picture it was drawn for }. Throws if it's anything else. */
+export function clipPicture(value) {
+  if (value === undefined || value === null) return null;
+  const png = Buffer.from(String(value.png ?? ''), 'base64');
+  const [x, y, width] = [value.x, value.y, value.width].map(Number);
+  const ok = png.length > 60 && png.subarray(0, 8).equals(PNG) && png.toString('latin1', 12, 16) === 'IHDR' && [16, 20].every((at) => { const n = png.readUInt32BE(at); return n > 0 && n <= 8192; })
+    && [x, y].every((n) => Number.isInteger(n) && n >= 0 && n <= 8192) && Number.isInteger(width) && width >= 2 && width <= 16384;
+  if (!ok) throw new Error("The name for the picture can't be read. Try again.");
+  return { png, x, y, width };
+}
+
+/** The filter that lays it over the picture. `file` is a plain name in the folder ffmpeg runs in: a whole path would need escaping three times. */
+export function pictureFilter(file, { x, y, width }, outWidth) {
+  const k = outWidth / width;
+  const size = Math.abs(k - 1) < 0.001 ? '' : `scale=iw*${k.toFixed(5)}:-1,`;
+  return `null[clip];movie=filename=${file}:format_name=png_pipe,${size}format=rgba[name];[clip][name]overlay=${Math.round(x * k)}:${Math.round(y * k)}:eof_action=repeat`;
+}

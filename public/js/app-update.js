@@ -119,7 +119,7 @@ export function appUpdate({ S }) {
   $('#update-badge').addEventListener('click', go);
   $('#update-now').addEventListener('click', go);
   $('#update-on').addEventListener('change', async (e) => {
-    try { S.config = await api('PUT', '/api/config', { appUpdates: e.target.checked }); } catch (err) { toast(err.message, 'error'); }
+    try { S.config = await api('PUT', '/api/config', { appUpdates: e.target.checked }); toast('Settings saved', 'ok', 2500, { id: 'saved' }); } catch (err) { toast(err.message, 'error'); }
     render();
   });
 

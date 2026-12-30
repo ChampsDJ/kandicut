@@ -123,7 +123,7 @@ test('a link that cannot work never says Ready, and one without https does', rea
   assert.ok(await top('.capture.idle') < await top('.add-tile'), 'and Add a Stream last');
 });
 
-test('Settings: Esc asks about changes, and a set name without the artist is pointed out', ready, async () => {
+test('Settings: a set name without the artist is pointed out', ready, async () => {
   await open('settings');
   await page.click('[data-pane="names"]');
   const note = () => js(`document.querySelector('#names-note').getClientRects().length > 0`);
@@ -133,15 +133,6 @@ test('Settings: Esc asks about changes, and a set name without the artist is poi
   await page.type('[name="setTemplate"]', '{artist_slug}.mp4');
   assert.equal(await note(), false);
   await page.key('Escape');
-  await sleep(300);
-  assert.equal(await dialogTitle(), 'Save Your Changes?', 'it stays open');
-  await page.key('Escape');
-  await sleep(200);
-  assert.equal(await dialogTitle(), '');
-  assert.equal(await js(`document.querySelector('#view-settings').hidden`), false, 'Esc there means keep editing');
-  await page.key('Escape');
-  await sleep(300);
-  await page.click('#dlg-other');
   await page.waitFor(`document.querySelector('#view-settings').hidden`, { what: 'Settings to close' });
 });
 

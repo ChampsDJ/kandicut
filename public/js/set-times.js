@@ -16,7 +16,7 @@ const longWhen = (ms) => new Date(ms).toLocaleString([], { weekday: 'long', mont
  * Paste a lineup, see where its sets are in the recording, and take them. `start` is what the server knows of when it
  * began. Resolves with { sets, missed, zone }, or null.
  */
-export async function askLineup({ start, duration, zone, showEnd, stageHint = '', replaces = 0 }) {
+export async function askLineup({ start, duration, zone, showEnd, stageHint = '', replaces = 0, text = '' }) {
   const guess = start.startedAt ?? (start.endedAt ? start.endedAt - duration * 1000 : null);
   let [startedAt, groups, stage, found, touched] = [guess, [], 0, [], false];
 
@@ -47,7 +47,7 @@ export async function askLineup({ start, duration, zone, showEnd, stageHint = ''
     title: 'Paste Set Times',
     html: `<div class="lineup">
       <label class="field"><span class="field-label">The Lineup</span>
-        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Big Dipper&#10;10:15 PM  Mossy"></textarea></label>
+        <textarea id="st-text" rows="9" spellcheck="false" placeholder="8:00 PM - 9:00 PM  Neon Fox&#10;9:00 PM - 10:15 PM  Big Dipper&#10;10:15 PM  Mossy">${esc(text)}</textarea></label>
       <div class="fields">
         <label class="field span-2"><span class="field-label">The Recording Started</span><input id="st-start" type="datetime-local" step="1" value="${guess ? localIn(guess, zone, true) : ''}">
           <span class="field-hint ${start.startedAt ? '' : 'note'}">${start.startedAt ? 'The app kept this when it recorded.' : guess ? 'A guess from the date of the file. Please check it.' : 'The app doesn\'t know this one.'}</span></label>

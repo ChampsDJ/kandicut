@@ -468,6 +468,7 @@ try {
       { sel: '.clip-length', label: 'Length', desc: '15, 30, 60 or 90 seconds, or your own, up to 10 minutes.' },
       { sel: '.clip-start', label: 'Start', desc: 'Where you were in the video. Move it, or type a time.' },
       { sel: '#clip-part .segments', label: 'Part of the Picture', desc: 'Which side to keep, or all of it on a blurred background.' },
+      { sel: '#clip-tag-on', label: 'Name on the Picture', desc: "The artist's name, at the top or the bottom." },
       { sel: '#clip-name', label: 'File Name', desc: 'From the artist and the event, with a number.' },
       { sel: '#dlg-ok', at: 'right', label: 'Make the Clip', desc: 'It goes in the Exports Folder. The bar at the bottom shows how far it is.' },
     ],
@@ -541,12 +542,54 @@ try {
       { sel: '#settings-tabs', label: 'Sections', desc: 'Everything there is to set.' },
       { sel: '#preset-list', label: 'Presets', desc: 'Every show you have settings for. **Use** switches to it, ✕ deletes it. *Any Show* always stays.' },
       { sel: '#preset-add', label: 'New Preset', desc: 'Asks for a name, a stream and folders, and starts a new one.' },
-      { sel: '#settings-close', label: 'Close', at: 'right top', desc: 'Or press Esc. It asks first when something isn\'t saved.' },
+      { sel: '#settings-close', label: 'Close', at: 'right top', desc: 'Or press Esc.' },
     ],
   });
   await page.click('[data-pane="look"]');
   await sleep(300);
   await shot('colors', { area: ['#settings-form'] });
+
+  // The made-up festival's add-on, in a KandiCUT of its own.
+  const fest = path.join(ROOT, 'test', 'fixtures', 'festival');
+  const picnic = await startServer({ files: Object.fromEntries(fs.readdirSync(fest).map((f) => [`addons/neon-picnic/${f}`, fs.readFileSync(path.join(fest, f), 'utf8')])),
+    config: { outputDir: NONE, setsDir: NONE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, preset: 'Any Show', presets: [] } });
+  try {
+    await picnic.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
+    await page.goto(`${picnic.url}/?demo=1#times-neon-picnic`);
+    await page.waitFor(`document.querySelectorAll('.tt-stage').length === 3`, { what: 'the timetable' });
+    await appBar();
+    await page.click('[data-stage="Main Stage"]');
+    await page.click('.tt-stages li:nth-child(2) .tt-string button:nth-child(2)');
+    await page.click('.tt-stages li:nth-child(2) .tt-string button:nth-child(3)');
+    await sleep(400);
+    await shot('timetable', {
+      callouts: [
+        { sel: '.tt-days .segments', at: 'right', label: 'Day', desc: "Every day has its own sets. What you chose stays when you look at another one." },
+        { sel: '.tt-stages li:nth-child(1) .tt-stage', label: 'Stage', desc: 'Click it for all of its sets. Green means that KandiCUT has the link of its stream.' },
+        { sel: '.tt-stages li:nth-child(2) .tt-string button:nth-child(2)', label: 'Set', desc: 'Click the ones you want.' },
+        { sel: '[data-clock]', label: 'Clock', at: 'over', desc: "The festival's time, or yours. Only there when they differ." },
+        { sel: '[data-find]', label: 'Find Streams', at: 'over', desc: "Looks at the festival's channel for the stream of each stage." },
+        { sel: '.tt .head [data-edit]', label: 'Change Set Times', at: 'over', desc: 'All of them as text.' },
+        { sel: '.tt-sum', label: 'What You Get', desc: 'One recording per stage, and about how large they get.' },
+        { sel: '[data-fill]', label: 'Set Up in Source', at: 'over', desc: 'Fills in a frame for each stage, with its link, start and stop.' },
+      ],
+    });
+    await page.click('#gear');
+    await page.click('[data-pane="addons"]');
+    await page.evaluate(`document.querySelector('#addon-restart').hidden = document.querySelector('#addon-restart-now').hidden = false; document.querySelector('#addon-restart-text').textContent = 'Add-ons are read when KandiCUT starts.'`);
+    await sleep(300);
+    await shot('add-ons', {
+      area: ['#settings-form'],
+      callouts: [
+        { sel: '#addon-list li b', label: 'Your Add-Ons', desc: "Each with how it is: in use with its preset, off, waiting for a restart, or why it doesn't work." },
+        { sel: '#addon-list .check', label: 'On', at: 'over', desc: 'Turns it off without removing it.' },
+        { sel: '#addon-list [data-addon-remove]', label: 'Remove', at: 'right top', desc: 'Deletes its files after you confirm. Its preset and your settings stay.' },
+        { sel: '#addon-add', label: 'Add an Add-On', desc: 'Choose the .zip you got, or its folder.' },
+        { sel: '#addon-restart-now', label: 'Restart Now', at: 'under', desc: 'Shows after a change, because add-ons are read when KandiCUT starts.' },
+        { sel: '#addon-guide', label: 'Read the Guide on GitHub', at: 'right', desc: 'This page, with how to make your own.' },
+      ],
+    });
+  } finally { await picnic.stop(); }
 
   if (page.errors.length) console.log('Page errors:', page.errors);
 } catch (err) {

@@ -48,6 +48,7 @@
           <span id="rec-count" class="rec-count" hidden></span>
           <span class="gap"></span>
           <button type="button" class="quiet" id="open-video" title="Cut a video that's already on your computer"><i data-icon="film" data-size="16"></i><span>Open Video</span></button>
+          <button type="button" class="primary" id="capture-all" hidden>Start All</button>
           <button type="button" class="danger" id="capture-stop" hidden><i data-icon="stop" data-size="15"></i>Stop All</button>
         </div>
         <p class="note" id="ytdlp-missing" hidden></p>
@@ -224,6 +225,7 @@
         <h2>Settings</h2>
         <nav id="settings-tabs" role="tablist" aria-orientation="vertical">
           <button type="button" role="tab" data-pane="presets" aria-selected="true"><i data-icon="beads"></i>Presets</button>
+          <button type="button" role="tab" data-pane="addons"><i data-icon="plus"></i>Add-Ons</button>
           <button type="button" role="tab" data-pane="folders"><i data-icon="folder"></i>Folders</button>
           <button type="button" role="tab" data-pane="names"><i data-icon="type"></i>File Names</button>
           <button type="button" role="tab" data-pane="look"><i data-icon="brush"></i>Look</button>
@@ -241,11 +243,17 @@
             <ul id="preset-list" class="preset-list"></ul>
             <button type="button" id="preset-add" class="accent">+ New Preset</button>
           </div>
-          <div id="addons-panel" hidden><!-- hidden until there are add-ons for everybody -->
-            <h2>Add-Ons</h2>
-            <p class="section-sub">Extras for one show, like a tab of its own. Most people need none.</p>
-            <ul id="addon-list" class="preset-list"></ul>
-            <div class="actions"><button type="button" id="addon-add">+ Add an Add-On…</button><span id="addon-restart" class="actions" hidden><button type="button" class="accent" id="addon-restart-now">Restart Now</button><span class="hint" id="addon-restart-text"></span></span></div>
+        </section>
+        <section class="pane" data-pane-of="addons" id="addons-panel" hidden>
+          <h2>Add-Ons</h2>
+          <p class="section-sub">An add-on brings everything for one show: a preset, and pages of its own, like the timetable of a festival. Choose its preset to use it.</p>
+          <ul id="addon-list" class="preset-list"></ul>
+          <p id="addon-none" class="section-sub">You have none yet.</p>
+          <div class="actions"><button type="button" id="addon-add" class="accent">+ Add an Add-On…</button><span id="addon-restart" class="actions" hidden><button type="button" class="accent" id="addon-restart-now">Restart Now</button><span class="hint" id="addon-restart-text"></span></span></div>
+          <div class="fixes">
+            <h3>Make Your Own</h3>
+            <p class="section-sub">A festival takes two text files and no code. A page of your own takes a little JavaScript.</p>
+            <div class="actions"><a class="btn" id="addon-guide" target="_blank" rel="noopener">Read the Guide on GitHub</a></div>
           </div>
         </section>
         <section class="pane" data-pane-of="folders" id="folders-panel" hidden>
@@ -312,11 +320,6 @@
             <div class="actions"><button type="button" id="fixes-get">Get Fixes</button><button type="button" class="link" id="fixes-undo" title="Go back to the ones that came with KandiCUT" hidden>Undo Fixes</button></div>
           </div>
         </section>
-      </div>
-      <div class="settings-save" hidden>
-        <span class="hint" id="settings-saved"></span>
-        <span class="gap"></span>
-        <button class="primary" type="submit">Save Settings</button>
       </div>
     </form>
   </div>

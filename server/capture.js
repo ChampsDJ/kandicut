@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import path from 'node:path';
 import { halfLine, pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
 import { isFmp4, wholeLength } from './fmp4.js';
-import { liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
+import { makeWork, sizeOfWork } from './from-start.js';
+import { beganAt, fromStartArgs, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime, linkKey } from '../public/js/time.js';
 import { troubleIn } from '../public/js/trouble.js';
 
@@ -13,6 +15,7 @@ export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['-
 
 const MISSES = 10; // failed checks in a row before waiting for a live stream ends
 const TS_PACKET = 188; // a .ts file is a row of these
+const KEPT = 12 * 3600000; // ms: YouTube doesn't have more than this of a running stream, so a longer one doesn't begin at its beginning
 
 /**
  * Records one show with streamlink or yt-dlp and reports its state. When the stream
@@ -41,15 +44,18 @@ export class Capture extends EventEmitter {
 
   /**
    * opts: { id, stage, tool, quality, bin, ffmpegPath, url, retrySeconds, outPath, fileName, force, reconnectSeconds,
-   *         startAt, stopAt: moments in ms, or null, onRecording(state): it started, or is back after a drop, onEnd(state) }
+   *         startAt, stopAt: moments in ms, or null, onRecording(state): it started, or is back after a drop, onEnd(state),
+   *         fromStart: from the beginning of the stream (yt-dlp only): what's recorded is in state.work, not in the file yet }
    */
   start(opts) {
     if (this.busy) throw new Error('A capture is already running.');
     const yt = opts.tool === 'yt-dlp';
-    const args = yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
+    const fromStart = yt && opts.fromStart === true;
+    const args = fromStart ? fromStartArgs(opts, opts.url) : yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
     const later = opts.startAt > Date.now();
     const begin = () => {
-      if (yt) fs.closeSync(fs.openSync(opts.outPath, opts.force ? 'w' : 'wx')); // it writes to a file we open
+      if (yt) fs.closeSync(fs.openSync(opts.outPath, fromStart && opts.force ? 'a' : opts.force ? 'w' : 'wx')); // it writes to a file we open
+      if (fromStart) this.state.work = makeWork(path.dirname(opts.outPath), { fileName: opts.fileName, convert: opts.convert === true, force: opts.force === true });
       this.begin = null;
       this.state.status = 'waiting';
       if (yt) this.reconnect(); else this.run(args);
@@ -69,6 +75,9 @@ export class Capture extends EventEmitter {
       tool: opts.tool || 'streamlink',
       url: opts.url,
       retrySeconds: opts.retrySeconds,
+      fromStart,
+      work: null, // where a recording from the beginning is until it's put together
+      began: null, // when the stream itself began
       status: later ? 'scheduled' : 'waiting',
       startAt: later ? opts.startAt : null,
       stopAt: opts.stopAt || null,
@@ -77,7 +86,7 @@ export class Capture extends EventEmitter {
       startedAt: Date.now(),
       recordingSince: null,
       bytes: 0,
-      command: [opts.bin, ...args].map((a) => quoteArg(a)).join(' ') + (yt ? ` > ${quoteArg(opts.outPath)}` : ''),
+      command: [opts.bin, ...args].map((a) => quoteArg(a)).join(' ') + (yt && !fromStart ? ` > ${quoteArg(opts.outPath)}` : ''),
       log: [],
       exitCode: null,
       drops: [], // { at, bytes, seconds: how long it was away }
@@ -98,7 +107,7 @@ export class Capture extends EventEmitter {
   run(args, append = null) {
     let proc;
     try {
-      proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'], env: this.state.tool === 'yt-dlp' ? ytdlpEnv() : undefined });
+      proc = spawn(...toolCommand(this.opts.bin, args), { windowsHide: true, stdio: ['ignore', append ?? 'pipe', 'pipe'], cwd: this.state.work || undefined, env: this.state.tool === 'yt-dlp' ? ytdlpEnv() : undefined });
     } catch (err) {
       pushLog(this.state.log, `Couldn't start ${this.state.tool}: ${err.message}`);
       return void setImmediate(() => this.finish(-1));
@@ -110,6 +119,8 @@ export class Capture extends EventEmitter {
       const yt = this.state.tool === 'yt-dlp';
       const text = yt ? withoutAddresses(chunk) : chunk.toString();
       if (yt && notLiveYet(text)) this.offline = true;
+      const began = this.state.fromStart && beganAt(text);
+      if (began && began <= Date.now() && Date.now() - began < KEPT) this.state.began = began;
       pushLog(this.state.log, text);
       const lines = (rest + text).split('\n');
       rest = halfLine(lines.pop());
@@ -145,6 +156,7 @@ export class Capture extends EventEmitter {
   }
 
   size() {
+    if (this.state.work) return sizeOfWork(this.state.work);
     try { return fs.statSync(this.state.path).size; } catch { return 0; }
   }
 
@@ -232,7 +244,7 @@ export class Capture extends EventEmitter {
       this.retry = setTimeout(() => this.reconnect(), this.opts.retrySeconds * 1000);
       return;
     }
-    if (this.state.status === 'stopping' || this.givingUp || !bytes || !(this.opts.reconnectSeconds > 0)) return this.finish(code);
+    if (this.state.status === 'stopping' || this.givingUp || !bytes || this.state.fromStart || !(this.opts.reconnectSeconds > 0)) return this.finish(code);
     if (wasRecording) {
       const now = Date.now();
       Object.assign(this.state, { status: 'reconnecting', reconnectUntil: now + this.opts.reconnectSeconds * 1000 });
@@ -251,6 +263,7 @@ export class Capture extends EventEmitter {
 
   /** Look for the stream (again), and add it to the end of the same file. */
   reconnect() {
+    if (this.state.work) return this.run(this.args);
     let fd;
     try {
       // Whole packets (or boxes) only, so what's added lines up.
@@ -277,11 +290,14 @@ export class Capture extends EventEmitter {
     const never = Boolean(this.begin); // it was still waiting for its time: that name may be another recording's
     this.begin = null;
     const bytes = never ? 0 : this.size();
-    if (!bytes && !never && this.state.tool === 'yt-dlp') fs.rmSync(this.state.path, { force: true }); // the empty file we made
+    if (!bytes && !never && this.state.tool === 'yt-dlp') { // the empty file we made
+      if (!this.state.work || fs.statSync(this.state.path, { throwIfNoEntry: false })?.size === 0) fs.rmSync(this.state.path, { force: true });
+      if (this.state.work) fs.rmSync(this.state.work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
     Object.assign(this.state, { bytes, exitCode: code, status: 'idle', endedAt: Date.now(), reconnectUntil: null });
     // The last "drop" was simply the end of the show.
     if (this.state.drops.at(-1)?.seconds === null) this.state.endedAt = this.state.drops.pop().at;
-    pushLog(this.state.log, bytes > 0 ? `Capture ended. Saved ${this.state.file}.` : 'Capture ended. Nothing was recorded.');
+    pushLog(this.state.log, bytes > 0 ? `Capture ended. ${this.state.work ? `Now ${this.state.file} is put together.` : `Saved ${this.state.file}.`}` : 'Capture ended. Nothing was recorded.');
     this.emitState();
     this.opts.onEnd?.(this.state);
   }

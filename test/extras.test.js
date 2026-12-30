@@ -138,6 +138,11 @@ test('a clip: its length, its shape and never over another file by accident', me
   assert.equal(size(whole), '1080x1920');
   assert.ok(Math.abs(look(whole).format.duration - 5) < 0.1);
   assert.equal(size(await done(await make({ overwrite: true, shape: 'square' }))), '1080x1080');
+  // The name on the picture has to be one.
+  const png = execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=120x40,format=rgba', '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', '-']).toString('base64');
+  for (const picture of [{}, { png: 'aGVsbG8=', x: 0, y: 0, width: 640 }, { png, x: '0:enable=1', y: 0, width: 640 }, { png, x: -1, y: 0, width: 640 }, { png, x: 0, y: 0, width: 0 }]) assert.equal((await make({ name: 'x', picture })).status, 400, JSON.stringify(picture).slice(0, 60));
+  assert.equal(size(await done(await make({ name: 'named', picture: { png, x: 10, y: 10, width: 640 } }))), '640x360');
+  assert.equal(size(await done(await make({ name: 'named', overwrite: true, shape: 'upright', whole: true, picture: { png, x: 10, y: 10, width: 1080 } }))), '1080x1920');
   assert.equal((await make({ name: 'x', start: 99 })).status, 400);
   assert.equal((await make({ name: 'x', length: 9999 })).status, 400);
   assert.equal((await make({ name: '' })).status, 400);

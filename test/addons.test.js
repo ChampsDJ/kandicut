@@ -130,7 +130,7 @@ test('in the window, an add-on only shows with its own preset', findChrome() ? {
     await page.click('[data-pane="folders"]');
     assert.ok(await seen('[name="roofPath"]'));
     await page.type('[name="roofPath"]', REC);
-    await page.click('#settings-form button[type="submit"]');
+    await page.key('Enter');
     await srv.waitFor(async () => (await srv.state()).config.roofPath === REC, { what: 'its folder to be saved' });
     await page.click('nav [data-view="roof"]');
     assert.ok(await seen('#roof'));

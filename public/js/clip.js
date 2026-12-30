@@ -1,10 +1,11 @@
 // The window for a short clip: when, how long, and in which shape. The picture in it comes from the player.
 import { CLIP_LENGTHS, CLIP_MAX, cropOf, SHAPES, shapeOf } from './extras.js';
+import { drawName } from './clip-name.js';
 import { icon } from './icons.js';
 import { formatTime, parseTime } from './time.js';
 import { $, $$, dialog, esc, toast } from './ui.js';
 
-const usual = { length: 30, shape: 'same', at: 0.5, whole: false }; // the next clip starts with the same choices
+const usual = { length: 30, shape: 'same', at: 0.5, whole: false, tag: false, place: 'bottom' }; // the next clip starts with the same choices
 const LOOK = { width: 400, height: 416 };
 const PARTS = [['0', 'Left'], ['0.5', 'Middle'], ['1', 'Right'], ['whole', 'All of It']];
 
@@ -17,13 +18,26 @@ function frameOf(shape, size) {
   return { width, height, x: Math.round((LOOK.width - width) / 2), y: Math.round((LOOK.height - height) / 2) };
 }
 
-/** Ask for a clip. `video` is the player, `nameFor(start)` a free file name, `dir` where it goes. Resolves with what /api/clip needs, or null. */
-export async function askClip({ video, start, duration, seek, nameFor, dir }) {
+/** How large the clip's picture will be. */
+const outSize = (shape, size) => (shape.width ? { width: shape.width, height: shape.height } : { width: size.width - (size.width % 2), height: size.height - (size.height % 2) });
+
+/** Ask for a clip. `video` is the player, `nameFor(start)` a free file name, `artistAt(start)` who plays then, `dir` where it goes. Resolves with what /api/clip needs, or null. */
+export async function askClip({ video, start, duration, seek, nameFor, artistAt, dir }) {
   const x = { ...usual, start: Math.max(0, Math.min(start, duration - 1)) };
   const own = !CLIP_LENGTHS.includes(x.length);
   let playing = false;
   let open = true;
   let named = false; // somebody typed a name
+  let tagged = false; // … or another text for the picture
+  let tag = null; // that text, drawn: { key, canvas, x, y }
+  /** The text for the picture, drawn once for each size and place. */
+  const tagFor = (size) => {
+    const text = x.tag ? $('#clip-tag').value : '';
+    const out = outSize(shapeOf(x.shape), size);
+    const key = JSON.stringify([text, out, x.place]);
+    if (tag?.key !== key) tag = { key, out, ...drawName(text, out, x.place) };
+    return tag;
+  };
   let drawn = ''; // what's on the canvas
   let room = 0; // how far the frame can move, in the window's pixels
   const speed = video.playbackRate;
@@ -36,7 +50,8 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
     if (!canvas || !size.width || video.readyState < 2) return;
     if (playing && (video.currentTime >= x.start + x.length || video.ended)) stop();
     // A picture that's standing still is drawn once.
-    const now = [video.currentTime, video.seeking, x.shape, x.at, x.whole, size.width].join();
+    const t = tagFor(size);
+    const now = [video.currentTime, video.seeking, x.shape, x.at, x.whole, size.width, t.key].join();
     if (!playing && now === drawn) return;
     drawn = now;
     const s = shapeOf(x.shape);
@@ -45,7 +60,8 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
     const g = canvas.getContext('2d');
     g.fillStyle = '#000';
     g.fillRect(0, 0, LOOK.width, LOOK.height);
-    if (!s.width) { room = 0; return g.drawImage(video, f.x, f.y, f.width, f.height); }
+    const name = () => { const k = f.width / t.out.width; if (t.canvas) g.drawImage(t.canvas, f.x + t.x * k, f.y + t.y * k, t.canvas.width * k, t.canvas.height * k); };
+    if (!s.width) { room = 0; g.drawImage(video, f.x, f.y, f.width, f.height); return name(); }
     const part = cropOf(s, size, x.whole ? 0.5 : x.at);
     if (x.whole) {
       room = 0;
@@ -68,6 +84,7 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
       g.fillRect(f.x, 0, f.width, f.y);
       g.fillRect(f.x, f.y + f.height, f.width, LOOK.height);
     }
+    name();
     g.strokeStyle = '#ff4f8f';
     g.lineWidth = 2;
     g.strokeRect(f.x + 1, f.y + 1, f.width - 2, f.height - 2);
@@ -80,6 +97,8 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
     for (const b of $$('[name="part"]')) b.checked = x.whole ? b.value === 'whole' : Number(b.value) === x.at;
     $('#clip-canvas').classList.toggle('grab', Boolean(shapeOf(x.shape).width) && !x.whole);
     if (!named) $('#clip-name').value = nameFor(x.start);
+    if (!tagged) $('#clip-tag').value = artistAt(x.start);
+    $('#clip-tag-more').hidden = !x.tag;
     $('#clip-own').hidden = $('[name="length"]:checked', $('#dlg-body'))?.value !== 'own';
   };
   const move = (t) => { x.start = Math.max(0, Math.min(duration - 1, t)); if (playing) stop(); else seek(x.start); show(); };
@@ -96,6 +115,8 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
           <span id="clip-own" hidden><input id="clip-seconds" type="number" min="1" max="${CLIP_MAX}" value="${x.length}" aria-label="Seconds"> s</span></span></div>
         <div class="field"><label class="field-label" for="clip-start">Start</label><span class="clip-start"><input id="clip-start" class="mono"><span class="seek-group">${[-5, -1, 1, 5].map(jump).join('')}</span></span></div>
         <div class="field" id="clip-part"><span class="field-label" id="clip-at">Part of the Picture</span><span class="segments" role="radiogroup" aria-labelledby="clip-at">${PARTS.map(([value, name]) => radio('part', value, name, false, value === 'whole' ? 'On a blurred background' : '')).join('')}</span></div>
+        <div class="field"><label class="tag-on"><span class="field-label">Name on the Picture</span><input type="checkbox" class="sw" id="clip-tag-on" ${x.tag ? 'checked' : ''}></label>
+          <span class="clip-tag" id="clip-tag-more" hidden><input id="clip-tag" maxlength="80" placeholder="Artist" aria-label="Name on the Picture"><span class="segments" role="radiogroup" aria-label="Where it is">${radio('place', 'top', 'Top', x.place === 'top')}${radio('place', 'bottom', 'Bottom', x.place !== 'top')}</span></span></div>
         <label class="field"><span class="field-label">File Name</span><input id="clip-name" class="mono" value="${esc(nameFor(x.start))}" maxlength="150"></label>
       </div></div>`,
     ok: 'Make the Clip',
@@ -113,6 +134,9 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
         if (t.name === 'length' && t.value !== 'own') x.length = Number(t.value);
         if (t.id === 'clip-seconds' || t.value === 'own') x.length = Math.min(CLIP_MAX, Math.max(1, Number($('#clip-seconds').value) || 30));
         if (t.name === 'shape') x.shape = t.value;
+        if (t.name === 'place') x.place = t.value;
+        if (t.id === 'clip-tag') tagged = true;
+        if (t.id === 'clip-tag-on') { x.tag = t.checked; if (x.tag && !tagged && !artistAt(x.start)) setTimeout(() => $('#clip-tag')?.focus()); }
         if (t.name === 'part') { x.whole = t.value === 'whole'; if (!x.whole) x.at = Number(t.value); }
         if (t.id !== 'clip-start') show();
       };
@@ -152,5 +176,7 @@ export async function askClip({ video, start, duration, seek, nameFor, dir }) {
   if (!ok) return null;
   const { start: from, ...choices } = x;
   Object.assign(usual, choices);
-  return { ...choices, start: from, name: $('#clip-name').value.trim() || nameFor(from) };
+  const drawnName = video.videoWidth ? tagFor({ width: video.videoWidth, height: video.videoHeight }) : null;
+  const { tag: _, place, ...rest } = choices;
+  return { ...rest, ...(drawnName?.canvas ? { picture: { png: drawnName.canvas.toDataURL('image/png').split(',')[1], x: drawnName.x, y: drawnName.y, width: drawnName.out.width } } : {}), start: from, name: $('#clip-name').value.trim() || nameFor(from) };
 }

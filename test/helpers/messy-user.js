@@ -198,9 +198,7 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
   async function getOut() {
     await sleep(500); // a window that was asked for may still be on its way
     for (let i = 0; i < 8 && await page.evaluate(`Boolean(document.querySelector('dialog[open]')) || !document.querySelector('#view-settings').hidden`); i++) {
-      // Esc in Settings asks about what isn't saved, and Esc there means Keep Editing. So this question gets an answer.
-      if (await page.evaluate(`document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Save Your Changes?'`)) await page.click('#dlg-other');
-      else await press('Escape');
+      await press('Escape');
       await sleep(120);
     }
     const stuck = await page.evaluate(`document.querySelector('dialog[open]')?.innerText.slice(0, 80) || (document.querySelector('#view-settings').hidden ? '' : 'Settings')`);

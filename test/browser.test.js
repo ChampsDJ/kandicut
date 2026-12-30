@@ -520,7 +520,7 @@ test('what you are typing stays when the connection comes back, and only that', 
   assert.equal(await value('#settings-form [name="setTemplate"]'), '{artist} elsewhere.mp4', 'what nobody typed in is up to date');
   await page.type('#settings-form [name="setTemplate"]', config.setTemplate);
   await page.type('#settings-form [name="captureName"]', `  ${config.captureName} `);
-  await page.click('#settings-form button[type="submit"]');
+  await page.key('Enter');
   await page.waitFor(`document.querySelector('#settings-form [name="captureName"]').value === ${q(config.captureName)}`, { what: 'the box to show what was saved' });
 
   await page.click('nav [data-view="capture"]');

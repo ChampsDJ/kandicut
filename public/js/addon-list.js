@@ -1,5 +1,6 @@
 // Settings → Add-Ons: add one, turn it off, remove it (the server's side: server/addon-files.js). They're only read when
 // KandiCUT starts, so a change waits for a restart, and the list says so.
+import { guideLink } from './links.js';
 import { $, api, dialog, esc, once, setRows, toast } from './ui.js';
 
 export function addonList({ S }) {
@@ -7,10 +8,12 @@ export function addonList({ S }) {
 
   function render() {
     const { list, restart } = S.addonFiles;
+    $('#addon-guide').href = guideLink(S.version, Object.values(S.updates).some((u) => u.mine)); // only a downloaded KandiCUT has its own tools
     setRows($('#addon-list'), list.map((a) => `<li class="${a.on && !a.waits && !a.error ? 'on' : ''}"><b>${esc(a.id)}</b><span class="hint${a.error ? ' bad-text' : ''}" title="${esc(words(a))}">${esc(words(a))}</span>
       <label class="check"><input type="checkbox" data-addon-on="${esc(a.id)}" ${a.on ? 'checked' : ''}> On</label>
       <button type="button" class="small" data-addon-remove="${esc(a.id)}" title="Remove this add-on" aria-label="Remove ${esc(a.id)}">✕</button></li>`));
     for (const a of list) $(`[data-addon-on="${a.id}"]`).checked = a.on; // also when a change didn't work
+    $('#addon-none').hidden = list.length > 0;
     $('#addon-restart').hidden = !restart;
     $('#addon-restart-now').hidden = !window.kandi; // in a browser there's no window to restart
     $('#addon-restart-text').textContent = window.kandi ? 'Add-ons are read when KandiCUT starts.' : 'Close KandiCUT and start it again to use the changes.';

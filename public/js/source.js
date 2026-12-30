@@ -6,7 +6,7 @@ import { FULL, hoursLeft, hoursText, NEARLY_FULL, TIGHT, usualRate } from './spa
 import { COLORS } from './timeline.js';
 import { icon } from './icons.js';
 import { niceSelect } from './menu.js';
-import { $, $$, api, dialog, dlg, esc, hint, toast } from './ui.js';
+import { $, $$, api, dialog, dlg, esc, hint, once, toast } from './ui.js';
 
 /** What usually works best with a link: yt-dlp for YouTube and finished videos, streamlink for everything else. */
 export const toolFor = (url) => onlyTool(url) || (/^(https?:\/\/)?([\w-]+\.)*vimeo\.com\//i.test(url.trim()) ? 'yt-dlp' : 'streamlink');
@@ -52,11 +52,13 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
 
   /** As they're saved. */
   // A stage has the same name next time. A single recording gets a new one.
-  const plain = (list) => list.map(({ stage, url, tool, quality, multi, convert, retrySeconds }) => ({ stage: multi ? stage.trim() : '', url: url.trim(), tool, multi: Boolean(multi), convert, retrySeconds, ...(quality ? { quality } : {}) }));
-  const streamsText = (list) => JSON.stringify(plain(list).map((s) => [s.tool, s.stage, s.url, s.quality || '', s.multi, s.convert, s.retrySeconds]));
+  const plain = (list) => list.map(({ stage, url, tool, quality, multi, convert, retrySeconds, fromStart }) => ({ ...(fromStart && canStartEarlier(url) ? { fromStart: true } : {}), stage: multi ? stage.trim() : '', url: url.trim(), tool, multi: Boolean(multi), convert, retrySeconds, ...(quality ? { quality } : {}) }));
+  const streamsText = (list) => JSON.stringify(plain(list).map((s) => [s.tool, s.stage, s.url, s.quality || '', s.multi, s.convert, s.retrySeconds, Boolean(s.fromStart)]));
   const savedStreams = (c) => streamsText(fromConfig(c).filter((s) => s.url || s.stage));
   /** Until 3.10 several streams were always the stages of one event. */
   const fromConfig = (c) => c.streams.map((s) => ({ ...s, multi: s.multi ?? (c.streams.length > 1 && Boolean(s.stage)), convert: s.convert ?? c.autoRemux, retrySeconds: s.retrySeconds ?? c.retrySeconds }));
+  /** yt-dlp can get a YouTube live stream from its beginning. Whether the link is one is only known once it's looked at. */
+  const canStartEarlier = (url) => onlyTool(url.trim()) === 'yt-dlp';
   const usual = () => ({ convert: S.config.autoRemux, retrySeconds: S.config.retrySeconds });
 
   /** For numbered shows: the one after the newest recording. */
@@ -85,6 +87,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
   }
 
   const tiles = new WeakMap(); // stream → its tile
+  let made = 0;
   function makeTile() {
     const el = document.createElement('div');
     el.className = 'stream tile';
@@ -96,7 +99,9 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
         <div class="choices"><div class="row">Quality<select name="quality" title="The best there is, up to this size"></select></div>
           <label class="row" title="When the recording ends. Cut Sets needs the .mp4. You can also do it later, in Files.">Convert to .mp4<input type="checkbox" class="sw" name="convert"></label>
           <label class="row" title="While the channel isn't live yet">Check Every<span class="secs"><input name="retrySeconds" type="number" min="1" max="3600"> s</span></label>
-          <div class="row with">Recorder<select name="tool" title="What records it. Try the other one if a stream doesn't work."><option value="streamlink">streamlink</option><option value="yt-dlp">yt-dlp</option></select></div></div></div>
+          <div class="row with">Recorder<select name="tool" title="What records it. Try the other one if a stream doesn't work."><option value="streamlink">streamlink</option><option value="yt-dlp">yt-dlp</option></select></div></div>
+        <div class="from" hidden><div class="row">Live Stream From<div class="segments" role="radiogroup" aria-label="Live Stream From"><label><input type="radio" name="from${++made}" value="now" data-from><span>Now</span></label><label><input type="radio" name="from${made}" value="start" data-from><span>Its Start</span></label></div></div>
+          <p class="hint">Experimental in yt-dlp: it may miss parts or not work at all.</p></div></div>
       <div class="tile-foot"><div class="ready"><i class="bead"></i><span></span></div>
         <button type="button" class="quiet" data-schedule title="Start and stop at set times" aria-label="Schedule">${icon('clock', 16)}<span>Schedule</span></button>
         <button type="button" class="primary" data-start>Start Capture</button></div>`;
@@ -123,6 +128,9 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
       $('.service', el).textContent = serviceOf(url);
       $('[data-remove]', el).hidden = s.spare;
       $('.with', el).hidden = !url || Boolean(onlyTool(url));
+      $('.from', el).hidden = !canStartEarlier(url);
+      $('.from .hint', el).hidden = !s.fromStart;
+      for (const r of $$('[data-from]', el)) r.checked = (r.value === 'start') === Boolean(s.fromStart);
       put('event', sharedEvent);
       $('.event', el).hidden = !s.multi;
       $('[name="multi"]', el).checked = Boolean(s.multi);
@@ -182,6 +190,10 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     const active = running();
     $('#capture-stop').hidden = active.length < 2;
     $('#capture-stop').disabled = !active.some((c) => c.status !== 'stopping');
+    const ready = canStart();
+    $('#capture-all').hidden = ready.length < 2;
+    $('#capture-all').disabled = ready.some((s) => s.starting);
+    $('#capture-all').textContent = ready.every((s) => s.startAt) ? 'Schedule All' : 'Start All';
     renderSpace();
   }
 
@@ -196,7 +208,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
       if (s.url.trim()) s.spare = false;
       if (onlyTool(s.url)) s.picked = false;
       if (!s.picked) setTool(s, toolFor(s.url));
-    } else return; // a list: that's a change
+    } else return; // a list or a switch: that's a change
     renderStreams();
   });
   const setTool = (s, tool) => { if (s.tool !== tool) { s.tool = tool; delete s.quality; } };
@@ -206,6 +218,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     if (e.target.name === 'event') return; // for this time only
     if (e.target.name === 'channelUrl') s.url = fullLink(s.url);
     if (e.target.name === 'multi') { s.multi = e.target.checked; s.spare = false; guessNames(); }
+    if ('from' in e.target.dataset) s.fromStart = e.target.value === 'start';
     if (e.target.name === 'tool') { setTool(s, e.target.value); s.picked = s.tool !== toolFor(s.url); }
     // What you choose is also what the next stream starts with, and the watch list goes by.
     if (e.target.name === 'convert') { s.convert = e.target.checked; more = { autoRemux: s.convert }; }
@@ -258,6 +271,23 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     if (S.streams.some((s) => sameLink(s.url, text))) return toast('That stream is here already.', 'info');
     add(text);
   });
+
+  /** All the streams of an event at once (an add-on's timetable): { event, streams: [{ stage, url, startAt, stopAt }] }. False if you'd rather keep what's here. */
+  async function fillStreams({ event, streams }) {
+    const lost = used().filter((s) => s.url.trim() && !isRecording(s) && !streams.some((x) => x.url && sameLink(x.url, s.url)) && !(s.multi && streams.some((x) => x.stage === s.stage)));
+    if (lost.length && !await dialog({ title: 'Replace the Streams in Source?', html: `<p>${lost.map((s) => `<b>${esc(s.stage.trim() || channelName(s.url))}</b>`).join(', ')} ${lost.length > 1 ? 'make' : 'makes'} way for ${esc(event)}. What's being recorded goes on.</p>`, ok: 'Replace', slim: true })) return false;
+    const going = S.streams.filter(isRecording);
+    sharedEvent = event;
+    const fresh = streams.filter((x) => !going.some((s) => x.url && sameLink(s.url, x.url))).map((x) => {
+      const was = S.streams.find((s) => s.multi && s.stage === x.stage);
+      const tool = x.url ? toolFor(x.url) : 'streamlink';
+      return { ...usual(), ...(was ? { convert: was.convert, retrySeconds: was.retrySeconds, fromStart: was.fromStart, ...(was.tool === tool && was.quality ? { quality: was.quality } : {}) } : {}), stage: x.stage, url: x.url || '', tool, multi: true, startAt: x.startAt || null, stopAt: x.stopAt || null };
+    });
+    S.streams = [...going, ...fresh].slice(0, 20);
+    renderStreams();
+    await save();
+    return true;
+  }
 
   /** The streams belong to the preset, so they're there again next time. */
   async function save(more = {}) {
@@ -323,7 +353,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     const next = used().filter((s) => !isRecording(s));
     const plan = next.map((s) => usualRate(qualityOf(s)));
     const rate = [...running().map((c) => (recording.includes(c) ? measured(c) : usualRate(S.config.streamQuality))), ...(running().length ? [] : plan)].reduce((a, b) => a + b, 0) || usualRate(S.config.streamQuality);
-    const hours = hoursLeft({ free, rate, recorded: recording.reduce((n, c) => n + c.bytes, 0), convert: running().length ? running().some((c) => c.convert) : next.some((s) => s.convert) });
+    const hours = hoursLeft({ free, rate, recorded: recording.reduce((n, c) => n + c.bytes, 0), convert: running().length ? running().some((c) => c.convert || c.fromStart) : next.some((s) => s.convert || (s.fromStart && canStartEarlier(s.url))) });
     const ends = Math.max(0, ...next.map((s) => s.stopAt || 0), ...running().map((c) => c.stopAt || 0));
     const begins = running().length ? Date.now() : next.length ? Math.min(...next.map((s) => s.startAt || Date.now())) : Date.now();
     const short = ends > 0 && (ends - begins) / 3600000 > hours;
@@ -369,7 +399,7 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     s.url = fullLink(s.url);
     if (!isNamed(s)) { box(s.stage.trim() ? 'event' : 'stage'); return hint(`Give ${s.stage.trim() ? 'the event' : 'it'} a name first. The recording is named after it.`, 'error'); }
     if (/Different/.test(s.problem)) { box('stage'); return hint('Another stream here has that name. Give this one its own.', 'error'); }
-    const body = { event: eventOf(s), stage: stageOf(s), channelUrl: s.url.trim(), tool: s.tool, quality: qualityOf(s), convert: Boolean(s.convert), retrySeconds: Number(s.retrySeconds) || 30, startAt: s.startAt || null, stopAt: s.stopAt || null };
+    const body = { event: eventOf(s), stage: stageOf(s), channelUrl: s.url.trim(), tool: s.tool, quality: qualityOf(s), convert: Boolean(s.convert), fromStart: Boolean(s.fromStart) && canStartEarlier(s.url), retrySeconds: Number(s.retrySeconds) || 30, startAt: s.startAt || null, stopAt: s.stopAt || null };
     s.starting = true;
     renderStreams();
     let picked = null; // the size of a finished video
@@ -422,6 +452,8 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     if (ok) for (const c of running().filter((x) => ids.includes(x.id))) api('POST', '/api/capture/stop', { id: c.id }).catch((err) => toast(err.message, 'error'));
   }
   $('#capture-stop').addEventListener('click', () => askStop(running()));
+  const canStart = () => used().filter((s) => s.url.trim() && !s.problem && !isRecording(s));
+  $('#capture-all').addEventListener('click', once(async () => { for (const s of canStart()) await start(s); })); // one after the other: each may have a question
 
   // ---- while they're recorded ----
 
@@ -441,7 +473,8 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     else if (c.status === 'waiting' && c.trouble) text = `${c.tool} couldn't look whether it's live: ${c.trouble.text}. Trying again every ${c.retrySeconds}s.`;
     else if (c.status === 'waiting') text = `Channel isn't live yet. Checking every ${c.retrySeconds}s. Saving to ${c.file}.`;
     else if (c.status === 'reconnecting') text = `Everything so far is safe in ${c.file} (${formatBytes(c.bytes)}). Checking every few seconds until ${new Date(c.reconnectUntil).toLocaleTimeString()}, then the capture ends.`;
-    else if (c.status === 'recording' || c.status === 'stopping') text = `${c.file} · ${formatBytes(c.bytes)}`;
+    else if (c.status === 'recording' || c.status === 'stopping') text = `${c.file} · ${formatBytes(c.bytes)}${c.fromStart ? ' · from the start' : ''}`;
+    else if (c.work && c.bytes) text = `${c.file} · ${formatBytes(c.bytes)}. Its picture and sound are put together: the Jobs bar shows how far that is.`;
     else text = c.bytes ? `Saved ${c.file} · ${formatBytes(c.bytes)}` : `Ended without recording anything${c.trouble ? `: ${c.trouble.text}` : ''}. The log says more.`;
     if (c.stopAt && c.status !== 'idle') text += ` Stops ${shortWhen(c.stopAt)}.`;
     // Drops that it got over: where in the recording, and how much is missing.
@@ -563,5 +596,5 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     next.src = `/api/capture/still?id=${c.id}&at=${now}`;
   }
 
-  return { fill, render, renderStreams, renderPath, renderSpace, loadSpace, saveZone, running };
+  return { fill, render, fillStreams, renderStreams, renderPath, renderSpace, loadSpace, saveZone, running };
 }

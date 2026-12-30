@@ -29,6 +29,16 @@ export const notLiveYet = (text) => /not currently live|will begin|premieres in|
 export const liveArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_status=is_live', '-f', 'bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b', ...sort(cfg.quality),
   '--no-progress', '--downloader-args', 'ffmpeg:-nostats -loglevel warning', '-o', '-', '--', liveLink(url)];
 
+/**
+ * The live stream from its beginning: picture and sound as files called live… in the folder it runs in (from-start.js). It also says
+ * when the stream began. No -N: with that the files stay empty for a long time.
+ */
+export const fromStartArgs = (cfg, url) => [...common(cfg), '--match-filters', 'live_status=is_live', '--live-from-start', '-f', 'bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b', ...sort(cfg.quality),
+  '--print', `before_dl:${BEGAN} %(release_timestamp)s`, '--no-simulate', '--no-quiet', '--no-progress', '--no-mtime', '--merge-output-format', 'mp4', '-o', 'live.%(ext)s', '--', liveLink(url)];
+const BEGAN = 'kandi-began';
+/** When the stream began, in ms, if yt-dlp just said so. */
+export const beganAt = (text) => Number(new RegExp(`^${BEGAN} (\\d{9,11})\\b`, 'm').exec(text)?.[1]) * 1000 || null;
+
 /** A finished video, as video.mp4 in the folder it runs in. */
 export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', ...sort(cfg.quality), '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
   '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
@@ -78,6 +88,26 @@ export function lookUp(cfg, url) {
       if (err?.killed) return reject(new Error("yt-dlp got no answer about that link within a minute. Try again."));
       const why = String(stderr).split(/\r?\n/).filter((l) => l.startsWith('ERROR:')).at(-1)?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').replace(/;? please report this issue.*$/i, '');
       reject(Object.assign(new Error(why ? withoutAddresses(`yt-dlp can't use that link: ${why}`) : `yt-dlp can't use that link${err ? ` (${err.message.split('\n')[0]})` : ''}.`), { fix: looksOutdated(stderr) || /^Traceback/m.test(stderr) ? 'yt-dlp' : undefined }));
+    });
+  });
+}
+
+/** What a channel streams, will stream and has streamed: [{ title, url, status: 'live' | 'soon' | 'over', at: ms or null, seconds }], the newest first. */
+export function listStreams(cfg, url, most = 60) {
+  const channel = liveLink(url).replace(/(youtube\.com\/[^?#]+)\/live$/i, '$1/streams');
+  const args = [...common(cfg).filter((a) => a !== '--no-playlist'), '--flat-playlist', '-I', `1:${most}`, '--print', '%(.{id,title,live_status,release_timestamp,timestamp,duration,url,webpage_url,thumbnail})j', '--', channel];
+  return new Promise((resolve, reject) => {
+    execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 90000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
+      const list = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }).filter((l) => l && typeof l === 'object').flatMap((l) => {
+        const link = [l.url, l.webpage_url].find((u) => /^https:\/\/\S{1,2000}$/i.test(u));
+        // Twitch only says when a broadcast started in the address of its picture.
+        const at = [l.release_timestamp, l.timestamp, Number(/_(\d{10})\/+thumb/.exec(l.thumbnail)?.[1])].find((t) => t > 0);
+        return link ? [{ title: titleOf(l.title), url: link, status: { is_live: 'live', is_upcoming: 'soon' }[l.live_status] || 'over', at: at ? at * 1000 : null, seconds: l.duration > 0 ? l.duration : null }] : [];
+      });
+      if (list.length || !err || /does not have a (streams|videos) tab/i.test(stderr)) return resolve(list);
+      if (err.code === 'ENOENT') return reject(new Error("yt-dlp wasn't found on this computer."));
+      const why = String(stderr).split(/\r?\n/).filter((l) => l.startsWith('ERROR:')).at(-1)?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').replace(/;? please report this issue.*$/i, '');
+      reject(Object.assign(new Error(withoutAddresses(why ? `yt-dlp couldn't look at that channel: ${why}` : "yt-dlp couldn't look at that channel. Try again.")), { fix: looksOutdated(stderr) ? 'yt-dlp' : undefined }));
     });
   });
 }

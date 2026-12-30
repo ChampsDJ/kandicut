@@ -152,8 +152,8 @@ async function drive(wsUrl, { width, height, timezone = '', end }) {
   }
 
   async function key(k) {
-    const text = k.length === 1 ? k : undefined;
-    const windowsVirtualKeyCode = { Escape: 27 }[k]; // Chrome only closes a window for Escape with its code
+    const text = k === 'Enter' ? '\r' : k.length === 1 ? k : undefined;
+    const windowsVirtualKeyCode = { Escape: 27, Enter: 13 }[k]; // Chrome only closes a window for Escape with its code, and leaves a box as Enter does
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text, windowsVirtualKeyCode });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, windowsVirtualKeyCode });
     await sleep(50);

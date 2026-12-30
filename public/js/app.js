@@ -77,7 +77,7 @@ function showView(name) {
     return;
   }
   if (!$(`#view-${name}`) || !addons.allows(name)) name = 'capture';
-  if (!settings.hide(() => showView(name))) return; // something there isn't saved yet, so it asks first
+  settings.hide();
   if (view !== name) doneWith('typing');
   view = name;
   for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
@@ -94,7 +94,7 @@ function showView(name) {
   }
 }
 for (const b of $$('.rail [data-view]')) b.addEventListener('click', () => {
-  if (b.id === 'gear' && settings.isOpen()) settings.close(); else showView(b.dataset.view);
+  if (b.id === 'gear' && settings.isOpen()) settings.hide(); else showView(b.dataset.view);
 });
 
 // ---------------------------------------------------------------------------
@@ -331,7 +331,8 @@ const browseFolder = once(async (start) => {
 // settings
 // ---------------------------------------------------------------------------
 
-const setForm = $('#settings-form');
+/** What was changed in Settings is saved right away, and this says so. */
+const saved = () => toast('Settings saved', 'ok', 2500, { id: 'saved' });
 const settings = settingsWindow({ S, browseFolder, about: () => about(S), save: saveSettings });
 const { fill: fillSettings } = settings;
 
@@ -434,18 +435,18 @@ function renderTheme() {
   sizePage(S.config.size);
 }
 $('#resume').addEventListener('change', async (e) => {
-  try { S.config = await api('PUT', '/api/config', { resume: e.target.checked, lastView: view }); } catch (err) { toast(err.message, 'error'); }
+  try { S.config = await api('PUT', '/api/config', { resume: e.target.checked, lastView: view }); saved(); } catch (err) { toast(err.message, 'error'); }
 });
 $('#size').addEventListener('change', async (e) => {
   sizePage(e.target.value);
-  try { S.config = await api('PUT', '/api/config', { size: e.target.value }); } catch (err) { toast(err.message, 'error'); }
+  try { S.config = await api('PUT', '/api/config', { size: e.target.value }); saved(); } catch (err) { toast(err.message, 'error'); }
 });
 $('#themes').addEventListener('change', async (e) => {
   const theme = e.target.value;
   document.documentElement.dataset.theme = theme;
   tl.recolor();
   colorFrame();
-  try { S.config = await api('PUT', '/api/config', { theme }); } catch (err) { toast(err.message, 'error'); }
+  try { S.config = await api('PUT', '/api/config', { theme }); saved(); } catch (err) { toast(err.message, 'error'); }
 });
 $('#preset-list').addEventListener('click', async (e) => {
   const use = e.target.closest('[data-preset-use]');
@@ -453,14 +454,12 @@ $('#preset-list').addEventListener('click', async (e) => {
   if (use) changePreset('use', use.dataset.presetUse);
   if (del && await dialog({ title: `Delete the Preset ${del.dataset.presetDelete}?`, html: '<p>Only its settings are deleted. Recordings and sets stay.</p>', ok: 'Delete', danger: true })) changePreset('delete', del.dataset.presetDelete);
 });
-/** Folders and file names. True if they were saved. */
-async function saveSettings() {
-  const patch = { ...Object.fromEntries([...setForm.querySelectorAll('input[name][type="text"], input[name]:not([type])')].map((el) => [el.name, el.value])), foldersConfirmed: true };
+/** A folder or file name from Settings. True if it was saved. */
+async function saveSettings(patch) {
   try {
     S.config = await api('PUT', '/api/config', patch);
     fillSettings(patch); // as they were saved, like ~ written out
-    toast('Settings saved', 'ok');
-    $('#settings-saved').textContent = `Saved at ${new Date().toLocaleTimeString()}`;
+    saved();
     renderFolders();
     renderPreset();
     refreshFiles();
@@ -487,7 +486,7 @@ function renderTools() {
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" id="tools-check">Check Again</button>' : '');
 }
-const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay } });
+const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay, fillStreams: (x) => source.fillStreams(x) } });
 const updates = toolUpdates({ S });
 const addonsHere = addonList({ S });
 const app = appUpdate({ S });
@@ -499,7 +498,7 @@ function renderNotify() {
   $('#notify-try').hidden = !S.config.notify;
 }
 $('#notify-on').addEventListener('change', async (e) => {
-  try { S.config = await api('PUT', '/api/config', { notify: e.target.checked }); } catch (err) { toast(err.message, 'error'); }
+  try { S.config = await api('PUT', '/api/config', { notify: e.target.checked }); saved(); } catch (err) { toast(err.message, 'error'); }
   renderNotify();
 });
 $('#notify-try').addEventListener('click', () => api('POST', '/api/notify/try').catch((err) => toast(err.message, 'error')));
@@ -818,7 +817,8 @@ $('#lineup').addEventListener('click', once(async () => {
   const name = S.source;
   if (!S.duration || S.loading) return stillReading();
   const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
-  const answer = await askLineup({ start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
+  const text = await addons.now()?.timesFor?.(name, start, S.duration).catch(() => '') || ''; // a festival's add-on may know them
+  const answer = await askLineup({ text, start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
   if (!answer || S.source !== name) return;
   S.segments = answer.sets.map((s) => {
     const seg = { id: ++segSeq, name: s.name, start: Math.round(s.start * 10) / 10, end: Math.round(s.end * 10) / 10, enabled: true, customFile: false };
@@ -1113,7 +1113,7 @@ const makeClip = once(async () => {
     const base = fileSafe([artistAt(t), event].filter(Boolean).join(' - ')) || 'Clip';
     for (let i = 1; ; i++) if (!taken(`${base} - Clip ${i}.mp4`)) return `${base} - Clip ${i}`;
   };
-  const clip = await askClip({ video, start: playhead(), duration: S.duration, seek, nameFor, dir: S.setsDir });
+  const clip = await askClip({ video, start: playhead(), duration: S.duration, seek, nameFor, artistAt, dir: S.setsDir });
   if (!clip) return;
   const file = withExt(fileSafe(clip.name).replace(/^\.+/, ''), 'mp4'); // as the server calls it
   const overwrite = taken(file) && await dialog({ title: 'Replace That File?', html: `<p><b>${esc(file)}</b> is already in the Exports Folder.</p>`, ok: 'Replace', danger: true, slim: true });
@@ -1200,7 +1200,7 @@ async function changeSetsDir() {
   if (!dir) return;
   try {
     S.config = await api('PUT', '/api/config', { setsDir: dir });
-    setForm.setsDir.value = S.config.setsDir;
+    fillSettings({ setsDir: S.config.setsDir });
     await refreshFiles();
   } catch (err) { toast(err.message, 'error'); }
 }

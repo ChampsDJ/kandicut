@@ -150,7 +150,7 @@ function toolOf(s) { return onlyTool(s?.url) || (s?.tool === 'yt-dlp' ? 'yt-dlp'
 /** The streams of a show. Always at least one row, and the first is the show's own link. */
 function cleanStreams(list, channelUrl = '') {
   const rows = (Array.isArray(list) ? list : []).slice(0, 20)
-    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim(), tool: toolOf(s), ...(typeof s?.multi === 'boolean' ? { multi: s.multi } : {}), ...(typeof s?.convert === 'boolean' ? { convert: s.convert } : {}), ...(Number(s?.retrySeconds) > 0 ? { retrySeconds: secondsOf(s.retrySeconds) } : {}), ...(s?.quality ? { quality: qualityOr(toolOf(s), s.quality) } : {}) })).filter((s) => s.stage || s.url);
+    .map((s) => ({ stage: String(s?.stage ?? '').trim().slice(0, 60), url: String(s?.url ?? '').trim(), tool: toolOf(s), ...(typeof s?.multi === 'boolean' ? { multi: s.multi } : {}), ...(typeof s?.convert === 'boolean' ? { convert: s.convert } : {}), ...(s?.fromStart === true ? { fromStart: true } : {}), ...(Number(s?.retrySeconds) > 0 ? { retrySeconds: secondsOf(s.retrySeconds) } : {}), ...(s?.quality ? { quality: qualityOr(toolOf(s), s.quality) } : {}) })).filter((s) => s.stage || s.url);
   return rows.length ? rows : [{ stage: '', url: channelUrl, tool: toolOf({ url: channelUrl }) }];
 }
 

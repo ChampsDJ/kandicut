@@ -23,6 +23,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `hacking.test.js` | attacks that were really tried on 4.0, and mostly worked: commands hidden in names, ffmpeg options that reach other files, tools and sites that answer nonsense or never stop, damaged settings, evil .zip files, and text in the page |
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, videos that are really lists of other files, links that are really scripts, planted programs, the app window's limits, and private things in the repo or the downloads |
 | `addons.test.js` | add-ons, with a made-up one (`test/fixtures/addon`): what it adds, only with its own preset, several at once, one that's broken, and one that's gone and comes back. |
+| `festival.test.js` | the Timetable of a festival add-on, with a made-up festival (`test/fixtures/festival`): reading set times, which stream is which stage, and choosing sets until everything is scheduled |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
@@ -30,7 +31,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `fmp4.test.js` | streams that come as fragmented MP4, like Twitch's newer ones: their picture, their length, and what's left after a drop |
 | `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades. Also clips and the tracklist |
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
-| `addon-files.test.js` | the hidden Add-Ons panel in Settings: adding one from a .zip or a folder, off and on, removing, and files that try to get out of their folder |
+| `addon-files.test.js` | Add-Ons in Settings: adding one from a .zip or a folder, off and on, removing, and files that try to get out of their folder |
 | `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, add-ons that come along, and every window about it |
 | `update-button.test.js` | the update button pressed for real, against the real server and a pretend GitHub: a new version, none, a damaged or slow download, canceling, files of your own, and waiting for a capture |
 | `warm.test.js` | the quicker start from a hard disk: only there, and never in the way of starting |

@@ -81,9 +81,8 @@ export async function walkthrough({ page, url, channel, dir, ffmpeg, ffprobe, sa
   assert.deepEqual([await page.evaluate(`document.querySelector('[name="outputDir"]').value`), await page.evaluate(`document.querySelector('[name="setsDir"]').value`)], [REC, SETS], 'the folders of the first question');
   await fill('[name="captureName"]', 'Neon-{number}');
   await fill('[name="setTemplate"]', '{artist_slug}_mix_neon_picnic_vol{number}.mp4');
-  await page.click('#settings-form button[type="submit"]');
-  await until(async () => (await state()).config.captureName === 'Neon-{number}', 'the settings to be saved');
-  await page.click('#settings-close');
+  await page.click('#settings-close'); // what's still in a box is saved too
+  await until(async () => { const c = (await state()).config; return c.captureName === 'Neon-{number}' && c.setTemplate.includes('_mix_neon_picnic_'); }, 'the settings to be saved');
   say('folders saved');
 
   // Capture: wait while the channel is offline, then record all of it.

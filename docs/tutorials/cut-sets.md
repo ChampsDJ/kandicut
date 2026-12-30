@@ -84,6 +84,8 @@ These work when you're not typing in a box. The keyboard button above the timeli
 
 ## Paste Set Times
 
+With a festival's [add-on](add-ons.md#the-timetable), the times of the stage you recorded are filled in already.
+
 Festivals post their set times. **Paste Set Times** turns them into sets, with the artists' names.
 
 ![Paste Set Times](../images/lineup.png)
@@ -204,12 +206,14 @@ Stop at a good moment and press **Make a Clip**, or C.
 | 4 | **Length** | 15, 30, 60 or 90 seconds, or your own, up to 10 minutes. |
 | 5 | **Start** | Where you were in the video. Move it, or type a time. |
 | 6 | **Part of the Picture** | Which side to keep, or all of it on a blurred background. |
-| 7 | **File Name** | From the artist and the event, with a number. |
-| 8 | **Make the Clip** | It goes in the Exports Folder. The bar at the bottom shows how far it is. |
+| 7 | **Name on the Picture** | The artist's name, at the top or the bottom. |
+| 8 | **File Name** | From the artist and the event, with a number. |
+| 9 | **Make the Clip** | It goes in the Exports Folder. The bar at the bottom shows how far it is. |
 
 - Clips are H.264 `.mp4` files, cut exactly, in high quality.
 - *Upright* is 1080×1920 and *Square* 1080×1080. *As It Is* keeps the picture of the recording.
 - **All of It** keeps the whole picture, on a blurred background.
+- **Name on the Picture** writes the artist's name on it, at the top or the bottom. The preview shows how it gets. Change the text if you like, for example to add the event on a second line.
 - The next clip starts with the same length and shape.
 
 Next: [Files and Jobs](files-and-jobs.md)

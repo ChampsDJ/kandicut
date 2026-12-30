@@ -82,11 +82,12 @@ also covers updating.
 | [Cut and Export Sets](docs/tutorials/cut-sets.md) | the editor, formats, extras, clips |
 | [Files and Jobs](docs/tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](docs/tutorials/settings.md) | folders, file names, a preset per show |
+| [Add-Ons](docs/tutorials/add-ons.md) | the timetable of a festival, and how to make your own |
 | [Troubleshooting](docs/tutorials/troubleshooting.md) | when something doesn't work |
 
 ## Good to Know
 
-- **It only goes online for the streams and videos you give it, and for updates.** Everything else works offline.
+- **It only goes online for the streams and videos you give it, for what an add-on of yours looks up, and for updates.** Everything else works offline.
   No account, no ads, no tracking.
 - **Your recordings stay on your computer.** The app never uploads them. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**
@@ -95,7 +96,8 @@ also covers updating.
   with it. Twitch and YouTube are the sites that are tested; there are many more for
   [live streams](https://streamlink.github.io/plugins.html) and
   [finished videos](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
-- Only record what you're allowed to.
+- Only record what you're allowed to. The sites have their own rules, and the music and video belong to the people who
+  made them. Streams with copy protection (DRM) don't work, and never will.
 
 ## Help, Ideas and Code
 
