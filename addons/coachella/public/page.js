@@ -15,7 +15,7 @@ export function start(kit) {
       <div class="coa-scene"><img class="coa-back" src="/addons/${ID}/scene-back.webp" alt="" draggable="false"><div class="coa-wheel"></div><img class="coa-right" src="/addons/${ID}/scene-right.webp" alt="" draggable="false"><img class="coa-left" src="/addons/${ID}/scene-left.webp" alt="" draggable="false"></div>
       <h2>Returning to the Desert</h2>
       <section class="coa-panel"><div class="coa-top"><button type="button" class="coa-poster" aria-label="Show the line-up larger"><img alt="" draggable="false"></button>
-        <div class="coa-year"><h3></h3><p class="coa-when"></p><strong class="coa-days"></strong><ul class="coa-tops"></ul><button type="button" class="coa-all"></button></div></div>
+        <div class="coa-year"><h3></h3><p class="coa-when"></p><strong class="coa-days"></strong><ul class="coa-tops"></ul><p class="coa-seconds"></p><button type="button" class="coa-all"></button></div></div>
         <ul class="coa-cards"></ul>
         <div class="coa-film"><p class="coa-off">Canceled that year. This came out instead, on April 10.</p><div class="coa-big"><img alt="" draggable="false"><em></em></div><h4>Coachella: 20 Years in the Desert</h4><p class="coa-about"></p><button type="button" class="coa-get"></button></div>
       </section></div></div>`,
@@ -43,6 +43,7 @@ export function start(kit) {
     s.setProperty('--far', `${small ? 0 : Math.max(0, w - W * k)}px`);
     towards = small ? Math.PI / 2 : 0;
     const panel = el('.coa-panel');
+    if (small) panel.classList.remove('flat');
     if (small) for (const p of ['--p', '--left', '--top', '--wide', '--arrow']) s.removeProperty(p);
     else {
       // The panel's words stay readable when the scene gets small.
@@ -51,6 +52,8 @@ export function start(kit) {
       s.setProperty('--left', `${left / p}px`);
       s.setProperty('--wide', `${Math.min(592, (w - left - 20) / p)}px`);
       const y = h - H * k + CY * k; // the chosen cabin
+      panel.classList.remove('flat');
+      panel.classList.toggle('flat', panel.offsetHeight * p > h - 28); // many names in a low window: lower pictures
       const tall = panel.offsetHeight * p;
       const top = Math.max(14, Math.min(y - 386 * p, h - tall - 14));
       s.setProperty('--top', `${top / p}px`);
@@ -106,6 +109,7 @@ export function start(kit) {
     const days = from ? Math.ceil((from - Date.now()) / 86400000) : 0;
     el('.coa-days').textContent = days > 1 ? `${days} days to go` : '';
     el('.coa-tops').innerHTML = (y.tops || []).map((t) => { const [name, more] = t.split('|'); return `<li>${esc(name)}${more ? ` <small>${esc(more)}</small>` : ''}</li>`; }).join('');
+    el('.coa-seconds').innerHTML = (y.seconds || []).map((t, i, all) => `<span>${esc(t)}${i < all.length - 1 ? ' ·' : ''}</span>`).join(' ');
     const n = y.film ? 0 : sets().length;
     el('.coa-all').hidden = Boolean(y.coming || y.film);
     el('.coa-all').textContent = n > 1 ? `All ${n} Sets` : n ? 'All Sets' : 'Look for Sets';
@@ -114,7 +118,7 @@ export function start(kit) {
     if (y.film) {
       const [film] = sets();
       $('img', el('.coa-big')).src = past.picture(film.id, true);
-      $('em', el('.coa-big')).textContent = `${long(film.seconds)}:${String(film.seconds % 60).padStart(2, '0')}`;
+      $('em', el('.coa-big')).textContent = long(film.seconds);
       el('.coa-film .coa-about').textContent = `The documentary, on Coachella's own channel · ${views(film.views)}`;
     }
     cards();

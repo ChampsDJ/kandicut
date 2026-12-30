@@ -4,8 +4,8 @@ import { $, $$, api, esc, setRows, toast } from '/js/ui.js';
 import { fileSafe } from '/js/time.js';
 
 export const views = (n) => (!n ? '' : `${n >= 999500 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : n} views`);
-export const long = (s) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
-const spoken = (s) => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' '); };
+/** "34 min", "1 h 15 min". Never 0:34: that looks like 34 seconds. */
+export const long = (s) => { const all = Math.round(s / 60), h = Math.floor(all / 60), m = all % 60; return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' '); };
 
 /** `named(edition, year)` is the event in a file's name. `changed` is called when something is downloaded, or on its way. */
 export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find a DJ', changed }) {
@@ -92,7 +92,7 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     const picked = [...chosen.values()];
     el('.ps-foot').hidden = !picked.length;
     el('.ps-foot b').textContent = `${picked.length} set${picked.length === 1 ? '' : 's'} chosen`;
-    el('.ps-foot span').textContent = spoken(picked.reduce((n, s) => n + s.seconds, 0));
+    el('.ps-foot span').textContent = long(picked.reduce((n, s) => n + s.seconds, 0));
   }
 
   let before = null;
@@ -186,8 +186,30 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   const many = shots.length > 1;
-  box.innerHTML = `<div class="ps-shot"><img alt="" draggable="false"></div>${many ? '<button type="button" class="ps-turn" data-turn="-1" aria-label="Previous" title="Previous">‹</button><button type="button" class="ps-turn" data-turn="1" aria-label="Next" title="Next">›</button>' : ''}<p class="ps-said" aria-live="polite"></p><button type="button" class="ps-close" aria-label="Close" title="Close">×</button>`;
+  box.innerHTML = `<div class="ps-shot" tabindex="-1"><img alt="" draggable="false"></div>${many ? '<button type="button" class="ps-turn" data-turn="-1" aria-label="Previous" title="Previous">‹</button><button type="button" class="ps-turn" data-turn="1" aria-label="Next" title="Next">›</button>' : ''}<p class="ps-said" aria-live="polite"></p><button type="button" class="ps-close" aria-label="Close" title="Close">×</button>`;
+  const frame = $('.ps-shot', box);
+  /** The picture as it's drawn in its box, which can be wider or higher. */
+  const drawn = () => {
+    const img = $('img', box), r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight) || 0;
+    const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
+  };
+  /** Closer, for the small names: at the place that was clicked, and it moves along with the mouse. */
+  const zoom = (e) => {
+    const img = $('img', box);
+    if (!e || box.classList.contains('near')) { box.classList.remove('near'); img.style.width = img.style.height = ''; return; }
+    const d = drawn(), k = Math.max(2, img.naturalWidth / d.w);
+    img.style.width = `${d.w * k}px`;
+    img.style.height = `${d.h * k}px`;
+    box.classList.add('near');
+    look(e);
+  };
+  const look = (e) => {
+    const r = frame.getBoundingClientRect(), part = (at, size) => Math.min(1, Math.max(0, (at / size - 0.1) / 0.8));
+    frame.scrollTo(part(e.clientX - r.left, r.width) * (frame.scrollWidth - frame.clientWidth), part(e.clientY - r.top, r.height) * (frame.scrollHeight - frame.clientHeight));
+  };
   const put = () => {
+    zoom();
     const { src, label, text } = shots[at];
     const img = $('img', box);
     img.src = src;
@@ -212,7 +234,12 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
       all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
     }
   };
-  box.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) turn(Number(b.dataset.turn)); else gone(); });
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) return turn(Number(b.dataset.turn));
+    if (e.target.closest('.ps-close')) return gone();
+    const d = drawn(), on = e.clientX >= d.x && e.clientX <= d.x + d.w && e.clientY >= d.y && e.clientY <= d.y + d.h;
+    if (box.classList.contains('near') || on) zoom(e); else gone();
+  });
+  frame.addEventListener('mousemove', (e) => { if (box.classList.contains('near')) look(e); });
   document.addEventListener('keydown', key, true);
   put();
   root.append(box);

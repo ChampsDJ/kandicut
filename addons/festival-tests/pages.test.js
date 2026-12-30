@@ -126,7 +126,7 @@ for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella']) test(`${id}: it
   assert.deepEqual([...posters], [], 'none too many');
   for (const [e, years] of Object.entries(sets)) for (const [y, list] of Object.entries(years)) {
     assert.ok(editions.find((x) => x.id === e)?.years.some((x) => x.year === y), `${e} ${y}`);
-    for (const s of list) assert.ok(/^[\w-]{11}$/.test(s.id) && s.artist.length > 1 && s.seconds >= 1100, JSON.stringify(s));
+    for (const s of list) assert.ok(/^[\w-]{11}$/.test(s.id) && s.artist.length > 1 && s.seconds >= 1100, JSON.stringify(s)); // no clips
   }
 });
 
@@ -163,10 +163,15 @@ test('their pages', async () => {
       assert.equal(await ev("getComputedStyle(document.querySelector('.edc-flip')).display"), 'none', 'only one side');
       await page.click('.edc-cards li:nth-child(6) button');
       assert.match(await text('.edc-head'), /^Los Angeles 2007/);
+      await press('[data-place="more"]');
+      await press('[data-place="orlando"]');
+      await press('[data-year="2011"]');
       assert.equal(await text('.edc-flip'), 'Flip 1 / 2');
       await page.click('.edc-flip');
       assert.equal(await text('.edc-flip'), 'Flip 2 / 2');
-      assert.match(await ev("document.querySelector('.edc-poster img').src"), /los-angeles-2007\.webp$/);
+      assert.match(await ev("document.querySelector('.edc-poster img').src"), /orlando-2011-saturday\.webp$/);
+      await press('[data-place="more"]');
+      await press('[data-place="los-angeles"]');
       await shot('edc-flyers');
       await press('[data-year="2002"]');
       assert.equal(await ev("document.querySelector('.edc-poster').disabled"), true, 'no flyer found');
@@ -205,6 +210,11 @@ test('their pages', async () => {
     await page.click('.edc-poster');
     await page.waitFor("document.querySelector('.ps-big img')?.naturalWidth > 500", { what: 'the poster, large' });
     assert.match(await text('.ps-said'), /^EDC Las Vegas 2027 · \d+ \/ \d+$|^EDC Las Vegas 2026 · \d+ \/ \d+$/);
+    // Closer, for the small names, and back again: that click doesn't close it.
+    await page.click('.ps-shot img');
+    assert.ok(await ev("document.querySelector('.ps-big.near img').getBoundingClientRect().height > 1.5 * document.querySelector('.ps-shot').clientHeight"), 'closer');
+    await page.click('.ps-shot');
+    assert.equal(await ev("Boolean(document.querySelector('.ps-big:not(.near)'))"), true, 'the whole poster again');
     await page.key('ArrowLeft');
     assert.match(await text('.ps-said'), /^EDC Las Vegas 2025 /);
     assert.match(await text('.edc-head'), /^kineticMETROPOLIS/, 'the page goes along');
@@ -278,6 +288,9 @@ test('their pages', async () => {
     await ev("document.querySelector('[data-year=\"1999\"]').focus()");
     await page.key('ArrowRight');
     assert.equal(await ev('document.activeElement.dataset.year'), '2001', 'the keyboard goes along');
+    await press('[data-year="2006"]');
+    assert.match(await text('.coa-year'), /Depeche Mode Tool Daft Punk · Franz Ferdinand · Sigur Rós · Massive Attack · Madonna · Yeah Yeah Yeahs All/);
+    assert.deepEqual(await ev("[...document.querySelectorAll('.coa-pic em')].map((e) => e.textContent).filter((t) => !/^(\\d+ h( \\d+ min)?|\\d+ min)$/.test(t))"), [], 'nothing that looks like seconds');
     await press('[data-year="2027"]');
     assert.match(await text('.coa-year'), /^2027 .*Dua Lipa/);
     assert.equal(await ev("getComputedStyle(document.querySelector('.coa-all')).display"), 'none', 'nothing to look for yet');

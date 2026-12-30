@@ -8,8 +8,8 @@
     "year": "2010",
     "when": "July 24 and 25",
     "poster": "belgium-2010.webp",
-    "w": 733,
-    "h": 1100,
+    "w": 800,
+    "h": 1200,
     "title": "Zon"
    },
    {
@@ -37,8 +37,8 @@
     "year": "2014",
     "when": "July 18 to 20 and 25 to 27",
     "poster": "belgium-2014.webp",
-    "w": 810,
-    "h": 1100,
+    "w": 884,
+    "h": 1200,
     "title": "The Key to Happiness"
    },
    {
@@ -50,16 +50,16 @@
     "year": "2016",
     "when": "July 22 to 24",
     "poster": "belgium-2016.webp",
-    "w": 657,
-    "h": 1024,
+    "w": 962,
+    "h": 1500,
     "title": "The Elixir of Life"
    },
    {
     "year": "2017",
     "when": "July 21 to 23 and 28 to 30",
     "poster": "belgium-2017.webp",
-    "w": 802,
-    "h": 1100,
+    "w": 875,
+    "h": 1200,
     "title": "Amicorum Spectaculum"
    },
    {
@@ -74,16 +74,16 @@
     "year": "2019",
     "when": "July 19 to 21 and 26 to 28",
     "poster": "belgium-2019.webp",
-    "w": 880,
-    "h": 1100,
+    "w": 960,
+    "h": 1200,
     "title": "The Book of Wisdom: The Return"
    },
    {
     "year": "2020",
     "when": "July 25 and 26, and December 31, at home",
     "poster": "belgium-2020.webp",
-    "w": 881,
-    "h": 1100,
+    "w": 961,
+    "h": 1200,
     "title": "Around the World",
     "home": true
    },
@@ -91,40 +91,40 @@
     "year": "2022",
     "when": "July 15 to 17, 22 to 24 and 29 to 31",
     "poster": "belgium-2022.webp",
-    "w": 820,
-    "h": 1023,
+    "w": 1201,
+    "h": 1500,
     "title": "The Reflection of Love"
    },
    {
     "year": "2023",
     "when": "July 21 to 23 and 28 to 30",
     "poster": "belgium-2023.webp",
-    "w": 880,
-    "h": 1100,
+    "w": 960,
+    "h": 1200,
     "title": "Adscendo"
    },
    {
     "year": "2024",
     "when": "July 19 to 21 and 26 to 28",
     "poster": "belgium-2024.webp",
-    "w": 880,
-    "h": 1100,
+    "w": 960,
+    "h": 1200,
     "title": "LIFE"
    },
    {
     "year": "2025",
     "when": "July 18 to 20 and 25 to 27",
     "poster": "belgium-2025.webp",
-    "w": 880,
-    "h": 1100,
+    "w": 960,
+    "h": 1200,
     "title": "Orbyz"
    },
    {
     "year": "2026",
     "when": "July 17 to 19 and 24 to 26",
     "poster": "belgium-2026.webp",
-    "w": 881,
-    "h": 1100,
+    "w": 961,
+    "h": 1200,
     "title": "Consciencia"
    }
   ]
@@ -146,8 +146,8 @@
     "year": "2022",
     "when": "March 19 to 26",
     "poster": "winter-2022.webp",
-    "w": 881,
-    "h": 1100
+    "w": 961,
+    "h": 1200
    },
    {
     "year": "2023",
@@ -168,8 +168,8 @@
     "year": "2025",
     "when": "March 15 to 22",
     "poster": "winter-2025.webp",
-    "w": 880,
-    "h": 1100
+    "w": 960,
+    "h": 1200
    },
    {
     "year": "2026",
@@ -215,8 +215,8 @@
     "year": "2025",
     "when": "October 10 to 12",
     "poster": "brasil-2025.webp",
-    "w": 880,
-    "h": 1100,
+    "w": 960,
+    "h": 1200,
     "title": "LIFE"
    },
    {
@@ -236,8 +236,8 @@
     "year": "2026",
     "when": "December 11 to 13",
     "poster": "thailand-2026.webp",
-    "w": 880,
-    "h": 1100
+    "w": 960,
+    "h": 1200
    }
   ]
  },
@@ -250,8 +250,8 @@
     "year": "2013",
     "when": "September 27 to 29",
     "poster": "tomorrowworld-2013.webp",
-    "w": 782,
-    "h": 1100
+    "w": 853,
+    "h": 1200
    },
    {
     "year": "2014",
@@ -264,8 +264,8 @@
     "year": "2015",
     "when": "September 25 to 27",
     "poster": "tomorrowworld-2015.webp",
-    "w": 783,
-    "h": 1100,
+    "w": 854,
+    "h": 1200,
     "title": "The Key to Happiness"
    }
   ]
@@ -279,8 +279,8 @@
     "year": "2025",
     "when": "November 22 and 23",
     "poster": "china-2025.webp",
-    "w": 820,
-    "h": 1100,
+    "w": 894,
+    "h": 1200,
     "title": "The Magic of Tomorrowland"
    },
    {

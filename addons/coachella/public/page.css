@@ -35,8 +35,10 @@
 .coa-panel p { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: #7a4a38; }
 .coa-days { margin-top: 6px; font-size: 17px; color: #c8321f; }
 .coa-days:empty, .coa-cards:empty { display: none; }
-.coa-tops { list-style: none; margin: 12px 0 auto; padding: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.coa-tops { list-style: none; margin: 10px 0 0; padding: 0; font-size: 22px; font-weight: 700; line-height: 1.25; }
 .coa-tops small { display: block; margin-top: -3px; font-size: 14px; font-weight: 500; color: #7a4a38; }
+.coa-panel .coa-seconds { margin: 7px 0 auto; font-size: 15.5px; font-weight: 600; color: #5c2f22; }
+.coa-seconds span { white-space: nowrap; }
 .coa .coa-all, .coa .coa-get { margin-top: 12px; padding: 11px 20px; border: 0; border-radius: 9px; font-size: 15px; font-weight: 700; color: #fff6e4; background: #c8321f; box-shadow: none; }
 .coa .coa-all:hover, .coa .coa-get:hover { background: #a92413; }
 .coa-panel button:focus-visible { outline: 3px solid #c8321f; outline-offset: 3px; }
@@ -44,6 +46,9 @@
 .coa .coa-card { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; text-align: left; border-radius: 6px; font-weight: 500; }
 .coa-pic { position: relative; display: block; aspect-ratio: 129 / 75; overflow: hidden; border-radius: 6px; background: #e9c79c; }
 .coa-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.flat .coa-pic { aspect-ratio: 129 / 50; }
+.coa-panel.flat { padding: 14px 20px; }
+.flat .coa-cards { margin-top: 12px; }
 .coa-panel img.gone { visibility: hidden; }
 .coa-pic em, .coa-big em { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: #000c; color: #fff; font-style: normal; font-size: 12px; line-height: 1.3; font-weight: 600; }
 .coa-pic u { position: absolute; left: 6px; top: 6px; padding: 2px 9px; border-radius: 20px; background: #c8321f; color: #fff6e4; font-size: 12px; font-weight: 700; text-decoration: none; }
@@ -57,7 +62,7 @@
 .coa-card > b { display: block; margin-top: 5px; font-size: 15.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coa-card .coa-about { display: block; font-size: 13px; line-height: 1.35; color: #7a4a38; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coa-film { display: none; }
-.film :is(.coa-poster, .coa-tops, .coa-when) { display: none; }
+.film :is(.coa-poster, .coa-tops, .coa-seconds, .coa-when) { display: none; }
 .film .coa-film { display: block; }
 .coa-panel .coa-off { margin: 4px 0 14px; }
 .coa-big { position: relative; width: min(430px, 100%); aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #e9c79c; }
@@ -68,6 +73,7 @@
   .coa .coa-poster { width: 46%; height: auto; aspect-ratio: 4 / 5; }
   .coa h3 { font-size: 48px; }
   .coa-tops { font-size: 18px; margin-top: 8px; }
+  .coa-panel .coa-seconds { font-size: 14px; }
   .coa-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Small: the lower half of the wheel, and the panel under it. */

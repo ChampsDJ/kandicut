@@ -1,76 +1,76 @@
 [
 {"id":"las-vegas","name":"Las Vegas","place":"Las Vegas Motor Speedway","years":[
-  {"year":"2011","when":"June 24 to 26","poster":"las-vegas-2011.webp","w":845,"h":1100,"more":[{"poster":"las-vegas-2011-art.webp","w":554,"h":524}],"title":"LASERS"},
-  {"year":"2012","when":"June 8 to 10","poster":"las-vegas-2012.webp","w":632,"h":924,"more":[{"poster":"las-vegas-2012-art.webp","w":800,"h":800}],"title":"PORTAL"},
+  {"year":"2011","when":"June 24 to 26","poster":"las-vegas-2011.webp","w":922,"h":1200,"more":[{"poster":"las-vegas-2011-art.webp","w":554,"h":524}],"title":"LASERS"},
+  {"year":"2012","when":"June 8 to 10","poster":"las-vegas-2012.webp","w":656,"h":960,"more":[{"poster":"las-vegas-2012-art.webp","w":800,"h":800}],"title":"PORTAL"},
   {"year":"2013","when":"June 21 to 23","poster":"las-vegas-2013.webp","w":1000,"h":1000,"more":[{"poster":"las-vegas-2013-art.webp","w":800,"h":800}],"title":"OWL"},
   {"year":"2014","when":"June 20 to 22","poster":"las-vegas-2014.webp","w":960,"h":960,"more":[{"poster":"las-vegas-2014-art.webp","w":700,"h":700}],"title":"CATHEDRAL"},
   {"year":"2015","when":"June 19 to 21","poster":"las-vegas-2015.webp","w":1080,"h":1080},
   {"year":"2016","when":"June 17 to 19","poster":"las-vegas-2016.webp","w":1024,"h":1024,"title":"TEMPLE"},
   {"year":"2017","when":"June 16 to 18","poster":"las-vegas-2017.webp","w":960,"h":960,"more":[{"poster":"las-vegas-2017-art.webp","w":1000,"h":1000}],"title":"GAIA"},
   {"year":"2018","when":"May 18 to 20","poster":"las-vegas-2018.webp","w":768,"h":960,"title":"LOVE"},
-  {"year":"2019","when":"May 17 to 19","poster":"las-vegas-2019.webp","w":880,"h":1100,"title":"ENERGY"},
+  {"year":"2019","when":"May 17 to 19","poster":"las-vegas-2019.webp","w":960,"h":1200,"title":"ENERGY"},
   {"year":"2020","when":"May 15 to 17, at home","poster":"las-vegas-2020.webp","w":576,"h":720,"home":true},
-  {"year":"2021","when":"October 22 to 24","poster":"las-vegas-2021.webp","w":880,"h":1100,"title":"ZEN"},
-  {"year":"2022","when":"May 20 to 22","poster":"las-vegas-2022.webp","w":750,"h":904,"title":"BLOOM"},
-  {"year":"2023","when":"May 19 to 21","poster":"las-vegas-2023.webp","w":880,"h":1100,"title":"AWAKENING"},
-  {"year":"2024","when":"May 17 to 19","poster":"las-vegas-2024.webp","w":640,"h":800,"title":"CIRCLE"},
-  {"year":"2025","when":"May 16 to 18","poster":"las-vegas-2025.webp","w":880,"h":1100,"title":"METROPOLIS"},
-  {"year":"2026","when":"May 15 to 17, the 30th anniversary","poster":"las-vegas-2026.webp","w":880,"h":1100,"title":"JOURNEY"},
+  {"year":"2021","when":"October 22 to 24","poster":"las-vegas-2021.webp","w":960,"h":1200,"title":"ZEN"},
+  {"year":"2022","when":"May 20 to 22","poster":"las-vegas-2022.webp","w":1199,"h":1500,"title":"BLOOM"},
+  {"year":"2023","when":"May 19 to 21","poster":"las-vegas-2023.webp","w":960,"h":1200,"title":"AWAKENING"},
+  {"year":"2024","when":"May 17 to 19","poster":"las-vegas-2024.webp","w":1080,"h":1350,"title":"CIRCLE"},
+  {"year":"2025","when":"May 16 to 18","poster":"las-vegas-2025.webp","w":960,"h":1200,"title":"METROPOLIS"},
+  {"year":"2026","when":"May 15 to 17, the 30th anniversary","poster":"las-vegas-2026.webp","w":960,"h":1200,"title":"JOURNEY"},
   {"year":"2027","when":"Dusk: May 14 to 16. Dawn: May 21 to 23","coming":true}
 ]},
 {"id":"mexico","name":"Mexico","place":"Autódromo Hermanos Rodríguez, Mexico City","years":[
   {"year":"2014","when":"March 15 and 16","poster":"mexico-2014.webp","w":630,"h":973},
   {"year":"2015","when":"February 28 and March 1","poster":"mexico-2015.webp","w":1000,"h":1000},
   {"year":"2016","when":"February 27 and 28","poster":"mexico-2016.webp","w":1080,"h":1080},
-  {"year":"2017","when":"February 25 and 26","poster":"mexico-2017.webp","w":823,"h":1100,"more":[{"poster":"mexico-2017-art.webp","w":700,"h":701}]},
+  {"year":"2017","when":"February 25 and 26","poster":"mexico-2017.webp","w":898,"h":1200,"more":[{"poster":"mexico-2017-art.webp","w":700,"h":701}]},
   {"year":"2018","when":"February 24 and 25","poster":"mexico-2018.webp","w":768,"h":960},
-  {"year":"2019","when":"February 23 and 24","poster":"mexico-2019.webp","w":880,"h":1100},
-  {"year":"2020","when":"February 28 to March 1","poster":"mexico-2020.webp","w":880,"h":1100},
-  {"year":"2022","when":"February 25 to 27","poster":"mexico-2022.webp","w":880,"h":1100},
+  {"year":"2019","when":"February 23 and 24","poster":"mexico-2019.webp","w":960,"h":1200},
+  {"year":"2020","when":"February 28 to March 1","poster":"mexico-2020.webp","w":960,"h":1200},
+  {"year":"2022","when":"February 25 to 27","poster":"mexico-2022.webp","w":960,"h":1200},
   {"year":"2023","when":"February 24 to 26","poster":"mexico-2023.webp","w":1080,"h":1080},
-  {"year":"2024","when":"February 23 to 25","poster":"mexico-2024.webp","w":880,"h":1100},
-  {"year":"2025","when":"February 21 to 23","poster":"mexico-2025.webp","w":880,"h":1100},
-  {"year":"2026","when":"February 20 to 22","poster":"mexico-2026.webp","w":986,"h":1100},
-  {"year":"2027","when":"February 19 to 21","poster":"mexico-2027.webp","w":880,"h":1100,"coming":true}
+  {"year":"2024","when":"February 23 to 25","poster":"mexico-2024.webp","w":960,"h":1200},
+  {"year":"2025","when":"February 21 to 23","poster":"mexico-2025.webp","w":960,"h":1200},
+  {"year":"2026","when":"February 20 to 22","poster":"mexico-2026.webp","w":1076,"h":1200},
+  {"year":"2027","when":"February 19 to 21","poster":"mexico-2027.webp","w":960,"h":1200,"coming":true}
 ]},
 {"id":"orlando","name":"Orlando","place":"Tinker Field","years":[
   {"year":"2011","when":"May 27 and 28","poster":"orlando-2011.webp","w":1600,"h":1038,"more":[{"poster":"orlando-2011-saturday.webp","w":650,"h":948}]},
   {"year":"2012","when":"November 9 and 10","poster":"orlando-2012.webp","w":960,"h":960},
-  {"year":"2013","when":"November 8 and 9","poster":"orlando-2013.webp","w":712,"h":1100},
+  {"year":"2013","when":"November 8 and 9","poster":"orlando-2013.webp","w":777,"h":1200},
   {"year":"2014","when":"November 7 and 8","poster":"orlando-2014.webp","w":640,"h":640},
   {"year":"2015","when":"November 6 and 7","poster":"orlando-2015.webp","w":1080,"h":1080},
   {"year":"2016","when":"November 4 and 5","poster":"orlando-2016.webp","w":1080,"h":1080,"more":[{"poster":"orlando-2016-art.webp","w":700,"h":701}]},
   {"year":"2017","when":"November 10 and 11","poster":"orlando-2017.webp","w":768,"h":960},
-  {"year":"2018","when":"November 9 and 10","poster":"orlando-2018.webp","w":619,"h":1100},
-  {"year":"2019","when":"November 8 to 10","poster":"orlando-2019.webp","w":880,"h":1100},
+  {"year":"2018","when":"November 9 and 10","poster":"orlando-2018.webp","w":675,"h":1200},
+  {"year":"2019","when":"November 8 to 10","poster":"orlando-2019.webp","w":960,"h":1200},
   {"year":"2020","when":"November 20 and 21, at home","home":true},
-  {"year":"2021","when":"November 12 to 14","poster":"orlando-2021.webp","w":880,"h":1100},
-  {"year":"2022","when":"November 11 to 13","poster":"orlando-2022.webp","w":880,"h":1100},
-  {"year":"2023","when":"November 10 to 12","poster":"orlando-2023.webp","w":880,"h":1100},
-  {"year":"2024","when":"November 8 to 10","poster":"orlando-2024.webp","w":880,"h":1100},
-  {"year":"2025","when":"November 7 to 9","poster":"orlando-2025.webp","w":880,"h":1100},
-  {"year":"2026","when":"November 6 to 8","poster":"orlando-2026.webp","w":879,"h":1100},
+  {"year":"2021","when":"November 12 to 14","poster":"orlando-2021.webp","w":960,"h":1200},
+  {"year":"2022","when":"November 11 to 13","poster":"orlando-2022.webp","w":960,"h":1200},
+  {"year":"2023","when":"November 10 to 12","poster":"orlando-2023.webp","w":960,"h":1200},
+  {"year":"2024","when":"November 8 to 10","poster":"orlando-2024.webp","w":960,"h":1200},
+  {"year":"2025","when":"November 7 to 9","poster":"orlando-2025.webp","w":960,"h":1200},
+  {"year":"2026","when":"November 6 to 8","poster":"orlando-2026.webp","w":959,"h":1200},
   {"year":"2027","when":"November 5 to 7","coming":true}
 ]},
 {"id":"thailand","name":"Thailand","place":"Boat Avenue Lakefront, Phuket","years":[
-  {"year":"2025","when":"January 17 to 19","poster":"thailand-2025.webp","w":880,"h":1100},
-  {"year":"2026 January","when":"January 16 to 18","poster":"thailand-2026-january.webp","w":880,"h":1100},
-  {"year":"2026 December","when":"December 18 to 20","poster":"thailand-2026-december.webp","w":880,"h":1100},
+  {"year":"2025","when":"January 17 to 19","poster":"thailand-2025.webp","w":960,"h":1200},
+  {"year":"2026 January","when":"January 16 to 18","poster":"thailand-2026-january.webp","w":960,"h":1200},
+  {"year":"2026 December","when":"December 18 to 20","poster":"thailand-2026-december.webp","w":960,"h":1200},
   {"year":"2027","when":"December 17 to 19","coming":true}
 ]},
 {"id":"korea","name":"Korea","place":"Incheon","years":[
-  {"year":"2019","when":"August 31 and September 1","place":"Seoul Land","poster":"korea-2019.webp","w":880,"h":1100},
-  {"year":"2025","when":"April 25 and 26","poster":"korea-2025.webp","w":880,"h":1100},
-  {"year":"2026","when":"October 3 and 4","poster":"korea-2026.webp","w":880,"h":1100}
+  {"year":"2019","when":"August 31 and September 1","place":"Seoul Land","poster":"korea-2019.webp","w":960,"h":1200},
+  {"year":"2025","when":"April 25 and 26","poster":"korea-2025.webp","w":960,"h":1200},
+  {"year":"2026","when":"October 3 and 4","poster":"korea-2026.webp","w":960,"h":1200}
 ]},
 {"id":"china","name":"China","place":"Yang Cheng Lake, Suzhou","years":[
-  {"year":"2018 April","when":"April 29 and 30","place":"Shanghai International Music Park","poster":"china-2018-april.webp","w":880,"h":1100},
+  {"year":"2018 April","when":"April 29 and 30","place":"Shanghai International Music Park","poster":"china-2018-april.webp","w":960,"h":1200},
   {"year":"2018 November","when":"November 24 and 25","place":"Chimelong International Ocean Tourist Resort, Zhuhai","poster":"china-2018-november.webp","w":880,"h":1100},
-  {"year":"2023","when":"October 2 and 3","poster":"china-2023.webp","w":880,"h":1100},
-  {"year":"2025","when":"March 22 and 23","poster":"china-2025.webp","w":880,"h":1100}
+  {"year":"2023","when":"October 2 and 3","poster":"china-2023.webp","w":960,"h":1200},
+  {"year":"2025","when":"March 22 and 23","poster":"china-2025.webp","w":960,"h":1200}
 ]},
 {"id":"colombia","name":"Colombia","place":"Estadio Atanasio Girardot, Medellín","years":[
-  {"year":"2026","when":"October 10 and 11","poster":"colombia-2026.webp","w":880,"h":1100}
+  {"year":"2026","when":"October 10 and 11","poster":"colombia-2026.webp","w":960,"h":1200}
 ]},
 {"id":"brasil","name":"Brasil","place":"Autódromo de Interlagos, São Paulo","years":[
   {"year":"2015","when":"December 4 and 5","poster":"brasil-2015.webp","w":545,"h":545},
@@ -78,8 +78,8 @@
 ]},
 {"id":"edsea","name":"EDSea","place":"The cruise from Miami","years":[
   {"year":"2023","when":"November 4 to 8","poster":"edsea-2023.webp","w":819,"h":1024},
-  {"year":"2024","when":"November 2 to 6","poster":"edsea-2024.webp","w":880,"h":1100},
-  {"year":"2025","when":"November 1 to 6","poster":"edsea-2025.webp","w":880,"h":1100},
+  {"year":"2024","when":"November 2 to 6","poster":"edsea-2024.webp","w":960,"h":1200},
+  {"year":"2025","when":"November 1 to 6","poster":"edsea-2025.webp","w":960,"h":1200},
   {"year":"2027","when":"January 26 to 31","coming":true}
 ]},
 {"id":"los-angeles","name":"Los Angeles","place":"Los Angeles Memorial Coliseum","past":true,"years":[
@@ -92,15 +92,15 @@
   {"year":"2004","when":"June 26","place":"NOS Events Center, San Bernardino"},
   {"year":"2005","when":"June 25","place":"NOS Events Center, San Bernardino","poster":"los-angeles-2005.webp","w":578,"h":549},
   {"year":"2006","when":"June 24","place":"NOS Events Center, San Bernardino","poster":"los-angeles-2006.webp","w":549,"h":549},
-  {"year":"2007","when":"June 30","poster":"los-angeles-2007-front.webp","w":549,"h":549,"more":[{"poster":"los-angeles-2007.webp","w":723,"h":1100}]},
-  {"year":"2008","when":"June 28","poster":"los-angeles-2008-ticket.webp","w":1100,"h":405},
+  {"year":"2007","when":"June 30","poster":"los-angeles-2007-front.webp","w":549,"h":549},
+  {"year":"2008","when":"June 28"},
   {"year":"2009","when":"June 26 and 27","poster":"los-angeles-2009.webp","w":576,"h":746},
   {"year":"2010","when":"June 25 and 26","poster":"los-angeles-2010.webp","w":549,"h":549}
 ]},
 {"id":"new-york","name":"New York","place":"MetLife Stadium","past":true,"years":[
   {"year":"2012","when":"May 18 to 20","poster":"new-york-2012.webp","w":400,"h":550},
   {"year":"2013","when":"May 17 and 18","poster":"new-york-2013.webp","w":960,"h":960},
-  {"year":"2014","when":"May 24 and 25","poster":"new-york-2014.webp","w":711,"h":1100},
+  {"year":"2014","when":"May 24 and 25","poster":"new-york-2014.webp","w":776,"h":1200},
   {"year":"2015","when":"May 23 and 24","poster":"new-york-2015.webp","w":1000,"h":1000},
   {"year":"2016","when":"May 14 and 15","place":"Citi Field","poster":"new-york-2016.webp","w":1080,"h":1080}
 ]},
@@ -114,20 +114,20 @@
 ]},
 {"id":"uk","name":"UK","place":"Milton Keynes Bowl","past":true,"years":[
   {"year":"2013","when":"July 20","place":"Queen Elizabeth Olympic Park, London","poster":"uk-2013.webp","w":1000,"h":1000},
-  {"year":"2014","when":"July 12 and 13","poster":"uk-2014.webp","w":572,"h":1100},
-  {"year":"2015","when":"July 11","poster":"uk-2015.webp","w":733,"h":1100},
+  {"year":"2014","when":"July 12 and 13","poster":"uk-2014.webp","w":595,"h":1144},
+  {"year":"2015","when":"July 11","poster":"uk-2015.webp","w":800,"h":1200},
   {"year":"2016","when":"July 9","poster":"uk-2016.webp","w":552,"h":691}
 ]},
 {"id":"japan","name":"Japan","place":"Zozo Marine Stadium, Chiba","past":true,"years":[
   {"year":"2017","when":"April 29 and 30","poster":"japan-2017.webp","w":1080,"h":1080,"more":[{"poster":"japan-2017-art.webp","w":700,"h":701}]},
-  {"year":"2018","when":"May 12 and 13","poster":"japan-2018.webp","w":880,"h":1100},
-  {"year":"2019","when":"May 11 and 12","poster":"japan-2019.webp","w":880,"h":1100}
+  {"year":"2018","when":"May 12 and 13","poster":"japan-2018.webp","w":960,"h":1200},
+  {"year":"2019","when":"May 11 and 12","poster":"japan-2019.webp","w":960,"h":1200}
 ]},
 {"id":"india","name":"India","place":"Buddh International Circuit, New Delhi","past":true,"years":[
   {"year":"2016","when":"November 12 and 13","poster":"india-2016.webp","w":960,"h":960,"more":[{"poster":"india-2016-art.webp","w":700,"h":701}]}
 ]},
 {"id":"chicago","name":"Chicago","place":"Chicagoland Speedway, Joliet","past":true,"years":[
-  {"year":"2013","when":"May 24 to 26","poster":"chicago-2013.webp","w":550,"h":1100}
+  {"year":"2013","when":"May 24 to 26","poster":"chicago-2013.webp","w":600,"h":1200}
 ]},
 {"id":"colorado","name":"Colorado","place":"Arapahoe County Fairgrounds, Aurora","past":true,"years":[
   {"year":"2008","when":"June 14"},
