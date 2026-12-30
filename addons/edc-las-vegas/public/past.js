@@ -178,19 +178,48 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
   };
 }
 
-/** A picture over the page, as large as it fits. */
-export function showBig(root, src, label) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'ps-big';
-  b.setAttribute('aria-label', `Close ${label}`);
-  b.innerHTML = `<img src="${esc(src)}" alt="${esc(label)}" draggable="false">`;
+/** Pictures over the page, as large as they fit. `shots`: [{ src, label, text }]. With more than one you can leaf through them, and `moved(i)` lets the page go along. */
+export function showBig(root, shots, at = 0, moved = () => {}) {
+  const box = document.createElement('div');
+  box.className = 'ps-big';
+  box.tabIndex = -1;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  const many = shots.length > 1;
+  box.innerHTML = `<div class="ps-shot"><img alt="" draggable="false"></div>${many ? '<button type="button" class="ps-turn" data-turn="-1" aria-label="Previous" title="Previous">‹</button><button type="button" class="ps-turn" data-turn="1" aria-label="Next" title="Next">›</button>' : ''}<p class="ps-said" aria-live="polite"></p><button type="button" class="ps-close" aria-label="Close" title="Close">×</button>`;
+  const put = () => {
+    const { src, label, text } = shots[at];
+    const img = $('img', box);
+    img.src = src;
+    img.alt = label;
+    box.setAttribute('aria-label', label);
+    $('.ps-said', box).textContent = many ? `${text || ''}${text ? ' · ' : ''}${at + 1} / ${shots.length}` : text || '';
+  };
+  const turn = (step) => {
+    if (!many) return;
+    at = (at + step + shots.length) % shots.length;
+    put();
+    flipOver($('.ps-shot', box), step);
+    moved(at);
+  };
   const before = document.activeElement;
-  const gone = () => { b.remove(); document.removeEventListener('keydown', key, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
-  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); gone(); } };
-  b.addEventListener('click', gone);
+  const gone = () => { box.remove(); document.removeEventListener('keydown', key, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
+  const key = (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === 'Escape') { e.preventDefault(); gone(); } else if (step) { e.preventDefault(); e.stopPropagation(); turn(step); } else if (e.key === 'Tab') {
+      e.preventDefault();
+      const all = $$('button', box), i = all.indexOf(document.activeElement);
+      all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+    }
+  };
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) turn(Number(b.dataset.turn)); else gone(); });
   document.addEventListener('keydown', key, true);
-  root.append(b);
-  b.focus({ preventScroll: true });
+  put();
+  root.append(box);
+  box.focus({ preventScroll: true });
+}
+/** Turns something over like a card. What's on the other side has to be there already. */
+export function flipOver(el, step = 1) {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: `rotateY(${90 * step}deg)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
 export { $, $$, esc, setRows };

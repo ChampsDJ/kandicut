@@ -13,8 +13,8 @@ export function start(kit) {
     full: true,
     html: `<div class="tml"><div class="tml-page"><h2>The People of Tomorrow</h2>
       <div class="tml-desk"><div class="tml-ribbons"></div><div class="tml-book"><div class="tml-drawn"></div>
-        <div class="tml-text"><section class="tml-left"><p class="tml-kicker"></p><h3></h3><div class="tml-picture"><img alt="" draggable="false"></div><p class="tml-tale"><b></b><span></span></p><div class="tml-acts"></div></section>
-          <section class="tml-right"><div class="tml-top"><button type="button" class="tml-poster" aria-label="Show the line-up larger"><img alt="" draggable="false"></button><div><p class="tml-kicker"></p><h4>The Sets<br>Everybody Reads</h4><i aria-hidden="true">❦</i></div></div><ul class="tml-sets"></ul></section></div></div></div>
+        <div class="tml-text"><section class="tml-left"><p class="tml-kicker"></p><h3></h3><div class="tml-picture"><svg viewBox="-26 -20 52 40" aria-hidden="true"></svg><img alt="" draggable="false"></div><p class="tml-tale"><b></b><span></span></p><div class="tml-acts"></div></section>
+          <section class="tml-right"><div class="tml-top"><button type="button" class="tml-poster" aria-label="Show the line-up larger"><svg viewBox="-20 -24 40 48" aria-hidden="true"></svg><img alt="" draggable="false"></button><div><p class="tml-kicker"></p><h4>The Sets<br>Everybody Reads</h4><i aria-hidden="true">❦</i></div></div><ul class="tml-sets"></ul></section></div></div></div>
       <div class="tml-shelf" role="radiogroup" aria-label="Edition"></div></div></div>`,
   });
   const root = $('.tml', $('#view-tml-book'));
@@ -31,17 +31,18 @@ export function start(kit) {
 
   let drawn = '';
   function layOut() {
-    const box = el('.tml-book'), single = root.clientWidth < 1000;
+    const box = el('.tml-book'), single = root.clientWidth < 1240;
     root.classList.toggle('single', single);
     const w = box.clientWidth;
     if (!w || !data) return;
     const h = Math.max(single ? 1240 : 620, Math.floor(el('.tml-desk').clientHeight));
     box.style.height = `${h}px`;
-    room = single ? 6 : Math.max(2, Math.min(6, Math.floor((h - 176 - (h < 700 ? 150 : 246)) / 73)));
+    room = single ? 4 : Math.max(2, Math.min(6, Math.floor((h - 176 - (h < 700 ? 150 : 246)) / 73)));
     root.classList.toggle('low', !single && h < 700);
     const key = `${w} ${h} ${single}`;
     if (key !== drawn) { el('.tml-drawn').innerHTML = drawBook(w, h, single); drawn = key; }
     ribbons(h);
+    if (el('h3').textContent) fitTitle();
     sets();
   }
   function ribbons(h = el('.tml-book').clientHeight) {
@@ -76,20 +77,33 @@ export function start(kit) {
     right.textContent = `Chapters of ${year}`;
     el('h4').innerHTML = y.coming ? 'Still to Be<br>Written' : n ? 'The Sets<br>Everybody Reads' : 'No Sets<br>Found Yet';
     el('h3').textContent = y.title || (edition === 'tomorrowworld' ? 'TomorrowWorld' : `Tomorrowland ${e.name}`);
+    fitTitle();
+    for (const s of $$('.tml-picture > svg, .tml-poster > svg', root)) s.innerHTML = SYMBOL[TOMES[edition][1]];
     const movie = edition === 'belgium' ? AFTERMOVIE[year] : '';
     const still = movie || past.get(edition, year)[0]?.id;
     const picture = $('img', el('.tml-picture'));
-    el('.tml-picture').hidden = !still;
+    picture.hidden = !still;
     if (still && picture.dataset.id !== still) { picture.classList.remove('gone'); picture.dataset.id = still; picture.src = past.picture(still, true); }
     const tale = `${y.when}${y.home ? '' : `, ${edition === 'unity' ? 'at' : 'in'} ${y.place || e.place}`}. ${n ? `${n === 1 ? 'One' : n} of its sets ${n === 1 ? 'is' : 'are'} on YouTube.` : ''}`;
     $('b', el('.tml-tale')).textContent = tale[0];
     $('span', el('.tml-tale')).textContent = tale.slice(1);
     setRows(el('.tml-acts'), [movie && `<a class="tml-label" href="https://www.youtube.com/watch?v=${movie}" target="_blank" rel="noopener" aria-label="Watch the Aftermovie">${plaque(250, 50, 'Watch the Aftermovie', 'red')}</a>`, !y.coming && `<button type="button" class="tml-label" data-all aria-label="Turn the Page: All Sets" title="All Sets">${plaque(190, 50, n ? 'Turn the Page' : 'Look for Sets', 'paper')}</button>`].filter(Boolean));
-    el('.tml-poster').hidden = !y.poster;
+    el('.tml-poster').disabled = !y.poster;
     const img = $('img', el('.tml-poster'));
+    img.hidden = !y.poster;
     if (y.poster) { img.src = `/addons/tomorrowland/posters/${y.poster}`; img.alt = `The line-up of ${named(edition, year)}`; }
     shelf();
     sets();
+  }
+  /** One line for every title, so what's under it stays where it is. */
+  function fitTitle() {
+    const h = el('h3');
+    h.style.fontSize = '';
+    for (let size = Number.parseInt(getComputedStyle(h).fontSize, 10); h.scrollWidth > h.clientWidth && size > 16; size -= 1) h.style.fontSize = `${size}px`;
+  }
+  function large() {
+    const all = editionNow().years.filter((y) => y.poster);
+    showBig(root, all.map((y) => ({ src: `/addons/tomorrowland/posters/${y.poster}`, label: `The line-up of ${named(edition, y.year)}`, text: named(edition, y.year) })), all.findIndex((y) => y.year === year), (i) => go(edition, all[i].year));
   }
   function go(e, y) {
     edition = e;
@@ -104,7 +118,7 @@ export function start(kit) {
     const e = ev.target.closest('[data-edition]')?.dataset.edition;
     if (e) return go(e);
     if (ev.target.closest('[data-all]')) return past.open(edition, year);
-    if (ev.target.closest('.tml-poster')) return showBig(root, $('img', el('.tml-poster')).src, `the line-up of ${named(edition, year)}`);
+    if (ev.target.closest('.tml-poster')) return large();
     const id = ev.target.closest('[data-get]')?.dataset.get;
     const s = id && past.get(edition, year).find((x) => x.id === id);
     if (s && past.stateOf(s, edition, year) === '') past.download([s], edition, year);

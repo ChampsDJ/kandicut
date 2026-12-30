@@ -126,6 +126,10 @@ export function start(kit) {
     render();
     spin(years.findIndex((x) => x.year === y));
   }
+  function large() {
+    const all = years.filter((x) => x.poster);
+    showBig(root, all.map((x) => ({ src: `/addons/${ID}/posters/${x.poster}`, label: `The line-up of Coachella ${x.year}`, text: `Coachella ${x.year}` })), all.findIndex((x) => x.year === year), (i) => go(all[i].year));
+  }
   async function get(s) {
     const state = past.stateOf(s, ID, year);
     if (state === '') await past.download([s], ID, year);
@@ -137,7 +141,7 @@ export function start(kit) {
     if (y) return go(y);
     if (e.target.closest('.coa-all')) return past.open(ID, year);
     if (e.target.closest('.coa-get')) return get(sets()[0]);
-    if (e.target.closest('.coa-poster')) return showBig(root, $('img', el('.coa-poster')).src, `the line-up of Coachella ${year}`);
+    if (e.target.closest('.coa-poster')) return large();
     const id = e.target.closest('[data-card]')?.dataset.card;
     const s = id && sets().find((x) => x.id === id);
     if (s) get(s);

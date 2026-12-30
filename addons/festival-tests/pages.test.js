@@ -118,10 +118,10 @@ test('titles with bands: whoever of that year\'s line-up is in it', () => {
 for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella']) test(`${id}: its editions, posters and sets belong together`, () => {
   const read = (f) => JSON.parse(files[`addons/${id}/public/${f}`]);
   const editions = read('editions.json'), sets = read('sets.json');
-  const posters = new Set(Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/posters/`)).map((f) => f.split('/').at(-1)));
+  const all = Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/posters/`)).map((f) => f.split('/').at(-1)), posters = new Set(all);
   for (const e of editions) {
     assert.deepEqual(e.years.map((y) => Number.parseInt(y.year, 10)), e.years.map((y) => Number.parseInt(y.year, 10)).sort((a, b) => a - b), `${e.name} in order`);
-    for (const y of e.years) { assert.ok(y.when, `${e.name} ${y.year}`); if (y.poster) assert.ok(posters.delete(y.poster), `${y.poster} is there`); }
+    for (const y of e.years) { assert.ok(y.when, `${e.name} ${y.year}`); for (const f of [...(y.poster ? [y] : []), ...(y.more || [])]) { assert.ok(all.includes(f.poster), `${f.poster} is there`); posters.delete(f.poster); } }
   }
   assert.deepEqual([...posters], [], 'none too many');
   for (const [e, years] of Object.entries(sets)) for (const [y, list] of Object.entries(years)) {
@@ -150,6 +150,32 @@ test('their pages', async () => {
   try {
     const press = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new MouseEvent('click', { bubbles: true }))`); // for a feather, which is no box
     const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).innerText.replace(/\\s+/g, ' ').trim()`);
+    /** Years nobody filmed: their flyers, and a year's other side. */
+    const flyersOfOld = async () => {
+      const beads = () => ev("[...document.querySelectorAll('.edc-string [data-place]')].map((x) => x.getAttribute('aria-label')).join()");
+      assert.equal(await beads(), 'Las Vegas,Mexico,Orlando,Thailand,Korea,China,Colombia,Brasil,EDSea,More');
+      await press('[data-place="more"]');
+      assert.equal(await beads(), 'Los Angeles,New York,Puerto Rico,UK,Japan,India,Chicago,Colorado,Texas,Back');
+      await press('[data-place="los-angeles"]');
+      await press('[data-year="1999"]');
+      assert.match(await text('.edc-head'), /^Los Angeles 1999 Lake Dolores Waterpark, Newberry Springs · June 26/);
+      assert.equal(await ev("document.querySelectorAll('.edc-sheet').length"), 6);
+      assert.equal(await ev("getComputedStyle(document.querySelector('.edc-flip')).display"), 'none', 'only one side');
+      await page.click('.edc-cards li:nth-child(6) button');
+      assert.match(await text('.edc-head'), /^Los Angeles 2007/);
+      assert.equal(await text('.edc-flip'), 'Flip 1 / 2');
+      await page.click('.edc-flip');
+      assert.equal(await text('.edc-flip'), 'Flip 2 / 2');
+      assert.match(await ev("document.querySelector('.edc-poster img').src"), /los-angeles-2007\.webp$/);
+      await shot('edc-flyers');
+      await press('[data-year="2002"]');
+      assert.equal(await ev("document.querySelector('.edc-poster').disabled"), true, 'no flyer found');
+      await press('[data-place="more"]');
+      await press('[data-place="brasil"]');
+      await press('[data-year="2027"]');
+      assert.match(await text('.edc-head'), /^Brasil 2027 Rio de Janeiro · December$/, 'no date, so no days to go');
+      await press('[data-place="las-vegas"]');
+    };
     await go('EDC Las Vegas', 'edc-sky', "document.querySelectorAll('.edc-card').length === 6");
     assert.equal(await ev("document.querySelectorAll('.feather').length"), 17, '2011 to 2027');
     assert.match(await text('.edc-head'), /^kineticJOURNEY Las Vegas 2026 · May 15 to 17/);
@@ -169,7 +195,7 @@ test('their pages', async () => {
     for (let i = 0; i < 2 && !(await ev("Boolean(document.querySelector('[data-place=\"colorado\"]'))")); i++) await press('[data-place="more"]');
     await press('[data-place="colorado"]');
     assert.match(await text('.edc-head'), /^Colorado 2011 .*June 11 Look for Sets$/);
-    await page.click('.edc-poster:not([hidden]), .edc-all');
+    await page.click('.edc-all');
     await page.waitFor("!document.querySelector('.edc .ps').hidden", { what: 'All Sets, with nothing in it' });
     assert.equal(await text('.edc .ps-none'), 'No sets yet.');
     await page.key('Escape');
@@ -178,10 +204,17 @@ test('their pages', async () => {
     await press('[data-place="las-vegas"]');
     await page.click('.edc-poster');
     await page.waitFor("document.querySelector('.ps-big img')?.naturalWidth > 500", { what: 'the poster, large' });
+    assert.match(await text('.ps-said'), /^EDC Las Vegas 2027 · \d+ \/ \d+$|^EDC Las Vegas 2026 · \d+ \/ \d+$/);
+    await page.key('ArrowLeft');
+    assert.match(await text('.ps-said'), /^EDC Las Vegas 2025 /);
+    assert.match(await text('.edc-head'), /^kineticMETROPOLIS/, 'the page goes along');
+    await page.click('.ps-big [data-turn="1"]');
+    assert.match(await text('.ps-said'), /^EDC Las Vegas 2026 /);
     await page.key('Escape');
     assert.equal(await ev("Boolean(document.querySelector('.ps-big'))"), false);
 
     // All Sets: filters, choosing, one size for all, and one after the other.
+    await flyersOfOld();
     await page.click('.edc-all');
     const many = await ev("document.querySelectorAll('.edc .ps-card').length");
     assert.ok(many > 80, `${many} sets`);
@@ -273,7 +306,7 @@ test('their pages', async () => {
     await shot('tomorrowland');
     await press('.ribbon[data-year="2012"]');
     assert.match(await text('.tml-left'), /The Book of Wisdom/);
-    assert.equal(await ev("document.querySelector('.tml-poster').hidden"), true, 'no empty frame');
+    assert.equal(await ev("document.querySelector('.tml-poster').disabled"), true, 'nothing to look at');
     await page.click('[data-edition="unity"]');
     assert.equal(await ev("document.querySelectorAll('.ribbon').length"), 1);
     await page.click('[data-edition="brasil"]');
@@ -322,4 +355,59 @@ test('their pages', async () => {
     }
     assert.deepEqual(page.errors, []);
   } catch (err) { console.log(page.errors); await shot('fail'); throw err; } finally { await page.close(); await srv.stop(); site.close(); }
+});
+
+test('nothing moves from one year or edition to another', async () => {
+  // Never the real site: going through all years asks for hundreds of pictures.
+  const site = http.createServer((_, res) => res.writeHead(404).end());
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const srv = await startServer({ config, files, desktop: () => null, env: { KANDI_PICTURES: `http://127.0.0.1:${site.address().port}` } });
+  const page = await openBrowser({ width: 1500, height: 950 });
+  const PAGES = {
+    'edc-sky': { preset: 'EDC Las Vegas', scroll: '.edc-page', editions: '[data-place]:not([data-place="more"])', key: 'place', more: '[data-place="more"]', ready: '.edc-card', box: ['.edc-flyer', '.edc-poster', '.edc-poster img', '.edc-year', '.edc-head h3', '.edc-head p', '.edc-cards'], corner: ['.edc-all'] },
+    'tml-book': { preset: 'Tomorrowland', scroll: '.tml-page', editions: '[data-edition]', key: 'edition', ready: '.tml-sets li', box: ['.tml-book', '.tml-picture', '.tml-left h3', '.tml-tale', '.tml-poster', '.tml-top h4', '.tml-top > div', '.tml-acts'], corner: [] },
+  };
+  try {
+    for (const [w, h] of [[1500, 950], [1330, 760], [1130, 720], [720, 500]]) for (const [view, p] of Object.entries(PAGES)) {
+      await page.viewport(w, h);
+      await srv.api('POST', '/api/preset', { action: 'use', name: p.preset });
+      await page.goto(`${srv.url}/?${view}${w}#${view}`);
+      await page.waitFor(`document.querySelector('${p.ready}')`, { what: view });
+      await new Promise((r) => setTimeout(r, 400));
+      const { seen, moved, over } = await page.evaluate(`(() => {
+        const p = ${JSON.stringify(p)}, root = document.querySelector('#view-${view}');
+        const click = (x) => x.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const done = new Set(), moved = [], over = [];
+        let seen = 0, first = null;
+        const measure = (where) => {
+          const top = root.querySelector(p.scroll).scrollTop, now = {};
+          for (const s of [...p.box, ...p.corner]) {
+            const x = root.querySelector(s);
+            if (!x.offsetParent) continue;
+            const r = x.getBoundingClientRect();
+            now[s] = p.corner.includes(s) ? [r.right, r.top + top] : [r.left, r.top + top, r.width, r.height];
+            if (s !== '.edc-head p' && s !== '.edc-head h3' && /h3|h4|tale/.test(s) && (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 6)) over.push(where + ' ' + s);
+          }
+          first ||= {};
+          for (const [s, r] of Object.entries(now)) { first[s] ||= r; if (r.some((v, i) => Math.abs(v - first[s][i]) > 0.6)) moved.push(where + ' ' + s + ' ' + first[s].map(Math.round) + ' > ' + r.map(Math.round)); }
+          seen += 1;
+        };
+        for (let turn = 0; turn < 20; turn++) {
+          for (const id of [...root.querySelectorAll(p.editions)].map((x) => x.dataset[p.key])) {
+            if (done.has(id)) continue;
+            done.add(id);
+            click(root.querySelector('[data-' + p.key + '="' + id + '"]'));
+            for (const y of [...root.querySelectorAll('[data-year]')].map((x) => x.dataset.year)) { click(root.querySelector('[data-year="' + y + '"]')); measure(id + ' ' + y); }
+          }
+          if (!p.more || !root.querySelector(p.more)) break;
+          click(root.querySelector(p.more));
+        }
+        return { seen, moved, over };
+      })()`);
+      assert.ok(seen > 30, `${view} ${w}: ${seen} years`);
+      assert.deepEqual(moved, [], `${view} at ${w}`);
+      assert.deepEqual(over, [], `${view} at ${w}: everything fits`);
+    }
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); await srv.stop(); site.close(); }
 });

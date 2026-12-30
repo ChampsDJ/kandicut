@@ -49,6 +49,15 @@
 .ps .ps-get, .ps .ps-get:hover:not(:disabled) { background: var(--ps-on); color: var(--ps-on-ink); font-size: 16px; padding: 11px 24px; }
 .ps .ps-get:hover:not(:disabled) { filter: brightness(1.08); }
 @container ps (max-width: 900px) { .ps-gap { display: none; } .ps-foot .ps-gap { display: block; } .ps .ps-find { flex: 1; min-width: 130px; } }
-.ps-big.ps-big { position: absolute; z-index: 30; inset: 0; width: 100%; height: 100%; padding: 16px; display: grid; place-items: center; background: #05030dE8; border: 0; border-radius: 0; cursor: zoom-out; }
-.ps-big img { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 8px; }
+.ps-big { position: absolute; z-index: 30; inset: 0; padding: 16px 84px 46px; perspective: 1600px; background: #05030dE8; cursor: zoom-out; outline: none; }
+.ps-shot { width: 100%; height: 100%; }
+.ps-shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ps-said { position: absolute; left: 84px; right: 84px; bottom: 12px; margin: 0; text-align: center; color: #fff; font: 600 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+.ps-big button { position: absolute; width: 52px; height: 52px; min-height: 0; padding: 0 0 4px; border: 0; border-radius: 50%; background: #ffffff24; color: #fff; box-shadow: none; font: 400 34px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+.ps-big button:hover { background: #ffffff42; }
+.ps-big button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ps-turn { top: calc(50% - 26px); }
+.ps-big [data-turn="-1"] { left: 16px; }
+.ps-big [data-turn="1"] { right: 16px; }
+.ps-big .ps-close { top: 14px; right: 16px; }
 @container ps (max-width: 1420px) { .ps-top button, .ps-top select { padding-left: 9px; } .ps-top button { padding-right: 9px; } .ps-top select { padding-right: 25px; background-position: right 9px center; } .ps .ps-find { flex: 0 1 160px; width: 118px; min-width: 0; flex-basis: 118px; } }

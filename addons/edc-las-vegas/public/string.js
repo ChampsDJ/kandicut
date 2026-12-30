@@ -41,14 +41,18 @@ function cord(points, knot = true) {
 
 const K = 0.62; // the logo's beads are larger
 const letters = (s) => [...s].reduce((a, c) => a + ('ijlI .'.includes(c) ? 7.5 : 'mwMW'.includes(c) ? 21 : /[A-Z]/.test(c) ? 17.5 : 14.2), 0);
-const beadWidth = (s, on) => letters(s) * (on ? 1.12 : 1) + 38;
+const beadWidth = (s) => letters(s) + 38; // the chosen one isn't wider, or all of them would move
 const PONY = 25, GAP = 4, ENDS = 175;
 
-/** Which places fit next to each other: pages of the string, each but a single one with More at the end. */
-export function pages(names, width) {
+/** Pages of the string, each but a single one with More at the end. The ones from before start on a new page. */
+export function pages(now, before, width) {
+  const all = fit([...now, ...before], width);
+  return all.length === 1 ? all : [...fit(now, width, true), ...fit(before, width, true)];
+}
+function fit(names, width, more = false) {
   const room = width / K - ENDS - PONY - GAP;
   const w = (s) => beadWidth(s) + PONY + 2 * GAP;
-  if (names.reduce((a, s) => a + w(s), 0) <= room) return [names];
+  if (names.reduce((a, s) => a + w(s), more ? w('More') : 0) <= room) return [names];
   const all = [[]];
   let left = room - w('More');
   for (const s of names) {
@@ -62,7 +66,7 @@ export function pages(names, width) {
 /** `places`: [{ id, name }], as wide as the page. */
 export function drawString(places, sel, width) {
   const wide = width / K;
-  const items = places.flatMap((p, i) => [{ pony: i % 10, w: PONY }, { ...p, on: p.id === sel, w: beadWidth(p.name, p.id === sel) }]);
+  const items = places.flatMap((p, i) => [{ pony: i % 10, w: PONY }, { ...p, on: p.id === sel, w: beadWidth(p.name) }]);
   items.push({ pony: 9, w: PONY });
   const total = items.reduce((a, i) => a + i.w + GAP, -GAP), from = (wide - total) / 2;
   const hang = Math.min(34, total / 50);
@@ -72,7 +76,7 @@ export function drawString(places, sel, width) {
     const c = x + it.w / 2;
     if (it.name) {
       const h = it.on ? 72 : 60;
-      beads += `<g class="place" data-place="${it.id}" role="radio" aria-checked="${Boolean(it.on)}" aria-label="${it.name}" tabindex="0" transform="translate(${n(c)} ${n(sag(c))}) rotate(${n(tilt(c))})"${it.on ? ' filter="url(#ks-lit)"' : ''}><rect class="b" x="${n(-it.w / 2)}" y="${-h / 2}" width="${n(it.w)}" height="${h}" rx="21" fill="url(#ks-${it.on ? 'cut' : 'white'})"/><rect x="${n(-it.w / 2 + 13)}" y="${-h / 2 + 5}" width="${n(it.w - 26)}" height="6.5" rx="3.2" fill="#fff" opacity="${it.on ? 0.6 : 0.95}"/><text y="${it.on ? 11 : 9.5}" text-anchor="middle" font-weight="800" font-size="${it.on ? 30 : 26}" fill="${it.on ? '#fff' : '#25104d'}">${it.name}</text></g>`;
+      beads += `<g class="place" data-place="${it.id}" role="radio" aria-checked="${Boolean(it.on)}" aria-label="${it.name}" tabindex="0" transform="translate(${n(c)} ${n(sag(c))}) rotate(${n(tilt(c))})"${it.on ? ' filter="url(#ks-lit)"' : ''}><rect class="b" x="${n(-it.w / 2)}" y="${-h / 2}" width="${n(it.w)}" height="${h}" rx="21" fill="url(#ks-${it.on ? 'cut' : 'white'})"/><rect x="${n(-it.w / 2 + 13)}" y="${-h / 2 + 5}" width="${n(it.w - 26)}" height="6.5" rx="3.2" fill="#fff" opacity="${it.on ? 0.6 : 0.95}"/><text y="${it.on ? 11 : 9.5}" text-anchor="middle" font-weight="800" font-size="${it.on ? 28 : 26}" fill="${it.on ? '#fff' : '#25104d'}">${it.name}</text></g>`;
     } else beads += pony(c, sag(c), it.w, 52, it.pony, tilt(c));
     x += it.w + GAP;
   }

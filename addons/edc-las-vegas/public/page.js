@@ -2,7 +2,7 @@
 import { ICON, drawSky, irisOf, owl } from './owl.js';
 import { lookOf } from './looks.js';
 import { drawString, pages } from './string.js';
-import { $, $$, esc, long, pastSets, setRows, showBig } from './past.js';
+import { $, $$, esc, flipOver, long, pastSets, setRows, showBig } from './past.js';
 import { toast } from '/js/ui.js';
 
 const FULL = { edsea: 'EDSea' };
@@ -19,8 +19,8 @@ export function start(kit) {
     html: `<div class="edc"><div class="edc-page">
       <header class="edc-sky"><div class="edc-art"></div><h2>Under the Electric Sky<small></small></h2></header>
       <div class="edc-string"></div>
-      <div class="edc-low"><button type="button" class="edc-poster" aria-label="Show the line-up larger"><img alt="" draggable="false"></button>
-        <div class="edc-year"><div class="edc-head"><div><h3></h3><p></p><strong class="edc-days"></strong></div><button type="button" class="edc-all"></button></div><ul class="edc-cards"></ul></div></div>
+      <div class="edc-low"><div class="edc-flyer"><button type="button" class="edc-poster" aria-label="Show the flyer larger"><i></i><img alt="" draggable="false"></button><svg viewBox="-22 -22 44 44" aria-hidden="true"></svg><button type="button" class="edc-flip"></button></div>
+        <div class="edc-year"><div class="edc-head"><div><h3></h3><p><span></span><strong class="edc-days"></strong></p></div><button type="button" class="edc-all"></button></div><ul class="edc-cards"></ul></div></div>
     </div></div>`,
   });
   const root = $('.edc', $('#view-edc-sky'));
@@ -30,9 +30,14 @@ export function start(kit) {
   let data = null;
   let edition = 'las-vegas', year = '';
   let page = 0; // of the string
+  let side = 0; // of the flyer
 
   const editionNow = () => data.editions.find((e) => e.id === edition);
   const newest = (e) => (e.years.filter((y) => !y.coming && past.get(e.id, y.year).length).at(-1) || e.years.at(-1)).year;
+
+  const src = (f) => `/addons/edc-las-vegas/posters/${f.poster}`;
+  /** All flyers of an edition, year after year. A year can have more than one: another side, or the picture without the names. */
+  const flyers = (e) => e.years.flatMap((y) => (y.poster ? [y, ...(y.more || [])] : []).map((f, i, all) => ({ poster: f.poster, year: y.year, side: i, sides: all.length, when: y.when, place: y.place || (e.id === 'las-vegas' ? '' : e.place) })));
 
   function sky() {
     const e = editionNow();
@@ -48,16 +53,18 @@ export function start(kit) {
     const width = el('.edc-string').clientWidth;
     if (!width) return;
     const byName = new Map(data.editions.map((e) => [e.name, e]));
-    const all = pages([...byName.keys()], width - 10);
+    const those = (past) => data.editions.filter((e) => Boolean(e.past) === past).map((e) => e.name);
+    const all = pages(those(false), those(true), width - 10);
     page %= all.length;
     const focused = document.activeElement?.closest?.('[data-place]')?.dataset.place;
     const places = all[page].map((n) => byName.get(n));
-    el('.edc-string').innerHTML = drawString(all.length > 1 ? [...places, { id: 'more', name: 'More' }] : places, edition, width);
+    el('.edc-string').innerHTML = drawString(all.length > 1 ? [...places, { id: 'more', name: page === all.length - 1 ? 'Back' : 'More' }] : places, edition, width);
     if (focused) $(`[data-place="${focused}"]`, root)?.focus({ preventScroll: true });
   }
   function cards() {
     if (!data) return;
     const list = past.get(edition, year).slice(0, 6);
+    if (!list.length) return flyerCards();
     setRows(el('.edc-cards'), list.map((s) => `<li><button type="button" class="edc-card" data-card="${s.id}"><span class="edc-pic"><img src="${past.picture(s.id)}" alt="" draggable="false"><u></u><em>${long(s.seconds)}</em><i><i></i></i></span><b>${esc(s.artist)}</b><span class="edc-about">${esc(past.about(s).join(' · ')) || '&nbsp;'}</span></button></li>`));
     list.forEach((s, i) => {
       const b = el('.edc-cards').children[i].firstElementChild;
@@ -67,8 +74,32 @@ export function start(kit) {
       $('u', b).textContent = state === '' ? 'Download' : state === 'yours' ? 'Yours' : state === 'waiting' ? 'Waiting' : `${state}%`;
       $('i i', b).style.width = `${typeof state === 'number' ? state : 0}%`;
     });
-    el('.edc-cards').dataset.many = list.length;
     past.render();
+  }
+  /** No sets of that year: then the flyers are there to look through, six at a time. */
+  function flyerCards() {
+    const all = flyers(editionNow());
+    const now = Math.max(0, all.findLastIndex((f) => Number.parseInt(f.year, 10) <= Number.parseInt(year, 10)));
+    const here = all.findIndex((f) => f.year === year && f.side === side);
+    const from = 6 * Math.floor((here < 0 ? now : here) / 6);
+    setRows(el('.edc-cards'), all.slice(from, from + 6).map((f, i) => `<li><button type="button" class="edc-card edc-sheet" data-flyer="${from + i}"${from + i === here ? ' aria-current="true"' : ''}><span class="edc-pic"><i style="background-image:url('${src(f)}')"></i><img src="${src(f)}" alt="" draggable="false"></span><b>${esc(said(f.year))}${f.sides > 1 ? ` <small>${f.side + 1} / ${f.sides}</small>` : ''}</b><span class="edc-about">${esc(f.place || f.when)}</span></button></li>`));
+    past.render();
+  }
+  /** The flyer always has the same place and size, whatever its shape. */
+  function flyer() {
+    const mine = flyers(editionNow()).filter((f) => f.year === year);
+    const f = mine[side];
+    const b = el('.edc-poster');
+    b.disabled = !f;
+    b.classList.toggle('none', !f);
+    $('svg', el('.edc-flyer')).innerHTML = f ? '' : ICON[lookOf(year).icon];
+    if (f) {
+      $('img', b).src = src(f);
+      $('img', b).alt = `The flyer of ${named(edition, year)}`;
+      $('i', b).style.backgroundImage = `url('${src(f)}')`;
+    }
+    el('.edc-flip').hidden = mine.length < 2;
+    el('.edc-flip').textContent = `Flip ${side + 1} / ${mine.length}`;
   }
   function render() {
     const e = editionNow();
@@ -77,26 +108,31 @@ export function start(kit) {
     sky();
     // Only Las Vegas has the stage's name. The others bring a smaller one, and not always the same.
     el('h3').innerHTML = edition === 'las-vegas' && l.name ? l.name : `<b>${esc(e.name)}</b> ${esc(said(year))}`;
-    el('.edc-head p').textContent = [edition === 'las-vegas' && l.name ? `${e.name} ${year}` : '', edition === 'las-vegas' || y.home ? '' : y.place || e.place, y.when].filter(Boolean).join(' · ');
-    const from = y.coming && Date.parse(`${/[A-Z][a-z]+ \d+/.exec(y.when)?.[0]}, ${Number.parseInt(year, 10)}`);
+    $('span', el('.edc-head p')).textContent = [edition === 'las-vegas' && l.name ? `${e.name} ${year}` : '', edition === 'las-vegas' || y.home ? '' : y.place || e.place, y.when].filter(Boolean).join(' · ');
+    const first = y.coming && /[A-Z][a-z]+ \d+/.exec(y.when)?.[0]; // not every one has a date yet
+    const from = first && Date.parse(`${first}, ${Number.parseInt(year, 10)}`);
     const days = from ? Math.ceil((from - Date.now()) / 86400000) : 0;
     el('.edc-days').textContent = days > 1 ? `${days} days to go` : '';
-        const n = past.get(edition, year).length;
-    el('.edc-low').classList.toggle('bare', !n);
+    const n = past.get(edition, year).length;
     el('.edc-all').hidden = Boolean(y.coming);
     el('.edc-all').textContent = n ? `All ${n} Sets` : 'Look for Sets';
     if (n === 1) el('.edc-all').textContent = 'All Sets';
-    el('.edc-poster').hidden = !y.poster;
-    const img = $('img', el('.edc-poster'));
-    if (y.poster) { img.src = `/addons/edc-las-vegas/posters/${y.poster}`; img.width = y.w; img.height = y.h; img.alt = `The line-up of ${named(edition, year)}`; }
+    flyer();
     cards();
   }
-  function go(e, y) {
+  function go(e, y, s = 0) {
     const other = e !== edition;
     edition = e;
+    side = s;
     year = y || newest(editionNow());
     if (other) string();
     render();
+  }
+
+  /** All flyers of this place, one after the other. The page goes along. */
+  function large() {
+    const all = flyers(editionNow());
+    showBig(root, all.map((f) => ({ src: src(f), label: `The flyer of ${named(edition, f.year)}`, text: named(edition, f.year) })), all.findIndex((f) => f.year === year && f.side === side), (i) => go(edition, all[i].year, all[i].side));
   }
 
   root.addEventListener('click', (ev) => {
@@ -106,7 +142,10 @@ export function start(kit) {
     if (place === 'more') { page += 1; return string(); }
     if (place) return go(place);
     if (ev.target.closest('.edc-all')) return past.open(edition, year);
-    if (ev.target.closest('.edc-poster')) return showBig(root, $('img', el('.edc-poster')).src, `the line-up of ${named(edition, year)}`);
+    if (ev.target.closest('.edc-poster')) return large();
+    if (ev.target.closest('.edc-flip')) { side = (side + 1) % flyers(editionNow()).filter((f) => f.year === year).length; flyer(); cards(); return flipOver(el('.edc-poster')); }
+    const sheet = ev.target.closest('[data-flyer]')?.dataset.flyer;
+    if (sheet) { const f = flyers(editionNow())[sheet]; return f.year === year && f.side === side ? large() : go(edition, f.year, f.side); }
     const id = ev.target.closest('[data-card]')?.dataset.card;
     const s = id && past.get(edition, year).find((x) => x.id === id);
     if (s && past.stateOf(s, edition, year) === '') past.download([s], edition, year);

@@ -20,22 +20,29 @@
 .edc-string .place { cursor: pointer; outline: none; }
 .edc-string .place:hover .b { filter: brightness(1.12); }
 .edc-string .place:focus-visible .b { stroke: #ff5fb0; stroke-width: 6; }
-.edc-low { flex: 1; min-height: 330px; display: flex; gap: 28px; padding: 12px 36px 18px; }
-.edc .edc-poster { flex: none; align-self: stretch; height: auto; min-height: 0; max-width: 42%; padding: 0; border: 0; background: none; box-shadow: none; cursor: zoom-in; border-radius: 10px; display: flex; align-items: flex-start; }
-.edc .edc-poster[hidden], .edc-all[hidden] { display: none; }
-.edc-poster img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: left top; border-radius: 10px; }
-.edc-poster:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.edc-low { overflow: clip; flex: 1; min-height: 330px; display: flex; gap: 28px; padding: 12px 36px 18px; }
+/* The flyer, the text and the sets have the same place and size for every year and edition: nothing may move while you go through them. */
+.edc-flyer { position: relative; flex: none; width: clamp(250px, 29cqw, 440px); perspective: 1200px; }
+.edc .edc-poster { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #0007; box-shadow: 0 0 0 1px #ffffff2e; cursor: zoom-in; }
+.edc .edc-poster:disabled { opacity: 1; cursor: default; }
+.edc-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.edc-poster > i, .edc-sheet .edc-pic > i { display: block; position: absolute; inset: -24px; width: auto; height: auto; background: center / cover; filter: blur(18px) brightness(.45); }
+.edc-poster.none > * { display: none; }
+.edc-flyer > svg { position: absolute; left: 32%; top: 0; width: 36%; height: 100%; fill: var(--accent); stroke: var(--accent); stroke-width: 0; opacity: .5; pointer-events: none; }
+.edc .edc-flip { position: absolute; right: 10px; bottom: 10px; padding: 8px 14px; min-height: 0; border: 0; border-radius: 20px; font-weight: 700; color: #1a1020; background: var(--accent); box-shadow: 0 2px 8px #000a; }
+.edc .edc-flip:hover { filter: brightness(1.12); }
+.edc-flip[hidden] { display: none; }
+.edc .edc-all[hidden] { display: block !important; visibility: hidden; }
+.edc :is(.edc-poster, .edc-flip):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .edc-year { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .edc-head { flex: none; display: flex; align-items: flex-start; gap: 16px; }
-.edc-head > div { flex: 1; min-width: 0; }
-.edc-head h3 { margin: 0; font-size: 33px; line-height: 1; font-weight: 300; letter-spacing: .5px; }
+.edc-head > div { flex: 1; min-width: 0; min-height: 71px; }
+.edc-head h3 { margin: 0; font-size: 33px; line-height: 1.1; font-weight: 300; letter-spacing: .5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edc-head h3 b { font-weight: 900; color: var(--accent); }
-.edc-head p { margin: 6px 0 9px; color: #ded4f0; }
-.edc .edc-all { flex: none; padding: 11px 18px; border: 0; border-radius: 10px; font-weight: 700; color: #fff; background: #ffffff26; box-shadow: none; }
+.edc-head p { margin: 4px 0 9px; color: #ded4f0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edc .edc-all { flex: none; width: 142px; padding: 11px 6px; white-space: nowrap; border: 0; border-radius: 10px; font-weight: 700; color: #fff; background: #ffffff26; box-shadow: none; }
 .edc .edc-all:hover { background: #ffffff3d; }
 .edc-cards { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
-.edc-cards:is([data-many="1"], [data-many="2"]) { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); max-height: 360px; }
-.edc-cards:is([data-many="3"], [data-many="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .edc-cards li { min-height: 0; min-width: 0; }
 .edc .edc-card { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #fff; text-align: left; display: flex; flex-direction: column; align-items: stretch; gap: 0; border-radius: 9px; font-weight: 500; }
 .edc-pic { position: relative; flex: 1; min-height: 60px; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--accent) 25%, var(--ground)); }
@@ -52,23 +59,18 @@
 .edc-card:is([data-state="waiting"], [data-state="running"]) .edc-pic > i { display: block; }
 .edc-card > b { margin-top: 5px; font-size: 16px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edc-about { font-size: 13px; line-height: 1.35; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A year without sets, or that's still to come: when it was or is, large. */
-.edc-low.bare .edc-year { justify-content: center; }
-.edc-low.bare:not(:has(.edc-poster:not([hidden]))) .edc-head { text-align: center; }
-.edc-low.bare h3 { font-size: 60px; }
-.edc-low.bare p { font-size: 24px; margin: 14px 0; }
-.edc-low.bare .edc-cards { display: none; }
-.edc-low.bare:not(:has(.edc-poster:not([hidden]))) .edc-head { flex-direction: column; align-items: center; }
-.edc-low.bare .edc-head > div { flex: none; }
-.edc-days { font-size: 20px; color: var(--accent); }
-.edc-days:empty { display: none; }
+.edc-sheet .edc-pic img { object-fit: contain; }
+.edc-sheet > b small { font-weight: 600; font-size: 12px; opacity: .75; }
+.edc-sheet[aria-current] .edc-pic { outline: 2px solid var(--accent); }
+.edc-days { color: var(--accent); }
+.edc-days:not(:empty)::before { content: ' · '; }
 @container edc (max-width: 1000px) {
   .edc-low { flex: none; gap: 18px; padding: 10px 18px 18px; }
   .edc-sky h2 { left: 14px; font-size: 18px; }
-  .edc .edc-poster { max-width: 34%; align-self: flex-start; }
-  .edc-poster img { height: auto; width: 100%; }
+  .edc-flyer { width: 32%; aspect-ratio: 4 / 5; align-self: flex-start; }
+  .edc-head p { height: 2.8em; white-space: normal; }
   .edc-head h3 { font-size: 25px; }
-  .edc-cards.edc-cards { grid-template: none / repeat(2, minmax(0, 1fr)); max-height: none; }
+  .edc-cards.edc-cards { grid-template: none / repeat(2, minmax(0, 1fr)); align-content: start; min-height: calc(3 * ((.68 * (100cqw - 36px) - 34px) / 2 * .5625 + 43.35px) + 20px); } /* three rows, also when there are fewer */
   .edc .edc-card { height: auto; }
   .edc-pic { flex: none; aspect-ratio: 16 / 9; }
 }

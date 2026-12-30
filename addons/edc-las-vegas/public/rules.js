@@ -11,6 +11,7 @@ export const RULES = {
     { id: 'korea', match: '\\bedc.{0,12}(korea|incheon|seoul)' },
     { id: 'china', match: '\\bedc.{0,14}(china|shanghai|suzhou|guangdong|zhuhai)' },
     { id: 'colorado', match: `${edc}.{0,14}colorado` },
+    // Canceled before it happened. It's here so that a title with it isn't taken for Las Vegas.
     { id: 'portugal', match: `${edc}.{0,14}portugal` },
     { id: 'japan', match: '\\bedc.{0,12}(japan|tokyo)' },
     { id: 'uk', match: `${edc}.{0,12}(uk\\b|london|milton|united kingdom)` },
