@@ -1,0 +1,5 @@
+.rail [data-view="lumi-past"] { --b: #ffb35c; }
+.lumi { height: 100%; overflow-y: auto; }
+.lumi > .hint { margin: 14px 18px; }
+.lumi .preset-list { margin: 0 18px 18px; }
+.lumi .lumi-long { flex: none; }

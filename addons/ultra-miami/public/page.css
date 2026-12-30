@@ -1,0 +1,6 @@
+.rail [data-view="ultra-resistance"] { --b: #ff7b86; }
+#ultra-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 24px; }
+.ultra-day, .ultra-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ultra h3 { margin: 0; font-size: 17px; }
+.ultra-stage { display: grid; align-content: start; gap: 7px; margin-top: 14px; }
+.ultra-name b { font-size: 14.5px; }

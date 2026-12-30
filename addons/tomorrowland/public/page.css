@@ -1,0 +1,65 @@
+@import "past.css";
+.rail [data-view="tml-book"] { --b: #f0cf7a; }
+.tml { position: relative; height: 100%; min-height: 0; overflow: hidden; color: #3b2511; font-family: Georgia, "Times New Roman", serif; background: radial-gradient(900px 600px at 50% 20%, #2a1d4d, #140d2a);
+  --ps-back: radial-gradient(900px 300px at 50% 0, #2a1d4d, #140d2a); --ps-panel: #f0dfb5; --ps-edge: #a87420; --ps-glow: 0 0 30px #000a, inset 0 0 60px #7a4a1455; --ps-ink: #3b2511; --ps-soft: #6f4a1c; --ps-line: #8a5f1c77; --ps-box: #fff6dc;
+  --ps-chip: #d9bd80; --ps-chip-2: #cfae66; --ps-on: linear-gradient(#a83f31, #7d2018); --ps-on-ink: #ffeec2; --ps-yours: #dfe6b4; --ps-yours-ink: #2f5419; --ps-foot: #e3cb93; --ps-head: #6d2417; }
+.tml-page { height: 100%; overflow: hidden auto; display: flex; flex-direction: column; scrollbar-color: #d9b45b66 transparent; }
+.tml.has-ps .tml-page { visibility: hidden; }
+.tml-page > h2 { flex: none; margin: 8px 0 6px 36px; font: 700 28px/1.2 Georgia, serif; color: #fff6dc; }
+.tml-desk { flex: 1 0 auto; min-height: 620px; position: relative; margin: 0 128px 0 30px; }
+.tml-book { position: relative; z-index: 1; min-height: 620px; border-radius: 16px; box-shadow: 0 16px 34px #000b; }
+.tml-drawn { position: absolute; inset: 0; }
+.tml-drawn svg { display: block; }
+.tml-ribbons { position: absolute; z-index: 0; left: calc(100% - 12px); top: 28px; }
+.tml-ribbons svg { display: block; overflow: visible; }
+.ribbon { cursor: pointer; outline: none; }
+.ribbon:hover .silk { filter: brightness(1.18); }
+.ribbon:focus-visible .silk { stroke: #fff; stroke-width: 3; }
+.tml-text { position: absolute; inset: 86px 98px 90px; display: grid; grid-template-columns: 1fr 1fr; gap: 146px; }
+.tml-text section { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tml-kicker { margin: 0; text-align: center; font-variant: small-caps; letter-spacing: 2px; font-size: 18px; color: #7d4d14; }
+.tml-left h3 { margin: 2px 0 14px; text-align: center; font: 700 40px/1.12 Georgia, serif; color: #6d2417; text-shadow: 0 1px 0 #fff3cf; text-wrap: balance; }
+.tml-picture { flex: 0 1 300px; min-height: 90px; margin: 0 6px; overflow: hidden; border-radius: 2px; background: #cfae66; box-shadow: 0 0 0 5px #e7c878, 0 0 0 7px #8a5f1c; }
+.tml-picture img { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.18); }
+.tml :is(.tml-picture, .tml-still) img.gone { visibility: hidden; }
+.tml [hidden] { display: none !important; }
+.tml-tale { margin: 24px 0 0; min-height: 62px; font-size: 18px; line-height: 1.45; }
+.tml-tale b { float: left; width: 58px; height: 58px; margin: 0 12px 0 0; box-sizing: border-box; text-align: center; font: 700 42px/50px Georgia, serif; color: #ffe9ac; background: radial-gradient(circle at 20% 20%, #c9544a, #7d2018 70%); border: 3px solid #c99a3a; outline: 1px solid #6d4a18; border-radius: 4px; text-shadow: 0 2px 2px #0008; }
+.tml-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.tml .tml-label { flex: none; display: block; width: auto; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 8px; line-height: 0; cursor: pointer; filter: drop-shadow(0 3px 3px #3b1d0677); }
+.tml .tml-label:hover { filter: drop-shadow(0 3px 3px #3b1d0677) brightness(1.1); }
+.tml .tml-label:active { transform: translateY(1px); }
+.tml :is(.tml-label, .tml-poster, .tome):focus-visible { outline: 3px solid #7d2018; outline-offset: 2px; }
+.tml-top { flex: none; display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 10px; }
+.tml-top > div { flex: 1; text-align: center; }
+.tml-top h4 { margin: 8px 0; font: 700 27px/1.2 Georgia, serif; color: #6d2417; }
+.tml-top i { font: 400 30px/1 Georgia, serif; color: #a87420; }
+.tml .tml-poster { flex: none; width: auto; height: 236px; padding: 5px; border: 1px solid #8a5f1c; border-radius: 0; background: #fff3cf; box-shadow: 3px 5px 12px #3b1d0688; transform: rotate(-1.5deg); cursor: zoom-in; }
+.tml-poster img { display: block; height: 100%; max-width: 250px; object-fit: contain; }
+.tml.low .tml-poster { height: 140px; }
+.tml-sets { list-style: none; margin: 0; padding: 0; }
+.tml-sets li { display: flex; align-items: center; gap: 14px; height: 72px; border-bottom: 1px solid #8a5f1c66; }
+.tml-sets li:last-child { border-bottom: 0; }
+.tml-still { flex: none; position: relative; width: 96px; height: 56px; padding: 3px; box-sizing: border-box; background: #fff3cf; border: 1px solid #8a5f1c; }
+.tml-still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tml-still em { position: absolute; right: 5px; bottom: 5px; padding: 1px 4px; background: #000b; color: #fff; font: 600 11px/1.3 "Segoe UI", sans-serif; }
+.tml-who { flex: 1; min-width: 0; }
+.tml-who :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tml-who b { font-size: 19px; color: #4a2310; }
+.tml-who small { font-size: 13.5px; color: #6f4a1c; }
+.tml-shelf { flex: none; display: flex; align-items: flex-end; gap: 6px; height: 88px; margin: 12px 30px 8px; border-bottom: 13px solid #6b431f; border-radius: 0 0 6px 6px; }
+.tml .tome { flex: 1; min-width: 0; height: 64px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; border: 0; border-radius: 7px 7px 0 0; font: 700 16px/1.2 Georgia, serif; color: #fff0c4; box-shadow: none;
+  background: linear-gradient(90deg, #0008, #0000 6%, #e9c878 6%, #e9c878 calc(6% + 2px), #0000 calc(6% + 2px), #ffffff22 25%, #0000 70%, #0000 94%, #e9c878 94%, #e9c878 calc(94% + 2px), #0000 calc(94% + 2px), #0008), var(--c); }
+.tome span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tml .tome:hover { filter: brightness(1.15); }
+.tml .tome[aria-checked="true"] { height: 75px; font-size: 19px; outline: 2.5px solid #ffe3a0; outline-offset: -2px; }
+.tml .ps { font-family: "Segoe UI", system-ui, sans-serif; }
+.tml .ps-top h2 { font-family: Georgia, serif; }
+.tml.single .tml-desk { margin: 0 112px 0 14px; }
+.tml.single .tml-ribbons { left: calc(100% - 14px); }
+.tml.single .tml-text { inset: 86px 90px; display: flex; flex-direction: column; gap: 26px; }
+.tml.single .tml-left h3 { font-size: 30px; }
+.tml.single .tml-picture { flex: none; height: 210px; }
+.tml.single .tml-shelf { margin: 12px 8px 8px; gap: 3px; }
+.tml.single .tome { font-size: 11px; padding: 0 5px; }
+.tml.single .tml-who b { font-size: 17px; }

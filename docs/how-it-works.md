@@ -171,7 +171,7 @@ public/
   js/time.js     times and file names (shared with the server)
   js/ui.js       dialogs, toasts, API calls
 test/            see development.md
-addons/          your own add-ons (git-ignored)
+addons/          the festivals' add-ons, what they share, and their tests. Your own go here too (git-ignored)
 scripts/         downloads, desktop shortcut, screenshots, icon; start.cmd (Windows) and start.sh start a copy from Git
 docs/            the tutorials, the changelog, the roadmap, and this
 data/            (git-ignored) settings, saved sets and audio cache of a copy from Git

@@ -1,0 +1,58 @@
+# Who played, where there are no set times online: read from the festival's own poster, or from what the press wrote. Edition, year, source, names.
+edc brasil 2015 | poster | Skrillex, Steve Aoki, Goldfish, Vintage Culture, Audien, Deorro, Yellow Claw, Gorgon City, Dirtyphonics, Krewella, Zomboy, Martin Garrix, Tiësto, Above & Beyond, KSHMR, R3hab, Nervo, Knife Party, Excision
+edc las-vegas 2011 | Insomniac's final lineup, June 17, 2011 | Benny Benassi, Paul Oakenfold, Oakenfold, Tiësto, Skream, Benga, Swedish House Mafia, David Guetta, Above & Beyond, Avicii, Alesso, Steve Angello
+edc las-vegas 2012 | poster | Armin van Buuren, Hardwell, Dimitri Vegas & Like Mike, Afrojack, Kaskade, Alesso, Tritonal, R3hab, Knife Party, ATB, Above & Beyond, Martin Solveig, Avicii, Laidback Luke, FuntCase, AN21, Max Vangeli, Nicky Romero, Coone, Datsik, Nervo, Ferry Corsten, Gabriel & Dresden, Brennan Heart, Tommy Trash, Fedde Le Grand, Bassnectar, Josh Wink, Noisia, Sander van Doorn, Manufactured Superstars, Dada Life, Erick Morillo, Headhunterz, Tiësto, Carl Cox
+edc las-vegas 2012 | set times, Dancing Astronaut, June 2012 | Zatox, Evil Activities, Max Enforcer, Wildstylez, Noisecontrollers, BT, Super8 & Tab, Bingo Players
+edc las-vegas 2020 | official schedule, Friday | NGHTMRE, Ghastly, ARMNHMR, K?D, Chris Lorenzo, Claude VonStroke, Tchami, ZHU, Zeds Dead, Oliver Heldens, Valentino Khan, Deorro, Boombox Cartel, Subtronics, Borgore
+edc las-vegas 2020 | official schedule, Saturday | Ekali, Whethan, JSTJR, Dombresky, Wax Motif, Malaa, Benny Benassi, Kaskade, Don Diablo, KSHMR, Flosstradamus, Vini Vici, i_o, Nicole Moudaber
+edc las-vegas 2020 | official schedule, Sunday | Duke Dumont, Lee Foss, TOKiMONSTA, SIDEPIECE, AC Slater, David Guetta, Afrojack, Seven Lions, Z-Trip, DJ Z-Trip, SVDDEN DEATH, Yellow Claw, Elephante, ATLiens, 12th Planet
+edc las-vegas 2020 | Discovery Project, the artists themselves under their videos | AOTA, KYLEXI, Yellowtael
+edc las-vegas 2020 | Discovery Project, the artist under the video, Sunday | Tate Sedar
+edc las-vegas 2020 | Discovery Project, the title and Insomniac's text under the video, Friday | dyln
+edc chicago 2013 | poster | Destructo, Avicii, Sander van Doorn, Audien, Borgore, Tiësto, Morgan Page, Mat Zo, Jack Beats, Markus Schulz, Swanky Tunes, Hard Rock Sofa, Tritonal, Benny Benassi, Ferry Corsten, Sunnery James & Ryan Marciano, Gareth Emery
+edc china 2023 | poster | DJ Snake, Don Diablo, SAYMYNAME, Afrojack, 22bullets, Marvinz1r, Marvinzir, Carta, Nicky Romero
+edc china 2025 | poster | The Chainsmokers, Marshmello, JVNA, RayRay, Illenium, Dab the Sky, Slander, Lizzy Wang, Wooli
+edc mexico 2015 | poster | Arty, Coone, Dillon Francis, Dubfire
+edc mexico 2016 | poster | Martin Garrix, SNAILS, Axwell /\ Ingrosso, LNY TNZ, Alesso, Slander
+edc mexico 2017 | poster | Boombox Cartel, Kayzo, Sasha, John Digweed, Digweed, Jamie Jones, Atmozfears, Alesso, Valentino Khan, Tuneboy, Carnage
+edc mexico 2020 | poster | Armin van Buuren, Meduza, Valentino Khan, Jauz, Borgore, Da Tweekaz, Ben Nicky, Cash Cash, Carl Cox, Party Favor, David Guetta, Tom & Collins, Vini Vici, Tweekacore, ZEDD, Knife Party, Ghetto Kids, Deorro, Oliver Heldens, Lil Texas, Said The Sky, MOSKA, 12th Planet, Yellow Claw, Headhunterz, Martin Solveig, Jax Jones, Definitive, Daivy, Dayvi, D-Sturb, Madeon, Noise Dimentionz, Universe Controller, Kayzo, Svdden Death, Aranxa, Jonas Blue, NGHTMRE, Ekali, Diplo, NIGHTSTALKER, KSHMR, Kutski, MAAHEZ, Zomboy, Nitti Gritti
+edc orlando 2011 | lineup, Consequence, May 2011 | Ferry Corsten, Benny Benassi
+edc orlando 2012 | poster | Armin van Buuren
+edc orlando 2013 | poster | Kaskade, Madeon, Candyland, Brillz, 12th Planet, New World Punx, UZ, Umek, Cedric Gervais, Zeds Dead, Luminox, Nadastrom, Excision, 3LAU, Arty, Cosmic Gate, PsoGnar, R3hab, Gareth Emery
+edc orlando 2021 | poster | Kygo, Alan Walker, ZEDD, Galantis, Tiësto, Armin van Buuren, Said The Sky, KSHMR, Seven Lions, Joyryde, Tchami, NGHTMRE, Svdden Death, Factor B, ATLiens, DJ Diesel, Diesel, Loud Luxury, Kaskade, Afrojack, R3HAB, Acraze, Dimension, Matroda, Cash Cash, John Summit, Liquid Stranger, Hot Since 82, Grum, William Black, LP Giobbi, Magic Mike, Jauz, Haliene, Vintage Culture, Paul van Dyk, Cosmic Gate, Black Coffee
+edc korea 2019 | poster | DJ Snake, Yellow Claw, Deadmau5
+edc edsea 2023 | poster | Slander, Dimension
+edc japan 2017 | poster | Armin van Buuren, Yellow Claw, Martin Garrix, Afrojack, Marshmello, Axwell λ Ingrosso, ZEDD
+edc japan 2018 | poster | Alan Walker, Deadmau5, Martin Garrix, Steve Aoki, Dimitri Vegas & Like Mike, R3hab, Alison Wonderland, Illenium, Kayzo, Vini Vici, NGHTMRE, Slander, Salvatore Ganacci, Loudpvck, Don Diablo, Jai Wolf
+edc japan 2019 | poster | Skrillex, Major Lazer, KSHMR, Tiësto, Joyryde, Armin van Buuren, Mija
+edc new-york 2012 | poster | Sebastian Ingrosso, Avicii, R3hab, Armin van Buuren, ATB, Alesso
+edc new-york 2013 | poster | Steve Angello, Afrojack, Danny Avila, Dirty South, Zeds Dead, Nicky Romero, Bassjackers, Porter Robinson, Quintino, Rebecca & Fiona, Gareth Emery, Morgan Page, Sultan & Ned Shepard, ATB, AN21, Max Vangeli, R3hab, Arty, Chuckie, Sunnery James & Ryan Marciano
+edc new-york 2014 | poster | Dannic, Martin Garrix, Hardwell, New World Punx, Headhunterz, Krewella, Steve Angello, Carl Cox, Loco Dice, Ummet Ozcan
+edc new-york 2015 | poster | Carnage, Tchami, Tiësto, Martin Garrix, Flosstradamus, Firebeatz, Knife Party, Seven Lions, Flux Pavilion, Sunnery James & Ryan Marciano, Bassnectar, Umek
+edc new-york 2016 | poster | ZEDD, Oliver Heldens, Chris Liebing, Marshmello, Drezo, Dimitri Vegas & Like Mike
+edc los-angeles 2009 | set times on the poster | ATB
+edc los-angeles 2010 | reviews, The Untz | Swedish House Mafia, Kaskade, Above & Beyond
+edc uk 2014 | poster | Avicii
+tml brasil 2015 | poster | Armin van Buuren, Blasterjaxx, Yves V, Laidback Luke, Tropkillaz, David Guetta, Hardwell, Dannic
+tml brasil 2015 | second phase, Music Times, March 2015 | Afrojack, DVBBS, Borgore, Ummet Ozcan
+tml brasil 2016 | poster | David Guetta, Armin van Buuren, Nicky Romero, Ummet Ozcan, Dimitri Vegas & Like Mike, Paranormal Attack, ParanormalAttack, Yves V, Lost Frequencies, FractaLL, Sunnery James & Ryan Marciano, DUBDOGZ
+tml tomorrowworld 2013 | full lineup, EDMTunes, June 2013 | Hardwell, Armin van Buuren, AFROKI, Afrojack, Nicky Romero, Steve Aoki, NERVO, Axwell, Calvin Harris, R3hab, Dimitri Vegas & Like Mike, Sebastian Ingrosso, Sander van Doorn, Tiësto, Quintino, Benny Benassi, Yves V, Laidback Luke, Fedde Le Grand, Simon Patterson
+tml china 2025 | poster | Halō
+tml unity 2025 | poster | Subtronics, Sara Landry
+edc chicago 2013 | recordings, Dancing Astronaut, May 2013 | EDX, Style of Eye, Inphinity
+edc mexico 2020 | poster | Tiësto
+edc mexico 2025 | set times, FestTimetable | KSHMR, BLOND:ISH, Vintage Culture
+edc mexico 2026 | filmed by three people from the crowd | Steve Angello
+edc mexico 2026 | the artist's own channel | Valentino Khan
+edc new-york 2013 | review, Raver Rafting | Seven Lions
+edc new-york 2014 | review, MTV | Thomas Gold
+edc new-york 2015 | set times, Thump | Oliver Heldens
+edc las-vegas 2023 | Subtronics's own channel: a surprise | Subjohnics
+edc las-vegas 2024 | the artist's own channel | Kayzo, Hugel b2b Grossomoddo
+edc thailand 2026 January | lineup, EDM Identity and others, December 2025 | Armin van Buuren
+edc mexico 2022 | poster | Black Tiger Sex Machine, CamelPhat, DERLOW, Diesel, DJ Diesel, Fito Silva, Giuseppe Ottaviani, Kill the Clowns, PAN-POT, Reinier Zonneveld, Svdden Death, The Martinez Brothers, Michael Bibi, Abraham Ramirez, ARTIX, Borgore, Boris Brejcha, Carl Cox, Deadmau5, DJ Snake, Zedd, Alesso, Alan Walker, The Chainsmokers, John Summit, Vintage Culture, Seven Lions, Rezz, Timmy Trumpet, Dillon Francis, Dimitri Vegas & Like Mike, Fisher, Tchami, Malaa, Mariana Bo
+edc mexico 2023 | poster | Above & Beyond, Adam Beyer, Alison Wonderland, Alok, Aluna, Amémé, ANNA, Artbat, ATLiens, Audien, Audiofreq, Avision, Azzecca, Bhaskar, Bizarrap, BLOND:ISH, Born Dirty, Brian Cross, Charlotte de Witte, Chris Lake, Chris Stussy, CID, Cirez D, Code Black, Coone, Cosmic Gate, Deorro, Dimitri Saidi, Diplo, Disco Lines, DJ Anime, Dom Dolla, Dr. Fresch, Elderbrook, Eli Brown, Eli & Fur, Eric Prydz, Galantis, Giuseppe Ottaviani, Gorgon City, Hector Oaks, Honeyluv, Hugel, I Hate Models, Illenium, James Hype, Jerro, Jessica Audiffred, Joseph Capriati, JSTJR, Kölsch, Kompany, K?D, LAYZ, Liquid Stranger, LP Giobbi, Mandragora, Marco Carola, Mariana Bo, MaRLo, Marshmello, Martin Garrix, Matroda, Meduza, Michael Bibi, Midnight Tyrannosaurus, Mochakk, NGHTMRE, Nicky Romero, Noizu, Paco Osuna, Pauline Herr, Pretty Pink, Rebolledo, R3hab, San Pacho, Shubostar, SIDEPIECE, Slander, Subtronics, Sullivan King, Sussie, Sussie 4, Tale Of Us, Tiësto, Tini Gessler, Tinlicker, TNT, Tom & Collins, Westend, Zombies In Miami, Zomboy, 999999999
+edc mexico 2024 | poster | Tchami, Malaa
+edc las-vegas 2013 | poster | Audien, Avicii, Bingo Players, Carl Cox, Carnage, Clockwork, RL Grime, Cosmic Gate, Dillon Francis, Doctor P, Dubfire, Indecent Noise, John Digweed, Krewella, Major Lazer, Markus Schulz, Mat Zo, Morgan Page, Simon Patterson, Sunnery James & Ryan Marciano, Super8 & Tab, Tiësto, Tritonal, Zeds Dead, Above & Beyond, Afrojack, Armin van Buuren, Arty, ATB, Calvin Harris, Dada Life, Dash Berlin, Datsik, Dog Blood, Empire of the Sun, Eric Prydz, Fedde Le Grand, Ferry Corsten, Gareth Emery, Hardwell, Headhunterz, Kaskade, Knife Party, Laidback Luke, Madeon, Nervo, Nicky Romero, Porter Robinson, R3hab, Sander van Doorn, Steve Angello, Thomas Gold, W&W, Wolfgang Gartner
+edc china 2018 April | poster | Alison Wonderland, Oliver Heldens, Martin Garrix, Hardwell, Deadmau5, Illenium, Seven Lions, Tchami, W&W
+edc mexico 2018 | poster | Key4050, Tiësto, Deadmau5, Zedd, Above & Beyond, Eric Prydz, Marshmello, Headhunterz, Slander, Illenium, Rezz, Vini Vici

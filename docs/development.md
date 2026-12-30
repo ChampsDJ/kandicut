@@ -58,6 +58,9 @@ folders, so your real settings, recordings and sets are never touched:
 | `config.test.js` | loading settings from an older version or another system, or a broken file, and values that make no sense |
 | `time.test.js` | the smaller pieces |
 
+`node --test addons/festival-tests/pages.test.js` clicks through the festivals' add-ons. Run it after a change to one of them, or to what add-ons get. What several of them
+use is in `addons/shared`: change it there, then `node addons/shared/sync.mjs` copies it.
+
 `npm run test:messy` isn't part of `npm test`. Three messy users go through the page at once, with throwaway folders and a pretend
 stream. After every step it looks for errors, a page that stands still, sets that disappear or aren't saved, files that changed, and
 messages that make no sense. Every run is different: `npm run test:messy -- --seed 7` makes the same choices as the one that said

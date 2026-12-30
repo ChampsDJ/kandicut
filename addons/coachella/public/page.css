@@ -1,0 +1,9 @@
+.rail [data-view="coachella-weekends"] { --b: #ff8a4c; }
+.weekends .search input { padding-left: 14px; }
+.cw-row { display: grid; grid-template-columns: minmax(110px, 1fr) repeat(2, minmax(0, 1.4fr)); align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-size: 14.5px; }
+.cw-row > b { overflow: hidden; text-overflow: ellipsis; }
+.cw-row > div { display: grid; gap: 6px; }
+.cw-top { color: var(--ink-soft); }
+.cw-none { padding-left: 12px; font-size: 13.5px; color: var(--ink-faint); }
+#cw-list { list-style: none; margin: 0; padding: 0; }
+@container main (max-width: 760px) { .weekends > .head { flex-wrap: wrap; height: auto; padding-block: 8px; } }

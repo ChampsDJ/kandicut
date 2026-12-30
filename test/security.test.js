@@ -270,7 +270,8 @@ test('the downloads only take the app\'s own files', inGit ? {} : { skip: 'not a
   for (const f of ['data/config.json', 'data/projects/x.json', 'addons/mine/addon.mjs', 'CLAUDE.md', 'CLAUDE.local.md', '.env', '.git/config', 'dist/x.zip', 'test/helpers/harness.js', 'scripts/package.mjs']) {
     assert.doesNotMatch(f, DESKTOP_FILES);
   }
-  assert.deepEqual(inGit.filter((f) => f.startsWith('addons/')), ['addons/README.txt'], 'your own add-ons stay yours');
+  const ours = /^addons\/(README\.txt$|(coachella|edc-las-vegas|luminosity|tomorrowland|ultra-miami|shared|festival-tests)\/)/;
+  assert.deepEqual(inGit.filter((f) => f.startsWith('addons/') && (!ours.test(f) || f.startsWith('addons/shared/found/'))), [], 'your own add-ons stay yours');
   for (const f of inGit) assert.doesNotMatch(f, /(^|\/)(data|dist|node_modules)\/|\.env|\.pem$|\.key$|config\.json$|\.local\.|CLAUDE/, `${f} doesn't belong in git`);
 });
 

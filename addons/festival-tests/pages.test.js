@@ -1,0 +1,290 @@
+// The five festivals, for real: their set times, and their own pages clicked through. Run from KandiCUT: node --test addons/festival-tests/*.test.js
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ROOT, startServer, tempDir } from '../../test/helpers/harness.js';
+import { openBrowser } from '../../test/helpers/browser.js';
+import { parseTimetable, timesFor } from '../../public/js/timetable.js';
+import { COPIES } from '../shared/sync.mjs';
+import { played, readTitle, whichOf, withoutDoubles } from '../shared/titles.js';
+import { RULES as EDC } from '../shared/edc-rules.js';
+import { RULES as TML } from '../shared/tml-rules.js';
+import { feathersFor, placeYears } from '../edc-las-vegas/public/owl.js';
+import { addonFiles } from './look.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const IDS = ['coachella', 'edc-las-vegas', 'luminosity', 'tomorrowland', 'ultra-miami'];
+const tmp = tempDir('fests');
+after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+const files = addonFiles(IDS);
+const config = { outputDir: tmp, setsDir: tmp, preset: 'Any Show', presets: [], ytdlpPath: path.join(HERE, 'fake-twitch.mjs'), streamlinkPath: path.join(ROOT, 'test/fixtures/fake-streamlink.mjs') };
+const time = (ms, timeZone) => new Date(ms).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
+
+for (const id of IDS) test(`${id}: every line is read, nobody overlaps on a stage, and set lengths make sense`, async () => {
+  const { festival, preset } = await import(`../${id}/addon.mjs`);
+  const { days, problems } = parseTimetable(String(files[`addons/${id}/timetable.txt`]), preset.settings.timeZone);
+  assert.deepEqual(problems, []);
+  const odd = [];
+  for (const d of days) for (const s of d.stages) s.sets.forEach((x, i) => {
+    const min = (x.end - x.start) / 60000;
+    if (min < 10 || min > 300) odd.push(`${d.date} ${s.name} ${x.name}: ${min} min`);
+    if (s.sets[i + 1] && s.sets[i + 1].start < x.end) odd.push(`${d.date} ${s.name}: ${x.name} overlaps ${s.sets[i + 1].name}`);
+  });
+  assert.deepEqual(odd, []);
+  const names = new Set(days.flatMap((d) => d.stages.map((s) => s.name)));
+  for (const s of Object.keys(festival.stages)) assert.ok(names.has(s), `${s} is on the timetable`);
+  // Its own recordings find their set times again.
+  for (const d of days) for (const s of d.stages) assert.ok(timesFor(`${festival.name} ${d.date.slice(0, 4)} ${d.label} - ${s.name}`, { days, zone: preset.settings.timeZone, startedAt: s.sets[0].start, duration: 3600 }).startsWith(`${s.name}\n${time(s.sets[0].start, preset.settings.timeZone)}`), `${d.label} ${s.name}`);
+});
+
+test('what the add-ons share is the same in each', () => {
+  for (const [from, to] of COPIES) assert.equal(fs.readFileSync(to, 'utf8'), fs.readFileSync(from, 'utf8'), `${to}: run node addons/shared/sync.mjs`);
+});
+
+test('titles of videos', () => {
+  const edc = (t) => { const x = readTitle(t, EDC); return x && [x.edition, x.year, x.artist, x.stage, x.weekend].filter(Boolean).join(' / '); };
+  const tml = (t) => { const x = readTitle(t, TML); return x && [x.edition, x.year, x.artist, x.stage, x.weekend].filter(Boolean).join(' / '); };
+  assert.equal(edc('Dom Dolla Live @ EDC Las Vegas, 2024 (circuitGROUNDS)'), 'las-vegas / 2024 / Dom Dolla / circuitGROUNDS');
+  assert.equal(edc('DJ SNAKE - Live @ EDC KOREA 2019'), 'korea / 2019 / DJ Snake');
+  assert.equal(edc('EDC Orlando 2025 - Ganja White Night Full Set'), 'orlando / 2025 / Ganja White Night');
+  assert.equal(edc('WORSHIP @ EDC Las Vegas 2024 | cosmicMEADOW | Sub Focus, Dimension'), 'las-vegas / 2024 / WORSHIP / cosmicMEADOW');
+  assert.equal(edc('2026/12/18 - EDC Thailand - Above and Beyond'), 'thailand / 2026 / Above and Beyond');
+  assert.equal(tml('Dimitri Vegas & Like Mike - Live At Tomorrowland 2024 Mainstage (FULL SET 4K UHD)'), 'belgium / 2024 / Dimitri Vegas & Like Mike / Mainstage');
+  assert.equal(tml('Swedish House Mafia WE2 | Tomorrowland 2024'), 'belgium / 2024 / Swedish House Mafia / 2');
+  assert.equal(tml('TomorrowWorld 2014 | Steve Aoki'), 'tomorrowworld / 2014 / Steve Aoki');
+  assert.equal(edc('Subtronics EDC Mexico 2026 Ful'), 'mexico / 2026 / Subtronics');
+  assert.equal(edc('DonDiablo LIVE @ EDC Las Vegas 2017'), 'las-vegas / 2017 / Don Diablo');
+  assert.equal(edc('SPACE 92 @ EDC Mexico 2025'), 'mexico / 2025 / Space 92');
+  assert.equal(tml('Lost Frequencies | Tomorrowland 2019'), 'belgium / 2019 / Lost Frequencies');
+  for (const t of ['EDC Las Vegas 2024 aftermovie', 'EDC 2026 Thailand LIVE 🎧 Martin Garrix, DJ Snake | Mainstage EDM', 'Tiësto live at Ultra 2019', 'EDC full set', 'Tiësto EDC 2018 and EDC 2019', '']) assert.equal(edc(t), null, t);
+  const twice = [{ year: '2026 January' }, { year: '2026 December' }];
+  assert.deepEqual(['EDC Thailand 2026', '2026/12/18 - EDC Thailand', 'EDC Thailand Dec 2026'].map((t) => whichOf(twice, t).year), ['2026 January', '2026 December', '2026 December']);
+});
+
+test('sets on somebody\'s own channel, and nothing twice', () => {
+  const known = new Map([['tiesto', 'Tiësto'], ['kshmr', 'KSHMR']]);
+  const on = (channel, title) => readTitle(title, EDC, { channel, known })?.artist;
+  assert.equal(on('Tiësto', 'Live at EDC Las Vegas 2024 (Full Set)'), 'Tiësto', "the channel's name, when the title has none");
+  assert.equal(on('KSHMRVEVO', 'EDC Las Vegas 2023 Full Set'), 'KSHMR');
+  assert.equal(on('Tiësto', 'KSHMR | EDC Las Vegas 2023'), 'KSHMR', 'somebody else, on that channel');
+  assert.equal(on('Some Fan', 'EDC Las Vegas 2023 Full Set'), undefined);
+  assert.equal(on('Best Damn EDC', 'The Ultimate Mini Kit for EDC 2024'), undefined, 'pocket knives');
+  for (const t of ['EDC Las Vegas 2026 | Tiësto x KSHMR | Mainstage EDM Live Set 2026', 'EDC Las Vegas 2025 | Kygo vs Meduza | Epic Live Performance']) assert.equal(on('EDM Whatever', t), undefined, 'made up');
+  let n = 0;
+  const left = (...l) => withoutDoubles(l.map(([artist, seconds, more]) => ({ id: `v${n += 1}`, artist, seconds, views: 10, ...more }))).map((s) => `${s.artist} ${s.seconds}`).sort();
+  assert.deepEqual(left(['A b2b B', 3000], ['B & A', 2900], ['b vs. a', 3300]), ['A b2b B 3000'], 'the same two, in any order');
+  assert.deepEqual(left(['A', 3000, { views: 900 }], ['A', 3100, { own: 1 }]), ['A 3100'], "the artist's own goes first");
+  assert.deepEqual(left(['A', 3000], ['A b2b B', 3002]), ['A 3000'], 'one recording, two titles');
+  assert.deepEqual(left(['A', 3000], ['A b2b B', 4000], ['A presents C', 5000]), ['A 3000', 'A b2b B 4000', 'A presents C 5000'], 'three shows');
+  assert.deepEqual(left(['A', 3600, { weekend: 1 }], ['A', 3601, { weekend: 2 }], ['A', 3500]), ['A 3600', 'A 3601'], 'two weekends');
+});
+
+test('only who really played there', () => {
+  const lineup = { tiesto: 1, blacktigersexmachine: 1, kaiwachi: 1, djdiesel: 1, martingarrix: 1, subtronics: 1, levelup: 1 };
+  for (const n of ['Tiësto', 'BTSM', 'Black Tiger Sex Machine b2b Kai Wachi', 'Skull Machine', 'Diesel', 'LEVELTRONICS', 'Martin Garrix & Tiësto']) assert.equal(played(lineup, n), true, n);
+  for (const n of ['Mossy Newcomer', 'Tiësto b2b Mossy Newcomer', '', 'constructor']) assert.equal(played(lineup, n), false, n);
+  assert.equal(played(undefined, 'Tiësto'), false, 'nobody knows');
+});
+
+test('a feather for every year, also the next ones', () => {
+  for (const n of [1, 2, 3, 4, 17, 18, 19, 25, 30]) {
+    const placed = placeYears(Array.from({ length: n }, (_, i) => ({ year: String(2011 + i) })));
+    assert.ok(placed.every((p) => p.out >= 0 && p.out < feathersFor(n)), `${n} years fit`);
+    assert.equal(new Set(placed.map((p) => `${p.side} ${p.out}`)).size, n, `${n} feathers`);
+  }
+  assert.deepEqual(placeYears([{ year: 'a' }, { year: 'b' }, { year: 'c' }]).map((p) => [p.side, p.out]), [[-1, 0], [1, 0], [1, 1]], 'close to the owl, and outward');
+});
+
+for (const id of ['edc-las-vegas', 'tomorrowland']) test(`${id}: its editions, posters and sets belong together`, () => {
+  const read = (f) => JSON.parse(files[`addons/${id}/public/${f}`]);
+  const editions = read('editions.json'), sets = read('sets.json');
+  const posters = new Set(Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/posters/`)).map((f) => f.split('/').at(-1)));
+  for (const e of editions) {
+    assert.deepEqual(e.years.map((y) => Number.parseInt(y.year, 10)), e.years.map((y) => Number.parseInt(y.year, 10)).sort((a, b) => a - b), `${e.name} in order`);
+    for (const y of e.years) { assert.ok(y.when, `${e.name} ${y.year}`); if (y.poster) assert.ok(posters.delete(y.poster), `${y.poster} is there`); }
+  }
+  assert.deepEqual([...posters], [], 'none too many');
+  for (const [e, years] of Object.entries(sets)) for (const [y, list] of Object.entries(years)) {
+    assert.ok(editions.find((x) => x.id === e)?.years.some((x) => x.year === y), `${e} ${y}`);
+    for (const s of list) assert.ok(/^[\w-]{11}$/.test(s.id) && s.artist.length > 1 && s.seconds >= 1100, JSON.stringify(s));
+  }
+});
+
+test('their pages', async () => {
+  // The pretend site with the videos' pictures. It has no large ones.
+  const asked = [];
+  const PIC = fs.readFileSync(path.join(ROOT, 'docs/images/readme-source.png'));
+  const site = http.createServer((req, res) => { asked.push(req.url); if (req.url.includes('maxres') || req.url.includes('kG0SVvz9e-g')) return res.writeHead(404).end(); res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(PIC); });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const srv = await startServer({ config, files, desktop: () => null, env: { KANDI_PICTURES: `http://127.0.0.1:${site.address().port}`, KANDI_DOWNLOAD_PAUSE: '2' } });
+  const page = await openBrowser({ width: 1500, height: 950, timezone: 'Asia/Tokyo' });
+  const ev = (x) => page.evaluate(x);
+  const shot = async (name) => { if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, `${name}.png`)); };
+  let n = 0;
+  const go = async (name, view, ready) => {
+    await srv.api('POST', '/api/preset', { action: 'use', name });
+    await page.goto(`${srv.url}/?${n += 1}#${view}`);
+    await page.waitFor(ready, { what: `${name}'s page` });
+  };
+  const picks = async (id) => (await srv.api('GET', `/api/festival?id=${id}`)).json.picks;
+  try {
+    const press = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new MouseEvent('click', { bubbles: true }))`); // for a feather, which is no box
+    const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).innerText.replace(/\\s+/g, ' ').trim()`);
+    await go('EDC Las Vegas', 'edc-sky', "document.querySelectorAll('.edc-card').length === 6");
+    assert.equal(await ev("document.querySelectorAll('.feather').length"), 17, '2011 to 2027');
+    assert.match(await text('.edc-head'), /^kineticJOURNEY Las Vegas 2026 · May 15 to 17/);
+    await page.waitFor("[...document.querySelectorAll('.edc-pic img')].slice(1).every((i) => i.naturalWidth > 0)", { what: 'the pictures' });
+    await page.waitFor("document.querySelector('.edc-pic img').classList.contains('gone')", { what: 'one without a picture' });
+    await shot('edc');
+    await press('[data-year="2020"]');
+    assert.match(await text('.edc-head'), /^Virtual RAVE-A-THON/);
+    await ev("document.querySelector('[data-year=\"2020\"]').focus()");
+    await page.key('ArrowRight');
+    assert.match(await text('.edc-head'), /^kineticZEN/);
+    assert.equal(await ev("document.activeElement.dataset.year"), '2021', 'the keyboard stays on the feathers');
+    await press('[data-year="2027"]');
+    assert.match(await text('.edc-head'), /^Las Vegas 2027 Dusk: May 14 to 16\. Dawn: May 21 to 23/);
+    await press('[data-place="korea"]');
+    assert.deepEqual(await ev("[...document.querySelectorAll('.feather')].map((f) => f.dataset.year)"), ['2019', '2025', '2026']);
+    for (let i = 0; i < 2 && !(await ev("Boolean(document.querySelector('[data-place=\"colorado\"]'))")); i++) await press('[data-place="more"]');
+    await press('[data-place="colorado"]');
+    assert.match(await text('.edc-head'), /^Colorado 2011 .*June 11 Look for Sets$/);
+    await page.click('.edc-poster:not([hidden]), .edc-all');
+    await page.waitFor("!document.querySelector('.edc .ps').hidden", { what: 'All Sets, with nothing in it' });
+    assert.equal(await text('.edc .ps-none'), 'No sets yet.');
+    await page.key('Escape');
+    assert.equal(await ev("document.querySelector('.edc .ps').hidden"), true);
+    while (!(await ev("Boolean(document.querySelector('[data-place=\"las-vegas\"]'))"))) await press('[data-place="more"]');
+    await press('[data-place="las-vegas"]');
+    await page.click('.edc-poster');
+    await page.waitFor("document.querySelector('.ps-big img')?.naturalWidth > 500", { what: 'the poster, large' });
+    await page.key('Escape');
+    assert.equal(await ev("Boolean(document.querySelector('.ps-big'))"), false);
+
+    // All Sets: filters, choosing, one size for all, and one after the other.
+    await page.click('.edc-all');
+    const many = await ev("document.querySelectorAll('.edc .ps-card').length");
+    assert.ok(many > 80, `${many} sets`);
+    await page.click('.edc [data-day="Friday"]');
+    const friday = await ev("document.querySelectorAll('.edc .ps-card').length");
+    assert.ok(friday > 5 && friday < many);
+    await page.click('.edc [data-day=""]');
+    await page.type('.edc .ps-find', 'tiesto');
+    await page.waitFor("document.querySelectorAll('.edc .ps-card').length === 1", { what: 'Tiësto, without the dots' });
+    await page.click('.edc .ps-card');
+    await page.type('.edc .ps-find', '');
+    await page.waitFor(`document.querySelectorAll('.edc .ps-card').length === ${many}`, { what: 'everybody again' });
+    await page.click('.edc .ps-grid li:nth-child(2) .ps-card');
+    await page.click('.edc .ps-grid li:nth-child(3) .ps-card');
+    await page.click('.edc .ps-grid li:nth-child(3) .ps-card');
+    assert.match(await text('.edc .ps-foot'), /^2 sets chosen 2 h \d+ min/);
+    await shot('edc-all');
+    await page.click('.edc .ps-get');
+    await page.waitFor("document.querySelectorAll('#dlg-body [name=size]').length === 2", { what: 'the question which size' });
+    await shot('edc-size');
+    await page.click('#dlg-ok');
+    await srv.waitFor(async () => (await srv.state()).jobs.filter((j) => j.type === 'download').length === 2, { what: 'two downloads' });
+    await page.waitFor("document.querySelectorAll('.edc .ps-card[data-state=\"waiting\"]').length > 0", { what: 'the second one waiting on its card' });
+    await shot('edc-jobs');
+    await srv.waitFor(async () => (await srv.state()).jobs.filter((j) => j.type === 'download' && j.status === 'done').length === 2, { what: 'both of them' });
+    assert.ok(fs.existsSync(path.join(tmp, 'Tiësto - EDC Las Vegas 2026.mp4')), fs.readdirSync(tmp).join());
+    await page.waitFor("document.querySelectorAll('.edc .ps-card[data-state=\"yours\"]').length === 2", { what: 'them to be Yours' });
+    assert.equal(await ev("document.querySelector('.edc .ps-foot').hidden"), true, 'nothing chosen any longer');
+
+    // New ones: only a finished, long enough set of this edition and year, by somebody who really played there and isn't in the list yet.
+    await page.click('.edc .ps-look');
+    await page.waitFor(`document.querySelectorAll('.edc .ps-card').length === ${many + 1}`, { what: 'the new set' });
+    const more = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'past-edc-las-vegas.json'), 'utf8'));
+    assert.deepEqual(more, { 'las-vegas': { 2026: [{ id: 'newset00001', artist: 'Massimiliano Pagliara', seconds: 3600, stage: 'cosmicMEADOW' }] } });
+    await page.click('.edc .ps-back');
+    const before = asked.length;
+    assert.equal((await fetch(`${srv.url}/api/addons/edc-las-vegas/picture?id=OI02QgEA1Zw`)).status, 200);
+    assert.equal(asked.length, before, 'a picture is only fetched once');
+    for (const bad of ['../../config', 'short', '', 'OI02QgEA1Zw/x']) assert.equal((await fetch(`${srv.url}/api/addons/edc-las-vegas/picture?id=${encodeURIComponent(bad)}`)).status, 400, bad);
+    assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: 'las-vegas', year: '1999' })).status, 400);
+    assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: '__proto__', year: '2026' })).status, 400);
+
+    await go('Ultra Miami', 'ultra-resistance', "document.querySelectorAll('.ultra-stage').length === 6");
+    await page.click('.ultra-stage [data-all]');
+    await srv.waitFor(async () => (await picks('ultra-miami')).length === 5, { what: 'one stage, one day' });
+    await shot('ultra');
+    await page.click('.ultra-stage [data-all]');
+    await srv.waitFor(async () => (await picks('ultra-miami')).length === 0, { what: 'it to be off again' });
+
+    await go('Coachella', 'coachella-weekends', "document.querySelectorAll('#cw-list li').length > 100");
+    const all = await ev("document.querySelectorAll('#cw-list li').length");
+    await page.click('label:has([value="both"])');
+    await page.waitFor(`document.querySelectorAll('#cw-list li').length < ${all}`, { what: 'who plays both' });
+    const both = await ev("document.querySelectorAll('#cw-list li').length");
+    await shot('coachella');
+    await page.click('label:has([value="one"])');
+    await page.waitFor(`document.querySelectorAll('#cw-list li').length === ${all - both}`, { what: 'the rest' });
+    await page.click('label:has([value="all"])');
+    await page.type('#cw-search', 'katseye');
+    await page.waitFor("document.querySelectorAll('#cw-list li').length === 1", { what: 'one artist' });
+    await page.click('#cw-list .set-bead');
+    await srv.waitFor(async () => (await picks('coachella')).length === 1, { what: 'the choice' });
+    await page.type('#cw-search', '***');
+    await page.waitFor("document.querySelector('#cw-count').textContent !== '1 artist'", { what: 'only signs: no crash' });
+
+    await go('Tomorrowland', 'tml-book', "document.querySelectorAll('.tml-sets li').length >= 3 && document.querySelector('.tml-drawn svg')");
+    assert.match(await text('.tml-left'), /^The Story of 2026 Consciencia J ?uly 17 to 19 and 24 to 26, in De Schorre, Boom\. \d+ of its sets are on YouTube\./i);
+    assert.equal(await ev("document.querySelectorAll('.ribbon').length"), 16);
+    assert.equal(await ev("(() => { const t = document.querySelector('.tml-text').getBoundingClientRect(); return [...document.querySelectorAll('.tml-text section > *:not([hidden])')].every((x) => x.getBoundingClientRect().bottom <= t.bottom + 1); })()"), true, 'everything is on the page');
+    await page.waitFor("document.querySelector('.tml-picture img').naturalWidth > 0", { what: "the small picture, because there's no large one" });
+    await shot('tomorrowland');
+    await press('.ribbon[data-year="2012"]');
+    assert.match(await text('.tml-left'), /The Book of Wisdom/);
+    assert.equal(await ev("document.querySelector('.tml-poster').hidden"), true, 'no empty frame');
+    await page.click('[data-edition="unity"]');
+    assert.equal(await ev("document.querySelectorAll('.ribbon').length"), 1);
+    await page.click('[data-edition="brasil"]');
+    await press('.ribbon[data-year="2027"]');
+    assert.match(await text('.tml-right'), /Still to Be Written/);
+    assert.equal(await ev("document.querySelectorAll('.tml-acts > *').length"), 0);
+    await page.click('[data-edition="belgium"]');
+    await page.click('[data-get]');
+    await page.waitFor("document.querySelectorAll('#dlg-body [name=size]').length === 2", { what: 'the question which size' });
+    await page.click('#dlg-ok');
+    await page.waitFor("document.querySelector('[data-get]').dataset.words === 'In Your Book'", { what: 'it to be in your book' });
+    await page.click('[data-all]');
+    await page.click('.tml [data-day="w2"]');
+    assert.ok(await ev("document.querySelectorAll('.tml .ps-card').length > 5"), 'the second weekend');
+    await shot('tomorrowland-all');
+    await page.key('Escape');
+
+    await go('Luminosity', 'lumi-past', "document.querySelectorAll('#lumi-list li').length === 4");
+    const row = (i) => ev(`document.querySelector('#lumi-list li:nth-child(${i})').innerText.replace(/\\s+/g, ' ')`);
+    assert.match(await row(2), /^Thursday, June 25, 2026 .*Markus Schulz/);
+    assert.match(await row(4), /^Broadcast New one/);
+    await shot('luminosity');
+    await page.click('#lumi-list li:nth-child(2) button');
+    await srv.waitFor(async () => (await srv.state()).jobs.some((j) => j.file?.startsWith('Luminosity')), { what: 'the download' });
+    const job = (await srv.state()).jobs.find((j) => j.file?.startsWith('Luminosity'));
+    assert.match(job.file, /^Luminosity 2026 Thursday 19\.00\.mp4$/);
+    assert.match(timesFor(job.file.replace('.mp4', ''), { days: parseTimetable(String(files['addons/luminosity/timetable.txt']), 'Europe/Amsterdam').days, zone: 'Europe/Amsterdam' }), /^Mainstage Beach\n12:00/);
+
+    // Small, and with no set times at all.
+    await page.viewport(720, 500);
+    for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li']]) {
+      await go(name, view, `document.querySelector('${ready}')`);
+      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
+      await shot(`small-${view}`);
+    }
+    for (const [name, view, id] of [['Ultra Miami', 'ultra-resistance', 'ultra-miami'], ['Coachella', 'coachella-weekends', 'coachella']]) {
+      await go(name, view, `document.querySelector('#view-${view} .set-bead')`);
+      assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, `${name} fits`);
+      await shot(`small-${id}`);
+      for (const text of ['', '2027-05-01 Only\nNew Tent\n20:00 <img src=x onerror=alert(1)>']) {
+        await srv.api('PUT', '/api/festival', { id, timetable: text });
+        await go(name, view, `document.querySelector('#view-${view}') && !document.querySelector('#view-${view}').hidden`);
+        await new Promise((r) => setTimeout(r, 250));
+        assert.equal(await ev('document.images.length && [...document.images].some((i) => i.src.endsWith("/x"))') || false, false);
+      }
+    }
+    assert.deepEqual(page.errors, []);
+  } catch (err) { console.log(page.errors); await shot('fail'); throw err; } finally { await page.close(); await srv.stop(); site.close(); }
+});

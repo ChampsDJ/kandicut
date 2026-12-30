@@ -8,6 +8,15 @@ dist/
 Thumbs.db
 CLAUDE.md
 CLAUDE.local.md
-# Your own add-ons are never part of KandiCUT, also not of its downloads.
+# The festivals' add-ons are part of KandiCUT. Your own never are, also not of its downloads.
 addons/*
 !addons/README.txt
+!addons/coachella/
+!addons/edc-las-vegas/
+!addons/luminosity/
+!addons/tomorrowland/
+!addons/ultra-miami/
+!addons/shared/
+!addons/festival-tests/
+# What the lists of sets were made from: only needed to make them again.
+addons/shared/found/
