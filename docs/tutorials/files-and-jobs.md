@@ -37,7 +37,8 @@ KandiCUT refuses while a file is being recorded or used by a job. If a file is t
 ## The Jobs Bar
 
 Converting, exporting, making clips, reading the sound and downloading a video are jobs. They run one at a time, in order; only downloads
-run next to the others. The bar at the bottom of every screen says what's going on, recordings too.
+run next to the others. When an add-on downloads several videos, they go one after the other with 10 seconds in between, and if the site wants
+a break, KandiCUT waits 10 minutes and goes on. The bar at the bottom of every screen says what's going on, recordings too.
 
 ![The Jobs bar](../images/jobs.png)
 
@@ -45,11 +46,13 @@ run next to the others. The bar at the bottom of every screen says what's going 
 | --- | --- | --- |
 | 1 | **Jobs** | What is running and how far it is. Click to open or close. |
 | 2 | **Status** | Queued, running, done, failed or canceled. |
-| 3 | **Progress** | With the time left. |
-| 4 | **Cancel** | Stops the job. Nothing half-written is left behind. |
-| 5 | **Command & Log** | The exact command and its output. |
-| 6 | **Clear Finished** | Tidies the list. |
-| 7 | **Free Space** | On the disk with your recordings. |
+| 3 | **What It Makes** | The quality, how much of it is there, and the time left. |
+| 4 | **Progress** | In percent. A job that waits says what for. |
+| 5 | **Cancel** | Stops the job. Nothing half-written is left behind. |
+| 6 | **Command & Log** | The exact command and its output. |
+| 7 | **Cancel All** | Everything that runs or waits. |
+| 8 | **Clear Finished** | Tidies the list. |
+| 9 | **Free Space** | On the disk with your recordings. |
 
 It opens when you start something, and closes by itself when nothing is left to do. KandiCUT's icon on the taskbar (on a Mac in the Dock)
 shows how far everything is, so you can do something else meanwhile.

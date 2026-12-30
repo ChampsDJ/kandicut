@@ -204,7 +204,7 @@ test("a stage that's over is left out, the time zone of a schedule changes nothi
   const text = crosses ? soon() : `${base} Today\nEarly\n${t(-4)}-${t(-2)} Gone\nLate\n${t(-1)}-${t(3)} Here`;
   const srv = await startServer({ config, files: { 'addons/neon/addon.mjs': addon.replace(NY, 'UTC'), 'addons/neon/timetable.txt': text,
     'addons/neon/public/page.css': '', 'addons/neon/public/page.js': `export function start(kit) {
-      kit.addTab({ view: 'neon-own', label: 'Own', full: true, html: '<div class="addon-page"><div class="head"><h2>Own</h2></div><div id="own"></div></div>' });
+      kit.addTab({ view: 'neon-own', label: 'Own', icon: (bead) => '<path class="own-line" d="M4 26h24"/>' + bead(16, 14, 10), full: true, html: '<div class="addon-page"><div class="head"><h2>Own</h2></div><div id="own"></div></div>' });
       return { async show() { const f = await kit.festival.read(); document.querySelector('#own').innerHTML = f.days.flatMap((d) => d.stages.flatMap((s) => s.sets.map((x) => kit.festival.bead(d, s, x)))).join('') + '<button id="own-go">Go</button>'; document.querySelector('#own-go').onclick = () => kit.festival.open(f.days[0].date); } };
     }` } });
   await srv.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
@@ -212,6 +212,7 @@ test("a stage that's over is left out, the time zone of a schedule changes nothi
   try {
     await page.goto(`${srv.url}/#neon-own`);
     await page.waitFor("document.querySelectorAll('#own .set-bead').length > 1", { what: 'its own page' });
+    assert.equal(await page.evaluate("document.querySelectorAll('.tabs [data-view=\"neon-own\"] :is(.own-line, rect)').length"), 3, 'its own icon: a line, and a bead with its shine');
     const times = await page.evaluate("[...document.querySelectorAll('#own .set-bead span')].map((x) => x.textContent)");
     for (const i of [1, 2]) await page.click(`#own .set-bead:nth-child(${i})`);
     assert.deepEqual(await page.evaluate("[...document.querySelectorAll('#own .set-bead')].slice(0, 2).map((b) => b.getAttribute('aria-pressed'))"), ['true', 'true']);

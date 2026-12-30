@@ -24,6 +24,8 @@ import { dayOf, filesView, loadStills, stillUrl } from './files.js';
 import { settingsWindow } from './settings.js';
 import { addOns } from './addons.js';
 import { addonList } from './addon-list.js';
+import { BAR, ENDING, fillJob } from './job-row.js';
+import { downloadVideos } from './downloads.js';
 
 // ---------------------------------------------------------------------------
 // state & helpers
@@ -486,7 +488,7 @@ function renderTools() {
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" id="tools-check">Check Again</button>' : '');
 }
-const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay, fillStreams: (x) => source.fillStreams(x) } });
+const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay, fillStreams: (x) => source.fillStreams(x), download: (videos) => downloadVideos(videos, { quality: S.config.videoQuality, free: S.space.recordings, fixFor }) } });
 const updates = toolUpdates({ S });
 const addonsHere = addonList({ S });
 const app = appUpdate({ S });
@@ -1544,13 +1546,6 @@ new ResizeObserver(() => {
 }).observe($('#jobs'));
 $('#jobs-clear').addEventListener('click', () => api('POST', '/api/jobs/clear').catch((err) => toast(err.message, 'error')));
 
-function eta(j) {
-  if (j.status !== 'running' || !j.startedAt || j.progress < 0.01) return '';
-  const elapsed = (Date.now() - j.startedAt) / 1000;
-  return ` · ~${formatTime(elapsed / j.progress - elapsed)} left`;
-}
-
-const ENDING = 0.995; // from here on ffmpeg is only closing the file, which can take a while for a big one
 /** The Jobs bar says what's going on. The rainbow lines only flow while something really records or a job runs, not while it waits. */
 function renderBusy() {
   const jobs = [...S.jobs.values()];
@@ -1575,6 +1570,10 @@ function renderBusy() {
     const own = (status) => jobs.filter((j) => j.status === status && j.type !== 'loudness').length;
     for (const [status, word] of [['done', 'finished'], ['canceled', 'canceled'], ['failed', 'failed']]) if (own(status)) parts.push(`${own(status)} job${own(status) > 1 ? 's' : ''} ${word}`);
   } else if (count('failed')) parts.push(`${count('failed')} failed`);
+  const mine = jobs.filter((j) => j.type !== 'loudness');
+  const [on, off] = ['running', 'queued'].map((status) => mine.filter((j) => j.status === status).length);
+  $('#jobs-count').textContent = [on && `${on} running`, off && `${off} waiting`].filter(Boolean).join(', ');
+  $('#jobs-cancel').hidden = on + off < 2;
   $('#jobs-summary').textContent = parts.join(' · ') || 'Ready';
   document.body.classList.toggle('busy', Boolean(recording || now));
 }
@@ -1600,18 +1599,14 @@ function renderJobs() {
       <div class="job-head">
         <span class="job-status ${j.status}">${j.status}</span>
         <span class="job-label" title="${esc(j.label)}">${esc(j.label)}</span>
-        <span class="hint">${j.status === 'done' && j.startedAt ? `took ${formatTime((j.endedAt - j.startedAt) / 1000)}` : ''}</span>
+        <span class="hint"></span>
         ${['queued', 'running'].includes(j.status) ? `<button class="small" data-cancel="${j.id}">Cancel</button>` : ''}
       </div>
-      ${j.status === 'running' ? '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>' : ''}
+      ${['queued', 'running'].includes(j.status) ? `<div class="job-bar">${BAR}<span class="job-far"></span></div>` : ''}
       ${j.error ? `<div class="err">${esc(j.error)}</div>` : ''}
       <details ${open ? 'open' : ''}><summary>Command &amp; Log</summary><pre></pre></details>`;
     }
-    if (j.status === 'running') {
-      $('.hint', li).textContent = j.progress >= ENDING ? 'Finishing…' : `${Math.round(j.progress * 100)}%${eta(j)}`;
-      $('.bar', li).setAttribute('aria-valuenow', Math.round(j.progress * 100));
-      $('.bar i', li).style.width = `${(j.progress * 100).toFixed(1)}%`;
-    }
+    fillJob(li, j, [...S.jobs.values()]);
     const log = `${j.command}\n\n${j.log.join('\n')}`;
     if ($('pre', li).textContent !== log) $('pre', li).textContent = log;
   }
@@ -1620,7 +1615,11 @@ $('#jobs-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cancel]');
   if (b) api('POST', `/api/jobs/${b.dataset.cancel}/cancel`).catch((err) => toast(err.message, 'error'));
 });
-setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running')) renderJobs(); }, 5000);
+setInterval(() => { if ([...S.jobs.values()].some((j) => j.status === 'running' || j.startsAt)) renderJobs(); }, 1000); // the time left, and the pause between two downloads
+$('#jobs-cancel').addEventListener('click', once(async () => {
+  const n = [...S.jobs.values()].filter((j) => j.type !== 'loudness' && ['queued', 'running'].includes(j.status)).length;
+  if (await dialog({ title: `Cancel All ${n} Jobs?`, html: '<p>What\'s done already stays.</p>', ok: 'Cancel All', cancel: 'Keep Going', danger: true, slim: true })) api('POST', '/api/jobs/cancel-all').catch((err) => toast(err.message, 'error'));
+}));
 
 // ---------------------------------------------------------------------------
 // boot

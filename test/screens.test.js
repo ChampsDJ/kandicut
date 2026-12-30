@@ -177,7 +177,8 @@ test('a job that is only closing its file says so, not 100%', ready, async () =>
     for (const [at, words] of [['half', 'Video 901 50%'], ['end', 'Video 901 Finishing…']]) {
       await one.goto(`${srv.url}/?${at}`);
       await one.waitFor(`document.querySelector('#jobs-summary').textContent === '${words}'`, { what: words });
-      assert.match(await one.evaluate(`document.querySelector('#jobs-list .hint').textContent`), at === 'end' ? /^Finishing…$/ : /^50% · ~/);
+      assert.equal(await one.evaluate(`document.querySelector('#jobs-list .job-far').textContent`), at === 'end' ? 'Finishing…' : '50%');
+      assert.match(await one.evaluate(`document.querySelector('#jobs-list .hint').textContent`), at === 'end' ? /^$/ : /^~.* left$/);
     }
     assert.deepEqual(one.errors, []);
   } finally { await one.close(); }

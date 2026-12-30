@@ -41,7 +41,7 @@ export const beganAt = (text) => Number(new RegExp(`^${BEGAN} (\\d{9,11})\\b`, '
 
 /** A finished video, as video.mp4 in the folder it runs in. */
 export const downloadArgs = (cfg, url) => [...common(cfg), '-f', 'bv*+ba/b', ...sort(cfg.quality), '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--no-mtime',
-  '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
+  '--newline', '--progress-template', 'download:kandi %(progress._percent_str)s %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s', '-o', 'video.%(ext)s', '--', liveLink(url)];
 
 /** What yt-dlp takes first among pictures of the same size, as in sort(). */
 const CODECS = [/^avc|^h264/, /^hev|^hvc|^h265/, /^vp0?9/, /^av0?1/];
@@ -112,22 +112,40 @@ export function listStreams(cfg, url, most = 60) {
   });
 }
 
-/** Reads yt-dlp's output for a job: picture and sound come one after the other, and the picture is nearly all of it. */
+/** The site has had enough for now. It says so in several ways, and an hour later everything works again. */
+export const wantsBreak = (text) => /try again later|rate.?limited|too many requests|HTTP Error 429/i.test(text);
+
+/**
+ * Reads yt-dlp's output for a job: picture and sound come one after the other. `job.total` is what was expected for both. The site
+ * knows better once it has begun, but at first only says how large the picture is.
+ */
+const SOUND = 160e6; // that of two hours
+
 export function downloadProgress(onLine) {
   let rest = '';
   let part = 0;
+  let before = 0; // bytes of the parts that are done
+  let now = 0; // of the one that's coming in
   return (chunk, job) => {
     const lines = (rest + chunk).split(/\r?\n|\r/);
     rest = halfLine(lines.pop());
     for (const line of lines) {
-      const percent = /^kandi\s+([\d.]+)%/.exec(line)?.[1];
+      const [, percent, bytes, all] = /^kandi\s+([\d.]+)%(?:\s+(\d+)\S*\s+(\d+)?)?/.exec(line) || [];
       if (percent === undefined) {
-        if (/^\[download\] Destination:/.test(line)) part += 1;
+        if (/^\[download\] Destination:/.test(line)) { part += 1; before += now; now = 0; }
         onLine(withoutAddresses(line), job);
         continue;
       }
       const done = Number(percent) / 100;
-      job.progress = Math.max(job.progress, part > 1 ? 0.93 + 0.05 * done : 0.93 * done);
+      if (bytes) {
+        now = Number(bytes);
+        job.bytes = before + now;
+        const whole = before + (Number(all) || 0);
+        // The sound is still to come: what was expected is right if it's more than this by about that much.
+        if (all && (part > 1 || !(job.total > whole && job.total - whole < Math.max(SOUND, whole * 0.3)))) job.total = whole;
+      }
+      const far = bytes && job.total > 0 ? job.bytes / job.total : part > 1 ? 0.93 + 0.05 * done : done;
+      job.progress = Math.max(job.progress, Math.min(far, part > 1 ? 0.98 : 0.93));
     }
   };
 }

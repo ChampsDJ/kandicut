@@ -37,7 +37,10 @@ export function pushLog(log, text) {
  *         part of the job and resolves with what it said (`share`: how much of the progress bar that is),
  *         finalize(): runs after success, before the job counts as done; throwing fails the job,
  *         cleanup(): runs last, however it ended,
- *         beside: true starts it at once, next to the others (a download waits for the internet, not the computer) }
+ *         beside: true starts it at once, next to the others (a download waits for the internet, not the computer),
+ *         lane: a name: next to the others too, but one at a time among the ones with that name, with `gap` ms between two,
+ *         later(job): what to do when it failed. The ms until it's tried once more, or 0 for "it failed",
+ *         name, quality, total: for the Jobs list. What it makes in a word or two, like "1080p", and about how many bytes }
  */
 export class JobManager extends EventEmitter {
   constructor() {
@@ -46,6 +49,7 @@ export class JobManager extends EventEmitter {
     this.seq = 0;
     this.running = null;
     this.closed = false;
+    this.lanes = new Map(); // name → { from: nothing starts before this, timer }
   }
 
   /** The waiting or running job that will write `file`, if any. */
@@ -66,6 +70,15 @@ export class JobManager extends EventEmitter {
       file: spec.file || null,
       output: spec.output || null,
       target: spec.target || null, // final file name when output is a temporary one
+      name: spec.name || '',
+      quality: spec.quality || '',
+      total: Math.round(spec.total) || 0, // bytes, about
+      bytes: 0, // so far
+      beside: Boolean(spec.beside || spec.lane),
+      lane: spec.lane || '',
+      gap: spec.lane ? spec.gap || 0 : 0,
+      startsAt: null, // when the pause before it ends
+      note: '', // why it waits longer than that
       status: 'queued',
       progress: 0,
       command: [spec.bin, ...spec.args].map((a) => quoteArg(a)).join(' '),
@@ -98,6 +111,7 @@ export class JobManager extends EventEmitter {
       job.endedAt = Date.now();
       this.tidy(job);
       this.changed(job);
+      if (job.lane) this.pumpLane(job.lane); // the next one says when it starts
     } else if (job.status === 'running') {
       job._canceled = true;
       stopProcess(job._proc);
@@ -105,12 +119,18 @@ export class JobManager extends EventEmitter {
     return true;
   }
 
-  /** The app is closing: cancel everything, waiting jobs first, and take no new ones. */
+  /** Everything that waits or runs, waiting jobs first so none of them starts meanwhile. */
+  cancelAll(which = () => true) {
+    for (const status of ['queued', 'running']) {
+      for (const j of this.jobs.filter((x) => x.status === status && which(x))) this.cancel(j.id);
+    }
+  }
+
+  /** The app is closing: cancel everything, and take no new ones. */
   close() {
     this.closed = true;
-    for (const status of ['queued', 'running']) {
-      for (const j of this.jobs.filter((x) => x.status === status)) this.cancel(j.id);
-    }
+    this.cancelAll();
+    for (const l of this.lanes.values()) clearTimeout(l.timer);
   }
 
   clearFinished() {
@@ -124,16 +144,31 @@ export class JobManager extends EventEmitter {
 
   pump() {
     for (const j of this.jobs.filter((x) => x.status === 'queued' && x._spec.beside)) this.run(j);
+    for (const name of new Set(this.jobs.filter((x) => x.status === 'queued' && x.lane).map((x) => x.lane))) this.pumpLane(name);
     if (this.running) return;
-    const next = this.jobs.find((j) => j.status === 'queued');
+    const next = this.jobs.find((j) => j.status === 'queued' && !j.beside);
     if (next) this.run(next);
+  }
+
+  /** The next one of a lane, once the last one is done and the pause after it is over. */
+  pumpLane(name) {
+    const mine = this.jobs.filter((j) => j.lane === name);
+    if (this.closed || mine.some((j) => j.status === 'running')) return;
+    const lane = this.lanes.get(name) || { from: 0, timer: null };
+    this.lanes.set(name, lane);
+    const next = mine.find((j) => j.status === 'queued');
+    if (!next) return;
+    const wait = lane.from - Date.now();
+    if (wait <= 0) return this.run(next);
+    clearTimeout(lane.timer);
+    lane.timer = setTimeout(() => this.pump(), Math.min(wait, 60000)); // a computer that slept is awake again within a minute
+    if (next.startsAt !== lane.from) { next.startsAt = lane.from; this.changed(next); }
   }
 
   run(job) {
     const spec = job._spec;
-    if (!spec.beside) this.running = job;
-    job.status = 'running';
-    job.startedAt = Date.now();
+    if (!job.beside) this.running = job;
+    Object.assign(job, { status: 'running', startedAt: Date.now(), startsAt: null, note: '' });
     this.changed(job);
     if (!spec.prepare) return this.main(job);
     const share = spec.share ?? 0.3;
@@ -201,13 +236,15 @@ export class JobManager extends EventEmitter {
       stdoutBuf = halfLine(lines.pop());
       for (const line of lines) {
         const m = /^out_time_us=(\d+)/.exec(line.trim());
+        const size = /^total_size=(\d+)/.exec(line.trim());
+        if (size) job.bytes = Number(size[1]);
         if (m && spec.duration > 0) job.progress = (job._from || 0) + (1 - (job._from || 0)) * Math.min(1, Number(m[1]) / 1e6 / spec.duration);
       }
       throttled();
     });
     proc.stderr.on('data', (chunk) => { pushLog(job.log, chunk.toString()); throttled(); });
     proc.on('error', (err) => this.finish(job, -1, `${err.message} (is "${spec.bin}" installed and on PATH?)`));
-    proc.on('close', (code) => this.again(job, code) || this.finish(job, code));
+    proc.on('close', (code) => this.again(job, code) || this.later(job, code) || this.finish(job, code));
   }
 
   /** ffmpeg stopped at a damaged piece of a recording: once more without that. false if it was something else. */
@@ -222,6 +259,22 @@ export class JobManager extends EventEmitter {
     pushLog(job.log, 'KandiCUT: a piece of this recording is damaged. Trying again without that piece.');
     this.main(job);
     return true;
+  }
+
+  /** The site wants a break: back in line with it, still as the first. The ones after it wait too. */
+  later(job, code) {
+    const wait = code !== 0 && job.lane && !job._canceled && !job._finishing && !this.closed ? job._spec.later?.(job) : 0;
+    if (!(wait > 0)) return false;
+    job._proc = null;
+    Object.assign(job, { status: 'queued', progress: 0, bytes: 0, startedAt: null });
+    this.pause(job.lane, wait);
+    this.pump();
+    return true;
+  }
+
+  /** Nothing of a lane starts for so long. */
+  pause(name, ms) {
+    this.lanes.set(name, { ...this.lanes.get(name), from: Date.now() + ms });
   }
 
   /** Its own last step, however it ended. */
@@ -245,7 +298,11 @@ export class JobManager extends EventEmitter {
     }
     await this.tidy(job);
     Object.assign(job, { status, error, endedAt: Date.now() });
-    if (status === 'done') job.progress = 1;
+    if (status === 'done') {
+      job.progress = 1;
+      job.bytes = (job.target && fs.statSync(job.target, { throwIfNoEntry: false })?.size) || job.bytes;
+    }
+    if (job.gap) this.pause(job.lane, job.gap);
     try { spec.onClose?.(job, code); } catch (err) { pushLog(job.log, `post-step failed: ${err.message}`); }
     this.changed(job);
     if (this.running === job) this.running = null;

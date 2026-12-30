@@ -20,12 +20,16 @@ tagged afterward from the commit history, so `package.json` still says
 - **Timetable,** for the add-on of a festival: every stage with its sets. Click who you want to see, and **Set Up in Source** fills in the stages, links and times. **Find Streams** looks up which
   stream is which stage, and **Paste Set Times** in Cut Sets has the right times in it already.
 - An add-on for a festival is two text files and no code.
+- An add-on's page can have an icon of its own.
 - **Start All** (or **Schedule All**) in Source, when several streams are ready.
 - **Live Stream From: Its Start,** for YouTube: also gets what was streamed before you came. This is experimental in yt-dlp, so it may not always work.
+- **Jobs says more:** the quality, how much of the file is there, how far it is in percent, and what a waiting job waits for. **Cancel All** stops everything at once.
+- **Several downloads at once,** for add-ons: one question about the quality, then one after the other with 10 seconds in between. If the site wants a break, KandiCUT waits and goes on by itself.
 - **Name on the Picture:** the artist's name on a clip, at the top or the bottom.
 
 ### Changed
 
+- The progress bar has all the colors of the rainbow.
 - Settings are saved right away, also the folders and file names, and KandiCUT says so. There's no **Save Settings** anymore.
 
 ## [4.0.2] - 2026-12-29

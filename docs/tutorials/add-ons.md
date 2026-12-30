@@ -184,6 +184,12 @@ And this is `page.css`, with the color of its icon:
 .rail [data-view="picnic-info"] { --b: #b3a3e4; }
 ```
 
+The icon can be your own as well: give `addTab` an `icon`, drawn on 32 by 32. `bead` makes a pony bead (its middle, width and height), and everything else is lines:
+
+```js
+icon: (bead) => `<path d="M4 26h24M9 26V15h14v11"/>${bead(16, 9, 10)}`,
+```
+
 Open KandiCUT again: **Festival Info** is on the left, with the other screens. `show()` runs each time somebody opens it.
 
 For a festival, a page can show its sets in another way: all the headliners, say. This is a `page.js` with the last set of every stage. A click chooses it in the Timetable too:

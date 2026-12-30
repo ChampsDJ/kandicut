@@ -23,7 +23,7 @@ export function addOns({ S, kit }) {
             box.innerHTML = html.trim();
             return el.insertAdjacentElement(where, mark(box.content.firstElementChild));
           },
-          /** A tab in the rail, with its own page. `icon`: one of the rail's (icons.js). */
+          /** A tab in the rail, with its own page. `icon`: one of the rail's (icons.js), or a function that draws one. */
           addTab({ view, label, html, icon = 'page', full = false }) {
             const tab = mark(Object.assign(document.createElement('button'), { innerHTML: `${railIcon(icon)}<span>${esc(label)}</span>` }));
             tab.setAttribute('role', 'tab');

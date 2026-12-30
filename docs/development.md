@@ -48,6 +48,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `harness.test.js` | the helper that starts a server for a test, when its port was just taken |
 | `jobs.test.js` | the job queue: finishing, failing, canceling, closing |
+| `downloads.test.js` | several finished videos at once: one size for all, one after the other with a pause, waiting when the site wants a break, and what the Jobs drawer says about it |
 | `tidy-folder.test.js` | the other layout of the app's folder: every file in its place, add-ons untouched, and the way back |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
 | `docs.test.js` | the README and tutorials against the app: screenshot tables, button names, links and versions |

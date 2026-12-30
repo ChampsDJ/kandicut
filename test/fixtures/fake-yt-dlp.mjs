@@ -7,6 +7,7 @@
 //   /video       a finished video: "downloads" the clip as video.mp4 here
 //   /slow-video  the same, but it takes until it's stopped
 //   /sized-video a finished video in several sizes
+//   /set-N-video  one of several finished videos, in several sizes. $FAKE_YT_BLOCKED: a file with how often the site refuses one
 //   /outdated    a link that only a newer one understands
 //   /list        a playlist
 //   …/streams    with --flat-playlist: what a channel streams and has streamed. /@closed has no such tab
@@ -62,7 +63,7 @@ if (args.includes('--print')) {
   if (mode.endsWith('live')) say({ live_status: 'is_live', title: 'Neon Picnic Live', _type: 'video' });
   else if (mode.endsWith('video')) {
     say({ live_status: 'not_live', title: 'Neon Picnic 2025', _type: 'video', duration: 100 });
-    say({ formats: mode !== 'sized-video' ? [] : [
+    say({ formats: !/^(sized|set-\w+)-video$/.test(mode) ? [] : [
       { height: 90, width: 160, vcodec: 'none', acodec: 'none' }, { vcodec: 'none', acodec: 'mp4a.40.2', filesize: 1e6, tbr: 128 }, { vcodec: 'none', acodec: 'opus', filesize: 9e6, tbr: 160 },
       { height: 720, width: 1280, fps: 30, vcodec: 'avc1.4D401F', acodec: 'none', filesize: 40e6, tbr: 900 }, { height: 1080, width: 1920, fps: 60, vcodec: 'avc1.64002a', acodec: 'none', filesize: 99e6, tbr: 5000 },
       { height: 1080, width: 1920, fps: 60, vcodec: 'vp09.00', acodec: 'none', filesize: 70e6, tbr: 3000 }, { height: 2160, width: 3840, fps: 60, vcodec: 'vp09.00', acodec: 'none', tbr: 16000 }] });
@@ -78,8 +79,14 @@ if (args[args.indexOf('-o') + 1] === '-') {
   await sleep(1200);
   process.exit(0);
 }
+const blocked = process.env.FAKE_YT_BLOCKED;
+if (blocked && mode.startsWith('set-') && Number(fs.existsSync(blocked) && fs.readFileSync(blocked, 'utf8')) > 0) {
+  fs.writeFileSync(blocked, String(Number(fs.readFileSync(blocked, 'utf8')) - 1));
+  console.error("ERROR: [youtube] xx: Video unavailable. This content isn't available, try again later.");
+  process.exit(1);
+}
 console.log('[download] Destination: video.f1.mp4');
-for (const p of [10, 50]) { console.log(`kandi  ${p}.0%`); await sleep(100); }
+for (const p of [10, 50]) { console.log(`kandi  ${p}.0% ${p * 1000000} 100000000`); await sleep(100); }
 fs.writeFileSync('video.f1.mp4.part', 'half');
 if (mode === 'slow-video') await sleep(60000);
 fs.copyFileSync(process.env.FAKE_STREAM_TS, 'video.mp4');

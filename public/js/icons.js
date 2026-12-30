@@ -43,6 +43,7 @@ const GEAR = (() => {
   return `M${at.join('L')}Z`;
 })();
 
+/** `name`: one of these, or an add-on's own, drawn in the same way: (bead) => '<path d="…"/>' + bead(x, y, width, height). */
 export function railIcon(name) {
   const g = `rail${++made}`;
   const bead = (x, y, w, h = w) => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * 0.32}" fill="url(#${g})" stroke="none"/><rect x="${x - w * 0.27}" y="${y - h / 2 + h * 0.12}" width="${w * 0.54}" height="${h * 0.15}" rx="${h * 0.075}" fill="#fff" opacity=".6" stroke="none"/>`;
@@ -54,7 +55,7 @@ export function railIcon(name) {
     page: () => `<rect x="5.5" y="3.5" width="21" height="25" rx="4.5"/>${bead(16, 11.6, 12, 8)}<path d="M11 20h10M11 24h5.5"/>`,
     settings: () => `<path d="${GEAR}"/>${bead(16, 16, 9.4)}`,
   };
-  return `<svg class="i" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--k) 58%,#fff)"/><stop offset=".45" style="stop-color:var(--k)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--k) 70%,#000)"/></linearGradient></defs>${(draw[name] || draw.page)()}</svg>`;
+  return `<svg class="i" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--k) 58%,#fff)"/><stop offset=".45" style="stop-color:var(--k)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--k) 70%,#000)"/></linearGradient></defs>${typeof name === 'function' ? name(bead) : (draw[name] || draw.page)()}</svg>`;
 }
 
 for (const el of $$('[data-icon]')) el.outerHTML = icon(el.dataset.icon, el.dataset.size);

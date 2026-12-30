@@ -136,6 +136,8 @@ desktop/
 public/
   index.html, css/app.css
   js/app.js      Cut Sets, the jobs, and what holds the screens together
+  js/job-row.js  what a job says in the Jobs drawer: quality, size, percent, and what it waits for
+  js/downloads.js  downloading finished videos: which size, and several at once
   js/source.js   the Source screen: a tile for every stream
   js/files.js    the Files screen
   js/settings.js the Settings window
@@ -207,7 +209,8 @@ An update copies them to the new version before it takes over. Two add-ons can't
     (something mustn't be cut short: returns the function to call when it's done), and since 4.1 `listStreams(link, most)` (what a channel streams, will stream and
     has streamed, from yt-dlp).
 - **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html, icon, full })`
-  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), and `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source.
+  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), or since 4.1 one of your own, 32 by 32: `(bead) => '<path d="M4 26h24"/>' + bead(16, 14, 10)`. And `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source,
+  and `download(videos)`: asks once which quality, and puts them in Jobs, one after the other with 10 seconds in between. A video is `{ url, name, title, seconds }`, and `name` is what its file is called.
   A festival's add-on also gets `kit.festival`: `read()` gives `{ name, timeZone, days }`, `bead(day, stage, set, note)` a set as HTML that can be clicked like in the Timetable, `clock(ms)` a
   time over there, and `open(date)` goes to a day in the Timetable. A page with the class `addon-page` looks and scrolls like the rest. It can return
   `used()`, `show(view)`, `job(job)` `folderNote()` and `timesFor(name, start, seconds)` (the text for **Paste Set Times**), which are called when its preset is chosen, its tab opens, a job

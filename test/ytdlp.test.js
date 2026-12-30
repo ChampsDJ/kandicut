@@ -79,8 +79,8 @@ test('download progress: picture, then sound, never backwards', () => {
   const read = downloadProgress((l) => lines.push(l));
   const at = (text) => { read(text, job); return Number(job.progress.toFixed(3)); };
   assert.equal(at('[download] Destination: video.f1.mp4\nkandi   5'), 0);
-  assert.equal(at('0.0%\n'), 0.465);
-  assert.equal(at('[download] Destination: video.f2.m4a\nkandi  0.0%\n'), 0.93);
+  assert.equal(at('0.0%\n'), 0.5);
+  assert.equal(at('[download] Destination: video.f2.m4a\nkandi  0.0%\n'), 0.93, 'it said no sizes');
   assert.equal(at('kandi 100.0%\n'), 0.98);
   assert.equal(lines.length, 2);
 });

@@ -7,6 +7,7 @@ import { COLORS } from './timeline.js';
 import { icon } from './icons.js';
 import { niceSelect } from './menu.js';
 import { $, $$, api, dialog, dlg, esc, hint, once, toast } from './ui.js';
+import { askSize } from './downloads.js';
 
 /** What usually works best with a link: yt-dlp for YouTube and finished videos, streamlink for everything else. */
 export const toolFor = (url) => onlyTool(url) || (/^(https?:\/\/)?([\w-]+\.)*vimeo\.com\//i.test(url.trim()) ? 'yt-dlp' : 'streamlink');
@@ -424,21 +425,6 @@ export function sourceView({ S, onChange, fixFor = () => null }) {
     } catch (err) { toast(err.message, 'error', err.fix ? 15000 : 8000, { action: fixFor(err.fix) }); }
     s.starting = false;
     renderStreams();
-  }
-
-  /** A finished video: which of its sizes? Gives { size }, or null. */
-  async function askSize({ title, sizes }, quality) {
-    const first = sizes.find((x) => quality === 'best' || x.size <= Number(quality)) || sizes.at(-1);
-    const row = (x) => `<label><input type="radio" name="size" value="${x.size}"${x === first ? ' checked' : ''}><b>${x.size}p${x.fps > 30 ? x.fps : ''}</b><span>${[{ 4320: '8K', 2160: '4K' }[x.size], x === sizes[0] && 'Best'].filter(Boolean).join(' · ')}</span><span>${x.bytes ? `about ${formatBytes(x.bytes)}` : ''}</span></label>`;
-    let size = first.size;
-    const ok = await dialog({
-      title: 'Download This Video?',
-      html: `<p>${esc(title)}</p><div class="sizes" role="radiogroup" aria-label="Quality">${sizes.map(row).join('')}</div>`,
-      ok: 'Download',
-      slim: true,
-      onShow: () => $('.sizes').addEventListener('change', (e) => { size = Number(e.target.value); }),
-    });
-    return ok ? { size } : null;
   }
 
   let stopAsking = null; // the captures the "Stop the Capture?" dialog is about

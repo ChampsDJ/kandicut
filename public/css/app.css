@@ -1,6 +1,7 @@
 /* The colors come from public/js/themes.js, as /css/themes.css. */
 :root {
   --rainbow: linear-gradient(90deg, #e0588f, #e38a5b, #e0b94f, #63bf8f, #5aaed0, #9a86d6);
+  --rainbow-bar: linear-gradient(90deg, #ff3b8d, #ffb52e, #7df25a, #2fd8ff);
   --rainbow-loop: linear-gradient(90deg, #e0588f, #e38a5b, #e0b94f, #63bf8f, #5aaed0, #9a86d6, #e0588f); /* ends where it begins, so it can go round */
   --shine: inset 0 1.5px 0 rgba(255, 255, 255, .4), inset 0 -3px 5px rgba(0, 0, 0, .18); /* what makes something a bead */
   --radius: 12px;
@@ -651,7 +652,7 @@ html:not([data-view="cut"]) #cut-saved { display: none; }
 .jobs.open .chevron { margin-top: -4px; transform: rotate(225deg); }
 .jobs-body { display: none; padding: 0 16px 14px; overflow: auto; max-height: 45vh; background: var(--panel); border-top: 4px solid var(--gap); }
 .jobs.open .jobs-body { display: block; }
-.jobs-actions { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-height: 48px; background: var(--panel); }
+.jobs-actions { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 48px; background: var(--panel); }
 .jobs-actions h2 { font-size: 15.5px; }
 #jobs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .job { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
@@ -662,9 +663,13 @@ html:not([data-view="cut"]) #cut-saved { display: none; }
 .job-status.failed { color: var(--red); }
 .job-status.running { color: var(--link); }
 .job-status.queued, .job-status.canceled { color: var(--ink-faint); }
-/* Progress: beads threaded one after another. */
-.bar { height: 12px; margin-top: 10px; border-radius: 6px; overflow: hidden; background: var(--well); -webkit-mask: radial-gradient(circle at 6px 6px, #000 5.2px, transparent 5.7px) 0 0 / 12px 12px; mask: radial-gradient(circle at 6px 6px, #000 5.2px, transparent 5.7px) 0 0 / 12px 12px; background-color: var(--panel-3); }
-.bar > i { display: block; height: 100%; background: linear-gradient(rgba(255, 255, 255, .5), transparent 55%, rgba(0, 0, 0, .2)), var(--rainbow); }
+/* Progress: one smooth rainbow, the same everywhere. */
+.bar { height: 8px; margin-top: 10px; border-radius: 4px; overflow: hidden; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.bar > i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--rainbow-bar); transition: width .4s linear; }
+.job-bar { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.job-bar .bar { flex: 1; margin: 0; }
+.job-far { min-width: 40px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink-soft); white-space: nowrap; }
+.job-head .hint { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .job details { margin-top: 8px; font-size: 13px; color: var(--ink-faint); }
 .job pre { white-space: pre-wrap; word-break: break-all; font: 12px var(--mono); background: var(--well); padding: 8px; border-radius: 6px; max-height: 180px; overflow: auto; }
 .job .err { color: var(--red); font-size: 14px; margin-top: 6px; }

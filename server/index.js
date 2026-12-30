@@ -21,7 +21,7 @@ import { forgetStart, rememberStart, startOf } from './recordings.js';
 import { joinArgs, partsOf as liveParts, unfinished } from './from-start.js';
 import { channelName, fullLink, parseTime, fillTemplate, fileSafe, formatBytes, onlyTool, shortVersion } from '../public/js/time.js';
 import { CLIP_MAX, cleanExtras, shapeOf } from '../public/js/extras.js';
-import { cleanExport, DEFAULT_EXPORT, extOf, withExt } from '../public/js/formats.js';
+import { AUDIO_EXTS, cleanExport, DEFAULT_EXPORT, extOf, formatOf, resultOf, sizeOf, withExt } from '../public/js/formats.js';
 import { qualityOr } from '../public/js/quality.js';
 import { themesCss } from '../public/js/themes.js';
 import { checkTools, findCard } from './tools.js';
@@ -29,7 +29,7 @@ import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useB
 import { AppUpdate, changesIn, isLast } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
-import { downloadArgs, downloadProgress, listStreams, lookUp, ytdlpEnv } from './ytdlp.js';
+import { downloadArgs, downloadProgress, listStreams, lookUp, wantsBreak, ytdlpEnv } from './ytdlp.js';
 import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, overallProgress, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
@@ -348,6 +348,8 @@ function queueRemux(name, overwrite = false) {
         label: `Convert ${name} → ${outName}`,
         file: name,
         bin: cfg.ffmpegPath,
+        quality: 'Original',
+        total: fs.statSync(input, { throwIfNoEntry: false })?.size,
         args: remuxArgs(joined?.list || input, `${output}.tmp`, true, Boolean(joined)),
         duration: joined?.duration || info.duration,
         cleanup: () => { if (joined) fs.rmSync(joined.list, { force: true }); },
@@ -376,7 +378,6 @@ function viaTemp(final, overwrite) {
   };
 }
 
-/** Download a finished video as the recording of this event. It's made in a folder of its own, so nothing half-done shows up. */
 let lastLook = null; // { link, at, found }
 /** What yt-dlp says about a link. `again`: it's the answer to a question about it, so what it said a moment ago still counts. */
 async function lookedUp(cfg, link, again) {
@@ -386,26 +387,53 @@ async function lookedUp(cfg, link, again) {
   return found;
 }
 
-function queueDownload(cfg, { link, title, wentLive, event, stage, quality = cfg.videoQuality, overwrite }) {
+const PAUSE = Number(process.env.KANDI_DOWNLOAD_PAUSE ?? 10) * 1000; // between two of several downloads: YouTube blocks who asks too quickly
+const BREAK = Number(process.env.KANDI_DOWNLOAD_BREAK ?? 600) * 1000; // when it did
+const BREAKS = 12; // two hours, and it blocks for one
+const sizeName = (s) => (s ? `${s.size}p${s.fps > 30 ? s.fps : ''}` : '');
+/** The one of a video's sizes that a quality gives. */
+const sizeFor = (sizes, quality) => sizes?.find((s) => !(Number(quality) > 0) || s.size <= Number(quality)) || sizes?.at(-1);
+
+/** Download a finished video as the recording of this event. It's made in a folder of its own, so nothing half-done shows up. */
+function queueDownload(cfg, { link, title, wentLive, event, stage, quality = cfg.videoQuality, overwrite, sizes }) {
   const base = fillTemplate(cfg.captureName, { event, artist: '' });
   const name = safeFileName(stage ? `${base} - ${stage}` : base, '.mp4');
+  const size = sizeFor(sizes, quality);
+  return addDownload(cfg, { link, title: title || link, name, wentLive, quality, overwrite, beside: true, shown: sizeName(size), total: size?.bytes });
+}
+
+/** `more`: how it's queued, for JobManager. `shown`: the quality in the list. */
+function addDownload(cfg, { link, title, name, wentLive, quality, overwrite = false, shown = '', total = 0, ...more }) {
   const target = resolveMedia(name);
   if (jobs.writing(target)) throw new HttpError(409, `${name} is being made right now`);
   if (fs.existsSync(target) && !overwrite) throw new HttpError(409, `${name} already exists`);
   fs.mkdirSync(outDir(), { recursive: true });
   if (closing) throw new HttpError(503, 'The app is closing.');
   const work = fs.mkdtempSync(path.join(outDir(), '.kandicut-download-'));
+  const reader = () => downloadProgress((line, job) => pushLog(job.log, line));
+  let read = reader();
+  let breaks = 0;
   return jobs.add({
     type: 'download',
-    label: `Download ${title || link} → ${name}`,
+    label: `Download ${title} → ${name}`,
     file: name,
     bin: cfg.ytdlpPath,
     args: downloadArgs({ ...cfg, quality }, link),
     cwd: work,
     env: ytdlpEnv(),
-    beside: true,
+    quality: shown,
+    total,
+    ...more,
     target,
-    onStdout: downloadProgress((line, job) => pushLog(job.log, line)),
+    onStdout: (chunk, job) => read(chunk, job),
+    later(job) {
+      if (breaks >= BREAKS || !wantsBreak(job.log.slice(-5).join('\n'))) return 0;
+      breaks += 1;
+      read = reader();
+      pushLog(job.log, `KandiCUT: the site wants a break. Trying again in ${Math.round(BREAK / 60000)} minutes.`);
+      job.note = 'The site wants a break';
+      return BREAK;
+    },
     finalize: async () => {
       const made = path.join(work, 'video.mp4');
       if (!fs.existsSync(made)) throw new Error('yt-dlp finished without a video. Its log says more.');
@@ -416,6 +444,27 @@ function queueDownload(cfg, { link, title, wentLive, event, stage, quality = cfg
     cleanup: () => fs.promises.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
   });
 }
+
+/** Several finished videos that somebody chose from a list: [{ url, name, title, seconds }], checked. `name` is what the file is called. */
+function chosenVideos(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 200) throw new HttpError(400, 'Choose 1 to 200 videos');
+  return list.map((v) => {
+    const url = fullLink(v?.url || '');
+    if (!/^https?:\/\/\S{1,2000}$/i.test(url)) throw new HttpError(400, "One of the videos has no link that works");
+    const name = fileSafe(v.name).slice(0, 150);
+    if (!name) throw new HttpError(400, 'One of the videos has no name');
+    return { url, name, title: String(v.title || name).slice(0, 100), seconds: Number(v.seconds) > 0 ? Number(v.seconds) : 0 };
+  });
+}
+
+/** What a set gets exported as, for the Jobs list: "Original 1080p", "H.265 720p", "MP3". */
+function madeAs(x, info) {
+  const f = formatOf(x.format);
+  const words = f.kind === 'custom' ? `.${x.ext}` : f.name;
+  return info.video && !AUDIO_EXTS.includes(extOf(x)) && f.kind !== 'custom' ? `${words} ${resultOf(x, info.video).height}p` : words;
+}
+/** A recording as sizeOf() wants it. */
+const sourceOf = (info, file) => ({ video: info.video, source: info.duration > 0 ? (fs.statSync(file).size * 8) / info.duration : 0 });
 
 /** A video anywhere on this computer that you chose: { file, st, info, plan, recording }. `recording` is its name if it can be cut right away. */
 async function lookAtVideo(body) {
@@ -923,7 +972,7 @@ const routes = {
       if (kind === 'video') {
         if (body.choose && !body.size && sizes?.length > 1) return { choose: { title, sizes } };
         const size = Number.isInteger(body.size) && body.size > 0 && body.size < 20000 ? String(body.size) : '';
-        return { download: queueDownload(cfg, { link, title, wentLive, event, stage, quality: size || qualityOf(cfg), overwrite: Boolean(body.overwrite) }) };
+        return { download: queueDownload(cfg, { link, title, wentLive, event, stage, quality: size || qualityOf(cfg), overwrite: Boolean(body.overwrite), sizes }) };
       }
     }
     const running = captures.recording(link);
@@ -1080,6 +1129,9 @@ const routes = {
       return jobs.add({
         type: 'cut',
         label: `${s.name} → ${s.filename}`,
+        name: s.name,
+        quality: madeAs(cfg.exportAs, info),
+        total: sizeOf(cfg.exportAs, [s], sourceOf(info, input)),
         file: body.source,
         bin: cfg.ffmpegPath,
         args: cut(s.start, s.encode),
@@ -1136,9 +1188,52 @@ const routes = {
       fs.writeFileSync(path.join(cwd, 'name.png'), picture.png);
     }
     const temp = viaTemp(target, Boolean(body.overwrite));
-    return jobs.add({ type: 'clip', label: `Clip → ${name}`, file: body.source, bin: cfg.ffmpegPath, args: cutArgs({ input, output: temp.output, start, end, overwrite: true, format: 'mp4', encode }), duration: end - start, cwd, cleanup: () => { if (cwd) fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }, ...temp });
+    return jobs.add({ type: 'clip', label: `Clip → ${name}`, quality: shape.name || 'H.264', file: body.source, bin: cfg.ffmpegPath, args: cutArgs({ input, output: temp.output, start, end, overwrite: true, format: 'mp4', encode }), duration: end - start, cwd, cleanup: () => { if (cwd) fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }, ...temp });
   },
 
+  /**
+   * Several finished videos: how large would they be? Looking up all of them would take long and annoy the site, so it's worked out from up
+   * to three of them, by their length.
+   */
+  'POST /api/downloads/sizes': async (req) => {
+    const videos = chosenVideos((await readJson(req)).videos);
+    const some = [...videos].sort((a, b) => b.seconds - a.seconds).slice(0, 3);
+    const looks = await Promise.all(some.map((v) => lookUp(getConfig(), v.url).then((f) => ({ ...v, sizes: f.sizes || [] }), (err) => ({ err }))));
+    const good = looks.filter((l) => l.sizes?.length);
+    if (!good.length) { const { err } = looks.find((l) => l.err) || {}; if (err) throw Object.assign(new HttpError(502, err.message), { fix: err.fix }); return { sizes: [] }; }
+    const seconds = videos.reduce((n, v) => n + v.seconds, 0);
+    const all = [...new Set(good.flatMap((l) => l.sizes.map((s) => s.size)))].sort((a, b) => b - a);
+    return {
+      sizes: all.map((size) => {
+        const got = good.map((l) => ({ seconds: l.seconds, ...sizeFor(l.sizes, size) }));
+        const known = got.filter((g) => g.bytes && g.seconds);
+        const rate = known.reduce((n, g) => n + g.bytes, 0) / known.reduce((n, g) => n + g.seconds, 0);
+        const bytes = videos.length === 1 ? got[0].bytes : Math.round((rate || 0) * seconds);
+        return { size, fps: Math.max(...got.map((g) => g.fps)), bytes };
+      }),
+    };
+  },
+
+  /** Download them, one after the other with a pause in between. The ones that are there already are left out. */
+  'POST /api/downloads': async (req) => {
+    const body = await readJson(req);
+    const videos = chosenVideos(body.videos);
+    const cfg = getConfig();
+    const quality = Number.isInteger(body.size) && body.size > 0 && body.size < 20000 ? String(body.size) : cfg.videoQuality;
+    const rate = Number(body.rate) > 0 ? Number(body.rate) : 0; // bytes a second, from what the page showed
+    const fps = Number(body.fps) > 30 ? Math.min(240, Math.round(Number(body.fps))) : 0;
+    const skipped = [];
+    const queued = [];
+    for (const v of videos) {
+      try {
+        queued.push(addDownload(cfg, { link: v.url, title: v.title, name: safeFileName(v.name, '.mp4'), quality, lane: 'downloads', gap: PAUSE, shown: Number(quality) ? `${quality}p${fps || ''}` : '', total: v.seconds * rate }).id);
+      } catch (err) { if (err.status !== 409) throw err; skipped.push(v.name); }
+    }
+    return { queued, skipped };
+  },
+
+  /** Not the sound that Cut Sets reads by itself: that's no job anybody started. */
+  'POST /api/jobs/cancel-all': () => { jobs.cancelAll((j) => j.type !== 'loudness'); return { ok: true }; },
   'POST /api/jobs/clear': () => { jobs.clearFinished(); return { ok: true }; },
 };
 

@@ -513,17 +513,19 @@ try {
   await srv.api('PUT', '/api/config', { ffmpegPath: path.join(ROOT, 'test', 'fixtures', 'slow-ffmpeg.mjs') });
   const slow = await srv.api('POST', '/api/export', { source: `${DAY1}.mp4`, overwrite: true, segments: ARTISTS.slice(0, 2).map((name, i) => ({ name, start: cuts[i], end: cuts[i + 1], filename: `${name} - ${DAY1}.mp4` })) });
   await page.waitFor(`document.querySelector('#jobs.open #jobs-list .job')`, { what: 'the drawer, which opens by itself' });
-  await page.waitFor(`document.querySelector('#jobs-list .bar i') && parseFloat(document.querySelector('#jobs-list .bar i').style.width) > 30`, { timeout: 60000, what: 'progress' });
+  await page.waitFor(`[...document.querySelectorAll('#jobs-list .bar i')].some((i) => parseFloat(i.style.width) > 30)`, { timeout: 60000, what: 'progress' });
   await shot('jobs', {
     area: ['#jobs'],
     margin: 16,
     mouseAt: '#jobs .jobs-actions h2', // it closes by itself when the mouse leaves
     callouts: [
       { sel: '#jobs-toggle', label: 'Jobs', desc: 'What is running and how far it is. Click to open or close.' },
-      { sel: '#jobs-list .job:has(.bar) .job-status', label: 'Status', desc: 'Queued, running, done, failed or canceled.' },
-      { sel: '#jobs-list .job:has(.bar) .bar', label: 'Progress', desc: 'With the time left.' },
-      { sel: '#jobs-list [data-cancel]', label: 'Cancel', at: 'right top', desc: 'Stops the job. Nothing half-written is left behind.' },
-      { sel: '#jobs-list .job:has(.bar) summary', label: 'Command & Log', desc: 'The exact command and its output.' },
+      { sel: '#jobs-list .job:has(.job-status.running) .job-status', label: 'Status', desc: 'Queued, running, done, failed or canceled.' },
+      { sel: '#jobs-list .job:has(.job-status.running) .hint', label: 'What It Makes', desc: 'The quality, how much of it is there, and the time left.' },
+      { sel: '#jobs-list .job:has(.job-status.running) .bar', label: 'Progress', desc: 'In percent. A job that waits says what for.' },
+      { sel: '#jobs-list .job:has(.job-status.running) [data-cancel]', label: 'Cancel', at: 'right top', desc: 'Stops the job. Nothing half-written is left behind.' },
+      { sel: '#jobs-list .job:has(.job-status.running) summary', label: 'Command & Log', desc: 'The exact command and its output.' },
+      { sel: '#jobs-cancel', label: 'Cancel All', at: 'right top', desc: 'Everything that runs or waits.' },
       { sel: '#jobs-clear', label: 'Clear Finished', at: 'right top', desc: 'Tidies the list.' },
       { sel: '#strip-space', label: 'Free Space', desc: 'On the disk with your recordings.' },
     ],
