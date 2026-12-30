@@ -54,7 +54,7 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
       const y = e?.years.find((x) => x.year === body.year);
       if (!y) throw new HttpError(400, 'Which year?');
       const year = Number.parseInt(y.year, 10);
-      const name = e.id === 'tomorrowworld' ? 'TomorrowWorld' : e.id === 'edsea' ? 'EDSea' : `${brand} ${e.name}`;
+      const name = e.id === 'tomorrowworld' ? 'TomorrowWorld' : e.id === 'edsea' ? 'EDSea' : `${brand} ${e.name}`.trim();
       let list = [];
       let failed = null;
       for (const words of ['full set', 'live set']) {
@@ -68,7 +68,7 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
       for (const v of list) {
         const video = /[?&]v=([\w-]{11})(?:&|$)/.exec(v.url)?.[1];
         if (!video || ids.has(video) || v.status !== 'over' || !(v.seconds >= 1100 && v.seconds <= 21600)) continue;
-        const t = readTitle(v.title, RULES);
+        const t = readTitle(v.title, RULES, { channel: v.channel, lineups: RULES.bands && lineups[e.id] });
         const twice = e.years.filter((x) => Number.parseInt(x.year, 10) === year);
         if (!t || t.edition !== e.id || t.year !== year || whichOf(twice, v.title) !== y) continue;
         if (!played(lineups[e.id]?.[y.year], t.artist)) continue;

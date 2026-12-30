@@ -1,4 +1,8 @@
 // Coachella in KandiCUT: a preset, and the Timetable with every streamed stage. The set times are in timetable.txt.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pastRoutes } from './past-server.mjs';
+
 export const api = 1;
 
 export const preset = {
@@ -23,3 +27,6 @@ export const festival = {
     'Yuma': { words: ['Yuma Tent'] },
   },
 };
+
+/** The page's past sets: the list, their pictures, and looking for new ones. */
+export const routes = (kit) => pastRoutes(kit, { id: 'coachella', dir: path.dirname(fileURLToPath(import.meta.url)), brand: '' });

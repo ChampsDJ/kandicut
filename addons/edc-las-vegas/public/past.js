@@ -8,7 +8,7 @@ export const long = (s) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 360
 const spoken = (s) => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' '); };
 
 /** `named(edition, year)` is the event in a file's name. `changed` is called when something is downloaded, or on its way. */
-export function pastSets(kit, { id, root, named, peek = '', changed }) {
+export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find a DJ', changed }) {
   const S = kit.getState();
   const base = `/api/addons/${id}`;
   let data = null;
@@ -46,7 +46,7 @@ export function pastSets(kit, { id, root, named, peek = '', changed }) {
         <span class="ps-days" role="radiogroup" aria-label="Day"></span>
         <select class="ps-stage" aria-label="Stage"></select>
         <select class="ps-sort" aria-label="Order"><option value="views">Most Watched</option><option value="name">A to Z</option><option value="long">Longest</option></select>
-        <span class="ps-gap"></span><button type="button" class="ps-look">Look for New Sets</button><input type="search" class="ps-find" placeholder="Find a DJ" aria-label="Find a DJ"></div>
+        <span class="ps-gap"></span><button type="button" class="ps-look">Look for New Sets</button><input type="search" class="ps-find" placeholder="${words}" aria-label="${words}"></div>
       <div class="ps-scroll" tabindex="-1"><ul class="ps-grid"></ul><p class="ps-none" hidden>Nobody by that name.</p></div>
       <div class="ps-foot"><b></b><span></span><i class="ps-gap"></i><button type="button" class="ps-clear">Clear</button><button type="button" class="ps-get">Download Selected</button></div>
     </div></div>`);

@@ -12,6 +12,7 @@ import { COPIES } from '../shared/sync.mjs';
 import { played, readTitle, whichOf, withoutDoubles } from '../shared/titles.js';
 import { RULES as EDC } from '../shared/edc-rules.js';
 import { RULES as TML } from '../shared/tml-rules.js';
+import { RULES as COA } from '../shared/coa-rules.js';
 import { feathersFor, placeYears } from '../edc-las-vegas/public/owl.js';
 import { addonFiles } from './look.mjs';
 
@@ -98,7 +99,23 @@ test('a feather for every year, also the next ones', () => {
   assert.deepEqual(placeYears([{ year: 'a' }, { year: 'b' }, { year: 'c' }]).map((p) => [p.side, p.out]), [[-1, 0], [1, 0], [1, 1]], 'close to the owl, and outward');
 });
 
-for (const id of ['edc-las-vegas', 'tomorrowland']) test(`${id}: its editions, posters and sets belong together`, () => {
+test('titles with bands: whoever of that year\'s line-up is in it', () => {
+  const lineups = { 1999: { beck: 'Beck', tool: 'Tool' }, 2006: { tool: 'Tool', daftpunk: 'Daft Punk' }, 2010: { jayz: 'Jay-Z', thedeadweather: 'The Dead Weather' }, 2018: { asaprocky: 'A$AP Rocky', beyonce: 'Beyoncé' }, 2023: { air: 'Air', fourtet: 'Four Tet', fredagain: 'Fred again..', saharahotnights: 'Sahara Hotnights' } };
+  const read = (t, channel = 'Some Fan') => { const x = readTitle(t, COA, { channel, lineups }); return x && [x.year, x.artist, x.stage, x.weekend].filter(Boolean).join(' / '); };
+  assert.equal(read('TOOL - Live - COACHELLA 1999 (Full Concert)'), '1999 / Tool');
+  assert.equal(read('Jay Z Coachella Festival 2010'), '2010 / Jay-Z');
+  assert.equal(read('Dead Weather - coachella 2010 (full show)'), '2010 / The Dead Weather');
+  assert.equal(read('ASAP Rocky at Coachella 2018 Weekend 2'), '2018 / A$AP Rocky / 2');
+  assert.equal(read('Beyonce COACHELLA 2018 Sahara Tent W1'), '2018 / Beyoncé / Sahara / 1');
+  assert.equal(read('Four Tet x Fred again.. Coachella 2023'), '2023 / Four Tet b2b Fred again..');
+  assert.equal(read('Daft Punk - Coachella, the whole show'), '2006 / Daft Punk', 'no year, but they were there once');
+  assert.equal(read('Tool - Coachella, the whole show'), null, 'twice: nobody knows which');
+  assert.equal(read('Live at Coachella 2018', 'Beyoncé'), '2018 / Beyoncé', 'on their own channel');
+  assert.equal(read('Coachella 2023 open air fun'), null, 'a word, not the band');
+  for (const t of ['Beck reaction Coachella 1999', 'Mossy Newcomer Coachella 1999', 'Tool Coachella 1999 Part 2/4', 'Tool Lollapalooza and Coachella 1999', 'Daft Punk 2006', 'Tool Coachella 1999 and 2006', 'Beck constructor __proto__']) assert.equal(read(t), null, t);
+});
+
+for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella']) test(`${id}: its editions, posters and sets belong together`, () => {
   const read = (f) => JSON.parse(files[`addons/${id}/public/${f}`]);
   const editions = read('editions.json'), sets = read('sets.json');
   const posters = new Set(Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/posters/`)).map((f) => f.split('/').at(-1)));
@@ -214,21 +231,39 @@ test('their pages', async () => {
     await page.click('.ultra-stage [data-all]');
     await srv.waitFor(async () => (await picks('ultra-miami')).length === 0, { what: 'it to be off again' });
 
-    await go('Coachella', 'coachella-weekends', "document.querySelectorAll('#cw-list li').length > 100");
-    const all = await ev("document.querySelectorAll('#cw-list li').length");
-    await page.click('label:has([value="both"])');
-    await page.waitFor(`document.querySelectorAll('#cw-list li').length < ${all}`, { what: 'who plays both' });
-    const both = await ev("document.querySelectorAll('#cw-list li').length");
+    await go('Coachella', 'coachella-desert', "document.querySelectorAll('.coa-card').length === 4");
+    assert.equal(await ev("document.querySelectorAll('.cabin').length"), 27, '1999 to 2027, without 2000 and 2021');
+    assert.match(await text('.coa-year'), /^2026 April 10 to 12 and 17 to 19 Indio, California Sabrina Carpenter Justin Bieber .*All \d+ Sets$/);
+    const beside = () => ev("(() => { const c = document.querySelector('.cabin[aria-checked=\"true\"] .body').getBoundingClientRect(), p = document.querySelector('.coa-panel').getBoundingClientRect(); return c.right <= p.left && c.top > p.top && c.bottom < p.bottom && p.bottom <= innerHeight; })()");
+    await page.waitFor("document.querySelector('.coa-poster img').naturalWidth > 0", { what: 'the poster' });
+    assert.equal(await beside(), true, 'the chosen year is next to the panel');
     await shot('coachella');
-    await page.click('label:has([value="one"])');
-    await page.waitFor(`document.querySelectorAll('#cw-list li').length === ${all - both}`, { what: 'the rest' });
-    await page.click('label:has([value="all"])');
-    await page.type('#cw-search', 'katseye');
-    await page.waitFor("document.querySelectorAll('#cw-list li').length === 1", { what: 'one artist' });
-    await page.click('#cw-list .set-bead');
-    await srv.waitFor(async () => (await picks('coachella')).length === 1, { what: 'the choice' });
-    await page.type('#cw-search', '***');
-    await page.waitFor("document.querySelector('#cw-count').textContent !== '1 artist'", { what: 'only signs: no crash' });
+    await press('[data-year="1999"]');
+    assert.match(await text('.coa-year'), /^1999 October 9 and 10 .*Beck Tool Rage Against the Machine/);
+    await new Promise((r) => setTimeout(r, 700));
+    assert.equal(await beside(), true, 'the wheel turned');
+    await ev("document.querySelector('[data-year=\"1999\"]').focus()");
+    await page.key('ArrowRight');
+    assert.equal(await ev('document.activeElement.dataset.year'), '2001', 'the keyboard goes along');
+    await press('[data-year="2027"]');
+    assert.match(await text('.coa-year'), /^2027 .*Dua Lipa/);
+    assert.equal(await ev("getComputedStyle(document.querySelector('.coa-all')).display"), 'none', 'nothing to look for yet');
+    await press('[data-year="2020"]');
+    assert.match(await text('.coa-panel'), /^2020 Canceled that year\. This came out instead, on April 10\. .*20 Years in the Desert .*Get the Documentary$/);
+    await page.waitFor("document.querySelector('.coa-big img').naturalWidth > 0", { what: 'its picture' });
+    await shot('coachella-2020');
+    await page.click('.coa-get');
+    await page.waitFor("document.querySelectorAll('#dlg-body [name=size]').length === 2", { what: 'the question which size' });
+    await page.click('#dlg-ok');
+    await page.waitFor("document.querySelector('.coa-get').textContent === 'In Your Files'", { what: 'the documentary' });
+    assert.ok(fs.existsSync(path.join(tmp, '20 Years in the Desert - Coachella 2020.mp4')), fs.readdirSync(tmp).join());
+    await press('[data-year="2025"]');
+    await page.click('.coa-all');
+    assert.ok(await ev("document.querySelectorAll('.coa .ps-card').length > 15"));
+    await page.type('.coa .ps-find', 'tiesto');
+    await page.waitFor("document.querySelectorAll('.coa .ps-card').length === 1", { what: 'one artist' });
+    await shot('coachella-all');
+    await page.key('Escape');
 
     await go('Tomorrowland', 'tml-book', "document.querySelectorAll('.tml-sets li').length >= 3 && document.querySelector('.tml-drawn svg')");
     assert.match(await text('.tml-left'), /^The Story of 2026 Consciencia J ?uly 17 to 19 and 24 to 26, in De Schorre, Boom\. \d+ of its sets are on YouTube\./i);
@@ -269,12 +304,12 @@ test('their pages', async () => {
 
     // Small, and with no set times at all.
     await page.viewport(720, 500);
-    for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li']]) {
+    for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li'], ['Coachella', 'coachella-desert', '.coa.small .coa-card']]) {
       await go(name, view, `document.querySelector('${ready}')`);
-      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
+      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page, .coa-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
       await shot(`small-${view}`);
     }
-    for (const [name, view, id] of [['Ultra Miami', 'ultra-resistance', 'ultra-miami'], ['Coachella', 'coachella-weekends', 'coachella']]) {
+    for (const [name, view, id] of [['Ultra Miami', 'ultra-resistance', 'ultra-miami']]) {
       await go(name, view, `document.querySelector('#view-${view} .set-bead')`);
       assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, `${name} fits`);
       await shot(`small-${id}`);

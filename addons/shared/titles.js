@@ -8,8 +8,10 @@ const NO_SET = /warm ?up|prediction|mixtape|mega ?mix|reaction|recap|vlog|traile
 export const FAKE = /epic live (performance|set)|went viral|shook the world|mainstage (edm|festival|mix|energy)|big ?room (edm|mix|set)|powerful|[🔥⚡].*,.*,|▲ mix|tech(no| house)? mix\b|\bedm (live )?(set|mix) 20\d\d|psytrance jou/iu;
 
 /** An edition's `match` has to be in the title. They're tried in order, so the main one, whose name is in all of them, goes last. */
-export function readTitle(title, { editions, stages, names }, { channel = '', known = null } = {}) {
+export function readTitle(title, rules, { channel = '', known = null, lineups = null } = {}) {
   const t = String(title).normalize('NFC').replace(/[\u200b-\u200f\ufeff]/g, '');
+  if (rules.bands) return readBand(t, rules, { channel, lineups });
+  const { editions, stages, names } = rules;
   if (NO_SET.test(t) || FAKE.test(t) || ELSEWHERE.test(t)) return null;
   const edition = editions.find((e) => new RegExp(e.match, 'i').test(t));
   if (!edition) return null;
@@ -74,7 +76,7 @@ export function whichOf(list, title) {
 }
 
 /** Two titles with the same artist. */
-export const artistKey = (name) => String(name).replace(/³/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ø/g, 'o').replace(/&|\band\b/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+export const artistKey = (name) => String(name).replace(/³/g, '').replace(/[$¥€]/g, (c) => ({ $: 's', '¥': 'y', '€': 'e' })[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ø/g, 'o').replace(/&|\band\b/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** Everybody who plays in it: "A b2b B", "B & A" and "A vs. B" are the same two. */
 const SAME = { armhmr: ['armnhmr'], dirtphonics: ['dirtyphonics'], styles: ['darrenstyles'], btsm: ['blacktigersexmachine'], skullmachine: ['blacktigersexmachine', 'kaiwachi'], leveltronics: ['levelup', 'subtronics'], voyd: ['svddendeath'], kettema: ['kettama'], kx5: ['kaskade', 'deadmau5'], tnt: ['technoboy', 'tuneboy'], technoboyntuneboy: ['technoboy', 'tuneboy'], shaq: ['djdiesel'], shaqakadjdiesel: ['djdiesel'], shaqakdjdiesel: ['djdiesel'], tntakatechnoboyntuneboy: ['technoboy', 'tuneboy'], '3arelegends': ['3arelegend'] };
@@ -114,3 +116,62 @@ export function played(lineup, artist) {
   const parts = partsOf(artist);
   return Object.hasOwn(lineup, artistKey(artist)) || (parts.length > 0 && parts.every(is)); // of a b2b, everybody
 }
+
+const bare = (k) => k.replace(/^the(?=.{3})/, '');
+// Names that are also words: only at the start, after a sign, or right before the festival.
+const WORDS = /^(air|cake|muse|south|ash|tool|future|spoon|live|bis|lamb|plaid|elbow|blur|gomez|kinky|oasis|beck|moby|love|low|hot|sleep|friends|girls|boy|the bug|jungle|health|hole|yes|suede|pulp|ride|savages|kiss|war|bonobo|glass|tennis|breakfast|justice|warpaint|local|foals|run|foxes|haim|poor|battles|islands|swans|magic|festival|usa|mix|show|sunday|raw|gary|lany|nina|sofi|sky|dawn|big|best|gold|dub|tents?|sound|cut|copy)$/;
+
+const BETWEEN = /^(x|vs|b2b|λ|ʌ)$/;
+
+/** Whoever of a line-up (artistKey → name) a title names, in its order. "JAY Z", "Jay-Z" and "JAYZ" are all the same one. */
+export function namesIn(title, lineup) {
+  const byKey = new Map(Object.entries(lineup).flatMap(([k, n]) => [[bare(k), n], [n.split(/\s+/).map(artistKey).filter((w, i) => !i || !BETWEEN.test(w)).join(''), n], [k, n]]).filter(([k]) => k.length > 1));
+  const words = [...String(title).normalize('NFC').matchAll(/[\p{L}\p{N}\p{M}$€¥!'’.]+/gu)].map((m) => ({ k: artistKey(m[0]), at: m.index, end: m.index + m[0].length }));
+  const found = [];
+  for (let i = 0; i < words.length;) {
+    let hit = null;
+    for (let n = Math.min(9, words.length - i); n && !hit; n -= 1) {
+      const some = words.slice(i, i + n).map((w) => w.k);
+      if (!some[0] || BETWEEN.test(some[0]) || BETWEEN.test(some.at(-1))) continue;
+      // "Porter Robinson x Madeon" is "Porter Robinson & Madeon", and "The 1975's set" is The 1975's.
+      const k = [some.join(''), some.filter((w) => !BETWEEN.test(w)).join(''), /['’]s$/i.test(title.slice(0, words[i + n - 1].end)) ? some.join('').slice(0, -1) : ''].find((x) => byKey.has(x));
+      if (!k) continue;
+      const before = title.slice(0, words[i].at).trimEnd(), after = title.slice(words[i + n - 1].end);
+      if (n === 1 && WORDS.test(k) && !(!before || /[-–—|:([,"/]$/.test(before)) && !/^\W*(live|@|at|coachella)/i.test(after)) continue;
+      hit = { name: byKey.get(k), at: words[i].at, end: words[i + n - 1].end, n };
+    }
+    if (hit) { if (!found.some((f) => f.name === hit.name)) found.push(hit); i += hit.n; } else i += 1;
+  }
+  return found;
+}
+
+/** readTitle() for a festival with bands. `lineups`: year → artistKey → name. A title without a year counts if they only played there once. */
+function readBand(t, rules, { channel, lineups }) {
+  if (rules.no.test(t) || ELSEWHERE_TOO.test(t)) return null;
+  const edition = rules.editions.find((e) => new RegExp(e.match, 'i').test(t));
+  if (!edition || !lineups) return null;
+  const years = new Set([...t.matchAll(/(?<!\d)(199\d|20[012]\d)(?!\d)/g)].map((m) => Number(m[1])));
+  if (!years.size) for (const m of t.matchAll(/(?<!\d)\d\d?[./-]\d\d?[./-](\d\d)(?!\d)/g)) years.add((m[1] > '90' ? 1900 : 2000) + Number(m[1]));
+  if (!years.size) { const m = /coachella\D{0,16}['’‘](\d\d)(?!\d)/i.exec(t); if (m) years.add((m[1] > '90' ? 1900 : 2000) + Number(m[1])); }
+  if (years.size > 1) return null;
+  // The stages' names go first: "Sahara" is one, not a band. So does the festival's.
+  const stage = Object.keys(rules.stages).find((s) => new RegExp(`\\b(${rules.stages[s]})\\b`, 'i').test(t)) || '';
+  const rest = t.replace(new RegExp(`\\b(${Object.values(rules.stages).join('|')})\\b`, 'gi'), ' | ');
+  const who = (year) => {
+    const lineup = lineups[year] || {};
+    const all = namesIn(rest, lineup);
+    if (!all.length) { const own = Object.keys(lineup).find((k) => k.length > 3 && bare(k) === bare(artistKey(ownerName(channel)))); return own && /^\W*(live|full|coachella)\b/i.test(rest) ? lineup[own] : ''; }
+    if (all.length > 3 && /,.*,/.test(rest)) return '';
+    // "This one, that one" or "this / that" is somebody's day, not a set.
+    if (all.slice(1).some((x, i) => /^\s*[,/]\s*$/.test(rest.slice(all[i].end, x.at)))) return '';
+    let name = all[0].name;
+    for (let i = 1; i < all.length && /^\s*(b\db|x|&|and|\+|vs\.?)\s*$/i.test(rest.slice(all[i - 1].end, all[i].at)); i += 1) name += ` b2b ${all[i].name}`;
+    return name;
+  };
+  const played = years.size ? [...years] : Object.keys(lineups).filter((y) => namesIn(rest, lineups[y]).length);
+  const artist = played.length === 1 ? who(played[0]) : '';
+  if (!artist) return null;
+  const weekend = /\b(?:we|w|wk|wknd|week|weekend) ?#?(?:([12])\b|(one|two)\b)/i.exec(t);
+  return { edition: edition.id, year: Number(played[0]), artist, stage, weekend: weekend ? Number(weekend[1]) || (/one/i.test(weekend[2]) ? 1 : 2) : 0 };
+}
+const ELSEWHERE_TOO = new RegExp(ELSEWHERE.source.replace('|coachella', '').replace('|movement', '').replace('|ade', ''), 'i');

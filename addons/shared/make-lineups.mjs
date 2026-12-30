@@ -61,7 +61,7 @@ for (const f of fs.readdirSync(path.join(from, 'w')).filter((x) => /^fv\d{4}\.ht
 }
 for (const line of read(HERE, 'lineups-by-hand.txt').split('\n')) {
   const [where, source, names] = line.split(' | ');
-  if (!names || line.startsWith('#')) continue;
+  if (!names || /^(#|coa )/.test(line)) continue; // Coachella's are for make-coachella.mjs
   const [, fest, edition, year] = /^(\S+) (\S+) (.+)$/.exec(where);
   const day = /, (Friday|Saturday|Sunday)$/.exec(source)?.[1] || '';
   for (const n of names.split(', ')) add(fest, edition, year, n.trim(), { day });

@@ -1,9 +1,84 @@
-.rail [data-view="coachella-weekends"] { --b: #ff8a4c; }
-.weekends .search input { padding-left: 14px; }
-.cw-row { display: grid; grid-template-columns: minmax(110px, 1fr) repeat(2, minmax(0, 1.4fr)); align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-size: 14.5px; }
-.cw-row > b { overflow: hidden; text-overflow: ellipsis; }
-.cw-row > div { display: grid; gap: 6px; }
-.cw-top { color: var(--ink-soft); }
-.cw-none { padding-left: 12px; font-size: 13.5px; color: var(--ink-faint); }
-#cw-list { list-style: none; margin: 0; padding: 0; }
-@container main (max-width: 760px) { .weekends > .head { flex-wrap: wrap; height: auto; padding-block: 8px; } }
+@import "past.css";
+.rail [data-view="coachella-desert"] { --b: #ff9a5c; }
+.coa { position: relative; height: 100%; min-height: 0; overflow: hidden; color: #3b1a14; background: #7fb4cb; color-scheme: light; container: coa / size;
+  --ps-back: linear-gradient(#7fb4cb, #ffcf9c 78px, #f3b283 140px); --ps-panel: #fff4e0; --ps-edge: #c8321f; --ps-glow: 0 0 26px #3a150a66; --ps-ink: #3b1a14; --ps-soft: #7a4a38; --ps-line: #3b1a1430; --ps-box: #fffdf8;
+  --ps-chip: #3b1a1414; --ps-chip-2: #3b1a1426; --ps-on: #c8321f; --ps-on-ink: #fff6e4; --ps-yours: #1d7a50; --ps-yours-ink: #fff; --ps-foot: #ffe6c2; --ps-head: #c8321f; }
+.coa-page { position: relative; height: 100%; overflow: hidden; }
+.coa.has-ps .coa-page { visibility: hidden; }
+.coa-scene { position: absolute; inset: 0; overflow: hidden; }
+.coa-scene > * { position: absolute; bottom: 0; pointer-events: none; user-select: none; }
+.coa-back { left: 0; width: max(100%, calc(1416px * var(--k))); height: calc(950px * var(--k)); }
+.coa-wheel { left: var(--x); width: calc(1416px * var(--k)); height: calc(950px * var(--k)); }
+.coa-wheel svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.coa-left { left: 0; width: calc(870px * var(--k)); height: calc(820px * var(--k)); margin-bottom: calc(25px * var(--k)); }
+.coa-right { left: calc(745px * var(--k) + var(--far)); width: calc(745px * var(--k)); height: calc(155px * var(--k)); margin-bottom: calc(140px * var(--k)); }
+.coa h2 { font-size: 32px; font-weight: 800; letter-spacing: -.5px; }
+.coa-page > h2 { position: absolute; left: 32px; top: 14px; margin: 0; line-height: 1.3; color: #5a1c14; white-space: nowrap; pointer-events: none; }
+.cabin { cursor: pointer; outline: none; pointer-events: auto; }
+.cabin text { font-size: 12.2px; font-weight: 800; fill: #fff4df; }
+.cabin .glass { fill: url(#coa-gg); }
+.cabin .shine { opacity: .13; }
+.cabin:hover .glass { fill: #7b3b35; }
+.cabin.coming text { fill: #8d4a2a; }
+.cabin[aria-checked="true"] .glass { fill: url(#coa-go); }
+.cabin[aria-checked="true"] .shine { opacity: .45; }
+.cabin[aria-checked="true"] text { fill: #5a1410; }
+.cabin:focus-visible .body { stroke: #c8321f; stroke-width: 3; stroke-dasharray: none; }
+.coa-panel { position: absolute; zoom: var(--p); left: var(--left); top: var(--top); width: var(--wide); padding: 20px; border-radius: 14px; background: #fff4e0; box-shadow: 0 18px 44px #3a150a77; container: coa-panel / inline-size; }
+.coa-panel::before { content: ""; position: absolute; left: -12px; top: var(--arrow); border: 12px solid transparent; border-left: 0; border-right-color: #fff4e0; }
+.coa-top { display: flex; gap: 22px; }
+.coa-panel [hidden] { display: none; }
+.coa .coa-poster { flex: none; width: 264px; height: 330px; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 6px; cursor: zoom-in; display: flex; }
+.coa-poster img { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 6px; object-fit: contain; margin: 0 auto auto 0; }
+.coa-year { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.coa h3 { margin: -6px 0 0; font-size: 62px; line-height: 1.1; font-weight: 800; letter-spacing: -2px; color: #c8321f; }
+.coa-panel p { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: #7a4a38; }
+.coa-days { margin-top: 6px; font-size: 17px; color: #c8321f; }
+.coa-days:empty, .coa-cards:empty { display: none; }
+.coa-tops { list-style: none; margin: 12px 0 auto; padding: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.coa-tops small { display: block; margin-top: -3px; font-size: 14px; font-weight: 500; color: #7a4a38; }
+.coa .coa-all, .coa .coa-get { margin-top: 12px; padding: 11px 20px; border: 0; border-radius: 9px; font-size: 15px; font-weight: 700; color: #fff6e4; background: #c8321f; box-shadow: none; }
+.coa .coa-all:hover, .coa .coa-get:hover { background: #a92413; }
+.coa-panel button:focus-visible { outline: 3px solid #c8321f; outline-offset: 3px; }
+.coa-cards { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+.coa .coa-card { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; text-align: left; border-radius: 6px; font-weight: 500; }
+.coa-pic { position: relative; display: block; aspect-ratio: 129 / 75; overflow: hidden; border-radius: 6px; background: #e9c79c; }
+.coa-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.coa-panel img.gone { visibility: hidden; }
+.coa-pic em, .coa-big em { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: #000c; color: #fff; font-style: normal; font-size: 12px; line-height: 1.3; font-weight: 600; }
+.coa-pic u { position: absolute; left: 6px; top: 6px; padding: 2px 9px; border-radius: 20px; background: #c8321f; color: #fff6e4; font-size: 12px; font-weight: 700; text-decoration: none; }
+.coa-card[data-state="yours"] u { background: #1d7a50; }
+.coa-card[data-state=""] u { opacity: 0; }
+.coa-card[data-state=""]:is(:hover, :focus-visible) u { opacity: 1; }
+.coa-card:hover .coa-pic { outline: 2px solid #c8321f; }
+.coa-pic > i { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #0009; }
+.coa-pic > i i { display: block; height: 100%; background: var(--rainbow-bar); }
+.coa-card:is([data-state="waiting"], [data-state="running"]) .coa-pic > i { display: block; }
+.coa-card > b { display: block; margin-top: 5px; font-size: 15.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coa-card .coa-about { display: block; font-size: 13px; line-height: 1.35; color: #7a4a38; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coa-film { display: none; }
+.film :is(.coa-poster, .coa-tops, .coa-when) { display: none; }
+.film .coa-film { display: block; }
+.coa-panel .coa-off { margin: 4px 0 14px; }
+.coa-big { position: relative; width: min(430px, 100%); aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #e9c79c; }
+.coa-big img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.coa-film h4 { margin: 14px 0 2px; font-size: 24px; line-height: 1.25; }
+@container coa-panel (max-width: 490px) {
+  .coa-top { gap: 16px; }
+  .coa .coa-poster { width: 46%; height: auto; aspect-ratio: 4 / 5; }
+  .coa h3 { font-size: 48px; }
+  .coa-tops { font-size: 18px; margin-top: 8px; }
+  .coa-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Small: the lower half of the wheel, and the panel under it. */
+.coa.small .coa-page { overflow: hidden auto; scrollbar-color: #7a4a38 transparent; background: #f3c293; }
+.small .coa-scene { position: relative; inset: auto; height: calc(338px * var(--k)); margin-bottom: -14px; }
+.small .coa-scene > * { bottom: calc(-232px * var(--k)); }
+.small :is(.coa-left, .coa-right) { display: none; }
+.small .coa-back { width: max(100%, calc(1416px * var(--k))); }
+.coa.small .coa-page { display: flex; flex-direction: column; }
+.coa.small .coa-page > h2 { position: static; order: -1; flex: none; padding: 6px 16px; font-size: 22px; background: #fbd59c; }
+.small .coa-scene { flex: none; }
+.small .coa-back { mask-image: linear-gradient(#000 60%, #0000 76%); }
+.coa.small .coa-panel { position: relative; flex: none; zoom: 1; left: 0; top: 0; width: min(592px, 100% - 24px); margin: 0 auto 16px; }
+.coa.small .coa-panel::before { left: calc(50% - 12px); top: -12px; border: 12px solid transparent; border-top: 0; border-bottom-color: #fff4e0; }
