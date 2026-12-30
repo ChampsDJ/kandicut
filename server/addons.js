@@ -25,7 +25,7 @@ export async function loadAddons(home, off = []) {
       if ([DEFAULT_PRESET, ...list.map((a) => a.preset?.name || '')].some((n) => same(n, preset.name))) throw new Error(`there's already a preset called ${preset.name}`);
       const taken = Object.keys(folders).find((k) => PRESET_KEYS.includes(k) || list.some((a) => a.folders && k in a.folders));
       if (taken) throw new Error(`the setting ${taken} is somebody else's`);
-      list.push({ id, dir, preset, folders, fix, routes, festival: readFestival(festival, dir), page: fs.existsSync(path.join(dir, 'public', 'page.js')) });
+      list.push({ id, dir, preset, folders, fix, routes, festival: readFestival(festival, dir, preset?.settings?.timeZone), page: fs.existsSync(path.join(dir, 'public', 'page.js')) });
     } catch (err) { list.push({ id, dir, error: err.message }); }
   }
   return list;

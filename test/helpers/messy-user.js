@@ -24,6 +24,7 @@ const TEXTS = ['', ' ', 'Mossy', 'Velvet Comet', "Marlow's Mix", 'DRIZZLE b2b LU
 const TIMES = ['0', '10', '1:30', '00:04:00', '4:59.5', '9:99:99', '-5', 'abc', '', '1e9', '00:00:00', '012000', '3.20'];
 const LINKS = ['https://www.twitch.tv/slow', 'https://www.twitch.tv/offline', 'https://www.twitch.tv/drops', 'https://www.twitch.tv/no-streams', 'https://www.youtube.com/watch?v=abc', 'twitch.tv/live', 'hello', '', 'https://', 'javascript:alert(1)'];
 const LINEUPS = ['8:00 PM - 8:02 PM Mossy\n8:02 PM Night Kite', 'nothing with times', '', '25:99 Nobody\n8 PM'];
+const TIMETABLES = ['2027-07-02 Friday\nMain Stage\n19:00-20:00 Mossy\n20:00 Neon Fox', 'nothing with times', '', '2027-07-02\n20:00 Nobody', '2027-07-02 <b>x</b>\nconstructor\n23:00-01:00 <img src=x>\n__proto__\n00:10 B'];
 const KEYS = ['Escape', 'Escape', 'Enter', ' ', 'n', 'i', 'o', 'c', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Delete', 'ctrl+z', 'ctrl+z', 'ctrl+y'];
 const CODES = { Escape: 27, Enter: 13, ' ': 32, Tab: 9, Delete: 46, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const SIZES = [[1500, 950], [1500, 950], [1000, 640], [720, 500], [1920, 1080]];
@@ -52,7 +53,7 @@ const INIT = `(() => {
 
 /** What can be clicked right now: seen, not off, and on top. With a name to write down. */
 const TARGETS = `(() => {
-  const name = (el) => (el.id ? '#' + el.id + ' ' : '') + Object.entries(el.dataset).filter(([k]) => ['act', 'view', 'pane', 'file', 'stop', 'start', 'remove', 'schedule', 'away', 'preset', 'recent', 'seek', 'f'].includes(k)).map(([k, v]) => k + '=' + v + ' ').join('')
+  const name = (el) => (el.id ? '#' + el.id + ' ' : '') + Object.entries(el.dataset).filter(([k]) => ['act', 'view', 'pane', 'file', 'stop', 'start', 'remove', 'schedule', 'away', 'preset', 'recent', 'seek', 'f', 'key', 'stage', 'fill', 'find', 'edit', 'for'].includes(k)).map(([k, v]) => k + '=' + v + ' ').join('')
     + (el.name ? '[' + el.name + '] ' : '') + (el.matches('input, textarea') ? '' : (el.innerText || el.title || el.ariaLabel || '').trim().replace(/\\s+/g, ' ').slice(0, 40));
   const out = [];
   for (const el of document.querySelectorAll('button, input, textarea, select, summary, label:has(input), [role="menuitem"], [role="option"], .set, #files-list [data-file], canvas, video, [data-split]')) {
@@ -63,7 +64,7 @@ const TARGETS = `(() => {
     const hit = document.elementFromPoint(x, y);
     if (!hit || !(el.contains(hit) || hit.contains(el) && hit.closest('label'))) continue;
     const text = el.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"])');
-    out.push({ x, y, w: b.width, h: b.height, left: b.left, top: b.top, text, main: el.matches('.primary, .accent, [data-stop], [data-preset], [data-recent], #preset, #lineup, #clip, #set-add, #gear, [role="tab"]'), tag: el.tagName, name: name(el).trim(), kind: !text ? '' : el.matches(${q(FOLDERS)}) ? 'folder' : el.matches('textarea') ? 'lineup' : /url/i.test(el.name + el.id) ? 'link' : /^(start|end)$/.test(el.dataset.f || '') || /timecode|start/i.test(el.id) ? 'time' : el.type === 'text' || el.type === 'search' || el.type === 'number' ? 'text' : 'folder' });
+    out.push({ x, y, w: b.width, h: b.height, left: b.left, top: b.top, text, main: el.matches('.primary, .accent, [data-stop], [data-preset], [data-recent], #preset, [data-fill], [data-find], [data-stage], #capture-all, #lineup, #clip, #set-add, #gear, [role="tab"]'), tag: el.tagName, name: name(el).trim(), kind: !text ? '' : el.matches(${q(FOLDERS)}) ? 'folder' : el.id === 'tt-text' ? 'timetable' : el.matches('textarea') ? 'lineup' : /url/i.test(el.name + el.id) ? 'link' : /^(start|end)$/.test(el.dataset.f || '') || /timecode|start/i.test(el.id) ? 'time' : el.type === 'text' || el.type === 'search' || el.type === 'number' ? 'text' : 'folder' });
   }
   return out;
 })()`;
@@ -83,7 +84,7 @@ const LOOK = `(() => {
  * Let somebody loose on the page. `files`: what may never change, { path: size }. Resolves with { did, found }:
  * what was done, and each problem with the step it was seen at.
  */
-export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, seconds = Infinity }) {
+export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, seconds = Infinity, home = 'cut' }) {
   const roll = dice(seed);
   const pick = (list) => list[Math.floor(roll() * list.length)];
   const did = [];
@@ -91,7 +92,7 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
   const known = new Set();
   const report = (what) => { const key = what.replace(/\d+/g, '#').slice(0, 160); if (!known.has(key)) { known.add(key); found.push({ step: did.length, what, after: did.slice(-6) }); } };
   await page.initScript(INIT);
-  await page.goto(`${srv.url}/?messy=${seed}#cut`);
+  await page.goto(`${srv.url}/?messy=${seed}#${home}`);
   const ready = () => page.waitFor(`document.querySelector('#conn').textContent === 'Connected' && document.querySelector('#preset').textContent`, { what: 'the page to be ready' });
   await ready();
   const { config } = await srv.state();
@@ -121,8 +122,9 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
     const r = roll();
     if (r < 0.14) { const k = pick(KEYS); await press(k); return `press ${k}`; }
     if (r < 0.16) { const [w, h] = pick(SIZES); await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); return `make the window ${w}x${h}`; }
-    if (r < 0.165) { await page.goto(`${srv.url}/?messy=${seed}.${did.length}#${pick(['cut', 'files', 'capture'])}`); await ready(); return 'open the app again'; }
-    const targets = await page.evaluate(TARGETS);
+    if (r < 0.165) { await page.goto(`${srv.url}/?messy=${seed}.${did.length}#${pick(['cut', 'files', 'capture', home, home])}`); await ready(); return 'open the app again'; }
+    let targets = await page.evaluate(TARGETS);
+    if (home !== 'cut') { const stay = targets.filter((t) => !/^#preset|preset=|#gear|view=(files|cut|settings)/.test(t.name)); if (stay.length && roll() < 0.95) targets = stay; } // somebody with one thing in mind
     if (!targets.length) return 'nothing to click';
     // The small things of a set or a stream are most of what there is, so a kind is chosen first.
     const text = targets.filter((t) => t.text && t.kind !== 'folder');
@@ -130,7 +132,7 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
     const others = targets.filter((t) => !t.text);
     if (r < 0.36 && text.length) {
       const t = pick(text);
-      const value = pick({ time: TIMES, link: LINKS, lineup: LINEUPS, text: TEXTS }[t.kind]);
+      const value = pick({ time: TIMES, link: LINKS, lineup: LINEUPS, timetable: TIMETABLES, text: TEXTS }[t.kind]);
       await click(t, { count: 3 });
       await page.send('Input.insertText', { text: value });
       if (roll() < 0.4) await press('Enter');
@@ -222,6 +224,7 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
       did.push(what);
       if (roll() < 0.3) await sleep(roll() * 300);
       await check(what);
+      if (home !== 'cut' && i % 9 === 6) await page.evaluate(`document.querySelector('dialog[open]') || !document.querySelector('#view-settings').hidden || document.querySelector('nav [data-view="${home}"]')?.getClientRects().length && document.querySelector('nav [data-view="${home}"]').click()`);
       if (i % 25 === 24) { await getOut(); did.push('(everything closed)'); last = null; await checkSaved(); }
     } catch (err) {
       report(`stopped working after "${what || did.at(-1)}": ${err.message.slice(0, 300)}`);

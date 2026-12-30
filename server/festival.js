@@ -5,17 +5,18 @@ import path from 'node:path';
 import { saveJson } from './save.js';
 
 const LINK = /^https?:\/\/\S{1,2000}$/i;
+const isZone = (z) => { try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: String(z) })); } catch { return false; } };
 const text = (v, most) => String(v ?? '').trim().slice(0, most);
 
-/** What an add-on says about its festival, checked: { name, channel, stages: { name: { words, url } }, about, source, timetable }. Null without one. */
-export function readFestival(value, dir) {
+/** What an add-on says about its festival, checked: { name, timeZone, channel, stages: { name: { words, url } }, about, source, timetable }. Null without one. */
+export function readFestival(value, dir, zone = '') {
   if (value === undefined || value === null) return null;
   const name = text(value.name, 60);
   if (!name) throw new Error('its festival has no name');
   const stages = Object.fromEntries(Object.entries(value.stages || {}).slice(0, 40).map(([stage, s]) => [stage, { words: (Array.isArray(s?.words) ? s.words : []).slice(0, 10).map((w) => text(w, 60)).filter(Boolean), url: LINK.test(s?.url) ? s.url : '' }]));
   let timetable = typeof value.timetable === 'string' ? value.timetable : '';
   if (!timetable) try { timetable = fs.readFileSync(path.join(dir, 'timetable.txt'), 'utf8'); } catch { /* it can be typed in */ }
-  return { name, channel: LINK.test(value.channel) ? value.channel : '', stages, about: text(value.about, 300), source: LINK.test(value.source) ? value.source : '', timetable: timetable.slice(0, 200000) };
+  return { name, timeZone: [value.timeZone, zone].find((z) => z && isZone(z)) || '', channel: LINK.test(value.channel) ? value.channel : '', stages, about: text(value.about, 300), source: LINK.test(value.source) ? value.source : '', timetable: timetable.slice(0, 200000) };
 }
 
 export function festivalStore(dataDir) {

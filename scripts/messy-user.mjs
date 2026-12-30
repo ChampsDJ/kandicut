@@ -28,6 +28,9 @@ makeClip(path.join(tmp, 'Only Recorded.ts'), { seconds: 20, format: 'mpegts', pi
 makeClip(path.join(tmp, 'stream.ts'), { seconds: 60, format: 'mpegts', pix: 'yuv420p', size: '160x90' });
 fs.writeFileSync(path.join(tmp, 'Broken.mp4'), 'this is no video');
 
+const FEST = (name) => fs.readFileSync(path.join(ROOT, 'test', 'fixtures', 'festival', name), 'utf8');
+const dayFromNow = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
 async function one(seed) {
   const dir = path.join(tmp, String(seed));
   const REC = path.join(dir, 'rec');
@@ -44,12 +47,16 @@ async function one(seed) {
       preset: 'Neon Picnic', presets: ['Neon Picnic', 'Moon Club'].map((name) => ({ name, settings: { captureName: '{event}', setTemplate: '{artist} - {event}.mp4', channelUrl: '', outputDir: REC, setsDir: path.join(dir, 'sets') } })) },
     env: { FAKE_STREAM_TS: path.join(tmp, 'stream.ts'), KANDI_RECONNECT_SECONDS: '5', KANDI_UPDATE_SITE: 'http://127.0.0.1:9' },
     desktop: () => null,
+    files: { 'addons/festival/addon.mjs': FEST('addon.mjs').replaceAll("'Neon Picnic'", "'Rooftop Weekend'").replace("settings: {", `settings: { outputDir: ${JSON.stringify(REC)}, setsDir: ${JSON.stringify(path.join(dir, 'sets'))},`),
+      'addons/festival/timetable.txt': FEST('timetable.txt').replace('2027-07-02', dayFromNow(0)).replace('2027-07-03', dayFromNow(1)) },
   });
+  // Half of them are at a festival.
+  if (seed % 2 === 0) await srv.api('POST', '/api/preset', { action: 'use', name: 'Rooftop Weekend' });
   const segments = [['Velvet Comet', 10, 100], ['Mossy', 100, 200], ['Night Kite', 200, 290]].map(([name, start, end]) => ({ name, start, end, filename: `${name} - Neon Picnic.mp4` }));
   await srv.api('PUT', '/api/project', { source: 'Neon Picnic.mp4', event: 'Neon Picnic', segments });
   const page = await openBrowser({ width: 1500, height: 950 });
   try {
-    return { seed, ...await beMessy({ page, srv, seed, steps, seconds, files }) };
+    return { seed, ...await beMessy({ page, srv, seed, steps, seconds, files, home: seed % 2 ? 'cut' : 'times-festival' }) };
   } finally {
     await page.close();
     await srv.stop();

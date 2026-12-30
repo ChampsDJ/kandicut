@@ -207,7 +207,9 @@ An update copies them to the new version before it takes over. Two add-ons can't
     (something mustn't be cut short: returns the function to call when it's done), and since 4.1 `listStreams(link, most)` (what a channel streams, will stream and
     has streamed, from yt-dlp).
 - **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html, icon, full })`
-  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), and `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source. It can return
+  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), and `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source.
+  A festival's add-on also gets `kit.festival`: `read()` gives `{ name, timeZone, days }`, `bead(day, stage, set, note)` a set as HTML that can be clicked like in the Timetable, `clock(ms)` a
+  time over there, and `open(date)` goes to a day in the Timetable. A page with the class `addon-page` looks and scrolls like the rest. It can return
   `used()`, `show(view)`, `job(job)` `folderNote()` and `timesFor(name, start, seconds)` (the text for **Paste Set Times**), which are called when its preset is chosen, its tab opens, a job
   changes, and before an export.
 

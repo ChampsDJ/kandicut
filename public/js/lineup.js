@@ -63,10 +63,16 @@ export function parseLineup(text) {
   }, []);
 }
 
+const clocks = new Map(); // making one takes long, and a timetable needs hundreds
+function clockIn(zone) {
+  if (!clocks.has(zone)) clocks.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+  return clocks.get(zone);
+}
+
 /** How far a time zone is ahead of UTC at a moment, in minutes. '' is this computer's. */
 export function zoneOffset(ms, zone = '') {
   if (!zone) return -new Date(ms).getTimezoneOffset();
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  const p = Object.fromEntries(clockIn(zone).formatToParts(ms).map((x) => [x.type, Number(x.value)]));
   return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms) / 60000);
 }
 

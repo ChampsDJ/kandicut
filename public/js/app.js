@@ -342,7 +342,7 @@ function renderPreset() {
   const bead = (p) => `--c:${COLORS[presets.indexOf(p) % COLORS.length]}`;
   const link = (p) => (p.name === preset ? S.config.channelUrl : p.settings.channelUrl || '').replace(/^https?:\/\/(www\.)?/, '');
   const now = presets.find((p) => p.name === preset);
-  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}">${esc([...preset][0].toUpperCase())}</span><span class="name">${esc(preset)}</span>`;
+  $('#preset').innerHTML = `<span class="bead" style="${bead(now)}">${esc([...preset][0].toUpperCase())}</span><span class="name${preset.split(/\s+/).some((w) => w.length > 9) ? ' long' : ''}">${esc(preset)}</span>`;
   $('#preset').setAttribute('aria-label', `Preset: ${preset}`);
   const tag = (p) => (p === presets[0] ? ' <span class="tag">Default</span>' : '');
   $('#preset-menu').innerHTML = presets.map((p) => `<button type="button" role="menuitemradio" aria-checked="${p === now}" data-preset="${esc(p.name)}" style="${bead(p)}">
@@ -817,8 +817,9 @@ $('#lineup').addEventListener('click', once(async () => {
   const name = S.source;
   if (!S.duration || S.loading) return stillReading();
   const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
-  const text = await addons.now()?.timesFor?.(name, start, S.duration).catch(() => '') || ''; // a festival's add-on may know them
-  const answer = await askLineup({ text, start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
+  const known = await addons.now()?.timesFor?.(name, start, S.duration).catch(() => null); // a festival's add-on may know them
+  if (S.source !== name) return;
+  const answer = await askLineup({ text: known?.text || '', start, duration: S.duration, zone: known?.zone || S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
   if (!answer || S.source !== name) return;
   S.segments = answer.sets.map((s) => {
     const seg = { id: ++segSeq, name: s.name, start: Math.round(s.start * 10) / 10, end: Math.round(s.end * 10) / 10, enabled: true, customFile: false };

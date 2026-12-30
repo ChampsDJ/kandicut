@@ -183,3 +183,61 @@ test('in the window: choose sets, find the streams, set up Source, and change th
     assert.deepEqual(page.errors, []);
   } catch (err) { if (process.env.PEEK) { console.log(page.errors); await page.screenshot(process.env.PEEK); } throw err; } finally { await page.close(); await srv.stop(); }
 });
+
+test('odd names and very long texts are no trouble', () => {
+  const { days } = parseTimetable('2026-01-02\nconstructor\n20:00 A\n__proto__\n20:00 B', 'UTC');
+  assert.deepEqual(Object.keys(matchStreams([{ title: 'Live: constructor', url: 'x' }], days[0], days, {})), ['constructor']);
+  const t0 = performance.now();
+  parseTimetable(`2026-01-01\nS\n${'20:00 A\n'.repeat(25000)}`, 'Europe/Brussels');
+  assert.ok(performance.now() - t0 < 3000, 'one clock for all of them');
+  assert.equal(readFestival({ name: 'X', timeZone: 'Mars/Base' }, tmp, NY).timeZone, NY);
+});
+
+test("a stage that's over is left out, the time zone of a schedule changes nothing, a wrong link goes, and a page of its own", findChrome() ? {} : { skip: 'needs Chrome' }, async () => {
+  // In UTC, around now: one stage ended two hours ago, the other goes on for three.
+  const now = Math.floor(Date.now() / 60000) * 60000;
+  const from = new Date(now - 4 * 3600000);
+  const base = new Date(from.getTime() - (from.getUTCHours() < 9 ? 86400000 : 0)).toISOString().slice(0, 10);
+  const t = (h) => new Date(now + h * 3600000).toISOString().slice(11, 16);
+  // Around 9 in the morning a day of a festival ends, so then there's nothing to try.
+  const crosses = [-4, -2, 0, 3].some((h) => { const d = new Date(now + h * 3600000); return new Date(d.getTime() - (d.getUTCHours() < 9 ? 86400000 : 0)).toISOString().slice(0, 10) !== base; });
+  const text = crosses ? soon() : `${base} Today\nEarly\n${t(-4)}-${t(-2)} Gone\nLate\n${t(-1)}-${t(3)} Here`;
+  const srv = await startServer({ config, files: { 'addons/neon/addon.mjs': addon.replace(NY, 'UTC'), 'addons/neon/timetable.txt': text,
+    'addons/neon/public/page.css': '', 'addons/neon/public/page.js': `export function start(kit) {
+      kit.addTab({ view: 'neon-own', label: 'Own', full: true, html: '<div class="addon-page"><div class="head"><h2>Own</h2></div><div id="own"></div></div>' });
+      return { async show() { const f = await kit.festival.read(); document.querySelector('#own').innerHTML = f.days.flatMap((d) => d.stages.flatMap((s) => s.sets.map((x) => kit.festival.bead(d, s, x)))).join('') + '<button id="own-go">Go</button>'; document.querySelector('#own-go').onclick = () => kit.festival.open(f.days[0].date); } };
+    }` } });
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
+  const page = await openBrowser({ width: 1500, height: 950 });
+  try {
+    await page.goto(`${srv.url}/#neon-own`);
+    await page.waitFor("document.querySelectorAll('#own .set-bead').length > 1", { what: 'its own page' });
+    const times = await page.evaluate("[...document.querySelectorAll('#own .set-bead span')].map((x) => x.textContent)");
+    for (const i of [1, 2]) await page.click(`#own .set-bead:nth-child(${i})`);
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('#own .set-bead')].slice(0, 2).map((b) => b.getAttribute('aria-pressed'))"), ['true', 'true']);
+    await page.click('#own-go'); // at once: the last click isn't lost
+    await page.waitFor("document.querySelectorAll('.tt-string [aria-pressed=\"true\"]').length === 2", { what: 'them in the Timetable' });
+    if (!crosses) {
+      await page.click('[data-fill]');
+      await page.waitFor("!document.querySelector('#view-capture').hidden && document.querySelector('.stream [name=\"stage\"]').value === 'Late'", { what: 'the stage that goes on' });
+      assert.equal(await page.evaluate("document.querySelectorAll('.stream').length"), 1);
+      assert.match(await page.evaluate("document.querySelector('#toasts').textContent"), /Without Early/);
+    }
+    await srv.api('PUT', '/api/config', { timeZone: 'Asia/Tokyo' });
+    await page.goto(`${srv.url}/?2#neon-own`);
+    await page.waitFor("document.querySelectorAll('#own .set-bead').length > 1", { what: 'its own page' });
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('#own .set-bead span')].map((x) => x.textContent)"), times);
+
+    const { days } = parseTimetable(text, 'UTC');
+    const key = `${days[0].date} ${days[0].stages[0].name}`;
+    await srv.api('PUT', '/api/festival', { id: 'neon', links: { [key]: 'https://www.youtube.com/wrong' } });
+    await page.goto(`${srv.url}/?3#times-neon`);
+    await page.waitFor("document.querySelector('.tt-stage .has')", { what: 'the wrong link' });
+    await page.click('[data-find]');
+    await page.waitFor("document.querySelector('#dlg').open", { what: 'the streams' });
+    await page.evaluate("(() => { const s = document.querySelector('#tt-s0'); s.value = '-'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await page.click('#dlg-ok');
+    await srv.waitFor(async () => !(await srv.api('GET', '/api/festival?id=neon')).json.links[key], { what: 'it to be gone' });
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); await srv.stop(); }
+});

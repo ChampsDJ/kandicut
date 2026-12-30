@@ -22,10 +22,11 @@ export function festivalPage(kit, { id, view }) {
   let picks = new Set();
   let here = false; // times on this computer's clock
   const el = (sel) => $(sel, $(`#view-${view}`));
-  const zone = () => S.config.timeZone;
+  const zone = () => f?.timeZone || ''; // where the festival is, whatever is chosen for a schedule
   const read = () => { days = parseTimetable(f.timetable, zone()).days; day = Math.min(day, Math.max(0, days.length - 1)); };
   const linkOf = (d, stage) => f.links[`${d.date} ${stage}`] || f.stages[stage]?.url || '';
   const clock = (ms) => new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: here ? undefined : zone() || undefined }).format(ms);
+  const clockThere = (ms) => new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: zone() || undefined }).format(ms);
   const color = (name) => COLORS[[...new Set(days.flatMap((d) => d.stages.map((s) => s.name)))].indexOf(name) % COLORS.length];
 
   kit.addTab({
@@ -38,12 +39,22 @@ export function festivalPage(kit, { id, view }) {
         <span class="segments" role="radiogroup" aria-label="Clock" data-clock hidden><label><input type="radio" name="clock-${view}" value="there" checked><span>Festival Time</span></label><label><input type="radio" name="clock-${view}" value="here"><span>My Time</span></label></span>
         <button type="button" class="quiet" data-find>${icon('search', 16)}<span>Find Streams</span></button>
         <button type="button" class="quiet" data-edit>${icon('clock', 16)}<span>Change Set Times</span></button></div>
-      <div class="tt-days"><span class="segments" role="radiogroup" aria-label="Day" data-days></span></div>
+      <div class="tt-days"><span class="segments" role="radiogroup" aria-label="Day" data-days></span><span class="hint" data-about></span></div>
       <div class="tt-scroll" tabindex="-1"><div class="tt-hours" aria-hidden="true"></div><ul class="tt-stages"></ul><i class="tt-now" hidden></i></div>
       <div class="tt-none" hidden><p>There are no set times yet.</p><button type="button" class="accent" data-edit>Type or Paste Them</button></div>
       <div class="tt-foot"><span class="tt-sum"></span><a class="link" data-source target="_blank" rel="noopener" hidden></a><span class="gap"></span><button type="button" class="quiet" data-clear>Clear</button><button type="button" class="primary" data-fill>Set Up in Source</button></div>
     </div>`,
   });
+
+  /** What you chose is saved a moment later. This does it now. */
+  let saving = null;
+  function savePicks() {
+    if (!saving) return null;
+    clearTimeout(saving);
+    saving = null;
+    return save({ picks: [...picks] });
+  }
+  window.addEventListener('pagehide', savePicks);
 
   const save = async (more) => { try { f = await api('PUT', '/api/festival', { id, ...more }); } catch (err) { toast(err.message, 'error'); } };
 
@@ -51,7 +62,8 @@ export function festivalPage(kit, { id, view }) {
     if (!f) return;
     const today = days[day];
     el('h2').textContent = f.name;
-    el('h2').title = f.about;
+    el('[data-about]').textContent = f.changed ? '' : f.about; // it's about the add-on's own year
+    el('.tt-days').hidden = !days.length;
     const years = days.length ? [...new Set(days.map((d) => d.date.slice(0, 4)))].join('/') : '';
     if (years) el('h2').textContent += ` ${years}`;
     const at = document.activeElement?.closest?.(`#view-${view} [data-key], #view-${view} [data-stage]`)?.dataset;
@@ -95,16 +107,16 @@ export function festivalPage(kit, { id, view }) {
     el('[data-clear]').hidden = !list.length;
   }
 
-  let saving = null;
   function choose(keys, on) {
     for (const k of keys) if (on) picks.add(k); else picks.delete(k);
     render();
     clearTimeout(saving);
-    saving = setTimeout(() => save({ picks: [...picks] }), 400);
+    saving = setTimeout(savePicks, 400);
   }
 
   const root = $(`#view-${view}`);
   root.addEventListener('click', (e) => {
+    if (!f) return;
     const set = e.target.closest('[data-key]');
     if (set) return choose([set.dataset.key], !picks.has(set.dataset.key));
     const name = e.target.closest('[data-stage]')?.dataset.stage;
@@ -137,7 +149,7 @@ export function festivalPage(kit, { id, view }) {
     const { streams } = answer;
     if (!streams.length) return toast(`${answer.channel.replace(/^https?:\/\/(www\.)?/, '')} streams nothing now, and has announced nothing. Look again closer to the festival.`, 'info', 9000);
     const found = matchStreams(streams.map((s) => ({ ...s, live: s.status === 'live' })), today, days, Object.fromEntries(Object.entries(f.stages).map(([k, v]) => [k, v.words])));
-    const rows = today.stages.map((s, i) => `<div class="field span-4"><label class="field-label" for="tt-s${i}">${esc(s.name)}</label><select id="tt-s${i}" data-for="${esc(s.name)}"><option value="">${linkOf(today, s.name) ? 'Keep the Link It Has' : 'None'}</option>${streams.map((x) => `<option value="${esc(x.url)}" ${found[s.name]?.url === x.url ? 'selected' : ''}>${x.status === 'live' ? 'Live: ' : x.at ? `${esc(shortWhen(x.at))}: ` : ''}${esc(x.title || x.url)}</option>`).join('')}</select></div>`).join('');
+    const rows = today.stages.map((s, i) => `<div class="field span-4"><label class="field-label" for="tt-s${i}">${esc(s.name)}</label><select id="tt-s${i}" data-for="${esc(s.name)}"><option value="">${linkOf(today, s.name) ? 'Keep the Link It Has' : 'None'}</option>${f.links[`${today.date} ${s.name}`] ? '<option value="-">Remove Its Link</option>' : ''}${streams.map((x) => `<option value="${esc(x.url)}" ${found[s.name]?.url === x.url ? 'selected' : ''}>${x.status === 'live' ? 'Live: ' : x.at ? `${esc(shortWhen(x.at))}: ` : ''}${esc(x.title || x.url)}</option>`).join('')}</select></div>`).join('');
     const n = Object.keys(found).length;
     let links = {};
     const ok = await dialog({
@@ -147,7 +159,7 @@ export function festivalPage(kit, { id, view }) {
       onShow: () => { const take = () => { links = Object.fromEntries($$('[data-for]', $('#dlg-body')).filter((x) => x.value).map((x) => [`${today.date} ${x.dataset.for}`, x.value])); }; take(); $('#dlg-body').onchange = take; },
     });
     $('#dlg-body').onchange = null;
-    if (ok) { await save({ links: { ...f.links, ...links } }); render(); }
+    if (ok) { await save({ links: Object.fromEntries(Object.entries({ ...f.links, ...links }).filter(([, url]) => url !== '-')) }); render(); }
   });
 
   /** All set times as text, like in the add-on's timetable.txt. */
@@ -178,9 +190,11 @@ export function festivalPage(kit, { id, view }) {
   /** One frame in Source for each stage that has a chosen set. */
   async function fill() {
     const today = days[day];
-    const list = recordingsFor(today, picks);
     const now = Date.now();
-    const over = list.every((r) => r.stopAt <= now);
+    const chosen = recordingsFor(today, picks);
+    const over = chosen.every((r) => r.stopAt <= now);
+    const list = over ? chosen : chosen.filter((r) => r.stopAt > now); // a stage that's over would be recorded right away otherwise
+    const gone = chosen.filter((r) => !list.includes(r));
     const missing = list.filter((r) => !linkOf(today, r.stage));
     const ok = await kit.fillStreams({
       event: eventName(f, today),
@@ -189,22 +203,48 @@ export function festivalPage(kit, { id, view }) {
     if (!ok) return;
     kit.showView('capture');
     if (over) toast('That day is over, so nothing is scheduled.', 'info', 7000);
+    else if (gone.length) toast(`Without ${gone.map((r) => r.stage).join(', ')}: what you chose there is over.`, 'info', 9000);
     else if (missing.length) toast(`${missing.length === list.length ? 'The links are' : `${missing.map((r) => r.stage).join(', ')}: the link is`} still missing. Paste ${missing.length > 1 ? 'them' : 'it'}, or press Find Streams in the Timetable.`, 'info', 9000);
   }
 
+  async function load() {
+    await savePicks();
+    f = await api('GET', `/api/festival?id=${encodeURIComponent(id)}`);
+    if (!saving) picks = new Set(f.picks); // something may have been clicked meanwhile
+    const first = !days.length;
+    read();
+    if (first) { const next = days.findIndex((d) => d.stages.some((s) => s.sets.at(-1).end > Date.now())); day = Math.max(0, next); }
+  }
+
+  // A page of the add-on's own can show sets too: a click on one is the same as in the Timetable.
+  document.addEventListener('click', (e) => {
+    const key = f && e.target.closest(`[data-addon="${id}"] [data-set]`)?.dataset.set;
+    if (!key) return;
+    choose([key], !picks.has(key));
+    for (const b of $$(`[data-addon="${id}"] [data-set]`)) b.setAttribute('aria-pressed', String(picks.has(b.dataset.set)));
+  });
+
   return {
-    async show() {
-      try { f = await api('GET', `/api/festival?id=${encodeURIComponent(id)}`); } catch (err) { return toast(err.message, 'error'); }
-      picks = new Set(f.picks);
-      const first = !days.length;
-      read();
-      if (first) { const next = days.findIndex((d) => d.stages.some((s) => s.sets.at(-1).end > Date.now())); day = Math.max(0, next); }
-      render();
+    async show() { try { await load(); render(); } catch (err) { toast(err.message, 'error'); } },
+    /** What the add-on's own page gets as kit.festival. */
+    kit: {
+      /** Reads it again: { name, timeZone, days }. */
+      async read() { await load(); return { name: f.name, timeZone: zone(), days }; },
+      clock: clockThere,
+      /** A set as a bead you can click, as HTML. `note` is what's under the name instead of its time. */
+      bead(d, stage, set, note = '') {
+        const key = setKey(d, stage, set);
+        const when = `${clockThere(set.start)} to ${clockThere(set.end)}`;
+        return `<button type="button" class="set-bead" data-set="${esc(key)}" aria-pressed="${picks.has(key)}" style="--b:${color(stage.name)}" title="${esc(`${set.name}, ${stage.name}, ${d.label}, ${when}`)}"><b>${esc(set.name)}</b><span>${esc(note || when)}</span></button>`;
+      },
+      /** Opens the Timetable at a day ("2027-07-02"). */
+      open(date) { const i = days.findIndex((d) => d.date === date); if (i >= 0) day = i; kit.showView(view); },
     },
     /** The set times of a recording, for Paste Set Times in Cut Sets. */
     async timesFor(name, start, duration) {
       const now = await api('GET', `/api/festival?id=${encodeURIComponent(id)}`);
-      return timesFor(name, { days: parseTimetable(now.timetable, zone()).days, zone: zone(), startedAt: start.startedAt, duration });
+      const text = timesFor(name, { days: parseTimetable(now.timetable, now.timeZone).days, zone: now.timeZone, startedAt: start.startedAt, duration });
+      return text && { text, zone: now.timeZone };
     },
   };
 }

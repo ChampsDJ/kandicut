@@ -160,6 +160,7 @@ button.select:hover:not(:disabled), button.select[aria-expanded="true"] { backgr
 .preset-pick > button { flex-direction: column; gap: 5px; min-height: 66px; padding: 6px 2px; border-radius: 12px; color: var(--ink-faint); font-size: 12px; line-height: 1.2; }
 .preset-pick > button:hover:not(:disabled), .preset-pick > button[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
 .preset-pick > button .bead { width: 27px; height: 27px; color: #1c1f26; font-size: 13.5px; font-weight: 800; }
+.preset-pick .name.long { margin-inline: -8px; max-width: none; font-size: 10px; letter-spacing: -.2px; } /* one long word, on one line */
 .preset-pick .name { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .preset-pick .menu { left: calc(100% + 8px); top: auto; bottom: 0; width: 330px; max-height: 70vh; overflow-y: auto; }
 .preset-pick .menu .bead { width: 20px; height: 24px; border-radius: 8px; flex: none; }
@@ -348,8 +349,11 @@ button.path { min-width: 0; }
 .tt { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; container: main / inline-size; }
 .tt .head { gap: 8px; }
 .tt .head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-days { flex: none; padding: 10px 16px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--hair); }
+.tt-days { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 16px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--hair); }
+.tt-days .segments { flex: none; }
 .tt-days .segments span { white-space: nowrap; }
+.tt-days .hint { min-width: 220px; font-size: 13px; }
+.tt-days[hidden] { display: none; }
 .tt-scroll { flex: 1; min-height: 0; position: relative; overflow: auto; scrollbar-color: var(--line) transparent; --side: 168px; }
 .tt-hours { position: sticky; z-index: 3; top: 0; height: 30px; width: calc(var(--side) + var(--long) + 24px); background: var(--panel); border-bottom: 1px solid var(--hair); }
 .tt-hours::before { content: ""; position: sticky; z-index: 1; left: 0; display: block; width: var(--side); height: 100%; background: var(--panel); }
@@ -370,6 +374,17 @@ button.tt-stage { position: sticky; z-index: 2; left: 0; flex: none; width: var(
 .tt-string span { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
 .tt-string button[aria-pressed="true"], .tt-string button[aria-pressed="true"]:hover:not(:disabled) { color: #15161b; background: linear-gradient(color-mix(in srgb, var(--b) 45%, #fff), var(--b) 48%, color-mix(in srgb, var(--b) 80%, #000)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 1px 3px rgba(0, 0, 0, .4); }
 .tt-string button[aria-pressed="true"] span { color: #25262d; }
+/* A set on an add-on's own page (kit.festival.bead). */
+button.set-bead { min-width: 0; width: 100%; min-height: 50px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 6px 12px; border-radius: 13px; overflow: hidden; text-align: left; background: color-mix(in srgb, var(--b) 13%, var(--panel-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b) 40%, transparent); }
+button.set-bead:hover:not(:disabled) { background: color-mix(in srgb, var(--b) 26%, var(--panel-2)); }
+.set-bead > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-bead b { font-size: 14px; }
+.set-bead span { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+button.set-bead[aria-pressed="true"], button.set-bead[aria-pressed="true"]:hover:not(:disabled) { color: #15161b; background: linear-gradient(color-mix(in srgb, var(--b) 45%, #fff), var(--b) 48%, color-mix(in srgb, var(--b) 80%, #000)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 1px 3px rgba(0, 0, 0, .4); }
+.set-bead[aria-pressed="true"] span { color: #25262d; }
+.addon-page { height: 100%; overflow-y: auto; scrollbar-color: var(--line) transparent; container: main / inline-size; }
+.addon-page > .head { position: sticky; z-index: 2; top: 0; background: var(--panel); }
+.addon-page > :not(.head) { margin: 16px 18px; }
 .tt-now { position: absolute; z-index: 1; top: 30px; bottom: 0; left: calc(var(--side) + var(--at)); width: 2px; background: var(--rec); pointer-events: none; }
 .tt-none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--ink-soft); }
 .tt-foot { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-soft); }

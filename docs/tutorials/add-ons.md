@@ -133,10 +133,11 @@ Close KandiCUT and open it again, and choose *Neon Picnic* with the **Preset** b
 | --- | --- |
 | `api` | Which version of the add-on rules it's made for. That's `1`. |
 | `preset` | Its `name`, which no other add-on can have, and `settings`. |
-| `timeZone` | The time zone of the festival. |
+| `timeZone` | The time zone of the festival. Its set times are always in this one. |
 | `captureName`, `setTemplate` | The [file names](settings.md#file-names) of recordings and sets. |
 | `channel` | Where **Find Streams** looks: a YouTube channel. Leave it out if every stage has a link. |
 | `stages` | Only for stages that need something: `words` are other ways a title may write its name, and `url` is a link that's the same every day. |
+| `about` | A line about it, shown above the timetable. |
 | `source` | A link to where the set times are from. It's shown under the timetable. |
 
 What you leave out of `settings` can be chosen in KandiCUT as usual.
@@ -184,6 +185,26 @@ And this is `page.css`, with the color of its icon:
 ```
 
 Open KandiCUT again: **Festival Info** is on the left, with the other screens. `show()` runs each time somebody opens it.
+
+For a festival, a page can show its sets in another way: all the headliners, say. This is a `page.js` with the last set of every stage. A click chooses it in the Timetable too:
+
+```js
+export function start(kit) {
+  kit.addTab({
+    view: 'picnic-last',
+    label: 'Last Sets',
+    full: true,
+    html: '<div class="addon-page"><div class="head"><h2>Last Sets</h2></div><div id="picnic-last"></div></div>',
+  });
+  return {
+    async show() {
+      const { days } = await kit.festival.read();
+      document.querySelector('#picnic-last').innerHTML = days.map((day) => `<h3>${day.label}</h3>`
+        + day.stages.map((stage) => kit.festival.bead(day, stage, stage.sets.at(-1))).join('')).join('');
+    },
+  };
+}
+```
 
 An add-on can also have its own buttons, a folder in Settings, and code that runs outside the window. [How It Works](../how-it-works.md#add-ons) lists
 everything it can use. Two small examples are in our tests: [the festival](../../test/fixtures/festival/addon.mjs) from above, and

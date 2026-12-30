@@ -77,7 +77,7 @@ export function recordingsFor(day, picks) {
 /** Two days in different years never have the same event: "Neon Picnic 2026 Friday". */
 export const eventName = (festival, day) => fileSafe(`${festival.name} ${day.date.slice(0, 4)} ${day.label}`).slice(0, 110);
 
-const plain = (text) => String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const plain = (text) => String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const has = (text, words) => ` ${plain(text)} `.includes(` ${plain(words)} `);
 /** The same, also when one of them writes it as one word: "bassTENT" and "Bass Tent". */
 const names = (text, words) => { const w = [...plain(words).replaceAll(' ', '')]; return w.length > 0 && new RegExp(`(?<= )${w.join(' ?')}(?= )`, 'u').test(` ${plain(text)} `); };
@@ -104,7 +104,7 @@ export function matchStreams(streams, day, days, words = {}) {
   const found = {};
   const fits = streams.filter((s) => !otherDay(s.title, day, days));
   for (const { name } of day.stages) {
-    const list = fits.filter((s) => [name, ...(words[name] || [])].some((w) => names(s.title, w)));
+    const list = fits.filter((s) => [name, ...(Object.hasOwn(words, name) ? words[name] : [])].some((w) => names(s.title, w)));
     // "Stage" and "Stage 2": the longest name that fits a title has it.
     const mine = list.filter((s) => !day.stages.some((o) => o.name.length > name.length && plain(o.name).includes(plain(name)) && names(s.title, o.name)));
     if (mine.length === 1 || mine.filter((s) => s.live).length === 1) found[name] = mine.length === 1 ? mine[0] : mine.find((s) => s.live);

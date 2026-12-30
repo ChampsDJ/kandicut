@@ -37,6 +37,7 @@ export function addOns({ S, kit }) {
         // The Timetable is KandiCUT's own, so a festival's add-on needs no code. It can still have a page as well.
         const view = `times-${id}`;
         const times = festival && festivalPage(own, { id, view });
+        if (times) own.festival = times.kit;
         let more = {};
         if (page) {
           document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="/addons/${id}/page.css">`);
