@@ -1,0 +1,1228 @@
+[
+ {
+  "id": "miami",
+  "name": "Miami",
+  "place": "Bayfront Park, Miami",
+  "years": [
+   {
+    "year": "1999",
+    "when": "March 13",
+    "place": "Collins Park, Miami Beach",
+    "poster": "miami-1999.webp",
+    "w": 1000,
+    "h": 1065
+   },
+   {
+    "year": "2000",
+    "when": "March",
+    "place": "Collins Park, Miami Beach",
+    "poster": "miami-2000.webp",
+    "w": 1000,
+    "h": 714
+   },
+   {
+    "year": "2001",
+    "when": "March"
+   },
+   {
+    "year": "2002",
+    "when": "March 23",
+    "poster": "miami-2002.webp",
+    "w": 466,
+    "h": 640
+   },
+   {
+    "year": "2003",
+    "when": "March 22",
+    "poster": "miami-2003.webp",
+    "w": 1000,
+    "h": 821
+   },
+   {
+    "year": "2004",
+    "when": "March 6",
+    "poster": "miami-2004.webp",
+    "w": 720,
+    "h": 540
+   },
+   {
+    "year": "2005",
+    "when": "March 26",
+    "poster": "miami-2005.webp",
+    "w": 1000,
+    "h": 837
+   },
+   {
+    "year": "2006",
+    "when": "March 25",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2006.webp",
+    "w": 1000,
+    "h": 1333
+   },
+   {
+    "year": "2007",
+    "when": "March 23 and 24",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2007.webp",
+    "w": 1000,
+    "h": 1333
+   },
+   {
+    "year": "2008",
+    "when": "March 28 and 29",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2008.webp",
+    "w": 1000,
+    "h": 1498
+   },
+   {
+    "year": "2009",
+    "when": "March 27 and 28",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2009.webp",
+    "w": 1000,
+    "h": 1334
+   },
+   {
+    "year": "2010",
+    "when": "March 26 and 27",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2010.webp",
+    "w": 1000,
+    "h": 1500
+   },
+   {
+    "year": "2011",
+    "when": "March 25 to 27",
+    "place": "Bicentennial Park, Miami",
+    "poster": "miami-2011.webp",
+    "w": 1000,
+    "h": 1290
+   },
+   {
+    "year": "2012",
+    "when": "March 23 to 25",
+    "poster": "miami-2012.webp",
+    "w": 1000,
+    "h": 1546
+   },
+   {
+    "year": "2013",
+    "when": "March 15 to 17 and 22 to 24",
+    "poster": "miami-2013.webp",
+    "w": 800,
+    "h": 2368
+   },
+   {
+    "year": "2014",
+    "when": "March 28 to 30",
+    "poster": "miami-2014.webp",
+    "w": 1000,
+    "h": 1509
+   },
+   {
+    "year": "2015",
+    "when": "March 27 to 29",
+    "poster": "miami-2015.webp",
+    "w": 437,
+    "h": 2560
+   },
+   {
+    "year": "2016",
+    "when": "March 18 to 20",
+    "poster": "miami-2016.webp",
+    "w": 558,
+    "h": 2560
+   },
+   {
+    "year": "2017",
+    "when": "March 24 to 26",
+    "poster": "miami-2017.webp",
+    "w": 660,
+    "h": 2560
+   },
+   {
+    "year": "2018",
+    "when": "March 23 to 25",
+    "poster": "miami-2018.webp",
+    "w": 596,
+    "h": 2560
+   },
+   {
+    "year": "2019",
+    "when": "March 29 to 31",
+    "place": "Virginia Key, Miami",
+    "poster": "miami-2019.webp",
+    "w": 581,
+    "h": 2560
+   },
+   {
+    "year": "2020",
+    "when": "March 20 to 22",
+    "place": "Canceled. Online instead",
+    "title": "Virtual Audio Festival"
+   },
+   {
+    "year": "2022",
+    "when": "March 25 to 27",
+    "poster": "miami-2022.webp",
+    "w": 753,
+    "h": 2560
+   },
+   {
+    "year": "2023",
+    "when": "March 24 to 26",
+    "poster": "miami-2023.webp",
+    "w": 496,
+    "h": 2560
+   },
+   {
+    "year": "2024",
+    "when": "March 22 to 24",
+    "poster": "miami-2024.webp",
+    "w": 649,
+    "h": 2560
+   },
+   {
+    "year": "2025",
+    "when": "March 28 to 30",
+    "poster": "miami-2025.webp",
+    "w": 800,
+    "h": 3678
+   },
+   {
+    "year": "2026",
+    "when": "March 27 to 29",
+    "poster": "miami-2026.webp",
+    "w": 800,
+    "h": 2669
+   },
+   {
+    "year": "2027",
+    "when": "March 26 to 28",
+    "coming": 1,
+    "poster": "miami-2027.webp",
+    "w": 1000,
+    "h": 1333
+   }
+  ]
+ },
+ {
+  "id": "europe",
+  "name": "Europe",
+  "place": "Park Mladeži, Split",
+  "years": [
+   {
+    "year": "2013",
+    "when": "July 12 to 14",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2013.webp",
+    "w": 736,
+    "h": 960
+   },
+   {
+    "year": "2014",
+    "when": "July 11 to 13",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2014.webp",
+    "w": 900,
+    "h": 2028
+   },
+   {
+    "year": "2015",
+    "when": "July 10 to 12",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2015.webp",
+    "w": 504,
+    "h": 2048
+   },
+   {
+    "year": "2016",
+    "when": "July 15 to 17",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2016.webp",
+    "w": 724,
+    "h": 2048
+   },
+   {
+    "year": "2017",
+    "when": "July 14 to 16",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2017.webp",
+    "w": 782,
+    "h": 2048
+   },
+   {
+    "year": "2018",
+    "when": "July 6 to 8",
+    "place": "Poljud Stadium, Split",
+    "poster": "europe-2018.webp",
+    "w": 756,
+    "h": 2048
+   },
+   {
+    "year": "2019",
+    "when": "July 12 to 14",
+    "poster": "europe-2019.webp",
+    "w": 640,
+    "h": 2048
+   },
+   {
+    "year": "2022",
+    "when": "July 8 to 10",
+    "poster": "europe-2022.webp",
+    "w": 618,
+    "h": 2048
+   },
+   {
+    "year": "2023",
+    "when": "July 7 to 9",
+    "poster": "europe-2023.webp",
+    "w": 692,
+    "h": 2048
+   },
+   {
+    "year": "2024",
+    "when": "July 12 to 14",
+    "poster": "europe-2024.webp",
+    "w": 521,
+    "h": 2048
+   },
+   {
+    "year": "2025",
+    "when": "July 11 to 13",
+    "poster": "europe-2025.webp",
+    "w": 900,
+    "h": 1999
+   },
+   {
+    "year": "2026",
+    "when": "July 10 to 12",
+    "poster": "europe-2026.webp",
+    "w": 900,
+    "h": 2025
+   },
+   {
+    "year": "2027",
+    "when": "July 9 to 11",
+    "coming": 1
+   }
+  ]
+ },
+ {
+  "id": "japan",
+  "name": "Japan",
+  "place": "Odaiba, Tokyo",
+  "years": [
+   {
+    "year": "2014",
+    "when": "September 27 and 28",
+    "poster": "japan-2014.webp",
+    "w": 900,
+    "h": 1508
+   },
+   {
+    "year": "2015",
+    "when": "September 19 to 21",
+    "poster": "japan-2015.webp",
+    "w": 800,
+    "h": 2845
+   },
+   {
+    "year": "2016",
+    "when": "September 17 to 19",
+    "poster": "japan-2016.webp",
+    "w": 800,
+    "h": 2160
+   },
+   {
+    "year": "2017",
+    "when": "September 16 to 18",
+    "poster": "japan-2017.webp",
+    "w": 900,
+    "h": 2226
+   },
+   {
+    "year": "2018",
+    "when": "September 15 to 17",
+    "poster": "japan-2018.webp",
+    "w": 800,
+    "h": 2218
+   },
+   {
+    "year": "2019",
+    "when": "September 14 and 15",
+    "poster": "japan-2019.webp",
+    "w": 900,
+    "h": 1935
+   },
+   {
+    "year": "2022",
+    "when": "September 17 and 18",
+    "poster": "japan-2022.webp",
+    "w": 900,
+    "h": 2333
+   },
+   {
+    "year": "2023",
+    "when": "September 16 and 17",
+    "poster": "japan-2023.webp",
+    "w": 768,
+    "h": 2560
+   },
+   {
+    "year": "2024",
+    "when": "September 14 and 15",
+    "poster": "japan-2024.webp",
+    "w": 900,
+    "h": 1740
+   },
+   {
+    "year": "2025",
+    "when": "September 13 and 14",
+    "poster": "japan-2025.webp",
+    "w": 800,
+    "h": 2082
+   },
+   {
+    "year": "2026",
+    "when": "September 19 and 20",
+    "poster": "japan-2026.webp",
+    "w": 900,
+    "h": 1500
+   },
+   {
+    "year": "2027",
+    "when": "September 18 and 19",
+    "coming": 1
+   }
+  ]
+ },
+ {
+  "id": "korea",
+  "name": "Korea",
+  "place": "Olympic Stadium, Seoul",
+  "years": [
+   {
+    "year": "2012",
+    "when": "August 3 and 4",
+    "poster": "korea-2012.webp",
+    "w": 646,
+    "h": 905
+   },
+   {
+    "year": "2013",
+    "when": "June 14 and 15",
+    "poster": "korea-2013.webp",
+    "w": 700,
+    "h": 1063
+   },
+   {
+    "year": "2014",
+    "when": "June 13 and 14",
+    "poster": "korea-2014.webp",
+    "w": 620,
+    "h": 894
+   },
+   {
+    "year": "2015",
+    "when": "June 12 and 13",
+    "poster": "korea-2015.webp",
+    "w": 830,
+    "h": 2048
+   },
+   {
+    "year": "2016",
+    "when": "June 10 to 12",
+    "poster": "korea-2016.webp",
+    "w": 731,
+    "h": 2048
+   },
+   {
+    "year": "2017",
+    "when": "June 10 and 11",
+    "poster": "korea-2017.webp",
+    "w": 758,
+    "h": 2048
+   },
+   {
+    "year": "2018",
+    "when": "June 8 to 10",
+    "poster": "korea-2018.webp",
+    "w": 659,
+    "h": 2048
+   },
+   {
+    "year": "2019",
+    "when": "June 7 to 9",
+    "place": "Everland Speedway, Yongin",
+    "poster": "korea-2019.webp",
+    "w": 706,
+    "h": 2048
+   },
+   {
+    "year": "2022",
+    "when": "September 24 and 25",
+    "poster": "korea-2022.webp",
+    "w": 598,
+    "h": 2048
+   },
+   {
+    "year": "2024",
+    "when": "June 7 to 9",
+    "place": "Paradise City, Incheon",
+    "poster": "korea-2024.webp",
+    "w": 559,
+    "h": 2048
+   },
+   {
+    "year": "2025",
+    "when": "September 20",
+    "place": "Oil Tank Culture Park, Seoul",
+    "poster": "korea-2025.webp",
+    "w": 1000,
+    "h": 1361
+   }
+  ]
+ },
+ {
+  "id": "taiwan",
+  "name": "Taiwan",
+  "place": "Taipei",
+  "years": [
+   {
+    "year": "2014",
+    "when": "June 14",
+    "place": "Kaohsiung",
+    "poster": "taiwan-2014.webp",
+    "w": 600,
+    "h": 600
+   },
+   {
+    "year": "2015",
+    "when": "September 20",
+    "poster": "taiwan-2015.webp",
+    "w": 1000,
+    "h": 1000
+   },
+   {
+    "year": "2016",
+    "when": "September 11",
+    "poster": "taiwan-2016.webp",
+    "w": 1000,
+    "h": 1306
+   },
+   {
+    "year": "2017",
+    "when": "September 10",
+    "poster": "taiwan-2017.webp",
+    "w": 1000,
+    "h": 1291
+   },
+   {
+    "year": "2018",
+    "when": "September 8 and 9",
+    "poster": "taiwan-2018.webp",
+    "w": 797,
+    "h": 2048
+   },
+   {
+    "year": "2020",
+    "when": "November 14",
+    "poster": "taiwan-2020.webp",
+    "w": 1000,
+    "h": 1253
+   },
+   {
+    "year": "2023 April",
+    "when": "April 16",
+    "poster": "taiwan-2023-april.webp",
+    "w": 1000,
+    "h": 1528
+   },
+   {
+    "year": "2023 December",
+    "when": "December 8 and 9",
+    "poster": "taiwan-2023-december.webp",
+    "w": 769,
+    "h": 2048
+   },
+   {
+    "year": "2024",
+    "when": "November 16 and 17",
+    "poster": "taiwan-2024.webp",
+    "w": 900,
+    "h": 1596
+   },
+   {
+    "year": "2025",
+    "when": "November 1",
+    "poster": "taiwan-2025.webp",
+    "w": 900,
+    "h": 1750
+   },
+   {
+    "year": "2026",
+    "when": "November 14",
+    "poster": "taiwan-2026.webp",
+    "w": 1000,
+    "h": 1388
+   }
+  ]
+ },
+ {
+  "id": "south-africa",
+  "name": "South Africa",
+  "place": "Cape Town and Johannesburg",
+  "years": [
+   {
+    "year": "2014",
+    "when": "February 14 and 15",
+    "poster": "south-africa-2014.webp",
+    "w": 684,
+    "h": 960
+   },
+   {
+    "year": "2015",
+    "when": "February 13 and 14",
+    "poster": "south-africa-2015.webp",
+    "w": 700,
+    "h": 2435
+   },
+   {
+    "year": "2016",
+    "when": "February 26 to 28",
+    "poster": "south-africa-2016.webp",
+    "w": 800,
+    "h": 2438
+   },
+   {
+    "year": "2017",
+    "when": "February 24 and 25",
+    "poster": "south-africa-2017.webp",
+    "w": 800,
+    "h": 2313
+   },
+   {
+    "year": "2018",
+    "when": "February 9 and 10",
+    "poster": "south-africa-2018.webp",
+    "w": 800,
+    "h": 2080
+   },
+   {
+    "year": "2019",
+    "when": "March 1 and 2",
+    "poster": "south-africa-2019.webp",
+    "w": 900,
+    "h": 2219
+   },
+   {
+    "year": "2020",
+    "when": "February 28 and 29",
+    "poster": "south-africa-2020.webp",
+    "w": 900,
+    "h": 2254
+   },
+   {
+    "year": "2023",
+    "when": "March 10 and 11",
+    "poster": "south-africa-2023.webp",
+    "w": 800,
+    "h": 2156
+   },
+   {
+    "year": "2024",
+    "when": "March 1 and 2",
+    "poster": "south-africa-2024.webp",
+    "w": 800,
+    "h": 2129
+   },
+   {
+    "year": "2025",
+    "when": "May 9 and 10",
+    "poster": "south-africa-2025.webp",
+    "w": 900,
+    "h": 2210
+   },
+   {
+    "year": "2026",
+    "when": "April 25 and 26",
+    "poster": "south-africa-2026.webp",
+    "w": 900,
+    "h": 1583
+   }
+  ]
+ },
+ {
+  "id": "buenos-aires",
+  "name": "Buenos Aires",
+  "place": "Argentina",
+  "years": [
+   {
+    "year": "2012",
+    "when": "May 5",
+    "place": "Costanera Sur",
+    "poster": "buenos-aires-2012.webp",
+    "w": 500,
+    "h": 500
+   },
+   {
+    "year": "2013",
+    "when": "February 19 and 23",
+    "place": "Costanera Sur",
+    "poster": "buenos-aires-2013.webp",
+    "w": 600,
+    "h": 999
+   },
+   {
+    "year": "2014",
+    "when": "February 21 and 22",
+    "place": "Ciudad del Rock",
+    "poster": "buenos-aires-2014.webp",
+    "w": 1000,
+    "h": 1354
+   },
+   {
+    "year": "2015",
+    "when": "February 20 and 21",
+    "poster": "buenos-aires-2015.webp",
+    "w": 800,
+    "h": 2251
+   },
+   {
+    "year": "2025",
+    "when": "April 18 and 19",
+    "poster": "buenos-aires-2025.webp",
+    "w": 900,
+    "h": 1800
+   },
+   {
+    "year": "2026",
+    "when": "February 14 and 15",
+    "poster": "buenos-aires-2026.webp",
+    "w": 800,
+    "h": 2311
+   },
+   {
+    "year": "2027",
+    "when": "April 2 and 3",
+    "coming": 1,
+    "poster": "buenos-aires-2027.webp",
+    "w": 1000,
+    "h": 1250
+   }
+  ]
+ },
+ {
+  "id": "peru",
+  "name": "Peru",
+  "place": "Lima",
+  "years": [
+   {
+    "year": "2015",
+    "when": "October 7",
+    "poster": "peru-2015.webp",
+    "w": 1000,
+    "h": 1280
+   },
+   {
+    "year": "2016",
+    "when": "October 7",
+    "poster": "peru-2016.webp",
+    "w": 1000,
+    "h": 1249
+   },
+   {
+    "year": "2017",
+    "when": "October 7",
+    "poster": "peru-2017.webp",
+    "w": 1000,
+    "h": 1364
+   },
+   {
+    "year": "2018",
+    "when": "October 13",
+    "poster": "peru-2018.webp",
+    "w": 1000,
+    "h": 956
+   },
+   {
+    "year": "2022",
+    "when": "October 8",
+    "poster": "peru-2022.webp",
+    "w": 1000,
+    "h": 1250
+   },
+   {
+    "year": "2023",
+    "when": "April 22",
+    "poster": "peru-2023.webp",
+    "w": 900,
+    "h": 1548
+   },
+   {
+    "year": "2024",
+    "when": "April 20 and 21",
+    "poster": "peru-2024.webp",
+    "w": 800,
+    "h": 2129
+   },
+   {
+    "year": "2025",
+    "when": "April 18 and 19",
+    "poster": "peru-2025.webp",
+    "w": 900,
+    "h": 1500
+   },
+   {
+    "year": "2026",
+    "when": "May 2",
+    "poster": "peru-2026.webp",
+    "w": 900,
+    "h": 1525
+   },
+   {
+    "year": "2027",
+    "when": "April 3",
+    "coming": 1
+   }
+  ]
+ },
+ {
+  "id": "mexico",
+  "name": "Mexico",
+  "place": "Mexico City",
+  "years": [
+   {
+    "year": "2017",
+    "when": "October 6 and 7",
+    "poster": "mexico-2017.webp",
+    "w": 900,
+    "h": 2097
+   },
+   {
+    "year": "2018",
+    "when": "October 13 and 14",
+    "poster": "mexico-2018.webp",
+    "w": 800,
+    "h": 2307
+   },
+   {
+    "year": "2026",
+    "when": "November 7 and 8",
+    "poster": "mexico-2026.webp",
+    "w": 900,
+    "h": 1500
+   }
+  ]
+ },
+ {
+  "id": "australia",
+  "name": "Australia",
+  "place": "Melbourne and Sydney",
+  "years": [
+   {
+    "year": "2018",
+    "when": "February 24",
+    "place": "Melbourne",
+    "poster": "australia-2018.webp",
+    "w": 1000,
+    "h": 1291
+   },
+   {
+    "year": "2019",
+    "when": "February 23 and 24",
+    "place": "Melbourne and Sydney",
+    "poster": "australia-2019.webp",
+    "w": 900,
+    "h": 2031
+   },
+   {
+    "year": "2020",
+    "when": "March 7 and 8",
+    "place": "Melbourne and Sydney",
+    "poster": "australia-2020.webp",
+    "w": 800,
+    "h": 2109
+   },
+   {
+    "year": "2022",
+    "when": "March 5",
+    "place": "Melbourne",
+    "poster": "australia-2022.webp",
+    "w": 900,
+    "h": 1838
+   },
+   {
+    "year": "2023",
+    "when": "April 15",
+    "place": "Melbourne",
+    "poster": "australia-2023.webp",
+    "w": 900,
+    "h": 1718
+   },
+   {
+    "year": "2024",
+    "when": "April 13",
+    "place": "Melbourne",
+    "poster": "australia-2024.webp",
+    "w": 900,
+    "h": 1823
+   },
+   {
+    "year": "2025",
+    "when": "April 12",
+    "place": "Melbourne",
+    "poster": "australia-2025.webp",
+    "w": 1000,
+    "h": 1472
+   },
+   {
+    "year": "2026",
+    "when": "April 11",
+    "place": "Melbourne",
+    "poster": "australia-2026.webp",
+    "w": 900,
+    "h": 1558
+   },
+   {
+    "year": "2027",
+    "when": "April 17",
+    "place": "Melbourne",
+    "coming": 1,
+    "poster": "australia-2027.webp",
+    "w": 1000,
+    "h": 1250
+   }
+  ]
+ },
+ {
+  "id": "new-zealand",
+  "name": "New Zealand",
+  "place": "Wellington",
+  "years": [
+   {
+    "year": "2026",
+    "when": "April 10",
+    "poster": "new-zealand-2026.webp",
+    "w": 900,
+    "h": 1558
+   },
+   {
+    "year": "2027",
+    "when": "April 16",
+    "coming": 1,
+    "poster": "new-zealand-2027.webp",
+    "w": 1000,
+    "h": 1250
+   }
+  ]
+ },
+ {
+  "id": "bali",
+  "name": "Bali",
+  "place": "Indonesia",
+  "past": 1,
+  "years": [
+   {
+    "year": "2015",
+    "when": "September 24 and 25",
+    "poster": "bali-2015.webp",
+    "w": 900,
+    "h": 1645
+   },
+   {
+    "year": "2016",
+    "when": "September 15 and 16",
+    "poster": "bali-2016.webp",
+    "w": 900,
+    "h": 2178
+   },
+   {
+    "year": "2017",
+    "when": "September 14 and 15",
+    "poster": "bali-2017.webp",
+    "w": 1000,
+    "h": 1269
+   },
+   {
+    "year": "2022",
+    "when": "September 29 and 30",
+    "poster": "bali-2022.webp",
+    "w": 787,
+    "h": 2560
+   },
+   {
+    "year": "2023",
+    "when": "September 20 and 21",
+    "poster": "bali-2023.webp",
+    "w": 1000,
+    "h": 1577
+   },
+   {
+    "year": "2024",
+    "when": "June 6 and 7",
+    "poster": "bali-2024.webp",
+    "w": 900,
+    "h": 2083
+   }
+  ]
+ },
+ {
+  "id": "singapore",
+  "name": "Singapore",
+  "place": "Singapore",
+  "past": 1,
+  "years": [
+   {
+    "year": "2015",
+    "when": "September 19",
+    "place": "Road to Ultra",
+    "poster": "singapore-2015.webp",
+    "w": 1000,
+    "h": 1000
+   },
+   {
+    "year": "2016",
+    "when": "September 10 and 11",
+    "poster": "singapore-2016.webp",
+    "w": 900,
+    "h": 2191
+   },
+   {
+    "year": "2017",
+    "when": "June 10 and 11",
+    "poster": "singapore-2017.webp",
+    "w": 900,
+    "h": 1974
+   },
+   {
+    "year": "2018",
+    "when": "June 15 and 16",
+    "poster": "singapore-2018.webp",
+    "w": 900,
+    "h": 1976
+   },
+   {
+    "year": "2019",
+    "when": "June 8 and 9",
+    "poster": "singapore-2019.webp",
+    "w": 900,
+    "h": 2107
+   }
+  ]
+ },
+ {
+  "id": "brasil",
+  "name": "Brasil",
+  "place": "Rio de Janeiro",
+  "past": 1,
+  "years": [
+   {
+    "year": "2016",
+    "when": "October 14 and 15",
+    "place": "Sambódromo, Rio de Janeiro",
+    "poster": "brasil-2016.webp",
+    "w": 800,
+    "h": 2347
+   },
+   {
+    "year": "2017",
+    "when": "October 12 to 14",
+    "place": "Sambódromo, Rio de Janeiro",
+    "poster": "brasil-2017.webp",
+    "w": 900,
+    "h": 2089
+   },
+   {
+    "year": "2023",
+    "when": "April 21 and 22",
+    "place": "São Paulo",
+    "poster": "brasil-2023.webp",
+    "w": 800,
+    "h": 2213
+   }
+  ]
+ },
+ {
+  "id": "chile",
+  "name": "Chile",
+  "place": "Santiago",
+  "past": 1,
+  "years": [
+   {
+    "year": "2013",
+    "when": "February 22 and 23"
+   },
+   {
+    "year": "2014",
+    "when": "October 11 and 12"
+   },
+   {
+    "year": "2015",
+    "when": "October 10"
+   },
+   {
+    "year": "2016",
+    "when": "October 8",
+    "poster": "chile-2016.webp",
+    "w": 1000,
+    "h": 1249
+   },
+   {
+    "year": "2017",
+    "when": "October 14",
+    "poster": "chile-2017.webp",
+    "w": 1000,
+    "h": 1291
+   },
+   {
+    "year": "2023",
+    "when": "October 31",
+    "poster": "chile-2023.webp",
+    "w": 1000,
+    "h": 1250
+   },
+   {
+    "year": "2024",
+    "when": "April 19 and 20",
+    "poster": "chile-2024.webp",
+    "w": 800,
+    "h": 2129
+   }
+  ]
+ },
+ {
+  "id": "china",
+  "name": "China",
+  "place": "Shanghai",
+  "past": 1,
+  "years": [
+   {
+    "year": "2017",
+    "when": "September 9 and 10",
+    "place": "Shanghai",
+    "poster": "china-2017.webp",
+    "w": 900,
+    "h": 1606
+   },
+   {
+    "year": "2018",
+    "when": "September 15 and 16",
+    "place": "Beijing",
+    "poster": "china-2018.webp",
+    "w": 864,
+    "h": 2048
+   }
+  ]
+ },
+ {
+  "id": "hong-kong",
+  "name": "Hong Kong",
+  "place": "Hong Kong",
+  "past": 1,
+  "years": [
+   {
+    "year": "2016",
+    "when": "September 17",
+    "poster": "hong-kong-2016.webp",
+    "w": 1000,
+    "h": 1260
+   },
+   {
+    "year": "2017",
+    "when": "September 16",
+    "poster": "hong-kong-2017.webp",
+    "w": 1000,
+    "h": 1291
+   },
+   {
+    "year": "2018",
+    "when": "June 9",
+    "poster": "hong-kong-2018.webp",
+    "w": 1000,
+    "h": 944
+   },
+   {
+    "year": "2024",
+    "when": "September 14",
+    "poster": "hong-kong-2024.webp",
+    "w": 1000,
+    "h": 1250
+   }
+  ]
+ },
+ {
+  "id": "philippines",
+  "name": "Philippines",
+  "place": "Manila",
+  "past": 1,
+  "years": [
+   {
+    "year": "2015",
+    "when": "September 26",
+    "poster": "philippines-2015.webp",
+    "w": 1000,
+    "h": 1000
+   },
+   {
+    "year": "2016",
+    "when": "September 17",
+    "poster": "philippines-2016.webp",
+    "w": 1000,
+    "h": 1306
+   },
+   {
+    "year": "2017",
+    "when": "September 15",
+    "poster": "philippines-2017.webp",
+    "w": 1000,
+    "h": 1318
+   }
+  ]
+ },
+ {
+  "id": "india",
+  "name": "India",
+  "place": "New Delhi and Mumbai",
+  "past": 1,
+  "years": [
+   {
+    "year": "2017",
+    "when": "September 7 and 8",
+    "poster": "india-2017.webp",
+    "w": 1000,
+    "h": 1359
+   }
+  ]
+ },
+ {
+  "id": "abu-dhabi",
+  "name": "Abu Dhabi",
+  "place": "Etihad Park, Yas Island",
+  "past": 1,
+  "years": [
+   {
+    "year": "2023",
+    "when": "March 4 and 5",
+    "poster": "abu-dhabi-2023.webp",
+    "w": 900,
+    "h": 1849
+   }
+  ]
+ },
+ {
+  "id": "thailand",
+  "name": "Thailand",
+  "place": "Bangkok",
+  "past": 1,
+  "years": [
+   {
+    "year": "2023",
+    "when": "September 22"
+   }
+  ]
+ }
+]

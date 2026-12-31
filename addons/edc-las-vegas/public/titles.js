@@ -11,15 +11,18 @@ export const FAKE = /epic live (performance|set)|went viral|shook the world|main
 export function readTitle(title, rules, { channel = '', known = null, lineups = null } = {}) {
   const t = String(title).normalize('NFC').replace(/[\u200b-\u200f\ufeff]/g, '');
   if (rules.bands) return readBand(t, rules, { channel, lineups });
+  if (rules.front) return readFront(t, rules);
   const { editions, stages, names } = rules;
-  if (NO_SET.test(t) || FAKE.test(t) || ELSEWHERE.test(t)) return null;
+  // `here`: words that are elsewhere or no set for the others, but belong to this festival.
+  const other = rules.here ? t.replace(rules.here, ' ') : t;
+  if (NO_SET.test(other) || FAKE.test(other) || ELSEWHERE.test(other) || rules.no?.test(t)) return null;
   const edition = editions.find((e) => new RegExp(e.match, 'i').test(t));
   if (!edition) return null;
   const years = new Set([...t.matchAll(/(?<!\d)(20[012]\d)(?!\d)/g)].map((m) => Number(m[1])));
   if (!years.size) for (const m of t.matchAll(/(?<!\d)\d\d?[./-]\d\d?[./-](\d\d)(?!\d)/g)) years.add(2000 + Number(m[1]));
   if (!years.size) { const m = new RegExp(`(?:${names})\\D{0,14}['’]?(\\d\\d)(?!\\d)`, 'i').exec(t); if (m) years.add(2000 + Number(m[1])); }
   if (years.size !== 1) return null;
-  let artist = artistIn(t, edition, stages, names);
+  let artist = artistIn(t, edition, stages, names, rules.places);
   // On an artist's own channel it's often only "Live at … 2024", or the name of a show: then it's the channel's.
   const owner = known && ownerOf(channel, known);
   if (owner && !partsOf(artist).some((k) => known.has(k) || k === artistKey(owner))) artist = owner;
@@ -29,21 +32,36 @@ export function readTitle(title, rules, { channel = '', known = null, lineups = 
   return { edition: edition.id, year: [...years][0], artist, stage, weekend: weekend ? Number(weekend) : 0 };
 }
 
+/** readTitle() for a channel that always writes "Who @ Where": whoever is in front. What's in brackets there is what kind of set it was. */
+function readFront(t, { editions, stages, front, no }) {
+  const m = front.exec(t);
+  if (!m || no.test(t)) return null;
+  const edition = editions.find((e) => new RegExp(e.match, 'i').test(t));
+  const years = new Set([...t.slice(m[1].length).matchAll(/(?<!\d)(20[012]\d)(?!\d)/g)].map((x) => Number(x[1]))); // "NRG2000" is somebody
+  if (!edition || years.size !== 1) return null;
+  const part = /\bpart ?(\d)|(?:^|\s)(\d) ?\/ ?\d|\s(\d) \d(?=\d{3,4}p)/i.exec(t);
+  const kind = Object.keys(stages).find((s) => new RegExp(`\\b(?:${stages[s]})\\b`, 'i').test(t)) || (part ? `Part ${part[1] || part[2] || part[3]}` : '');
+  let who = m[1].replace(/\([^)]*\)?|\[[^\]]*\]?/g, ' ').replace(/\b(?:full|live|dj|classics?|liveset|set|hd|exclusive|hardtrance|anjunabeats|bonzai|special)(?=\s|$)/gi, (w, at, all) => (/^(full|live|hd|exclusive|liveset)$/i.test(w) || !all.slice(at).replace(/\b(full|live|dj|classics?|liveset|set|hd|special|hardtrance|anjunabeats|bonzai)\b/gi, '').trim() ? ' ' : w)).replace(/\+ intro.*$|\b\d{4} ?- ?\d{4}\b.*$/i, '').replace(/\s+/g, ' ').replace(/^[\s\-–:]+|[\s\-–:]+$/g, '');
+  if (who.length < 2 || who.length > 70) return null;
+  if (who.length > 7 && who === who.toUpperCase() && /\s/.test(who)) who = who.toLowerCase().replace(/(^|[\s.&(-])\p{L}/gu, (c) => c.toUpperCase());
+  return { edition: edition.id, year: [...years][0], artist: who.replace(/\bb2b\b/gi, 'b2b'), stage: kind, weekend: 0 };
+}
+
 const FILLER = /\b(official|full|complete|entire|live ?stream(ed)?|live|sets?|liveset|dj|video|videoclip|audio|only|hd|uhd|hq|4k|1080p|720p|2160p|60 ?fps|multi ?-?cam|mainstage|main stage|main|stage|closing|opening|show|performance|performs?|performing|concert|by|in|at|the|on|from|of|en|vivo|with|day|night|dia|día|sunset set|first|epic|minutes?|after ?party|uncut|festival|completo|cortes|sin|half|weekend|filed|dawn|sunrise|sunset|we ?\d?|w ?\d?|weekend|friday|saturday|sunday|fri|sat|sun|viernes|s[aá]bado|domingo|part|pt|recorded|rip|remastered|setlist|tracklist|cam|mix|crowd|front row|hour|\d+ ?(hours?|min(utes)?)|enhanced|incl\w*|new|ids?|january|february|march|april|may|june|july|august|september|october|november|december|feb|jan|nov|oct|dec|jun|jul|clip|wmv|debut|go ?pro|fullset|edit|download|unreleased|track|bassrush|massive|lost|footage|\d\/\d|pt\.? ?\d|awesome|crazy|insane|again|back|lvms|fontainebleau|closer|chantebise|ful|description|special guest)\b/gi;
 
 // Names with a word in them that otherwise says nothing, or is a place.
-const WHOLE = ['12th Planet', 'DJ Licious', 'Lost Frequencies', 'Lost Kings', 'Don Diablo', 'Steve Aoki', 'KREAM', 'Dimitri Vegas', 'DJ Snake', 'DJ Diesel', 'Ganja White Night', 'Of The Trees', 'Nora En Pure', 'Tale Of Us', 'Agents Of Time', 'Oscar and the Wolf', 'Ship Wrek', 'Louis The Child', 'Said The Sky', 'What So Not', 'Kill The Noise', 'Dab the Sky', 'Will Sparks', 'Lil Texas', 'Lil Jon', 'Party Favor', 'Audien', 'Sunday Scaries', 'Wax Motif', 'Fred again', 'Below Zero', 'Omdat Het Kan', 'Sub Zero Project', 'I Hate Models', 'Swedish House Mafia', 'Major Lazer', 'Mind Against', 'Miss Monique', 'Dom Dolla', 'Disco Lines', 'Good Times Ahead', 'Cirez D', 'Da Tweekaz', 'Third Party', 'The Chainsmokers', 'The Magician', 'The Martinez Brothers', 'The Glitch Mob', 'The Bloody Beetroots', 'Armand Van Helden', 'New World Punx', 'NEW ID', 'Boys Noize', 'Kill the Clowns', 'Seven Lions', 'Four Tet', 'Life In Color', 'Hot Since 82', 'Day Din', 'Night Lovell', 'Day N Vegas'];
+const WHOLE = ['12th Planet', 'DJ Licious', 'Lost Frequencies', 'Lost Kings', 'Don Diablo', 'Steve Aoki', 'KREAM', 'Dimitri Vegas', 'DJ Snake', 'DJ Diesel', 'Ganja White Night', 'Of The Trees', 'Nora En Pure', 'Tale Of Us', 'Agents Of Time', 'Oscar and the Wolf', 'Ship Wrek', 'Louis The Child', 'Said The Sky', 'What So Not', 'Kill The Noise', 'Dab the Sky', 'Will Sparks', 'Lil Texas', 'Lil Jon', 'Party Favor', 'Audien', 'Sunday Scaries', 'Wax Motif', 'Fred again', 'Below Zero', 'Omdat Het Kan', 'Sub Zero Project', 'I Hate Models', 'Swedish House Mafia', 'Major Lazer', 'Mind Against', 'Miss Monique', 'Dom Dolla', 'Disco Lines', 'Good Times Ahead', 'Cirez D', 'Da Tweekaz', 'Third Party', 'The Chainsmokers', 'The Magician', 'The Martinez Brothers', 'The Glitch Mob', 'The Bloody Beetroots', 'Armand Van Helden', 'New World Punx', 'NEW ID', 'Boys Noize', 'Kill the Clowns', 'Seven Lions', 'Four Tet', 'Life In Color', 'Hot Since 82', 'Day Din', 'Night Lovell', 'Day N Vegas', 'W&W', 'Virtual Self'];
 const NOT_A_NAME = /^(360|my|summer|summer \+.*|the best hits|afro house|vibing with.*|marzo.*|lane|walk|0day ?mixes|hardstyle|house|techno|summer vibes|mini|best|edition|experience|anthems|hours|tennis|sky|my mind|waiting for|special gift|electro house|dannic presents.*|.* radio \d+|.*radio special|latin house|trace|the masquerade|fly with us|fuckoff|asteroid|bzars.*|.*fireworks.*|3 \+ .*|was .*|.*\bblog\b.*|hero|continuous|presents|my experience|special|songs?|records?|finale|embarkation|our story|times|dave|dirty|vip|dead space|candyland full|owl experience|night owl experience|virtual rave-?a-?thon|miked out.*|continuous mix|water spirit|we.?re back|was unreal.*|early walk.*|discovery project|cosmicmeadows? arena|mega-?mix|went on.*|i finally.*|cezary.*|galantis performing.*|x koncert.*|\d.*(에이티즈|hardstyle).*|l planaxis|the symphony.{0,2}|uplifting.*|firebeatz presents.*|pr lost.*|music will unite.*|insomnia x at.*|avicii marquee.*|david guetta full set w.*|blacklizt|35|we.?re|.*\/cn .*|hero \d|the night owl.*|electric anarchy.*|astrix- .*|frozen lotus|.*& more.*|.*\bfullset.*|\S*[ƧƎ].*|love|life|peace|unity)$/i;
 
-function artistIn(t, edition, stages, names) {
+function artistIn(t, edition, stages, names, more) {
   const kept = [];
-  t = t.replace(/Ti\ufffdsto/gi, 'Tiësto').replace(/R\ufffdZ/g, 'RØZ').replace(/\bDonDiablo\b/gi, 'Don Diablo').replace(/\bTiesto\b/gi, 'Tiësto').replace(/\bNick Romero\b/gi, 'Nicky Romero').replace(/\bAlan Waker\b/gi, 'Alan Walker').replace(/\bPaul van Dyke\b/gi, 'Paul van Dyk').replace(/³/g, '').replace(/\bRiont Ten\b/gi, 'Riot Ten').replace(/\bGuiseppe Ottaviani\b/gi, 'Giuseppe Ottaviani').replace(/\bBenni Benassi\b/gi, 'Benny Benassi').replace(/\bSven Vaeth\b/gi, 'Sven Väth').replace(/\bArmin Van Buren\b/gi, 'Armin van Buuren').replace(/\bReiner Zonneveld\b/gi, 'Reinier Zonneveld').replace(/\bBLONDE:ISH\b/gi, 'BLOND:ISH').replace(/\bMartin Iken\b/gi, 'Martin Ikin').replace(/ at the Frozen Lotus/gi, '').replace(/\bAudiffried\b/gi, 'Audiffred').replace(/\bDr\.? P\b/gi, 'Doctor P').replace(/\bB2B2B\b/gi, '').replace(/\bDillion Francis\b/gi, 'Dillon Francis').replace(/\bExcison\b/gi, 'Excision').replace(/\bAllison Wonderland\b/gi, 'Alison Wonderland').replace(/\bSvden Death\b/gi, 'Svdden Death').replace(/\bGanja White Knight\b/gi, 'Ganja White Night').replace(/\bDublaodz\b/gi, 'Dubloadz').replace(/\bBarley Alive\b/gi, 'Barely Alive').replace(/\bMartín Solveig\b/gi, 'Martin Solveig').replace(/\ufffd/g, '');
+  t = t.replace(/W＆W/g, 'W&W').replace(/per[úÚ]/gi, 'Peru').replace(/m[éÉ]xico/gi, 'Mexico').replace(/¥ØU\$UK€ ¥UK1MAT\$U/gi, 'Yousuke Yukimatsu').replace(/Ti\ufffdsto/gi, 'Tiësto').replace(/R\ufffdZ/g, 'RØZ').replace(/\bDonDiablo\b/gi, 'Don Diablo').replace(/\bTiesto\b/gi, 'Tiësto').replace(/\bNick Romero\b/gi, 'Nicky Romero').replace(/\bAlan Waker\b/gi, 'Alan Walker').replace(/\bPaul van Dyke\b/gi, 'Paul van Dyk').replace(/³/g, '').replace(/\bRiont Ten\b/gi, 'Riot Ten').replace(/\bGuiseppe Ottaviani\b/gi, 'Giuseppe Ottaviani').replace(/\bBenni Benassi\b/gi, 'Benny Benassi').replace(/\bSven Vaeth\b/gi, 'Sven Väth').replace(/\bArmin Van Buren\b/gi, 'Armin van Buuren').replace(/\bReiner Zonneveld\b/gi, 'Reinier Zonneveld').replace(/\bBLONDE:ISH\b/gi, 'BLOND:ISH').replace(/\bMartin Iken\b/gi, 'Martin Ikin').replace(/ at the Frozen Lotus/gi, '').replace(/\bAudiffried\b/gi, 'Audiffred').replace(/\bDr\.? P\b/gi, 'Doctor P').replace(/\bB2B2B\b/gi, '').replace(/\bDillion Francis\b/gi, 'Dillon Francis').replace(/\bExcison\b/gi, 'Excision').replace(/\bAllison Wonderland\b/gi, 'Alison Wonderland').replace(/\bSvden Death\b/gi, 'Svdden Death').replace(/\bGanja White Knight\b/gi, 'Ganja White Night').replace(/\bDublaodz\b/gi, 'Dubloadz').replace(/\bBarley Alive\b/gi, 'Barely Alive').replace(/\bMartín Solveig\b/gi, 'Martin Solveig').replace(/\ufffd/g, '');
   for (const w of WHOLE) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, 'giu'), () => { kept.push(w); return String.fromCharCode(0xa000 + kept.length - 1); });
   const back = (s) => s.replace(/[\ua000-\ua0ff]/g, (c) => kept[c.charCodeAt(0) - 0xa000]);
   const places = 'lv|mx|(?:at )?(?:the )?basscon|(?:at )?(?:the )?factory 93|(?:at )?(?:the )?upside ?down house|kalliope(?: art car)?|freedom ?stage|q-?dance|las vegas|vegas|nevada|orlando|florida|tinker field|mexico city|m[eé]xico|cdmx|thailand|phuket|korea|incheon|seoul|china|shanghai|suzhou|japan|tokyo|chiba|uk|united kingdom|london|milton keynes( bowl)?|new york|nyc?|metlife stadium|citi field|puerto rico|san juan|los angeles|la|california|coliseum|bra[sz]il|s[aã]o paulo|itu|india|colombia|medell[ií]n|chicago|dallas|texas|belgium|boom|alpe d.?huez|france|winter|atlanta|georgia|usa|sphere|insomniac|united through music|around the world';
-  const other = new RegExp(`\\b(${names}|electric daisy carnival|${places}|${Object.values(stages).join('|')})\\b`, 'gi');
+  const other = new RegExp(`\\b(${names}|electric daisy carnival|${more ? `${more}|` : ''}${places}|${Object.values(stages).join('|')})\\b`, 'gi');
   const clean = (s) => s.replace(/\((?!.*b2b)[^)]*\)|\[[^\]]*\]/gi, ' ').replace(other, ' ').replace(/(?<!\d)(20)?\d\d[./-]\d\d?[./-]\d{2,4}(?!\d)|(?<![\d\w])'?(20)?[012]\d(?![\d\w])/g, ' ').replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\ufe0f"“”•*#_]/gu, ' ').replace(/\s+/g, ' ').trim();
-  const parts = t.split(/\s*[|｜@⎮┃]\s*|\s+[-–—:]+\s*|\s*[:–—]\s+|\blive (?:at|from|in|on|@)\b|\b(?:at|from|en|in)\s+(?=.{0,14}(?:edc|electric|tomorrow))/i).map((p) => clean(p || ''));
+  const parts = t.split(/\s*[|｜@⎮┃]\s*|\s+[-–—:]+\s*|\s*[:–—]\s+|\blive (?:at|from|in|on|@)\b|\b(?:at|from|en|in)\s+(?=.{0,14}(?:edc|electric|tomorrow|ultra|resistance))/i).map((p) => clean(p || ''));
   for (const p of parts) {
     const rest = p.replace(FILLER, ' ').replace(/[^\p{L}\p{N}]+/gu, '');
     if (back(rest).length < 2) continue;
@@ -80,7 +98,7 @@ export const artistKey = (name) => String(name).replace(/³/g, '').replace(/[$¥
 
 /** Everybody who plays in it: "A b2b B", "B & A" and "A vs. B" are the same two. */
 const SAME = { armhmr: ['armnhmr'], dirtphonics: ['dirtyphonics'], styles: ['darrenstyles'], btsm: ['blacktigersexmachine'], skullmachine: ['blacktigersexmachine', 'kaiwachi'], leveltronics: ['levelup', 'subtronics'], voyd: ['svddendeath'], kettema: ['kettama'], kx5: ['kaskade', 'deadmau5'], tnt: ['technoboy', 'tuneboy'], technoboyntuneboy: ['technoboy', 'tuneboy'], shaq: ['djdiesel'], shaqakadjdiesel: ['djdiesel'], shaqakdjdiesel: ['djdiesel'], tntakatechnoboyntuneboy: ['technoboy', 'tuneboy'], '3arelegends': ['3arelegend'] };
-export const partsOf = (name) => [...new Set(String(name).replace(/(.)\s+(pres\.?|presents?)\s.*$/i, '$1').split(/\s+(?:b\db|vs\.?|x|and|λ|feat\.?|ft\.?|with)\s+|\s*[&+,/]\s*/i).map(artistKey).filter(Boolean).flatMap((k) => (Object.hasOwn(SAME, k) ? SAME[k] : [k])))].sort();
+export const partsOf = (name) => [...new Set(String(name).replace(/\bW ?& ?W\b/gi, 'WW').replace(/(.)\s+(pres\.?|presents?)\s.*$/i, '$1').split(/\s+(?:b\db|vs\.?|x|and|λ|feat\.?|ft\.?|with)\s+|\s*[&+,/]\s*/i).map(artistKey).filter(Boolean).flatMap((k) => (Object.hasOwn(SAME, k) ? SAME[k] : [k])))].sort();
 
 /** The artist whose own channel this is, or ''. `known`: artistKey → name. */
 export const ownerName = (channel) => String(channel).replace(/VEVO$/, '').replace(/\s+-\s+Topic$/i, '').replace(/\s*\b(official|music|tv|channel)\b\s*/gi, ' ').trim();

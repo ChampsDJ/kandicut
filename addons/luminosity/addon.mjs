@@ -1,4 +1,8 @@
 // Luminosity in KandiCUT: a preset, and the Timetable with every streamed stage. The set times are in timetable.txt.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pastRoutes } from './past-server.mjs';
+
 export const api = 1;
 
 export const preset = {
@@ -17,9 +21,11 @@ export const festival = {
   },
 };
 
-/** The page Trance at Heart asks this: what Twitch still has. */
-export function routes({ listStreams, HttpError }) {
+/** The page Trance at Heart: the past sets, and what Twitch still has. */
+export function routes(kit) {
+  const { listStreams, HttpError } = kit;
   return {
+    ...pastRoutes(kit, { id: 'luminosity', dir: path.dirname(fileURLToPath(import.meta.url)), brand: 'Luminosity' }),
     'GET broadcasts': async () => {
       try { return { broadcasts: (await listStreams('https://www.twitch.tv/luminosityevents/videos?filter=archives&sort=time', 30)).map(({ title, url, at, seconds }) => ({ title, url, at, seconds })) }; } catch (err) { throw new HttpError(502, err.message); }
     },

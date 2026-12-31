@@ -1,6 +1,87 @@
-.rail [data-view="ultra-resistance"] { --b: #ff7b86; }
-#ultra-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 24px; }
-.ultra-day, .ultra-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ultra h3 { margin: 0; font-size: 17px; }
-.ultra-stage { display: grid; align-content: start; gap: 7px; margin-top: 14px; }
-.ultra-name b { font-size: 14.5px; }
+@import "past.css";
+.rail [data-view="ultra-united"] { --b: #2fe6e0; }
+.ultra { position: relative; height: 100%; min-height: 0; overflow: hidden; color: #fff; background: radial-gradient(800px 600px at 100% 30%, #ff2bd63d, transparent), radial-gradient(800px 700px at 20% 100%, #00d5e045, transparent), #07090f; container: ultra / size;
+  --ps-back: radial-gradient(800px 500px at 100% 30%, #ff2bd63d, transparent), #07090f; --ps-panel: #0f131d; --ps-edge: #2fe6e0; --ps-glow: 0 0 30px #2fe6e044; --ps-ink: #fff; --ps-soft: #a9b7c6; --ps-line: #ffffff2b; --ps-box: #07090f;
+  --ps-chip: #ffffff17; --ps-chip-2: #ffffff29; --ps-on: #ff3bd8; --ps-on-ink: #1a0616; --ps-yours: #2fe6e0; --ps-yours-ink: #06201f; --ps-foot: #161b28; }
+.ultra-page { height: 100%; display: flex; flex-direction: column; padding: 12px 36px 22px; box-sizing: border-box; }
+.ultra.has-ps .ultra-page { visibility: hidden; }
+.ultra [hidden] { display: none !important; }
+.ultra header { flex: none; height: 54px; display: flex; align-items: center; justify-content: space-between; }
+.ultra h2 { margin: 0; font-size: 30px; font-weight: 800; }
+.ultra-next { display: flex; align-items: center; gap: 14px; }
+.ultra-next b { font: italic 900 46px/1 "Segoe UI", system-ui, sans-serif; padding: 0 5px 4px 0; background: linear-gradient(90deg, #2fe6e0, #ff3bd8); background-clip: text; color: transparent; }
+.ultra-next strong, .ultra-next small { display: block; line-height: 1.3; }
+.ultra-next small { font-size: 13px; color: #b7c3cf; }
+.ultra .ultra-line { flex: none; position: relative; display: flex; height: 72px; margin: 0 -20px; }
+.ultra-line::before { content: ""; position: absolute; left: 0; right: 0; top: 22px; height: 5px; border-radius: 5px; background: linear-gradient(90deg, #2fe6e0, #6a7bff, #ff3bd8); box-shadow: 0 0 18px #2fe6e0aa; }
+.ultra :is(.ultra-line, .ultra-years) button { min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+.ultra .ultra-line button { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; text-align: center; font-size: 13.5px; font-weight: 600; line-height: 1.15; color: #cfd8e2; white-space: normal; }
+.ultra-line i { display: block; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 14px auto 10px; border-radius: 50%; background: #07090f; border: 5px solid #fff; }
+.ultra-line button:hover { color: #fff; }
+.ultra-line button:hover i { background: #ff3bd8; }
+.ultra-line button[aria-checked="true"] { color: #fff; font-size: 17px; font-weight: 800; }
+.ultra-line button[aria-checked="true"] i { width: 38px; height: 38px; margin: 5px auto 1px; background: #ff3bd8; box-shadow: 0 0 28px #ff3bd8; }
+.ultra :is(.ultra-line, .ultra-years, .ultra-low) button:focus-visible { outline: 3px solid #2fe6e0; outline-offset: 1px; }
+/* The places it isn't at any longer: a thinner line, further back. */
+.ultra .ultra-past { height: 50px; margin: 0 40px; }
+.ultra-past::before { top: 13px; height: 3px; opacity: .4; box-shadow: none; }
+.ultra .ultra-past button { font-size: 12.5px; color: #97a5b4; }
+.ultra-past i { width: 14px; height: 14px; margin: 7px auto 6px; border-width: 3px; border-color: #97a5b4; }
+.ultra .ultra-past button[aria-checked="true"] { font-size: 14.5px; color: #fff; }
+.ultra-past button[aria-checked="true"] i { width: 24px; height: 24px; margin: 2px auto; border-color: #fff; border-width: 4px; }
+.ultra-years { flex: none; display: flex; gap: 10px; height: 122px; margin: 6px 0 14px; }
+.ultra .ultra-years button { flex: 0 1 78px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; text-align: center; font-size: 14px; font-weight: 700; color: #c0ccd8; line-height: 1.3; }
+.ultra-years i { display: block; flex: none; height: 96px; margin-bottom: 5px; overflow: hidden; border-radius: 7px; background: #ffffff17; opacity: .7; }
+.ultra-years img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.ultra-years span { white-space: nowrap; }
+.ultra-years button:hover i { opacity: 1; }
+.ultra-years button[aria-checked="true"] { color: #fff; }
+.ultra-years button[aria-checked="true"] i { opacity: 1; outline: 3px solid #ff3bd8; outline-offset: 2px; }
+/* These have the same place and size for every place and year: nothing may move while you go through them. */
+.ultra-low { flex: 1; min-height: 0; display: flex; gap: 28px; }
+.ultra .ultra-flyer { flex: none; position: relative; width: min(480px, 34%); height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: none; box-shadow: none; cursor: zoom-in; opacity: 1; }
+.ultra .ultra-flyer:disabled { cursor: default; background: #ffffff0f; }
+.ultra-flyer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left top; }
+.ultra-flyer img.tall { object-fit: cover; object-position: top; }
+.ultra-flyer img.gone { visibility: hidden; }
+.ultra-flyer span { display: grid; place-items: center; height: 100%; padding: 0 20px; font-size: 16px; color: #a9b7c6; white-space: normal; }
+.ultra-flyer img:not([hidden]) + span { display: none; }
+.ultra-year { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ultra-head { flex: none; height: 62px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.ultra-head > div { flex: 1; min-width: 0; }
+.ultra-head h3 { margin: -4px 0 0; font-size: 27px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ultra-head p { margin: 0; font-size: 15px; line-height: 1.4; color: #b7c3cf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ultra .ultra-all { flex: none; min-width: 140px; padding: 11px 20px; border: 0; border-radius: 9px; font-size: 15px; font-weight: 700; color: #06201f; background: #2fe6e0; box-shadow: none; }
+.ultra .ultra-all:hover:not(:disabled) { background: #7af2ee; }
+.ultra-sets { flex: 1; min-height: 0; position: relative; }
+.ultra-sets .ps-six { position: absolute; inset: 0; }
+.ultra-none { position: absolute; margin: 8px 0; color: #a9b7c6; }
+@container ultra (max-width: 1120px) {
+  .ultra-years { gap: 7px; }
+  .ultra .ultra-years button { font-size: 12px; }
+  .ultra .ultra-line button { font-size: 12.5px; }
+  .ultra-line button[aria-checked="true"] { font-size: 14px !important; }
+}
+@container ultra (max-height: 700px) {
+  .ultra header { height: 42px; }
+  .ultra .ultra-line { height: 68px; }
+  .ultra .ultra-past { height: 40px; }
+  .ultra-years { height: 82px; margin: 4px 0 10px; }
+  .ultra-years i { height: 58px; }
+}
+/* Small: everything under each other, and it scrolls. */
+@container ultra (max-width: 940px) or (max-height: 540px) {
+  .ultra-page { height: auto; max-height: 100%; overflow: hidden auto; padding: 10px 16px 18px; scrollbar-color: #2fe6e066 transparent; display: block; }
+  .ultra h2 { font-size: 24px; }
+  .ultra-next b { font-size: 34px; }
+  .ultra .ultra-line { height: auto; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .ultra-line::before { display: none; }
+  .ultra .ultra-line button { height: 58px; }
+  .ultra .ultra-past button { height: 44px; }
+  .ultra-years { height: auto; padding: 6px 4px 8px; margin: 4px -4px 8px; overflow: scroll hidden; scrollbar-width: thin; }
+  .ultra .ultra-years button { flex: 0 0 58px; }
+  .ultra-low { display: block; }
+  .ultra .ultra-flyer { display: block; width: min(480px, 100%); height: 420px; margin-bottom: 16px; }
+  .ultra-sets { flex: none; height: 420px; }
+  .ultra-sets .ps-six { grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+}

@@ -14,7 +14,12 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
   const getting = new Map();
   const extra = () => { try { const x = JSON.parse(fs.readFileSync(extraFile, 'utf8')); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
   const found = (x, e, y) => (Array.isArray(x[e]?.[y]) ? x[e][y].filter((s) => /^[\w-]{11}$/.test(s?.id) && typeof s.artist === 'string') : []);
-  const both = (e, y) => { const more = found(extra(), e, y); return more.length ? withoutDoubles([...(own[e]?.[y] || []).map((s) => ({ ...s, own: 1 })), ...more]) : own[e]?.[y] || []; };
+  /** The add-on's own list stays as it is: what's twice in there is there on purpose. */
+  const both = (e, y) => {
+    const mine = own[e]?.[y] || [];
+    const ids = new Set(mine.map((s) => s.id)), artists = new Set(mine.map((s) => artistKey(s.artist)));
+    return [...mine, ...withoutDoubles(found(extra(), e, y)).filter((s) => !ids.has(s.id) && !artists.has(artistKey(s.artist)))];
+  };
 
   /** A video's picture. The big one doesn't always exist. */
   async function picture(video, big) {

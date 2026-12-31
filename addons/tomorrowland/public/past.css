@@ -66,3 +66,33 @@
 .ps-big [data-turn="1"] { right: 16px; }
 .ps-big .ps-close { top: 14px; right: 16px; }
 @container ps (max-width: 1420px) { .ps-top button, .ps-top select { padding-left: 9px; } .ps-top button { padding-right: 9px; } .ps-top select { padding-right: 25px; background-position: right 9px center; } .ps .ps-find { flex: 0 1 160px; width: 118px; min-width: 0; flex-basis: 118px; } }
+.ps-big.tall { padding-bottom: 0; }
+.tall .ps-shot { overflow: hidden auto; scrollbar-color: #fff8 transparent; }
+.tall .ps-shot img { width: auto; height: auto; max-width: min(100%, 900px); margin: 0 auto 60px; cursor: default; }
+.tall .ps-said { left: 50%; right: auto; transform: translateX(-50%); padding: 4px 14px; border-radius: 20px; background: #000c; }
+/* Follow One DJ */
+.ps-names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px 12px; }
+.ps-names li { content-visibility: auto; contain-intrinsic-size: auto 60px; padding: 4px; margin: -4px; }
+.ps .ps-name.ps-name { display: block; height: auto; width: 100%; text-align: left; padding: 10px 14px; font-weight: 500; }
+.ps-name b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-name span { font-size: 13px; color: var(--ps-soft); }
+/* The few sets on a page itself: two rows of three that fill the room there is. */
+.ps-six { list-style: none; margin: 0; padding: 0; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+.ps-six li { min-width: 0; min-height: 0; }
+.ps-six button.ps-few { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: none; box-shadow: none; color: inherit; text-align: left; font-weight: 500; white-space: normal; }
+.ps-still { position: relative; flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 9px; background: var(--ps-chip); }
+/* YouTube's pictures have a black bar above and below: those stay outside. */
+.ps-still img { position: absolute; left: 0; top: -16.7%; width: 100%; height: 133.4%; object-fit: cover; display: block; }
+.ps-still img.gone { visibility: hidden; }
+.ps-still em { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 5px; background: #000c; color: #fff; font-style: normal; font-weight: 600; font-size: 12.5px; line-height: 1.4; }
+.ps-still u { position: absolute; left: 8px; top: 8px; padding: 3px 11px; border-radius: 20px; background: var(--ps-on); color: var(--ps-on-ink); font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.ps-few[data-state="yours"] u { background: var(--ps-yours); color: var(--ps-yours-ink); }
+.ps-few[data-state=""] u { opacity: 0; }
+.ps-few[data-state=""]:is(:hover, :focus-visible) u { opacity: 1; }
+.ps-few:hover .ps-still { outline: 2px solid var(--ps-edge); }
+.ps-six button.ps-few:focus-visible { outline: 3px solid var(--ps-edge); outline-offset: 3px; }
+.ps-still > i { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #0009; }
+.ps-still > i i { display: block; height: 100%; background: var(--rainbow-bar); }
+.ps-few:is([data-state="waiting"], [data-state="running"]) .ps-still > i { display: block; }
+.ps-few > b { flex: none; margin-top: 6px; font-size: 16px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-few .ps-about { flex: none; line-height: 1.4; }

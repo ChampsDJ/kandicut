@@ -8,7 +8,7 @@ export const addonFiles = (ids) => { const files = {}; const home = path.join(pa
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [preset, view, out, w, h, ...steps] = process.argv.slice(2);
   const tmp = tempDir('look');
-  const srv = await startServer({ config: { outputDir: tmp, setsDir: tmp, preset: 'Any Show', presets: [], ytdlpPath: path.join(ROOT, 'test/fixtures/fake-yt-dlp.mjs'), streamlinkPath: path.join(ROOT, 'test/fixtures/fake-streamlink.mjs') }, files: addonFiles(['edc-las-vegas', 'tomorrowland', 'coachella']), desktop: () => null });
+  const srv = await startServer({ config: { outputDir: tmp, setsDir: tmp, preset: 'Any Show', presets: [], ytdlpPath: path.join(ROOT, 'test/fixtures/fake-yt-dlp.mjs'), streamlinkPath: path.join(ROOT, 'test/fixtures/fake-streamlink.mjs') }, files: addonFiles(['edc-las-vegas', 'tomorrowland', 'coachella', 'ultra-miami', 'luminosity']), desktop: () => null });
   const page = await openBrowser({ width: Number(w), height: Number(h) });
   try {
     await srv.api('POST', '/api/preset', { action: 'use', name: preset });

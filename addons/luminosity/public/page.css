@@ -1,5 +1,69 @@
-.rail [data-view="lumi-past"] { --b: #ffb35c; }
-.lumi { height: 100%; overflow-y: auto; }
-.lumi > .hint { margin: 14px 18px; }
+@import "past.css";
+.rail [data-view="lumi-heart"] { --b: #ffb35c; }
+.lumi { position: relative; height: 100%; min-height: 0; overflow: hidden; color: #fff; background: #0e2130; container: lumi / size;
+  --ps-back: linear-gradient(#7d2a5c, #e0604a 50px, #ffb45e 78px, #173a4d 79px, #0e2130 60%); --ps-panel: #0f2636; --ps-edge: #ffc65e; --ps-glow: 0 0 30px #ffc65e44; --ps-ink: #fff; --ps-soft: #a9c0cd; --ps-line: #ffffff2b; --ps-box: #0b1822;
+  --ps-chip: #ffffff17; --ps-chip-2: #ffffff29; --ps-on: #ffc65e; --ps-on-ink: #2a1600; --ps-yours: #7fe0c0; --ps-yours-ink: #06281d; --ps-foot: #173a4d; }
+.lumi [hidden] { display: none !important; }
+.lumi-page { height: 100%; display: flex; flex-direction: column; }
+.lumi.has-ps .lumi-page { visibility: hidden; }
+.lumi-sky { flex: none; position: relative; height: 34%; overflow: hidden; background: linear-gradient(#2b1748, #7d2a5c 45%, #e0604a 79%, #ffb45e); container: lumi-sky / size; }
+.lumi-sun { position: absolute; left: 50%; bottom: 0; width: 68cqh; height: 34cqh; margin-left: -34cqh; border-radius: 34cqh 34cqh 0 0; background: linear-gradient(#fff3c4, #ffc65e); box-shadow: 0 0 120px 40px #ffcf7a88; }
+.lumi-sky header { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 36px 0; }
+.lumi-sky h2 { margin: 0; font-size: 30px; font-weight: 800; white-space: nowrap; }
+.lumi-sky h2 small { margin-left: 14px; font-size: 15px; font-weight: 600; opacity: .9; }
+.lumi-which { display: flex; padding: 4px; border-radius: 11px; background: #0005; }
+.lumi .lumi-which button { padding: 8px 15px; min-height: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.lumi .lumi-which button:hover { background: #fff2; }
+.lumi .lumi-which button[aria-checked="true"] { background: #ffc65e; color: #2a1600; }
+.lumi-years { position: absolute; inset: 0 52px; }
+.lumi .lumi-years button { position: absolute; left: calc(50% - 45px + 100% * var(--at)); top: calc(66px + (1 - var(--up)) * (100cqh - 190px)); width: 90px; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; text-shadow: 0 1px 4px #4a1330; }
+.lumi-years i { flex: none; width: 26px; height: 26px; margin: 11px 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffc861 45%, #e0793e); opacity: .85; }
+.lumi-years b { font-size: 17px; line-height: 1.3; }
+.lumi-years span { font-size: 12.5px; line-height: 1.3; font-weight: 600; white-space: nowrap; }
+.lumi-years button:hover i { opacity: 1; box-shadow: 0 0 18px 4px #ffe08a99; }
+.lumi-years button[aria-checked="true"] i { width: 46px; height: 46px; margin: 1px 0; opacity: 1; box-shadow: 0 0 34px 10px #ffe08a; }
+.lumi-years button[aria-checked="true"] b { font-size: 22px; line-height: 1.15; }
+.lumi :is(.lumi-sky, .lumi-sea, .lumi-twitch) button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+/* These have the same place and size for every year: nothing may move while you go through them. */
+.lumi-sea { flex: 1; min-height: 0; display: flex; gap: 30px; padding: 22px 36px 20px; background: linear-gradient(#173a4d, #0e2130 45%, #0b1822); }
+.lumi-left { flex: none; position: relative; width: min(400px, 30%); max-height: 566px; }
+.lumi .lumi-poster { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; cursor: zoom-in; opacity: 1; }
+.lumi .lumi-poster:disabled { cursor: default; background: #ffffff0f; }
+.lumi-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left top; filter: drop-shadow(0 8px 18px #000a); }
+.lumi-poster img.gone { visibility: hidden; }
+.lumi-poster span { color: #a9c0cd; font-size: 16px; }
+.lumi .lumi-turn { position: absolute; right: 10px; bottom: 10px; padding: 8px 14px; min-height: 0; border: 0; border-radius: 20px; font-weight: 700; color: #2a1600; background: #ffc65e; box-shadow: 0 2px 8px #000a; }
+.lumi-year { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lumi h3 { flex: none; margin: -4px 0 0; font-size: 27px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lumi .lumi-when { flex: none; margin: 0 0 12px; font-size: 15px; line-height: 1.4; color: #c4d3dc; }
+.lumi-sets { flex: 1; min-height: 0; position: relative; }
+.lumi-sets .ps-six { position: absolute; inset: 0; }
+.lumi-none { position: absolute; margin: 8px 0; color: #a9c0cd; }
+.lumi-more { flex: none; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.lumi .lumi-more button { padding: 11px 18px; border: 0; border-radius: 9px; font-size: 15px; font-weight: 700; color: #fff; background: #ffffff24; box-shadow: none; }
+.lumi .lumi-more button:hover:not(:disabled) { background: #ffffff3a; }
+.lumi .lumi-more .lumi-all { min-width: 124px; color: #2a1600; background: #ffc65e; }
+.lumi .lumi-more .lumi-all:hover:not(:disabled) { background: #ffd88a; }
+.lumi-twitch { position: absolute; z-index: 20; inset: 0; overflow-y: auto; background: linear-gradient(#173a4d, #0e2130 45%, #0b1822); }
+.lumi .lumi-back { width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: #fff; background: #ffffff17; box-shadow: none; }
+.lumi-twitch > .hint { margin: 14px 18px; }
 .lumi .preset-list { margin: 0 18px 18px; }
 .lumi .lumi-long { flex: none; }
+@container lumi (max-width: 1220px) { .lumi-sky h2 small { display: none; } .lumi .lumi-which button { padding: 8px 10px; } .lumi-years { inset: 0 34px; } .lumi .lumi-more button { padding: 10px 13px; font-size: 14px; } }
+@container lumi (max-height: 700px) { .lumi-sky { height: 220px; } .lumi .lumi-years button { top: calc(52px + (1 - var(--up)) * 42px); } .lumi-sea { padding: 14px 36px; } }
+/* Small: everything under each other, and it scrolls. */
+@container lumi (max-width: 940px) or (max-height: 540px) {
+  .lumi-page { display: block; overflow: hidden auto; scrollbar-color: #ffc65e66 transparent; }
+  .lumi-sky { height: auto; container-type: normal; padding-bottom: 12px; }
+  .lumi-sun { display: none; }
+  .lumi-sky header { flex-wrap: wrap; padding: 10px 16px 0; }
+  .lumi-sky h2 { font-size: 24px; }
+  .lumi-which { flex-wrap: wrap; }
+  .lumi-years { position: static; display: flex; margin: 6px 10px 0; overflow: scroll hidden; scrollbar-width: thin; }
+  .lumi .lumi-years button { position: static; flex: 0 0 74px; height: 104px; }
+  .lumi-sea { display: block; padding: 18px 16px; }
+  .lumi-left { width: min(400px, 100%); height: 460px; margin-bottom: 16px; }
+  .lumi h3 { white-space: normal; }
+  .lumi-sets { flex: none; height: 440px; }
+  .lumi-sets .ps-six { grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+}

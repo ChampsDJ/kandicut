@@ -1,0 +1,300 @@
+[
+ {
+  "id": "beach",
+  "name": "Beach Festival",
+  "place": "Beachclub Bernie's, Zandvoort",
+  "years": [
+   {
+    "year": "2012",
+    "when": "June 23 and 24",
+    "place": "Beachclub Riche, Zandvoort"
+   },
+   {
+    "year": "2013",
+    "when": "August 17 and 18",
+    "place": "On the beach"
+   },
+   {
+    "year": "2014",
+    "when": "July 4 to 6",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2014.webp",
+    "w": 995,
+    "h": 729
+   },
+   {
+    "year": "2015",
+    "when": "June 26 to 28",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2015.webp",
+    "w": 1200,
+    "h": 1200,
+    "more": [
+     {
+      "poster": "beach-2015-times.webp",
+      "w": 1250,
+      "h": 896
+     }
+    ]
+   },
+   {
+    "year": "2016",
+    "when": "June 24 to 26",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2016.webp",
+    "w": 1000,
+    "h": 1471,
+    "more": [
+     {
+      "poster": "beach-2016-times.webp",
+      "w": 1200,
+      "h": 1200
+     }
+    ]
+   },
+   {
+    "year": "2017",
+    "when": "June 22 to 25",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2017.webp",
+    "w": 1000,
+    "h": 1413
+   },
+   {
+    "year": "2018",
+    "when": "June 28 to July 1",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2018.webp",
+    "w": 628,
+    "h": 887,
+    "more": [
+     {
+      "poster": "beach-2018-times.webp",
+      "w": 1000,
+      "h": 1413
+     }
+    ]
+   },
+   {
+    "year": "2019",
+    "when": "June 27 to 30",
+    "place": "Beachclub Fuel, Bloemendaal",
+    "poster": "beach-2019.webp",
+    "w": 1000,
+    "h": 1413
+   },
+   {
+    "year": "2020",
+    "when": "June 25 to 28",
+    "place": "A broadcast, with nobody on the beach",
+    "poster": "beach-2020.webp",
+    "w": 960,
+    "h": 956
+   },
+   {
+    "year": "2022",
+    "when": "June 23 to 26",
+    "poster": "beach-2022.webp",
+    "w": 1250,
+    "h": 1250
+   },
+   {
+    "year": "2023",
+    "when": "June 22 to 25",
+    "poster": "beach-2023.webp",
+    "w": 1000,
+    "h": 1419,
+    "more": [
+     {
+      "poster": "beach-2023-times.webp",
+      "w": 1250,
+      "h": 1250
+     }
+    ]
+   },
+   {
+    "year": "2024",
+    "when": "June 27 to 30",
+    "poster": "beach-2024.webp",
+    "w": 1250,
+    "h": 1250,
+    "more": [
+     {
+      "poster": "beach-2024-times.webp",
+      "w": 1250,
+      "h": 1250
+     }
+    ]
+   },
+   {
+    "year": "2025",
+    "when": "June 26 to 29",
+    "poster": "beach-2025.webp",
+    "w": 1250,
+    "h": 1250,
+    "more": [
+     {
+      "poster": "beach-2025-times.webp",
+      "w": 1250,
+      "h": 704
+     }
+    ]
+   },
+   {
+    "year": "2026",
+    "when": "June 25 to 28",
+    "poster": "beach-2026.webp",
+    "w": 1000,
+    "h": 1253,
+    "more": [
+     {
+      "poster": "beach-2026-times.webp",
+      "w": 1000,
+      "h": 1253
+     }
+    ]
+   },
+   {
+    "year": "2027",
+    "when": "June 21 to 27",
+    "place": "Zandvoort",
+    "coming": 1,
+    "poster": "beach-2027.webp",
+    "w": 1000,
+    "h": 1389
+   }
+  ]
+ },
+ {
+  "id": "ade",
+  "name": "Amsterdam Dance Event",
+  "place": "Panama, Amsterdam",
+  "years": [
+   {
+    "year": "2013",
+    "when": "October 16",
+    "place": "WesterUnie, Amsterdam"
+   },
+   {
+    "year": "2014",
+    "when": "October 15",
+    "place": "WesterUnie, Amsterdam",
+    "poster": "ade-2014.webp",
+    "w": 721,
+    "h": 1024
+   },
+   {
+    "year": "2015",
+    "when": "October 15",
+    "poster": "ade-2015.webp",
+    "w": 1000,
+    "h": 1419
+   },
+   {
+    "year": "2016",
+    "when": "October 20"
+   },
+   {
+    "year": "2017",
+    "when": "October",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2019",
+    "when": "October 19",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2022",
+    "when": "October 21 and 22",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2023",
+    "when": "October 19 and 20",
+    "poster": "ade-2023.webp",
+    "w": 1250,
+    "h": 1250,
+    "more": [
+     {
+      "poster": "ade-2023-times.webp",
+      "w": 1250,
+      "h": 1250
+     }
+    ]
+   },
+   {
+    "year": "2024",
+    "when": "October 18",
+    "poster": "ade-2024.webp",
+    "w": 1250,
+    "h": 1250
+   },
+   {
+    "year": "2025",
+    "when": "October 23 and 24",
+    "poster": "ade-2025.webp",
+    "w": 1250,
+    "h": 1250
+   },
+   {
+    "year": "2026",
+    "when": "October 23 and 24",
+    "place": "Panama and Q-Factory, Amsterdam",
+    "poster": "ade-2026.webp",
+    "w": 663,
+    "h": 829,
+    "more": [
+     {
+      "poster": "ade-2026-times.webp",
+      "w": 663,
+      "h": 829
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gathering",
+  "name": "Trance Gathering",
+  "place": "Panama, Amsterdam",
+  "years": [
+   {
+    "year": "2012",
+    "when": "March 30",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2013",
+    "when": "April 5",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2014",
+    "when": "February 14",
+    "place": "Amsterdam"
+   },
+   {
+    "year": "2015",
+    "when": "February 20",
+    "poster": "gathering-2015.webp",
+    "w": 612,
+    "h": 859
+   },
+   {
+    "year": "2016",
+    "when": "February 26",
+    "poster": "gathering-2016.webp",
+    "w": 1000,
+    "h": 1471
+   },
+   {
+    "year": "2017",
+    "when": "February",
+    "poster": "gathering-2017.webp",
+    "w": 597,
+    "h": 597
+   }
+  ]
+ }
+]

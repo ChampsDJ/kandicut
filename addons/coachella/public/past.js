@@ -14,13 +14,16 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
   let data = null;
   let at = null; // { edition, year } that All Sets shows
   let day = '', stage = '', sort = 'views', find = '';
-  const chosen = new Map(); // video id → set
+  const chosen = new Map(); // video id → { s, edition, year }
+  let who = null; // Follow One DJ: '' while you choose one, then the name
   const got = new Set(); // files a job just finished: S.files hears of them a moment later
 
   const get = (edition, year) => data?.sets[edition]?.[year] || [];
   const nameOf = (s, edition, year) => {
     const twins = get(edition, year).filter((x) => x.artist === s.artist);
-    const more = twins.length > 1 ? [s.weekend && `Weekend ${s.weekend}`, s.stage].filter(Boolean).join(' ') || (twins.indexOf(s) ? String(twins.indexOf(s) + 1) : '') : '';
+    const which = (x) => [x.weekend && `Weekend ${x.weekend}`, x.stage].filter(Boolean).join(' ');
+    const before = twins.slice(0, twins.indexOf(s)).filter((x) => which(x) === which(s)).length; // two that are alike get a number
+    const more = twins.length > 1 ? [which(s), before && before + 1].filter(Boolean).join(' ') : '';
     return fileSafe(`${s.artist} - ${named(edition, year)}${more ? ` ${more}` : ''}`).slice(0, 150);
   };
   /** '', 'yours', 'waiting', or how far it is in percent. */
@@ -31,8 +34,9 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     return got.has(file) || S.files.some((f) => f.name.toLowerCase() === file) ? 'yours' : '';
   }
   const link = (s) => `https://www.youtube.com/watch?v=${s.id}`;
-  async function download(list, edition, year) {
-    const answer = await kit.download(list.map((s) => ({ url: link(s), name: nameOf(s, edition, year), title: s.artist, seconds: s.seconds })));
+  const download = (list, edition, year) => fetchAll(list.map((s) => ({ s, edition, year })));
+  async function fetchAll(items) {
+    const answer = await kit.download(items.map(({ s, edition, year }) => ({ url: link(s), name: nameOf(s, edition, year), title: s.artist, seconds: s.seconds })));
     changed();
     return answer;
   }
@@ -47,28 +51,58 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
         <select class="ps-stage" aria-label="Stage"></select>
         <select class="ps-sort" aria-label="Order"><option value="views">Most Watched</option><option value="name">A to Z</option><option value="long">Longest</option></select>
         <span class="ps-gap"></span><button type="button" class="ps-look">Look for New Sets</button><input type="search" class="ps-find" placeholder="${words}" aria-label="${words}"></div>
-      <div class="ps-scroll" tabindex="-1"><ul class="ps-grid"></ul><p class="ps-none" hidden>Nobody by that name.</p></div>
+      <div class="ps-scroll" tabindex="-1"><ul class="ps-names" hidden></ul><ul class="ps-grid"></ul><p class="ps-none" hidden>Nobody by that name.</p></div>
       <div class="ps-foot"><b></b><span></span><i class="ps-gap"></i><button type="button" class="ps-clear">Clear</button><button type="button" class="ps-get">Download Selected</button></div>
     </div></div>`);
   const box = root.lastElementChild;
   const el = (sel) => $(sel, box);
 
+  const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll('ø', 'o').trim();
+  /** Who's in a set: "A b2b B" is both of them, "A pres. B" is A. */
+  const people = (artist) => artist.split(/ (?:b\db|vs\.?) /i).map((n) => n.replace(/ (?:pres\.?|presents?|aka) .*$/i, '').trim()).filter(Boolean);
+  /** Everybody, with all of their sets: whoever has most years first. */
+  function everybody() {
+    const all = new Map();
+    for (const e of data.editions) for (const y of e.years) for (const s of get(e.id, y.year)) for (const n of people(s.artist)) {
+      const k = plain(n);
+      (all.get(k) || all.set(k, { name: n, sets: [] }).get(k)).sets.push({ s, edition: e.id, year: y.year });
+    }
+    return [...all.values()].map((p) => ({ ...p, years: new Set(p.sets.map((x) => x.year)).size })).sort((a, b) => b.years - a.years || b.sets.length - a.sets.length || a.name.localeCompare(b.name));
+  }
+  /** The set with this id, and where it was, in what's on the screen. */
+  const itemOf = (video) => shown().find((x) => x.s.id === video);
+
   function shown() {
+    if (who !== null) {
+      if (!who) return [];
+      const order = data.editions.flatMap((e) => e.years.map((y) => `${e.id} ${y.year}`));
+      return (everybody().find((p) => p.name === who)?.sets || []).sort((a, b) => b.year.localeCompare(a.year) || order.indexOf(`${a.edition} ${a.year}`) - order.indexOf(`${b.edition} ${b.year}`));
+    }
     const list = get(at.edition, at.year);
-    const words = find.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    const is = (s) => s.artist.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll('ø', 'o');
+    const words = plain(find);
+    const is = (s) => plain(s.artist);
     return list.filter((s) => (!day || s.day === day || (day.startsWith('w') && s.weekend === Number(day.slice(1)))) && (!stage || s.stage === stage) && (!words || is(s).includes(words)))
-      .sort(sort === 'name' ? (a, b) => a.artist.localeCompare(b.artist) : sort === 'long' ? (a, b) => b.seconds - a.seconds : (a, b) => (b.views || 0) - (a.views || 0));
+      .sort(sort === 'name' ? (a, b) => a.artist.localeCompare(b.artist) : sort === 'long' ? (a, b) => b.seconds - a.seconds : (a, b) => (b.views || 0) - (a.views || 0))
+      .map((s) => ({ s, ...at }));
   }
 
   function render() {
-    if (box.hidden || !at) return;
-    const all = get(at.edition, at.year);
+    if (box.hidden || !(at || who !== null)) return;
+    const follow = who !== null;
+    const all = follow ? [] : get(at.edition, at.year);
     const list = shown();
-    const e = data.editions.find((x) => x.id === at.edition);
-    el('h2 small').textContent = `${e.name} ${at.year} · ${all.length}`;
+    const nameIn = (e) => data.editions.find((x) => x.id === e).name;
+    const title = follow ? who || 'Follow One DJ' : 'All Sets';
+    if (el('h2').firstChild.data !== title) el('h2').firstChild.data = title;
+    el('h2 small').textContent = !follow ? `${nameIn(at.edition)} ${at.year} · ${all.length}` : who ? `${list.length} set${list.length === 1 ? '' : 's'}` : '';
+    box.classList.toggle('follow', follow);
+    el('.ps-sort').hidden = el('.ps-look').hidden = follow;
+    el('.ps-find').hidden = follow && Boolean(who);
+    const names0 = follow && !who ? everybody().filter((p) => plain(p.name).includes(plain(find))) : [];
+    el('.ps-names').hidden = !names0.length;
+    setRows(el('.ps-names'), names0.map((p) => { const ys = p.sets.map((x) => Number.parseInt(x.year, 10)), a = Math.min(...ys), b = Math.max(...ys); return `<li><button type="button" class="ps-name" data-who="${esc(p.name)}"><b>${esc(p.name)}</b><span>${a === b ? a : `${a} to ${b}`} · ${p.sets.length} set${p.sets.length === 1 ? '' : 's'}</span></button></li>`; }));
     const names = (key) => [...new Set(all.map((s) => s[key]).filter(Boolean))];
-    const week = ['Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday'].filter((d) => names('day').includes(d));
+    const week = ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday'].filter((d) => names('day').includes(d));
     const weekends = names('weekend').sort();
     const parts = [...(week.length > 1 ? week.map((d) => [d, weekends.length > 1 ? d.slice(0, 3) : d]) : []), ...(weekends.length > 1 ? weekends.map((w) => [`w${w}`, `Weekend ${w}`]) : [])];
     setRows(el('.ps-days'), parts.length ? [['', 'All'], ...parts].map(([v, n]) => `<button type="button" role="radio" data-day="${v}" aria-checked="${day === v}">${n}</button>`) : []);
@@ -76,29 +110,31 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     el('.ps-stage').hidden = stages.length < 2;
     const options = ['<option value="">Every Stage</option>', ...stages.map((s) => `<option${s === stage ? ' selected' : ''}>${esc(s)}</option>`)].join('');
     if (el('.ps-stage').dataset.now !== options) { el('.ps-stage').innerHTML = options; el('.ps-stage').dataset.now = options; }
-    setRows(el('.ps-grid'), list.map((s) => `<li><button type="button" class="ps-card" data-set="${s.id}"><span class="ps-pic"><img src="${picture(s.id)}" alt="" loading="lazy" draggable="false"><i class="ps-tick"></i><u>Yours</u><em>${long(s.seconds)}</em><span class="ps-far"><b></b><i></i></span></span><b>${esc(s.artist)}</b><span class="ps-about">${esc(about(s).join(' · ')) || '&nbsp;'}</span></button></li>`));
+    setRows(el('.ps-grid'), list.map(({ s, edition, year }) => `<li><button type="button" class="ps-card" data-set="${s.id}"><span class="ps-pic"><img src="${picture(s.id)}" alt="" loading="lazy" draggable="false"><i class="ps-tick"></i><u>Yours</u><em>${long(s.seconds)}</em><span class="ps-far"><b></b><i></i></span></span><b>${esc(s.artist)}</b><span class="ps-about">${esc((follow ? [`${data.editions.length > 1 ? `${nameIn(edition)} ` : ''}${year}`, ...about(s, true)] : about(s)).join(' · ')) || '&nbsp;'}</span></button></li>`));
     // What changes while it downloads is changed in place: a card that's replaced under the mouse loses the click.
-    list.forEach((s, i) => {
+    list.forEach(({ s, edition, year }, i) => {
       const b = el('.ps-grid').children[i].firstElementChild;
-      const state = stateOf(s, at.edition, at.year);
+      const state = stateOf(s, edition, year);
       if (state !== '') chosen.delete(s.id);
       b.setAttribute('aria-pressed', chosen.has(s.id));
       b.dataset.state = typeof state === 'number' ? 'running' : state;
       $('.ps-far b', b).textContent = state === 'waiting' ? 'Waiting' : typeof state === 'number' ? `${state}%` : '';
       $('.ps-far i', b).style.width = `${typeof state === 'number' ? state : 0}%`;
     });
-    el('.ps-none').hidden = list.length > 0;
-    el('.ps-none').textContent = all.length ? 'Nothing found.' : 'No sets yet.';
+    el('.ps-none').hidden = list.length > 0 || names0.length > 0;
+    el('.ps-none').textContent = all.length || follow ? 'Nothing found.' : 'No sets yet.';
     const picked = [...chosen.values()];
     el('.ps-foot').hidden = !picked.length;
     el('.ps-foot b').textContent = `${picked.length} set${picked.length === 1 ? '' : 's'} chosen`;
-    el('.ps-foot span').textContent = long(picked.reduce((n, s) => n + s.seconds, 0));
+    el('.ps-foot span').textContent = long(picked.reduce((n, x) => n + x.s.seconds, 0));
   }
 
   let before = null;
+  /** All Sets of one edition and year. Without them: Follow One DJ. */
   function open(edition, year) {
-    if (!at || at.edition !== edition || at.year !== year) { chosen.clear(); day = stage = find = ''; el('.ps-find').value = ''; }
-    at = { edition, year };
+    if (!edition || who !== null || !at || at.edition !== edition || at.year !== year) { chosen.clear(); day = stage = find = ''; el('.ps-find').value = ''; }
+    who = edition ? null : '';
+    at = edition ? { edition, year } : null;
     before = document.activeElement;
     box.hidden = false;
     root.classList.add('has-ps');
@@ -113,26 +149,36 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     if (before?.isConnected) before.focus({ preventScroll: true });
   }
 
+  /** From one DJ's sets back to the names, and from there to the page. */
+  function back() {
+    if (!who) return close();
+    who = '';
+    chosen.clear();
+    render();
+    el('.ps-find').focus();
+  }
   box.addEventListener('click', async (e) => {
     const card = e.target.closest('[data-set]');
     if (card) {
-      const s = get(at.edition, at.year).find((x) => x.id === card.dataset.set);
-      const state = stateOf(s, at.edition, at.year);
+      const item = itemOf(card.dataset.set), { s } = item;
+      const state = stateOf(s, item.edition, item.year);
       if (state === 'yours') return toast(`${s.artist} is in your Recordings Folder already.`, 'info', 4000);
       if (state !== '') return;
-      if (chosen.has(s.id)) chosen.delete(s.id); else chosen.set(s.id, s);
+      if (chosen.has(s.id)) chosen.delete(s.id); else chosen.set(s.id, item);
       return render();
     }
     const d = e.target.closest('[data-day]');
     if (d) { day = d.dataset.day; el('.ps-scroll').scrollTo(0, 0); return render(); }
-    if (e.target.closest('.ps-back')) return close();
+    const name = e.target.closest('[data-who]');
+    if (name) { who = name.dataset.who; render(); el('.ps-scroll').scrollTo(0, 0); return el('.ps-back').focus({ preventScroll: true }); }
+    if (e.target.closest('.ps-back')) return back();
     if (e.target.closest('.ps-clear')) { chosen.clear(); return render(); }
     if (e.target.closest('.ps-get')) {
       const button = el('.ps-get');
       if (button.disabled) return;
       button.disabled = true;
       button.textContent = 'Looking Up Sizes…';
-      try { if (await download([...chosen.values()], at.edition, at.year)) chosen.clear(); } finally { button.disabled = false; button.textContent = 'Download Selected'; }
+      try { if (await fetchAll([...chosen.values()])) chosen.clear(); } finally { button.disabled = false; button.textContent = 'Download Selected'; }
       return render();
     }
     if (e.target.closest('.ps-look')) look();
@@ -158,13 +204,29 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     if (e.target.matches('.ps-sort')) sort = e.target.value;
     render();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !box.hidden && box.getClientRects().length && !document.querySelector('dialog[open]')) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !box.hidden && box.getClientRects().length && !document.querySelector('dialog[open]')) back(); });
   // No picture, no internet: the card's own color is there instead.
   root.addEventListener('error', (e) => { if (e.target.matches?.('img')) e.target.classList.add('gone'); }, true);
 
+  /** The six sets a page shows itself, in its own list. One click gets one. What changes is changed in place, like in All Sets. */
+  const SAYS = { '': 'Download', yours: 'Yours', waiting: 'Waiting' };
+  function few(ul, edition, year, n = 6) {
+    const list = get(edition, year).slice(0, n);
+    setRows(ul, list.map((s) => `<li><button type="button" class="ps-few" data-card="${s.id}"><span class="ps-still"><img src="${picture(s.id)}" alt="" draggable="false"><u></u><em>${long(s.seconds)}</em><i><i></i></i></span><b>${esc(s.artist)}</b><span class="ps-about">${esc(about(s, true).join(' · ')) || '&nbsp;'}</span></button></li>`));
+    list.forEach((s, i) => {
+      const b = ul.children[i].firstElementChild;
+      const state = stateOf(s, edition, year);
+      b.dataset.state = typeof state === 'number' ? 'running' : state;
+      b.title = state === '' ? `Download ${s.artist}` : s.artist;
+      $('u', b).textContent = SAYS[state] || `${state}%`;
+      $('i i', b).style.width = `${typeof state === 'number' ? state : 0}%`;
+      b.onclick = () => { const now = stateOf(s, edition, year); if (now === '') download([s], edition, year); else if (now === 'yours') kit.showView('files'); };
+    });
+  }
+
   return {
     async load() { data ??= await api('GET', `${base}/past`); return data; },
-    get, nameOf, stateOf, download, picture, about, open, close, render,
+    get, nameOf, stateOf, download, picture, about, open, close, render, few,
     isOpen: () => !box.hidden,
     /** Call this with every job: returns if it was one of ours to show. */
     job(job) {
@@ -190,13 +252,16 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
   const frame = $('.ps-shot', box);
   /** The picture as it's drawn in its box, which can be wider or higher. */
   const drawn = () => {
-    const img = $('img', box), r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight) || 0;
+    const img = $('img', box), r = img.getBoundingClientRect();
+    if (box.classList.contains('tall')) return { x: r.left, y: r.top, w: r.width, h: r.height };
+    const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight) || 0;
     const w = img.naturalWidth * k, h = img.naturalHeight * k;
     return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
   };
   /** Closer, for the small names: at the place that was clicked, and it moves along with the mouse. */
   const zoom = (e) => {
     const img = $('img', box);
+    if (e && box.classList.contains('tall')) return; // it's large already
     if (!e || box.classList.contains('near')) { box.classList.remove('near'); img.style.width = img.style.height = ''; return; }
     const d = drawn(), k = Math.max(2, img.naturalWidth / d.w);
     img.style.width = `${d.w * k}px`;
@@ -212,6 +277,9 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
     zoom();
     const { src, label, text } = shots[at];
     const img = $('img', box);
+    box.classList.remove('tall');
+    // Much higher than the window: as wide as it can be read, from the top, and it scrolls.
+    img.onload = () => { box.classList.toggle('tall', img.naturalHeight / img.naturalWidth > 1.9); frame.scrollTo(0, 0); };
     img.src = src;
     img.alt = label;
     box.setAttribute('aria-label', label);
@@ -228,6 +296,8 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
   const gone = () => { box.remove(); document.removeEventListener('keydown', key, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
   const key = (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const down = box.classList.contains('tall') && { ArrowUp: -120, ArrowDown: 120, PageUp: -600, PageDown: 600 }[e.key];
+    if (down) { e.preventDefault(); frame.scrollBy({ top: down }); return; }
     if (e.key === 'Escape') { e.preventDefault(); gone(); } else if (step) { e.preventDefault(); e.stopPropagation(); turn(step); } else if (e.key === 'Tab') {
       e.preventDefault();
       const all = $$('button', box), i = all.indexOf(document.activeElement);

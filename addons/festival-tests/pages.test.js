@@ -13,6 +13,8 @@ import { played, readTitle, whichOf, withoutDoubles } from '../shared/titles.js'
 import { RULES as EDC } from '../shared/edc-rules.js';
 import { RULES as TML } from '../shared/tml-rules.js';
 import { RULES as COA } from '../shared/coa-rules.js';
+import { RULES as ULTRA } from '../shared/ultra-rules.js';
+import { RULES as LUMI } from '../shared/lumi-rules.js';
 import { feathersFor, placeYears } from '../edc-las-vegas/public/owl.js';
 import { addonFiles } from './look.mjs';
 
@@ -115,7 +117,27 @@ test('titles with bands: whoever of that year\'s line-up is in it', () => {
   for (const t of ['Beck reaction Coachella 1999', 'Mossy Newcomer Coachella 1999', 'Tool Coachella 1999 Part 2/4', 'Tool Lollapalooza and Coachella 1999', 'Daft Punk 2006', 'Tool Coachella 1999 and 2006', 'Beck constructor __proto__']) assert.equal(read(t), null, t);
 });
 
-for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella']) test(`${id}: its editions, posters and sets belong together`, () => {
+test('titles of Ultra and Luminosity', () => {
+  const read = (rules) => (t, channel = '') => { const x = readTitle(t, rules, { channel, known: new Map([['tiesto', 'Tiësto']]) }); return x && [x.edition, x.year, x.artist, x.stage, x.weekend].filter(Boolean).join(' / '); };
+  const ultra = read(ULTRA), lumi = read(LUMI);
+  assert.equal(ultra('MARTIN GARRIX LIVE @ ULTRA MUSIC FESTIVAL MIAMI 2025'), 'miami / 2025 / Martin Garrix');
+  assert.equal(ultra('Hardwell Live at Ultra Europe 2017 [FULL HD]'), 'europe / 2017 / Hardwell');
+  assert.equal(ultra('Alesso Road to Ultra Taiwan 2015'), 'taiwan / 2015 / Alesso', 'its smaller ones');
+  assert.equal(ultra('Armin van Buuren live at Ultra Music Festival Miami 2022 | UMF (ASOT Stage)'), 'miami / 2022 / Armin van Buuren / ASOT Stage');
+  assert.equal(ultra('W&W - Live at Ultra Europe 2017'), 'europe / 2017 / W&W');
+  assert.equal(ultra('Virtual Self FULL live Ultra Music Festival Miami 2018'), 'miami / 2018 / Virtual Self');
+  for (const t of ['ULTRA Miami 2025 - Warm Up Mix', 'Ultra Miami 2024 #RESISTANCE Mix', 'Astral Projection – Full Live Set @ Ozora Festival 2026 | 4K Ultra HD (UHD)', 'Ultra Europe 2019 Aftermovie', 'KASIA LIVE @ ULTRA MIAMI MUSIC WEEK 2024', 'Tiësto @ EDC Las Vegas 2018 4K Ultra', '']) assert.equal(ultra(t), null, t);
+  assert.equal(lumi('Bryan Kearney [FULL SET] @ Luminosity Beach Festival 27-06-2015'), 'beach / 2015 / Bryan Kearney');
+  assert.equal(lumi('Fred Baker (Classics) live at Luminosity Beach Festival 2023 #LBF23'), 'beach / 2023 / Fred Baker / Classics');
+  assert.equal(lumi('Siskin live at Luminosity Beach Festival 2023 // INFINITY Stage #LBF23'), 'beach / 2023 / Siskin / Infinity Stage');
+  assert.equal(lumi('Paul van Dyk - Live from the Luminosity Beach Festival 2022 #LBF22'), 'beach / 2022 / Paul van Dyk');
+  assert.equal(lumi('Sneijder live from THIS IS TRANCE ▪ Amsterdam Dance Event [October 21, 2022]'), 'ade / 2022 / Sneijder');
+  assert.equal(lumi('Will Atkinson (full set) @ Luminosity Trance Gathering, Amsterdam 14-02-2014'), 'gathering / 2014 / Will Atkinson');
+  assert.equal(lumi('Ruben de Ronde pres. NRG2000 live at Luminosity Beach Festival 2026 #LBF26'), 'beach / 2026 / Ruben de Ronde pres. NRG2000');
+  for (const t of ['Suncatcher @ Luminosity New Years BANG! 31-12-2012 Part 2', 'Marcel Woods Playing Sunrise Live @ Luminosity Beach Festival 2011 Day 1 Part 10', 'Luminosity Beach Festival 2019 aftermovie', '00564']) assert.equal(lumi(t), null, t);
+});
+
+for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella', 'ultra-miami', 'luminosity']) test(`${id}: its editions, posters and sets belong together`, () => {
   const read = (f) => JSON.parse(files[`addons/${id}/public/${f}`]);
   const editions = read('editions.json'), sets = read('sets.json');
   const all = Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/posters/`)).map((f) => f.split('/').at(-1)), posters = new Set(all);
@@ -124,8 +146,10 @@ for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella']) test(`${id}: it
     for (const y of e.years) { assert.ok(y.when, `${e.name} ${y.year}`); for (const f of [...(y.poster ? [y] : []), ...(y.more || [])]) { assert.ok(all.includes(f.poster), `${f.poster} is there`); posters.delete(f.poster); } }
   }
   assert.deepEqual([...posters], [], 'none too many');
+  if (id === 'ultra-miami') assert.deepEqual(Object.keys(files).filter((f) => f.startsWith(`addons/${id}/public/thumbs/`)).map((f) => f.split('/').at(-1)).sort(), all.sort(), 'a small one of each flyer');
   for (const [e, years] of Object.entries(sets)) for (const [y, list] of Object.entries(years)) {
     assert.ok(editions.find((x) => x.id === e)?.years.some((x) => x.year === y), `${e} ${y}`);
+    assert.equal(new Set(list.map((s) => s.id)).size, list.length, 'no video twice');
     for (const s of list) assert.ok(/^[\w-]{11}$/.test(s.id) && s.artist.length > 1 && s.seconds >= 1100, JSON.stringify(s)); // no clips
   }
 });
@@ -267,12 +291,42 @@ test('their pages', async () => {
     assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: 'las-vegas', year: '1999' })).status, 400);
     assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: '__proto__', year: '2026' })).status, 400);
 
-    await go('Ultra Miami', 'ultra-resistance', "document.querySelectorAll('.ultra-stage').length === 6");
-    await page.click('.ultra-stage [data-all]');
-    await srv.waitFor(async () => (await picks('ultra-miami')).length === 5, { what: 'one stage, one day' });
+    await go('Ultra Miami', 'ultra-united', "document.querySelectorAll('.ultra .ps-few').length === 6");
+    assert.equal(await ev("[...document.querySelectorAll('.ultra-line:not(.ultra-past) button')].map((x) => x.textContent).join()"), 'Miami,Europe,Japan,Korea,Taiwan,South Africa,Buenos Aires,Peru,Mexico,Australia,New Zealand');
+    assert.match(await text('.ultra-head'), /^Ultra Miami 2026 March 27 to 29 · Bayfront Park, Miami All \d+ Sets$/);
+    await page.waitFor("document.querySelector('.ultra-flyer img').naturalWidth > 0 && document.querySelector('.ultra .ps-still img').naturalWidth > 0", { what: 'the pictures' });
     await shot('ultra');
-    await page.click('.ultra-stage [data-all]');
-    await srv.waitFor(async () => (await picks('ultra-miami')).length === 0, { what: 'it to be off again' });
+    await page.click('[data-place="taiwan"]');
+    await page.click('[data-year="2023 April"]');
+    assert.match(await text('.ultra-head'), /^Ultra Taiwan April 2023 /);
+    await page.click('[data-place="thailand"]');
+    assert.equal(await ev("document.querySelector('.ultra-flyer').disabled"), true, 'no flyer');
+    await page.click('[data-place="europe"]');
+    await ev("document.querySelector('[data-place=\"europe\"]').focus()");
+    await page.key('ArrowRight');
+    assert.equal(await ev('document.activeElement.dataset.place'), 'japan', 'the keyboard stays on the line');
+    await page.click('.ultra [data-year="2027"]');
+    assert.equal(await text('.ultra-none'), 'Still to come.');
+    await page.click('[data-place="miami"]');
+    await page.click('.ultra [data-year="2025"]');
+    await page.click('.ultra-flyer');
+    await page.waitFor("document.querySelector('.ps-big.tall img')", { what: 'the flyer, which is very high' });
+    assert.ok(await ev("document.querySelector('.ps-big img').getBoundingClientRect().width > 600 && document.querySelector('.ps-shot').scrollHeight > 1500"), 'wide enough to read, and it scrolls');
+    await page.key('ArrowDown');
+    assert.ok(await ev("document.querySelector('.ps-shot').scrollTop > 0"));
+    await page.key('ArrowLeft');
+    await page.waitFor("document.querySelector('.ps-shot').scrollTop === 0", { what: 'the next one from its top' });
+    assert.match(await text('.ultra-head'), /^Ultra Miami 2024 /, 'the page goes along');
+    await page.key('Escape');
+    await page.click('.ultra-all');
+    assert.ok(await ev("document.querySelectorAll('.ultra .ps-card').length > 25"));
+    await shot('ultra-all');
+    await page.key('Escape');
+    await page.click('.ultra .ps-few');
+    await page.waitFor("document.querySelectorAll('#dlg-body [name=size]').length === 2", { what: 'the question which size' });
+    await page.click('#dlg-ok');
+    await page.waitFor("document.querySelector('.ultra .ps-few').dataset.state === 'yours'", { what: 'it to be Yours' });
+    assert.ok(fs.readdirSync(tmp).some((f) => /^.+ - Ultra Miami 2024.*\.mp4$/.test(f)), fs.readdirSync(tmp).join());
 
     await go('Coachella', 'coachella-desert', "document.querySelectorAll('.coa-card').length === 4");
     assert.equal(await ev("document.querySelectorAll('.cabin').length"), 27, '1999 to 2027, without 2000 and 2021');
@@ -337,11 +391,47 @@ test('their pages', async () => {
     await shot('tomorrowland-all');
     await page.key('Escape');
 
-    await go('Luminosity', 'lumi-past', "document.querySelectorAll('#lumi-list li').length === 4");
+    await go('Luminosity', 'lumi-heart', "document.querySelectorAll('.lumi .ps-few').length === 6");
+    assert.equal(await ev("document.querySelectorAll('.lumi-years button').length"), 15, '2012 to 2027, without 2021');
+    assert.match(await text('.lumi-year'), /^2026, Beachclub Bernie's, Zandvoort June 25 to 28 · \d+ full sets, \d+ hours /);
+    await page.waitFor("document.querySelector('.lumi-poster img').naturalWidth > 0", { what: 'the poster' });
+    await shot('luminosity');
+    await page.click('.lumi-turn');
+    assert.match(await ev("document.querySelector('.lumi-poster img').src"), /beach-2026-times\.webp$/);
+    await page.click('[data-event="ade"]');
+    assert.match(await text('.lumi h3'), /^2022, /, 'the newest with sets');
+    assert.equal(await text('.lumi-poster'), 'No poster');
+    await page.click('[data-event="beach"]');
+    // One DJ, through all the years.
+    await page.click('.lumi-follow');
+    assert.ok(await ev("document.querySelectorAll('.lumi .ps-name').length > 200"));
+    await page.type('.lumi .ps-find', 'kearney');
+    await page.waitFor("document.querySelectorAll('.lumi .ps-name').length === 1", { what: 'one name' });
+    await shot('luminosity-names');
+    await page.click('.lumi .ps-name');
+    const years = await ev("[...document.querySelectorAll('.lumi .ps-grid .ps-about')].map((x) => Number(/20\\d\\d/.exec(x.textContent)[0]))");
+    assert.ok(new Set(years).size > 9 && years.every((y, i) => !i || y <= years[i - 1]), years.join());
+    await page.click('.lumi .ps-grid li:nth-child(1) .ps-card');
+    await page.click('.lumi .ps-grid li:nth-child(3) .ps-card');
+    assert.match(await text('.lumi .ps-foot'), /^2 sets chosen /);
+    await page.click('.lumi .ps-get');
+    await page.waitFor("document.querySelectorAll('#dlg-body [name=size]').length === 2", { what: 'the question which size' });
+    await page.click('#dlg-ok');
+    await page.waitFor("document.querySelectorAll('.lumi .ps-card[data-state=\"yours\"]').length === 2", { what: 'both of them, each named after its own year' });
+    assert.deepEqual(fs.readdirSync(tmp).filter((f) => f.startsWith('Bryan Kearney') && f.endsWith('.mp4')).map((f) => /20\d\d/.exec(f)[0]).sort(), [years[0], years[2]].map(String).sort());
+    await page.key('Escape');
+    assert.equal(await ev("document.querySelectorAll('.lumi .ps-name').length > 200 || document.querySelector('.lumi .ps-find').value === 'kearney'"), true, 'back to the names');
+    await page.key('Escape');
+    assert.equal(await ev("document.querySelector('.lumi .ps').hidden"), true);
+    await page.click('.lumi-all');
+    assert.ok(await ev("document.querySelectorAll('.lumi .ps-card').length > 90 && document.querySelector('.lumi .ps h2').textContent.startsWith('All Sets')"), 'and All Sets is what it was');
+    await page.key('Escape');
+    await page.click('.lumi-live');
+    await page.waitFor("document.querySelectorAll('#lumi-list li').length === 4", { what: "Twitch's list" });
     const row = (i) => ev(`document.querySelector('#lumi-list li:nth-child(${i})').innerText.replace(/\\s+/g, ' ')`);
     assert.match(await row(2), /^Thursday, June 25, 2026 .*Markus Schulz/);
     assert.match(await row(4), /^Broadcast New one/);
-    await shot('luminosity');
+    await shot('luminosity-twitch');
     await page.click('#lumi-list li:nth-child(2) button');
     await srv.waitFor(async () => (await srv.state()).jobs.some((j) => j.file?.startsWith('Luminosity')), { what: 'the download' });
     const job = (await srv.state()).jobs.find((j) => j.file?.startsWith('Luminosity'));
@@ -350,21 +440,10 @@ test('their pages', async () => {
 
     // Small, and with no set times at all.
     await page.viewport(720, 500);
-    for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li'], ['Coachella', 'coachella-desert', '.coa.small .coa-card']]) {
+    for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li'], ['Coachella', 'coachella-desert', '.coa.small .coa-card'], ['Ultra Miami', 'ultra-united', '.ultra .ps-few'], ['Luminosity', 'lumi-heart', '.lumi .ps-few']]) {
       await go(name, view, `document.querySelector('${ready}')`);
-      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page, .coa-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
+      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page, .coa-page, .ultra-page, .lumi-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
       await shot(`small-${view}`);
-    }
-    for (const [name, view, id] of [['Ultra Miami', 'ultra-resistance', 'ultra-miami']]) {
-      await go(name, view, `document.querySelector('#view-${view} .set-bead')`);
-      assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, `${name} fits`);
-      await shot(`small-${id}`);
-      for (const text of ['', '2027-05-01 Only\nNew Tent\n20:00 <img src=x onerror=alert(1)>']) {
-        await srv.api('PUT', '/api/festival', { id, timetable: text });
-        await go(name, view, `document.querySelector('#view-${view}') && !document.querySelector('#view-${view}').hidden`);
-        await new Promise((r) => setTimeout(r, 250));
-        assert.equal(await ev('document.images.length && [...document.images].some((i) => i.src.endsWith("/x"))') || false, false);
-      }
     }
     assert.deepEqual(page.errors, []);
   } catch (err) { console.log(page.errors); await shot('fail'); throw err; } finally { await page.close(); await srv.stop(); site.close(); }
@@ -379,6 +458,8 @@ test('nothing moves from one year or edition to another', async () => {
   const PAGES = {
     'edc-sky': { preset: 'EDC Las Vegas', scroll: '.edc-page', editions: '[data-place]:not([data-place="more"])', key: 'place', more: '[data-place="more"]', ready: '.edc-card', box: ['.edc-flyer', '.edc-poster', '.edc-poster img', '.edc-year', '.edc-head h3', '.edc-head p', '.edc-cards'], corner: ['.edc-all'] },
     'tml-book': { preset: 'Tomorrowland', scroll: '.tml-page', editions: '[data-edition]', key: 'edition', ready: '.tml-sets li', box: ['.tml-book', '.tml-picture', '.tml-left h3', '.tml-tale', '.tml-poster', '.tml-top h4', '.tml-top > div', '.tml-acts'], corner: [] },
+    'ultra-united': { preset: 'Ultra Miami', scroll: '.ultra-page', editions: '[data-place]', key: 'place', ready: '.ultra .ps-few', box: ['.ultra-years', '.ultra-flyer', '.ultra-flyer img', '.ultra-head h3', '.ultra-head p', '.ultra-sets'], corner: ['.ultra-all'] },
+    'lumi-heart': { preset: 'Luminosity', scroll: '.lumi-page', editions: '[data-event]', key: 'event', ready: '.lumi .ps-few', box: ['.lumi-poster', '.lumi-poster img', '.lumi h3', '.lumi-when', '.lumi-sets'], corner: ['.lumi-turn'] },
   };
   try {
     for (const [w, h] of [[1500, 950], [1330, 760], [1130, 720], [720, 500]]) for (const [view, p] of Object.entries(PAGES)) {
