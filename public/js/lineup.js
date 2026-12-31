@@ -63,7 +63,7 @@ export function parseLineup(text) {
   }, []);
 }
 
-const clocks = new Map(); // making one takes long, and a timetable needs hundreds
+const clocks = new Map(); // making one takes long
 function clockIn(zone) {
   if (!clocks.has(zone)) clocks.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
   return clocks.get(zone);

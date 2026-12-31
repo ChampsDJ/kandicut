@@ -11,7 +11,7 @@ import zlib from 'node:zlib';
 import { fork, execFileSync } from 'node:child_process';
 import { beingUpdated, blink, electronLanguage, frameColors, isOwnPage, isWebLink, mayOpen, opener, quitQuestion, repairShortcut, savedBounds, showProgress, statusOf, tutorialsLink } from '../desktop/logic.mjs';
 import { overallProgress } from '../server/desktop.js';
-import { issueLink, reportLink, systemDetails } from '../public/js/links.js';
+import { ideaIssueLink, ideaLink, issueLink, reportLink, systemDetails } from '../public/js/links.js';
 import { sizeFactor } from '../public/js/themes.js';
 import { DESKTOP_FILES, LINUX_START, appPackageJson, icns, infoPlist, macApp, trimElectron } from '../scripts/desktop-package.mjs';
 import { isProgram } from '../scripts/package.mjs';
@@ -35,12 +35,15 @@ test('only the app\'s own page opens in the window; web links go to the browser'
   for (const url of ['file:///C:/Windows/System32/calc.exe', 'ms-settings:', 'javascript:alert(1)', '']) assert.ok(!isWebLink(url), url);
 });
 
-test('the only email that may be started is the report, with its subject', () => {
+test('the only emails that may be started are the report and an idea, with their subject', () => {
   const link = reportLink('3.4.2');
   const url = new URL(link);
   assert.deepEqual([url.protocol, url.pathname, url.searchParams.get('subject')], ['mailto:', 'webdev@champsentertainment.com', 'KandiCUT 3.4.2: Problem Report']);
   assert.ok(mayOpen(link, '3.4.2') && mayOpen('https://github.com/ChampsDJ/kandicut', '3.4.2'));
-  for (const other of [`${link}&attach=C:/secret.txt`, 'mailto:someone@else.test', 'file:///C:/x']) assert.ok(!mayOpen(other, '3.4.2'), other);
+  const idea = new URL(ideaLink());
+  assert.deepEqual([idea.pathname, idea.searchParams.get('subject')], ['webdev@champsentertainment.com', 'KandiCUT: Add-On Idea']);
+  assert.ok(mayOpen(ideaLink(), '3.4.2') && mayOpen(ideaIssueLink(), '3.4.2'));
+  for (const other of [`${ideaLink()}&attach=C:/secret.txt`, `${link}&attach=C:/secret.txt`, 'mailto:someone@else.test', 'file:///C:/x']) assert.ok(!mayOpen(other, '3.4.2'), other);
 });
 
 test('a GitHub issue starts with the versions, and nothing about whoever writes it', () => {

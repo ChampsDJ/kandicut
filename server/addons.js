@@ -4,13 +4,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readFestival } from './festival.js';
 import { DEFAULT_PRESET, PRESET_KEYS } from './presets.js';
 
 /** Goes up when an add-on made for this version wouldn't work in the next. */
 export const ADDON_API = 1;
 
-/** Every add-on that's on (`off` has the ids of the others): { id, dir, preset, folders, fix, routes, page, festival }, or { id, error } for one that doesn't work. */
+/** Every add-on that's on (`off` has the ids of the others): { id, dir, preset, folders, fix, routes, page }, or { id, error } for one that doesn't work. */
 export async function loadAddons(home, off = []) {
   let ids = [];
   try { ids = fs.readdirSync(home).filter((n) => /^[a-z0-9-]+$/.test(n) && !off.includes(n) && fs.existsSync(path.join(home, n, 'addon.mjs'))).sort(); } catch { /* none */ }
@@ -18,14 +17,14 @@ export async function loadAddons(home, off = []) {
   for (const id of ids) {
     const dir = path.join(home, id);
     try {
-      const { api, preset, folders = {}, fix, routes, festival } = await import(pathToFileURL(path.join(dir, 'addon.mjs')));
+      const { api, preset, folders = {}, fix, routes } = await import(pathToFileURL(path.join(dir, 'addon.mjs')));
       if (api !== ADDON_API) throw new Error("it's made for another version of KandiCUT");
       if (!preset?.name || !preset.settings) throw new Error('it has no preset');
       const same = (a, b) => a.toLowerCase() === b.toLowerCase();
       if ([DEFAULT_PRESET, ...list.map((a) => a.preset?.name || '')].some((n) => same(n, preset.name))) throw new Error(`there's already a preset called ${preset.name}`);
       const taken = Object.keys(folders).find((k) => PRESET_KEYS.includes(k) || list.some((a) => a.folders && k in a.folders));
       if (taken) throw new Error(`the setting ${taken} is somebody else's`);
-      list.push({ id, dir, preset, folders, fix, routes, festival: readFestival(festival, dir, preset?.settings?.timeZone), page: fs.existsSync(path.join(dir, 'public', 'page.js')) });
+      list.push({ id, dir, preset, folders, fix, routes, page: fs.existsSync(path.join(dir, 'public', 'page.js')) });
     } catch (err) { list.push({ id, dir, error: err.message }); }
   }
   return list;

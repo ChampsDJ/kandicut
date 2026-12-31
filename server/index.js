@@ -29,12 +29,12 @@ import { builtIn, downloaded, install, newer, newest, updatedDirs, UPDATES, useB
 import { AppUpdate, changesIn, isLast } from './app-update.js';
 import { isLive, Watch } from './watch.js';
 import { captureNews } from './notify.js';
-import { downloadArgs, downloadProgress, listStreams, lookUp, wantsBreak, ytdlpEnv } from './ytdlp.js';
+import { downloadArgs, downloadProgress, listStreams, lookUp, ytdlpEnv } from './ytdlp.js';
+import { breakFor, polite, wantsBreak } from './polite.js';
 import { nearestFolder, pickAddon, pickFolder, pickImage, pickVideo } from './pick-folder.js';
 import { isVideoFile, linkTo, openArgs, planFor, sameFile, VIDEO_EXTS } from './open-video.js';
 import { inDesktop, listenToDesktop, overallProgress, pickInDesktop, tellDesktop, trashInDesktop } from './desktop.js';
 import { addonFile, addonRoutes } from './addons.js';
-import { festivalStore } from './festival.js';
 import { AddonFiles } from './addon-files.js';
 import { AddonShop } from './addon-shop.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath, showFile } from './platform.js';
@@ -146,12 +146,6 @@ const pickedImages = new Set();
 
 /** Add-ons are programs, so only one that was chosen in the picker can be added, never a path a page asks for. */
 const pickedAddons = new Set();
-const festivals = festivalStore(DATA_DIR);
-function festivalOf(id) {
-  const a = ADDONS.find((x) => x.id === id && x.festival && !x.error);
-  if (!a) throw new HttpError(404, "There's no festival with that name.");
-  return a;
-}
 const addonFiles = new AddonFiles({ home: ADDONS_DIR, loaded: ADDONS, off: () => getConfig().addonsOff, setOff: (addonsOff) => updateConfig({ addonsOff }) });
 const addonShop = new AddonShop({ files: addonFiles, onChange: (getting) => broadcast('addon', getting) });
 
@@ -391,8 +385,8 @@ async function lookedUp(cfg, link, again) {
 }
 
 const PAUSE = Number(process.env.KANDI_DOWNLOAD_PAUSE ?? 10) * 1000; // between two of several downloads: YouTube blocks who asks too quickly
-const BREAK = Number(process.env.KANDI_DOWNLOAD_BREAK ?? 600) * 1000; // when it did
-const BREAKS = 12; // two hours, and it blocks for one
+const BREAK = Number(process.env.KANDI_DOWNLOAD_BREAK ?? 600) / 600; // the breaks when it did (polite.js), shorter in the tests
+const BREAKS = 6; // more than four hours, and it blocks for one
 const sizeName = (s) => (s ? `${s.size}p${s.fps > 30 ? s.fps : ''}` : '');
 /** The one of a video's sizes that a quality gives. */
 const sizeFor = (sizes, quality) => sizes?.find((s) => !(Number(quality) > 0) || s.size <= Number(quality)) || sizes?.at(-1);
@@ -433,9 +427,10 @@ function addDownload(cfg, { link, title, name, wentLive, quality, overwrite = fa
       if (breaks >= BREAKS || !wantsBreak(job.log.slice(-5).join('\n'))) return 0;
       breaks += 1;
       read = reader();
-      pushLog(job.log, `KandiCUT: the site wants a break. Trying again in ${Math.round(BREAK / 60000)} minutes.`);
+      polite.rest(link);
+      pushLog(job.log, `KandiCUT: the site wants a break. Trying again in ${breakFor(breaks)} minutes.`);
       job.note = 'The site wants a break';
-      return BREAK;
+      return breakFor(breaks) * 60000 * BREAK;
     },
     finalize: async () => {
       const made = path.join(work, 'video.mp4');
@@ -679,7 +674,7 @@ function moment(value, label) {
 // ---- routes ------------------------------------------------------------------
 
 const routes = {
-  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error, festival }) => ({ id, preset: preset?.name, page, error, festival: Boolean(festival) })), addonFiles: addonFiles.status(), ...listFiles() }),
+  'GET /api/state': () => ({ config: getConfig(), platform: PLATFORM, version: VERSION, tools, captures: captures.list(), watching: watch.list(), updates: toolUpdates(), app: appUpdate.status(), jobs: jobs.list(), addons: ADDONS.map(({ id, preset, page, error }) => ({ id, preset: preset?.name, page, error })), addonFiles: addonFiles.status(), ...listFiles() }),
 
   'POST /api/tools/check': async (req) => refreshTools({ autoFix: Boolean((await readJson(req)).autoFix) }),
 
@@ -776,22 +771,6 @@ const routes = {
   },
 
   // Settings → Add-Ons. Each answers with the list as it is now.
-  /** The festival of an add-on, with what you chose in its Timetable. */
-  'GET /api/festival': (req, url) => { const a = festivalOf(url.searchParams.get('id')); return festivals.get(a.id, a.festival); },
-  'PUT /api/festival': async (req) => {
-    const body = await readJson(req);
-    const a = festivalOf(body.id);
-    festivals.save(a.id, body);
-    return festivals.get(a.id, a.festival);
-  },
-  /** What its channel streams now, or soon. */
-  'POST /api/festival/streams': async (req) => {
-    const { festival } = festivalOf((await readJson(req)).id);
-    if (!festival.channel) throw new HttpError(400, 'This festival has no channel to look at.');
-    const list = await listStreams(getConfig(), festival.channel).catch((err) => { throw Object.assign(new HttpError(502, err.message), { fix: err.fix }); });
-    return { channel: festival.channel, streams: list.filter((s) => s.status !== 'over') };
-  },
-
   'POST /api/addons/pick': async (req) => {
     const kind = (await readJson(req)).kind === 'folder' ? 'folder' : 'addon';
     const picked = await (inDesktop ? pickInDesktop(kind, '') : kind === 'folder' ? pickFolder('') : pickAddon(''));
@@ -1201,12 +1180,12 @@ const routes = {
   },
 
   /**
-   * Several finished videos: how large would they be? Looking up all of them would take long and annoy the site, so it's worked out from up
-   * to three of them, by their length.
+   * Several finished videos: how large would they be? Looking up all of them would take long and annoy the site, so it's worked out from the
+   * two longest, by their length.
    */
   'POST /api/downloads/sizes': async (req) => {
     const videos = chosenVideos((await readJson(req)).videos);
-    const some = [...videos].sort((a, b) => b.seconds - a.seconds).slice(0, 3);
+    const some = [...videos].sort((a, b) => b.seconds - a.seconds).slice(0, 2);
     const looks = await Promise.all(some.map((v) => lookUp(getConfig(), v.url).then((f) => ({ ...v, sizes: f.sizes || [] }), (err) => ({ err }))));
     const good = looks.filter((l) => l.sizes?.length);
     if (!good.length) { const { err } = looks.find((l) => l.err) || {}; if (err) throw Object.assign(new HttpError(502, err.message), { fix: err.fix }); return { sizes: [] }; }

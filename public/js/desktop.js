@@ -4,7 +4,7 @@
 import { $, $$, api, dialog, dlg, esc, once, toast } from './ui.js';
 import { sizeFactor } from './themes.js';
 import { newsHtml } from './app-update.js';
-import { REPORT_TO, issueLink, reportLink, systemDetails } from './links.js';
+import { REPORT_TO, ideaIssueLink, ideaLink, issueLink, reportLink, systemDetails } from './links.js';
 import { closeMenu, dropDown, menuIsOpen, openMenu } from './menu.js';
 
 const kandi = window.kandi;
@@ -38,27 +38,31 @@ export const whatsNew = once(async () => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
-/** Report a problem: by email or on GitHub. Nothing opens before you choose. */
-export function report(state) {
-  const details = systemDetails(state);
+/** Write to us: by email or on GitHub. Nothing opens before you choose. */
+function writeUs({ title, text, email, issue, details }) {
   const copy = (sel, text) => $(sel).addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'ok', 2500); } catch { toast(`Couldn't copy it: ${text}`, 'error', 9000); }
   });
   return dialog({
-    title: 'Report a Problem',
+    title,
     html: `<div class="report">
-      <p>Tell us what happened, and what you did just before.</p>
+      <p>${esc(text)}</p>
       <div class="ways">
-        <a class="btn" id="report-email" href="${esc(reportLink(state.version || ''))}" target="_blank" rel="noopener">Email</a>
-        <a class="btn" id="report-issue" href="${esc(issueLink(details))}" target="_blank" rel="noopener">GitHub Issue</a></div>
+        <a class="btn" id="report-email" href="${esc(email)}" target="_blank" rel="noopener">Email</a>
+        <a class="btn" id="report-issue" href="${esc(issue)}" target="_blank" rel="noopener">GitHub Issue</a></div>
       <p class="copyable"><b>${esc(REPORT_TO)}</b><button type="button" class="small" id="report-address" aria-label="Copy the Address">Copy</button></p>
-      <div class="copyable"><span>${esc(details).replaceAll('\n', ' · ')}</span><button type="button" class="small" id="report-details" aria-label="Copy the Details">Copy</button></div></div>`,
+      ${details ? `<div class="copyable"><span>${esc(details).replaceAll('\n', ' · ')}</span><button type="button" class="small" id="report-details" aria-label="Copy the Details">Copy</button></div>` : ''}</div>`,
     ok: 'Close',
     cancel: '',
     slim: true,
-    onShow: () => { copy('#report-address', REPORT_TO); copy('#report-details', details); },
+    onShow: () => { copy('#report-address', REPORT_TO); if (details) copy('#report-details', details); },
   });
 }
+export function report(state) {
+  const details = systemDetails(state);
+  return writeUs({ title: 'Report a Problem', text: 'Tell us what happened, and what you did just before.', email: reportLink(state.version || ''), issue: issueLink(details), details });
+}
+export const askForAddon = () => writeUs({ title: 'Ask for an Add-On', text: 'Which festival or show would you like, and where can people watch it?', email: ideaLink(), issue: ideaIssueLink() });
 
 export function about({ version }) {
   dialog({

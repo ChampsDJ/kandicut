@@ -74,6 +74,8 @@ function freePort() {
 
 // Nothing in the tests sees the add-ons of whoever runs them, unless it says so.
 process.env.KANDI_ADDONS_DIR = path.join(os.tmpdir(), 'kandi-no-addons');
+// Only fakes get asked, so nobody has to wait between two questions (server/polite.js).
+process.env.KANDI_PACE = '0';
 
 /** The show in most tests: numbered recordings, and sets in small letters. */
 export const SHOW_PRESET = { channelUrl: 'https://www.twitch.tv/neonpicnic', captureName: 'Neon-{number}', setTemplate: '{artist_slug}_mix_neon_picnic_vol{number}.mp4' };

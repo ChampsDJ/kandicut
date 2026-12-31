@@ -35,7 +35,7 @@ test("what isn't an add-on, or isn't honest, is refused with a reason", () => {
   no(zip([{ name: 'x/readme.txt', data: 'x' }]), /no addon\.mjs/);
   no(folder({ 'readme.txt': 'x' }), /no addon\.mjs/);
   no(zip([one, { name: 'y/addon.mjs', data: 'x' }]), /several add-ons/);
-  no(path.dirname(path.dirname(folder({ 'a/addon.mjs': 'x', 'b/addon.mjs': 'x' }, 'two/in'))), /no addon\.mjs|several/);
+  no(folder({ 'a/addon.mjs': 'x', 'b/addon.mjs': 'x' }, 'two'), /several add-ons/);
   no(path.join(tmp, 'nothing.zip'), /isn't there/);
   const text = path.join(tmp, 'text.zip');
   fs.writeFileSync(text, 'hello');

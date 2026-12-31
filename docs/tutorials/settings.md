@@ -86,7 +86,7 @@ ffmpeg, which cuts and converts, so you don't have to wait for the next KandiCUT
 | Recordings Folder | Windows: `Videos\KandiCUT`, macOS: `~/Movies/KandiCUT`, Linux: `~/Videos/KandiCUT` |
 | Exports Folder | empty (sets go with the recordings) |
 | Quality (one for channels, one for YouTube and finished videos) | Best |
-| Check Every | 30 s (at most an hour) |
+| Check Every | 30 s (from 5 s, or 30 s on YouTube, to an hour) |
 | Convert to .mp4 | off |
 | Capture File Name | `{event}` (`.ts` is added) |
 | Set File Name | `{artist} - {event}.mp4` |

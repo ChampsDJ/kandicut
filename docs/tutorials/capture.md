@@ -89,7 +89,7 @@ for a channel that's live all weekend when you only want one evening.
 ## The Watch List
 
 For channels you never want to miss. Paste a channel's link under **Watch List** and press **Add Channel**. KandiCUT looks
-at each one every minute, and records it whenever it goes live, without you doing anything.
+at each one every minute, or every 5 minutes on YouTube, and records it whenever it goes live, without you doing anything.
 
 - It works as long as KandiCUT is open, and goes on by itself the next time you start it.
 - The files are named after the channel and the day, like `forestradio 2026-07-04.ts`. A second stream on the

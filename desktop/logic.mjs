@@ -1,7 +1,7 @@
 // The app window's decisions, apart from Electron so the tests can check them.
 
 import path from 'node:path';
-import { reportLink } from '../public/js/links.js';
+import { ideaLink, reportLink } from '../public/js/links.js';
 
 /** Pages that may open inside the window: only the app's own. */
 export function isOwnPage(url, page) {
@@ -14,7 +14,7 @@ export function isWebLink(url) {
 }
 
 /** What may leave the window: links to the web, and the one email that reports a problem. */
-export const mayOpen = (url, version) => isWebLink(url) || url === reportLink(version);
+export const mayOpen = (url, version) => isWebLink(url) || [reportLink(version), ideaLink()].includes(url);
 
 /** The tutorials of this version: the ones on main are about the newest, which not every computer can have. A copy from Git may have no tag yet. */
 export const tutorialsLink = (version, released) => `https://github.com/ChampsDJ/kandicut/tree/${released ? `v${version}` : 'main'}/docs/tutorials`;

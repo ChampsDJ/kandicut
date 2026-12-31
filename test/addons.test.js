@@ -84,6 +84,22 @@ test('several add-ons sit side by side, and one that is broken bothers nobody', 
   } finally { await srv.stop(); }
 });
 
+test('a page of its own can have the whole window, and an icon it draws itself', findChrome() ? {} : { skip: 'needs Chrome' }, async () => {
+  const js = `export function start(kit) {
+    kit.addTab({ view: 'own', label: 'Own', full: true, icon: (bead) => '<path class="own-line" d="M4 26h24"/>' + bead(16, 14, 10), html: '<p>Mine</p>' });
+  }`;
+  const srv = await startServer({ config: base, files: { 'addons/own/addon.mjs': "export const api = 1; export const preset = { name: 'Own', settings: {} };", 'addons/own/public/page.js': js, 'addons/own/public/page.css': '' } });
+  await srv.api('POST', '/api/preset', { action: 'use', name: 'Own' });
+  const page = await openBrowser({ width: 1500, height: 900 });
+  try {
+    await page.goto(`${srv.url}/#own`);
+    await page.waitFor("document.querySelector('#view-own')?.getClientRects().length", { what: 'its page' });
+    assert.equal(await page.evaluate("document.querySelectorAll('.tabs [data-view=\"own\"] :is(.own-line, rect)').length"), 3, 'a line, and a bead with its shine');
+    assert.ok(await page.evaluate("document.querySelector('#view-own').offsetHeight >= document.querySelector('#page').clientHeight - 1"), 'as high as the page');
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); await srv.stop(); }
+});
+
 test('without its add-on a preset still works, and has everything again once the add-on is back', async () => {
   const settings = { captureName: 'Rooftop-{number}', roofPath: REC, outputDir: REC };
   const srv = await startServer({ config: { ...base, preset: 'Rooftop Radio', ...settings, presets: [{ name: 'Rooftop Radio', settings }] } });

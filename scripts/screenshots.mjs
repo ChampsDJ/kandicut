@@ -553,33 +553,15 @@ try {
   await shot('colors', { area: ['#settings-form'] });
 
   // The made-up festival's add-on, in a KandiCUT of its own.
-  const fest = path.join(ROOT, 'test', 'fixtures', 'festival');
   const shop = http.createServer((_, res) => res.end(JSON.stringify({ addOns: [['forest-nights', 'Forest Nights', 'Two stages between the trees, with every year since 2016.', 12e6], ['harbor-lights', 'Harbor Lights', 'One weekend by the sea, with posters and past sets.', 8e6]]
     .map(([id, name, about, size]) => ({ id, name, about, size, api: 1, version: '2027-06-01T10:00', sha256: '0'.repeat(64) })) })));
   await new Promise((r) => shop.listen(0, '127.0.0.1', r));
-  const picnic = await startServer({ env: { KANDI_ADDON_SITE: `http://127.0.0.1:${shop.address().port}` }, files: Object.fromEntries(fs.readdirSync(fest).map((f) => [`addons/neon-picnic/${f}`, fs.readFileSync(path.join(fest, f), 'utf8')])),
+  const picnic = await startServer({ env: { KANDI_ADDON_SITE: `http://127.0.0.1:${shop.address().port}` }, files: { 'addons/neon-picnic/addon.mjs': "export const api = 1; export const preset = { name: 'Neon Picnic', settings: {} };" },
     config: { outputDir: NONE, setsDir: NONE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, preset: 'Any Show', presets: [] } });
   try {
     await picnic.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
-    await page.goto(`${picnic.url}/?demo=1#times-neon-picnic`);
-    await page.waitFor(`document.querySelectorAll('.tt-stage').length === 3`, { what: 'the timetable' });
+    await page.goto(`${picnic.url}/?demo=1#capture`);
     await appBar();
-    await page.click('[data-stage="Main Stage"]');
-    await page.click('.tt-stages li:nth-child(2) .tt-string button:nth-child(2)');
-    await page.click('.tt-stages li:nth-child(2) .tt-string button:nth-child(3)');
-    await sleep(400);
-    await shot('timetable', {
-      callouts: [
-        { sel: '.tt-days .segments', at: 'right', label: 'Day', desc: "Every day has its own sets. What you chose stays when you look at another one." },
-        { sel: '.tt-stages li:nth-child(1) .tt-stage', label: 'Stage', desc: 'Click it for all of its sets. Green means that KandiCUT has the link of its stream.' },
-        { sel: '.tt-stages li:nth-child(2) .tt-string button:nth-child(2)', label: 'Set', desc: 'Click the ones you want.' },
-        { sel: '[data-clock]', label: 'Clock', at: 'over', desc: "The festival's time, or yours. Only there when they differ." },
-        { sel: '[data-find]', label: 'Find Streams', at: 'over', desc: "Looks at the festival's channel for the stream of each stage." },
-        { sel: '.tt .head [data-edit]', label: 'Change Set Times', at: 'over', desc: 'All of them as text.' },
-        { sel: '.tt-sum', label: 'What You Get', desc: 'One recording per stage, and about how large they get.' },
-        { sel: '[data-fill]', label: 'Set Up in Source', at: 'over', desc: 'Fills in a frame for each stage, with its link, start and stop.' },
-      ],
-    });
     await page.click('#gear');
     await page.click('[data-pane="addons"]');
     await page.waitFor(`document.querySelectorAll('#addon-available li').length === 2`, { what: 'the add-ons to get' });
@@ -594,7 +576,7 @@ try {
         { sel: '#addon-add', label: 'Add an Add-On', desc: 'Choose the .zip you got, or its folder.' },
         { sel: '#addon-restart-now', label: 'Restart Now', at: 'under', desc: 'Shows after a change, because add-ons are read when KandiCUT starts.' },
         { sel: '[data-addon-get]', label: 'Get', at: 'over', desc: 'Downloads that add-on. With a newer version of one you have, it says **Update**.' },
-        { sel: '#addon-guide', label: 'Read the Guide on GitHub', at: 'right', desc: 'This page, with how to make your own.' },
+        { sel: '#addon-ask', label: 'Ask for an Add-On', at: 'right', desc: "Don't see your festival? Tell us, by email or on GitHub." },
       ],
     });
   } finally { await picnic.stop(); shop.close(); }

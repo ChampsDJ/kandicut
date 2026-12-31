@@ -102,8 +102,8 @@ export function start(kit) {
     for (let size = Number.parseInt(getComputedStyle(h).fontSize, 10); h.scrollWidth > h.clientWidth && size > 16; size -= 1) h.style.fontSize = `${size}px`;
   }
   function large() {
-    const all = editionNow().years.filter((y) => y.poster);
-    showBig(root, all.map((y) => ({ src: `/addons/tomorrowland/posters/${y.poster}`, label: `The line-up of ${named(edition, y.year)}`, text: named(edition, y.year) })), all.findIndex((y) => y.year === year), (i) => go(edition, all[i].year));
+    const all = editionNow().years.filter((y) => y.poster), here = edition;
+    showBig(root, all.map((y) => ({ src: `/addons/tomorrowland/posters/${y.poster}`, label: `The line-up of ${named(edition, y.year)}`, text: named(edition, y.year) })), all.findIndex((y) => y.year === year), (i) => go(here, all[i].year));
   }
   function go(e, y) {
     edition = e;

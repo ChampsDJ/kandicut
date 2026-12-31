@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { JobManager } from '../server/jobs.js';
-import { downloadProgress, wantsBreak } from '../server/ytdlp.js';
+import { downloadProgress } from '../server/ytdlp.js';
+import { wantsBreak } from '../server/polite.js';
 import { FFMPEG, FFPROBE, ROOT, makeClip, sleep, startServer, tempDir } from './helpers/harness.js';
 import { findChrome, openBrowser } from './helpers/browser.js';
 
@@ -132,7 +133,7 @@ test('several videos: one question about the size, then one after the other', !F
     assert.match(await js("document.querySelector('#dlg-body').textContent"), /Ada Vale, Neon Fox, Mossy · 00:10:00/);
     assert.equal(await js("document.querySelectorAll('.sizes label').length"), 3);
     const said = await js("[...document.querySelectorAll('.sizes label')].map((l) => l.textContent).join()");
-    assert.match(said, /2160p60.*about 575\.1 MB,1080p60/, said);
+    assert.match(said, /2160p60.*about 460\.1 MB,1080p60/, said);
     await page.click('.sizes label:nth-child(2)');
     await page.click('#dlg-ok');
     await page.waitFor('window.answer', { what: 'it to be queued' });

@@ -1,4 +1,4 @@
-// The five festivals, for real: their set times, and their own pages clicked through. Run from KandiCUT: node --test addons/festival-tests/*.test.js
+// The five festivals, for real: their lists, and their pages clicked through. Run from KandiCUT: node --test addons/festival-tests/*.test.js
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, startServer, tempDir } from '../../test/helpers/harness.js';
 import { openBrowser } from '../../test/helpers/browser.js';
-import { parseTimetable, timesFor } from '../../public/js/timetable.js';
+import { parseTimetable } from '../shared/set-times.mjs';
 import { COPIES } from '../shared/sync.mjs';
 import { played, readTitle, whichOf, withoutDoubles } from '../shared/titles.js';
 import { RULES as EDC } from '../shared/edc-rules.js';
@@ -24,23 +24,13 @@ const tmp = tempDir('fests');
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 const files = addonFiles(IDS);
 const config = { outputDir: tmp, setsDir: tmp, preset: 'Any Show', presets: [], ytdlpPath: path.join(HERE, 'fake-twitch.mjs'), streamlinkPath: path.join(ROOT, 'test/fixtures/fake-streamlink.mjs') };
-const time = (ms, timeZone) => new Date(ms).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
 
-for (const id of IDS) test(`${id}: every line is read, nobody overlaps on a stage, and set lengths make sense`, async () => {
-  const { festival, preset } = await import(`../${id}/addon.mjs`);
-  const { days, problems } = parseTimetable(String(files[`addons/${id}/timetable.txt`]), preset.settings.timeZone);
-  assert.deepEqual(problems, []);
-  const odd = [];
-  for (const d of days) for (const s of d.stages) s.sets.forEach((x, i) => {
-    const min = (x.end - x.start) / 60000;
-    if (min < 10 || min > 300) odd.push(`${d.date} ${s.name} ${x.name}: ${min} min`);
-    if (s.sets[i + 1] && s.sets[i + 1].start < x.end) odd.push(`${d.date} ${s.name}: ${x.name} overlaps ${s.sets[i + 1].name}`);
-  });
-  assert.deepEqual(odd, []);
-  const names = new Set(days.flatMap((d) => d.stages.map((s) => s.name)));
-  for (const s of Object.keys(festival.stages)) assert.ok(names.has(s), `${s} is on the timetable`);
-  // Its own recordings find their set times again.
-  for (const d of days) for (const s of d.stages) assert.ok(timesFor(`${festival.name} ${d.date.slice(0, 4)} ${d.label} - ${s.name}`, { days, zone: preset.settings.timeZone, startedAt: s.sets[0].start, duration: 3600 }).startsWith(`${s.name}\n${time(s.sets[0].start, preset.settings.timeZone)}`), `${d.label} ${s.name}`);
+for (const id of IDS) test(`${id}: a preset and a page, and no timetable`, async () => {
+  const addon = await import(`../${id}/addon.mjs`);
+  assert.deepEqual([addon.api, addon.festival, files[`addons/${id}/timetable.txt`]], [1, undefined, undefined]);
+  assert.ok(addon.preset.name && addon.about && files[`addons/${id}/public/page.js`] && files[`addons/${id}/README.md`]);
+  // The set times the lists were made from are only in addons/shared.
+  assert.deepEqual(parseTimetable(fs.readFileSync(path.join(HERE, `../shared/set-times/${id}.txt`), 'utf8'), addon.preset.settings.timeZone).problems, []);
 });
 
 test('what the add-ons share is the same in each', () => {
@@ -193,7 +183,6 @@ test('their pages', async () => {
     await page.goto(`${srv.url}/?${n += 1}#${view}`);
     await page.waitFor(ready, { what: `${name}'s page` });
   };
-  const picks = async (id) => (await srv.api('GET', `/api/festival?id=${id}`)).json.picks;
   try {
     const press = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new MouseEvent('click', { bubbles: true }))`); // for a feather, which is no box
     const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).innerText.replace(/\\s+/g, ' ').trim()`);
@@ -457,16 +446,15 @@ test('their pages', async () => {
     await page.click('.lumi-live');
     await page.waitFor("document.querySelectorAll('#lumi-list li').length === 4", { what: "Twitch's list" });
     const row = (i) => ev(`document.querySelector('#lumi-list li:nth-child(${i})').innerText.replace(/\\s+/g, ' ')`);
-    assert.match(await row(2), /^Thursday, June 25, 2026 .*Markus Schulz/);
+    assert.match(await row(2), /^Thursday, June 25, 2026 Thursday part 2 /);
     assert.match(await row(4), /^Broadcast New one/);
     await shot('luminosity-twitch');
     await page.click('#lumi-list li:nth-child(2) button');
     await srv.waitFor(async () => (await srv.state()).jobs.some((j) => j.file?.startsWith('Luminosity')), { what: 'the download' });
     const job = (await srv.state()).jobs.find((j) => j.file?.startsWith('Luminosity'));
-    assert.match(job.file, /^Luminosity 2026 Thursday 19\.00\.mp4$/);
-    assert.match(timesFor(job.file.replace('.mp4', ''), { days: parseTimetable(String(files['addons/luminosity/timetable.txt']), 'Europe/Amsterdam').days, zone: 'Europe/Amsterdam' }), /^Mainstage Beach\n12:00/);
+    assert.match(job.file, /^Luminosity 2026-06-25 19\.00\.mp4$/);
 
-    // Small, and with no set times at all.
+    // Small, and without a timetable.
     await page.viewport(720, 500);
     for (const [name, view, ready] of [['EDC Las Vegas', 'edc-sky', '.edc-card'], ['Tomorrowland', 'tml-book', '.tml.single .tml-sets li'], ['Coachella', 'coachella-desert', '.coa.small .coa-card'], ['Ultra Miami', 'ultra-united', '.ultra .ps-few'], ['Luminosity', 'lumi-heart', '.lumi .ps-few']]) {
       await go(name, view, `document.querySelector('${ready}')`);

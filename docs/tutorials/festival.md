@@ -3,7 +3,7 @@
 Several stages at once, a stream that runs all weekend, set times from a poster: this is how it goes together.
 The basics are in [Record a Stream](capture.md).
 
-**Is there an add-on for it?** Then its [Timetable](add-ons.md#the-timetable) fills in the stages, links and times for you.
+**Is there [an add-on](festival-add-ons.md) for it?** Its preset has the time zone already, and its page has the sets of past years.
 
 ## Before It Starts
 

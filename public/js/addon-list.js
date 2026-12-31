@@ -1,5 +1,6 @@
 // Settings → Add-Ons: add one, turn it off, remove it (the server's side: server/addon-files.js). They're only read when
 // KandiCUT starts, so a change waits for a restart, and the list says so.
+import { askForAddon } from './desktop.js';
 import { guideLink } from './links.js';
 import { $, api, dialog, esc, once, setRows, toast } from './ui.js';
 
@@ -42,6 +43,7 @@ export function addonList({ S }) {
     asking = false;
     renderShop();
   }
+  $('#addon-ask').addEventListener('click', askForAddon);
   $('#addon-shop-again').addEventListener('click', visit);
   $('#addon-available').addEventListener('click', async (e) => {
     const id = e.target.closest('[data-addon-get]')?.dataset.addonGet;

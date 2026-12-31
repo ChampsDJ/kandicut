@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTimetable } from '../../public/js/timetable.js';
+import { parseTimetable } from './set-times.mjs';
 import { onFlyers } from './flyer-names.mjs';
 import { artistKey, partsOf, readTitle } from './titles.js';
 import { RULES } from './lumi-rules.js';
@@ -17,7 +17,7 @@ const TIDY = [[/ (Platipus|BOSH|3h|part 2|3\.0|(?<!Art of )Trance|BXR|Tech-Tranc
 const tidy = (n) => TIDY.reduce((x, [from, to]) => x.replace(from, to), n).trim();
 const by = { beach: { 2020: [{ id: '', artist: 'Roger Shah pres. Sunlounger', seconds: 0, views: 0, own: 1 }] } };
 const spelled = new Map();
-const { days } = parseTimetable(fs.readFileSync(path.join(OUT, 'timetable.txt'), 'utf8'), 'UTC');
+const { days } = parseTimetable(fs.readFileSync(path.join(HERE, 'set-times/luminosity.txt'), 'utf8'), 'UTC');
 const rows = fs.readFileSync(process.argv[2], 'utf8').split('\n').map((l) => l.trimEnd().split('\t')).filter(([id, s]) => /^[\w-]{11}$/.test(id) && Number(s) >= 1100 && Number(s) <= 6 * 3600);
 for (const [id, seconds, views, , ...words] of rows) {
   const title = words.join(' ');

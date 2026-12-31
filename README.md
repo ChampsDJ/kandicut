@@ -62,22 +62,26 @@ also covers updating.
 
 ### Add-Ons for Festivals
 
-These are extra downloads, so you only get the ones you want. Each has a festival's timetable, and a page with its years. They're made by fans, not by the festivals,
-and need KandiCUT 4.1 or newer.
+These are extra downloads, so you only get the ones you want. Each has a page that goes through a festival's years: its flyers, and
+past sets to download with a click. They're made by fans, not by the festivals, and need KandiCUT 4.1 or newer.
 
 **In the app:** open **Settings → Add-Ons**, press **Get** next to one, then **Restart Now**, and choose its preset.
 
 **Or by hand:** download one here, then press **Add an Add-On** in the same place and choose the .zip.
 
+![Under the Electric Sky, the page of the EDC add-on](docs/images/add-on-edc.jpg)
+
 | Festival | What's in it | Download |
 | --- | --- | --- |
-| Coachella | every year on the big wheel, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-coachella.zip) |
-| EDC | every edition since 1997, with flyers and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-edc-las-vegas.zip) |
-| Luminosity | the Beach Festival, ADE and Trance Gathering, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-luminosity.zip) |
-| Tomorrowland | every edition in a storybook, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-tomorrowland.zip) |
-| Ultra | every edition around the world, with flyers and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-ultra-miami.zip) |
+| Coachella | *Returning to the Desert:* every year since 1999 on the big wheel, and about 400 sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-coachella.zip) |
+| EDC | *Under the Electric Sky:* 18 places since 1997 on the wings of an owl, and more than 2,100 sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-edc-las-vegas.zip) |
+| Luminosity | *Trance at Heart:* the Beach Festival, ADE and Trance Gathering, about 900 sets, and one DJ through all the years | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-luminosity.zip) |
+| Tomorrowland | *The People of Tomorrow:* 7 editions since 2010 in a storybook, and more than 1,700 sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-tomorrowland.zip) |
+| Ultra | *United We Dance:* 21 places around the world since 1999, and more than 1,000 sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-ultra-miami.zip) |
 
-[Add-Ons](docs/tutorials/add-ons.md) has the rest, also how to make your own.
+**Don't see your festival? Just ask!** Press **Ask for an Add-On** in the same place, or [open an issue](https://github.com/ChampsDJ/kandicut/issues/new?title=Add-On%20Idea).
+
+[The Festival Add-Ons](docs/tutorials/festival-add-ons.md) shows every page and what's on it. [Add-Ons](docs/tutorials/add-ons.md) has the rest, also how to make your own.
 
 ## Your First Show
 
@@ -101,7 +105,8 @@ and need KandiCUT 4.1 or newer.
 | [Cut and Export Sets](docs/tutorials/cut-sets.md) | the editor, formats, extras, clips |
 | [Files and Jobs](docs/tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](docs/tutorials/settings.md) | folders, file names, a preset per show |
-| [Add-Ons](docs/tutorials/add-ons.md) | getting one, the timetable of a festival, and how to make your own |
+| [The Festival Add-Ons](docs/tutorials/festival-add-ons.md) | EDC, Ultra, Coachella, Tomorrowland and Luminosity: their pages, and getting past sets |
+| [Add-Ons](docs/tutorials/add-ons.md) | getting one, taking it out, and how to make your own |
 | [Troubleshooting](docs/tutorials/troubleshooting.md) | when something doesn't work |
 
 ## Good to Know

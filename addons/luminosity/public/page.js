@@ -85,41 +85,27 @@ export function start(kit) {
     render();
   }
   function large() {
-    const all = now().years.flatMap((y) => posters(y).map((p, i) => ({ poster: p.poster, year: y.year, i })));
-    showBig(root, all.map((p) => ({ src: `/addons/${ID}/posters/${p.poster}`, label: `${NAMES[edition]} ${p.year}`, text: `${NAMES[edition]} ${p.year}` })), all.findIndex((p) => p.year === year && p.i === side), (i) => { go(edition, all[i].year); side = all[i].i; poster(); });
+    const all = now().years.flatMap((y) => posters(y).map((p, i) => ({ poster: p.poster, year: y.year, i }))), here = edition;
+    showBig(root, all.map((p) => ({ src: `/addons/${ID}/posters/${p.poster}`, label: `${NAMES[edition]} ${p.year}`, text: `${NAMES[edition]} ${p.year}` })), all.findIndex((p) => p.year === year && p.i === side), (i) => { go(here, all[i].year); side = all[i].i; poster(); });
   }
 
   // What Twitch still has. One click gets it, named after its day.
   let list = [];
   let looked = 0;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Europe/Amsterdam' });
-  let days = [];
-  /** The day of the festival a broadcast belongs to, and the sets that are in it. A bit of a set doesn't count. */
-  const inside = (b) => {
-    if (!b.at || !b.seconds) return null;
-    const end = b.at + b.seconds * 1000;
-    for (const day of days) {
-      const sets = day.stages.flatMap((s) => s.sets).filter((s) => Math.min(end, s.end) - Math.max(b.at, s.start) >= 600000);
-      if (sets.length) return { day, sets };
-    }
-    return null;
-  };
-  // Named like the Timetable does it, so Paste Set Times knows the day. Two of one day get their time as well, or one would replace the other.
+  /** Named after its day. Two of one day get their time as well, or one would replace the other. */
   const nameOf = (b) => {
-    const hit = inside(b);
-    const base = hit ? `Luminosity ${hit.day.date.slice(0, 4)} ${hit.day.label}` : `Luminosity ${b.at ? new Date(b.at).toLocaleDateString('en-CA', { timeZone: 'Europe/Amsterdam' }) : b.title}`;
-    const more = list.some((x) => x !== b && x.at && b.at && (inside(x)?.day.date ?? day(x.at)) === (hit?.day.date ?? day(b.at)));
-    const time = more ? ` ${new Date(b.at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }).replace(':', '.')}` : '';
-    return `${base.slice(0, 100)}${time}`;
+    if (!b.at) return `Luminosity ${b.title}`.slice(0, 100);
+    const time = list.some((x) => x !== b && x.at && day(x.at) === day(b.at)) ? ` ${new Date(b.at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }).replace(':', '.')}` : '';
+    return `Luminosity ${new Date(b.at).toLocaleDateString('en-CA', { timeZone: 'Europe/Amsterdam' })}${time}`;
   };
   function broadcasts() {
-    setRows($('#lumi-list'), list.map((b, i) => `<li><b>${esc(b.at ? day(b.at) : 'Broadcast')}</b><span class="hint" title="${esc(inside(b)?.sets.map((s) => s.name).join(', ') || b.title)}">${esc(inside(b)?.sets.map((s) => s.name).join(', ') || b.title)}</span><span class="hint lumi-long">${b.seconds ? esc(formatTime(b.seconds)) : ''}</span><button type="button" class="small accent" data-lumi="${i}">Download</button></li>`));
+    setRows($('#lumi-list'), list.map((b, i) => `<li><b>${esc(b.at ? day(b.at) : 'Broadcast')}</b><span class="hint" title="${esc(b.title)}">${esc(b.title)}</span><span class="hint lumi-long">${b.seconds ? esc(formatTime(b.seconds)) : ''}</span><button type="button" class="small accent" data-lumi="${i}">Download</button></li>`));
   }
   async function look() {
     $('#lumi-look').disabled = true;
     $('#lumi-says').textContent = 'Asking Twitch…';
     try {
-      ({ days } = await kit.festival.read());
       ({ broadcasts: list } = await api('GET', '/api/addons/luminosity/broadcasts'));
       looked = Date.now();
       $('#lumi-says').textContent = list.length ? 'Twitch deletes these after a while, so get what you want soon.' : 'Twitch has none now. It deletes broadcasts after a while: record the next ones live, or look here in the days after.';

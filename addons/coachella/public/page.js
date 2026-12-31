@@ -1,6 +1,6 @@
 // Returning to the Desert: every Coachella on the big wheel. The chosen year turns to the panel, with its poster and its sets.
 import { CX, CY, H, R, W, drawWheel, peek, turnTo } from './wheel.js';
-import { $, esc, long, pastSets, setRows, showBig, views } from './past.js';
+import { $, daysTo, esc, long, pastSets, setRows, showBig, views } from './past.js';
 import { toast } from '/js/ui.js';
 
 const ID = 'coachella';
@@ -91,8 +91,8 @@ export function start(kit) {
       $('u', b).textContent = SAYS[state] || `${state}%`;
       $('i i', b).style.width = `${typeof state === 'number' ? state : 0}%`;
     });
-    if (y.film) {
-      const [film] = sets();
+    const [film] = y.film ? sets() : [];
+    if (film) {
       const state = past.stateOf(film, ID, year);
       el('.coa-get').textContent = state === '' ? 'Get the Documentary' : state === 'yours' ? 'In Your Files' : SAYS[state] || `${state}%`;
     }
@@ -105,8 +105,7 @@ export function start(kit) {
     el('.coa-panel').classList.toggle('film', Boolean(y.film));
     el('h3').textContent = year;
     el('.coa-when').innerHTML = y.film ? '' : `${esc(y.when)}<br>Indio, California`;
-    const from = y.coming && Date.parse(`${/[A-Z][a-z]+ \d+/.exec(y.when)[0]}, ${year}`);
-    const days = from ? Math.ceil((from - Date.now()) / 86400000) : 0;
+    const days = daysTo(y);
     el('.coa-days').textContent = days > 1 ? `${days} days to go` : '';
     el('.coa-tops').innerHTML = (y.tops || []).map((t) => { const [name, more] = t.split('|'); return `<li>${esc(name)}${more ? ` <small>${esc(more)}</small>` : ''}</li>`; }).join('');
     el('.coa-seconds').innerHTML = (y.seconds || []).map((t, i, all) => `<span>${esc(t)}${i < all.length - 1 ? ' ·' : ''}</span>`).join(' ');
@@ -115,8 +114,8 @@ export function start(kit) {
     el('.coa-all').textContent = n > 1 ? `All ${n} Sets` : n ? 'All Sets' : 'Look for Sets';
     const img = $('img', el('.coa-poster'));
     if (y.poster) { img.src = `/addons/${ID}/posters/${y.poster}`; img.width = y.w; img.height = y.h; img.alt = `The line-up of Coachella ${year}`; }
-    if (y.film) {
-      const [film] = sets();
+    const [film] = y.film ? sets() : [];
+    if (film) {
       $('img', el('.coa-big')).src = past.picture(film.id, true);
       $('em', el('.coa-big')).textContent = long(film.seconds);
       el('.coa-film .coa-about').textContent = `The documentary, on Coachella's own channel · ${views(film.views)}`;
@@ -135,6 +134,7 @@ export function start(kit) {
     showBig(root, all.map((x) => ({ src: `/addons/${ID}/posters/${x.poster}`, label: `The line-up of Coachella ${x.year}`, text: `Coachella ${x.year}` })), all.findIndex((x) => x.year === year), (i) => go(all[i].year));
   }
   async function get(s) {
+    if (!s) return;
     const state = past.stateOf(s, ID, year);
     if (state === '') await past.download([s], ID, year);
     else if (state === 'yours') kit.showView('files');

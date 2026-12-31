@@ -8,10 +8,11 @@ Where the app is going. Nothing on this page exists yet: the
 chops it into sets. It should work as well for a festival weekend as for a
 monthly show. And it should look and feel like an app you'd be happy to open.
 
-**Where it is:** 4.0 was the new design. 4.1 brings add-ons, with a timetable for festivals. Each version waits for feedback on
+**Where it is:** 4.0 was the new design. 4.1 brings add-ons, with the past sets of five festivals. Each version waits for feedback on
 the one before it.
 
 ## Next
 
 - **What you find in 4.1.** Tell us with **Help → Report a Problem**.
+- **More add-ons.** Don't see your festival? Just ask: **Settings → Add-Ons → Ask for an Add-On**.
 - **Signing,** so Windows and macOS warn less about the download. That costs money every year, so it's further away.

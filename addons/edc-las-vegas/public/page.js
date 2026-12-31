@@ -2,7 +2,7 @@
 import { ICON, drawSky, irisOf, owl } from './owl.js';
 import { lookOf } from './looks.js';
 import { drawString, pages } from './string.js';
-import { $, $$, esc, flipOver, long, pastSets, setRows, showBig } from './past.js';
+import { $, $$, daysTo, esc, flipOver, long, pastSets, setRows, showBig } from './past.js';
 import { toast } from '/js/ui.js';
 
 const FULL = { edsea: 'EDSea' };
@@ -109,9 +109,7 @@ export function start(kit) {
     // Only Las Vegas has the stage's name. The others bring a smaller one, and not always the same.
     el('h3').innerHTML = edition === 'las-vegas' && l.name ? l.name : `<b>${esc(e.name)}</b> ${esc(said(year))}`;
     $('span', el('.edc-head p')).textContent = [edition === 'las-vegas' && l.name ? `${e.name} ${year}` : '', edition === 'las-vegas' || y.home ? '' : y.place || e.place, y.when].filter(Boolean).join(' · ');
-    const first = y.coming && /[A-Z][a-z]+ \d+/.exec(y.when)?.[0]; // not every one has a date yet
-    const from = first && Date.parse(`${first}, ${Number.parseInt(year, 10)}`);
-    const days = from ? Math.ceil((from - Date.now()) / 86400000) : 0;
+    const days = daysTo(y); // not every one has a date yet
     el('.edc-days').textContent = days > 1 ? `${days} days to go` : '';
     const n = past.get(edition, year).length;
     el('.edc-all').hidden = Boolean(y.coming);
@@ -131,8 +129,8 @@ export function start(kit) {
 
   /** All flyers of this place, one after the other. The page goes along. */
   function large() {
-    const all = flyers(editionNow());
-    showBig(root, all.map((f) => ({ src: src(f), label: `The flyer of ${named(edition, f.year)}`, text: named(edition, f.year) })), all.findIndex((f) => f.year === year && f.side === side), (i) => go(edition, all[i].year, all[i].side));
+    const all = flyers(editionNow()), here = edition;
+    showBig(root, all.map((f) => ({ src: src(f), label: `The flyer of ${named(edition, f.year)}`, text: named(edition, f.year) })), all.findIndex((f) => f.year === year && f.side === side), (i) => go(here, all[i].year, all[i].side));
   }
 
   root.addEventListener('click', (ev) => {

@@ -47,7 +47,7 @@ async function wholeShow({ command, tools }) {
   const exe = process.platform === 'win32' ? '.exe' : '';
   const [ffmpeg, ffprobe] = ['ffmpeg', 'ffprobe'].map((t) => path.join(tools, 'ffmpeg', t + exe));
   const [port, debug] = [await freePort(), await freePort()];
-  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_DISK_FULL: '0.5', KANDI_RECONNECT_SECONDS: '8', KANDI_DEBUG_PORT: String(debug) });
+  const env = bareEnv(path.join(work, 'home'), { PORT: String(port), KANDI_HIDDEN: '1', KANDI_DISK_FULL: '0.5', KANDI_RECONNECT_SECONDS: '20', KANDI_DEBUG_PORT: String(debug) });
   const channel = await startChannel(ffmpeg, path.join(work, 'stream'));
   const proc = spawn(command, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

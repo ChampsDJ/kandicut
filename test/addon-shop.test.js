@@ -9,6 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { findChrome, openBrowser } from './helpers/browser.js';
 import { ROOT, startServer, tempDir } from './helpers/harness.js';
+import { ideaIssueLink, ideaLink } from '../public/js/links.js';
 import { zipOf } from '../scripts/zip.mjs';
 import { addonsInGit } from '../scripts/package-addons.mjs';
 import { readZip } from '../server/zip.js';
@@ -120,6 +121,12 @@ test('in Settings: no internet, then Get', findChrome() ? {} : { skip: 'needs Ch
     assert.deepEqual(web.asked, [], 'only when somebody looks');
     await page.click('[data-pane="addons"]');
     await note('/answered with an error.*Try Again/s');
+    // Asking for one works without the list too, and nothing opens by itself.
+    await page.click('#addon-ask');
+    await page.waitFor("document.querySelector('#dlg').open && document.querySelector('#dlg-title').textContent === 'Ask for an Add-On'", { what: 'the window to ask' });
+    assert.deepEqual(await page.evaluate("[document.querySelector('#report-email').href, document.querySelector('#report-issue').href, document.querySelectorAll('.report .copyable').length]"), [ideaLink(), ideaIssueLink(), 1]);
+    if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, 'ask.png'));
+    await page.click('#dlg-ok');
     web.offer('neon-picnic', pack('neon-picnic', OLD));
     web.offer('future', pack('future', OLD), { api: 99 });
     await page.click('#addon-shop-again');

@@ -25,7 +25,7 @@ test('a whole show: waiting, recording, converting, cutting and exporting', { ..
   let srv;
   let page;
   try {
-    srv = await startServer({ config: { presets: builtInPresets(), outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { KANDI_RECONNECT_SECONDS: '8' } });
+    srv = await startServer({ config: { presets: builtInPresets(), outputDir: path.join(dir, 'first'), streamlinkPath: STREAMLINK, foldersConfirmed: false }, env: { KANDI_RECONNECT_SECONDS: '20' } });
     page = await openBrowser();
     await page.goto(`${srv.url}/`);
     await walkthrough({ page, url: srv.url, channel, dir, ffmpeg: FFMPEG, ffprobe: FFPROBE, say: (m) => t.diagnostic(m) });

@@ -1,5 +1,5 @@
 // United We Dance: every Ultra, wherever it is. The places are stops on a line, the years are their flyers.
-import { $, esc, pastSets, showBig } from './past.js';
+import { $, daysTo, esc, pastSets, showBig } from './past.js';
 import { toast } from '/js/ui.js';
 
 const ID = 'ultra-miami';
@@ -37,7 +37,7 @@ export function start(kit) {
 
   function countdown() {
     const y = data.editions[0].years.find((x) => x.coming);
-    const days = y ? Math.ceil((Date.parse(`${/[A-Z][a-z]+ \d+/.exec(y.when)[0]}, ${y.year}`) - Date.now()) / 86400000) : 0;
+    const days = daysTo(y);
     el('.ultra-next').hidden = days < 1;
     $('b', el('.ultra-next')).textContent = days;
     $('strong', el('.ultra-next')).textContent = `day${days === 1 ? '' : 's'} to Miami`;
@@ -82,8 +82,8 @@ export function start(kit) {
     render();
   }
   function large() {
-    const all = now().years.filter((x) => x.poster);
-    showBig(root, all.map((x) => ({ src: `/addons/${ID}/posters/${x.poster}`, label: `The flyer of ${named(edition, x.year)}`, text: named(edition, x.year) })), all.findIndex((x) => x.year === year), (i) => go(edition, all[i].year));
+    const all = now().years.filter((x) => x.poster), here = edition;
+    showBig(root, all.map((x) => ({ src: `/addons/${ID}/posters/${x.poster}`, label: `The flyer of ${named(edition, x.year)}`, text: named(edition, x.year) })), all.findIndex((x) => x.year === year), (i) => go(here, all[i].year));
   }
 
   root.addEventListener('click', (e) => {

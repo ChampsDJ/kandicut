@@ -20,9 +20,9 @@
 - **Captures stop working after Twitch or YouTube changes something:** press
   **Get Fixes** in the message, or in **Settings → Updates**. A stream that's still waiting goes on with the newer one by itself.
 - **The watch list says anything other than "Not live":** that's what streamlink or yt-dlp answered. The app
-  keeps trying every minute.
+  keeps trying.
 - **YouTube says "Sign in to confirm you're not a bot":** YouTube is blocking your internet
-  address for a while. Try later. The app can't sign in.
+  address for a while. KandiCUT then asks less and goes on by itself. If it stays that way, try later. The app can't sign in.
 - **"streamlink isn't working", or ffmpeg, ffprobe or yt-dlp:** they come with the app, so a virus scanner may have
   blocked or removed one. Allow it there and press **Check Again** or restart the app, or download KandiCUT again.
 - **The same, running from Git:** install them so they're on PATH, then press **Check Again**. On macOS and Linux the

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTimetable } from '../../public/js/timetable.js';
+import { parseTimetable } from './set-times.mjs';
 import { artistKey, ownerName, partsOf, played, readTitle, withoutDoubles } from './titles.js';
 import { RULES } from './coa-rules.js';
 
@@ -22,7 +22,7 @@ const put = (year, name, at) => {
   const k = artistKey(name); if (k.length < 2) return; ((lineups[year] ??= {})[k] ??= name); if (at) ((times[year] ??= {})[k] ??= []).push(at);
 };
 for (const l of lines('coa-lineups.tsv')) { const [year, day, stage, weekend, name] = l.split('\t'); put(year, name, { day, stage, weekend: Number(weekend) || 0 }); }
-for (const d of parseTimetable(fs.readFileSync(path.join(HOME, 'timetable.txt'), 'utf8'), 'UTC').days) for (const s of d.stages) for (const x of s.sets) put(d.date.slice(0, 4), x.name.replace(/\s*\(.*\)/, ''));
+for (const d of parseTimetable(fs.readFileSync(path.join(HERE, 'set-times/coachella.txt'), 'utf8'), 'UTC').days) for (const s of d.stages) for (const x of s.sets) put(d.date.slice(0, 4), x.name.replace(/\s*\(.*\)/, ''));
 for (const l of lines('lineups-by-hand.txt')) { const [where, , names] = l.split(' | '); const m = /^coa (\d{4})$/.exec(where); if (m) for (const n of names.split(', ')) put(m[1], n.trim()); }
 // Two who play as one are also there each by themselves, for "played", but a title is only read with whole names.
 const everyone = Object.fromEntries(Object.entries(lineups).map(([y, l]) => [y, { ...Object.fromEntries(Object.values(l).filter((n) => /\s(b\db|x|vs\.?)\s/i.test(n)).flatMap((n) => n.split(/\s(?:b\db|x|vs\.?)\s/i)).map((n) => [artistKey(n), n]).filter(([k]) => k.length > 1)), ...l }]));

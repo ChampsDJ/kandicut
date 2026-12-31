@@ -51,7 +51,6 @@ export function railIcon(name) {
     source: () => `<path d="M9.4 9.6a9.2 9.2 0 000 12.8M22.6 9.6a9.2 9.2 0 010 12.8M5.6 6a14 14 0 000 20M26.4 6a14 14 0 010 20"/>${bead(16, 16, 10)}`,
     files: () => `<path d="M4 10V9a3 3 0 013-3h5.4l3 3.4H25a3 3 0 013 3V23a3 3 0 01-3 3H7a3 3 0 01-3-3z"/>${bead(16, 17.7, 12, 10.6)}<path d="M14.5 15.3v4.8l4.1-2.4z" fill="var(--in)" stroke="var(--in)" stroke-width="1.1"/>`,
     cut: () => `<path d="M9.2 2.3C8.5 6.3 11 11.8 14.7 16.2L18.9 19.4L17.6 13.4Z" fill="currentColor" stroke="none"/><path d="M19.3 18.7C22.7 17.2 27.6 19.9 28.5 24.2C29.2 27.8 26.6 30.3 23.5 29.4C19.9 28.3 17.7 23 19.3 18.7Z" stroke="url(#${g})" stroke-width="3"/><path d="M22.8 2.3C23.5 6.3 21 11.8 17.3 16.2L13.1 19.4L14.4 13.4Z" fill="currentColor" stroke="var(--in)" stroke-width="1.8" style="paint-order:stroke"/><path d="M12.9 18.8C9.8 17.5 5.3 20 4.4 23.9C3.7 27.2 6 29.4 8.8 28.6C12.2 27.6 14.3 22.7 12.9 18.8Z" stroke="url(#${g})" stroke-width="3"/><circle cx="16" cy="14.3" r="1.25" fill="var(--in)" stroke="none"/>`,
-    times: () => `<path d="M3.5 9h25M3.5 23h25"/>${bead(10.5, 9, 9.5, 8.6)}<rect x="19" y="5.2" width="8" height="7.6" rx="2.4" fill="var(--in)"/><rect x="5" y="19.2" width="7" height="7.6" rx="2.4" fill="var(--in)"/>${bead(21, 23, 11.5, 8.6)}`,
     page: () => `<rect x="5.5" y="3.5" width="21" height="25" rx="4.5"/>${bead(16, 11.6, 12, 8)}<path d="M11 20h10M11 24h5.5"/>`,
     settings: () => `<path d="${GEAR}"/>${bead(16, 16, 9.4)}`,
   };

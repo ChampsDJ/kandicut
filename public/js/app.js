@@ -86,7 +86,7 @@ function showView(name) {
   document.documentElement.dataset.view = name;
   for (const v of $$('.view')) v.hidden = v.id !== `view-${name}`;
   if (location.hash !== `#${name}`) window.history.replaceState(null, '', `#${name}`);
-  if (name === 'files') { refreshFiles(); files.learn({ again: true }); }
+  if (name === 'files') { refreshFiles().catch(() => {}); files.learn({ again: true }); }
   if (name === 'cut') { renderSourceSelect(); requestDraw(); }
   if (name === 'capture') source.renderStreams();
   if ($(`#view-${name}`).dataset.addon) addons.now().show?.(name);
@@ -292,7 +292,7 @@ function onJob(job) {
   if (prev?.status !== job.status && ['done', 'failed'].includes(job.status)) {
     if (job.status === 'done') { if (job.type !== 'loudness') toast(`Done: ${job.label}`, 'ok', 5000, { id: 'done' }); } // the cutter shows that one itself
     else { const [why, ...more] = (job.error || '').split(' | '); toast(`Failed: ${job.label}\n${why}${more.length ? '. Jobs has the rest.' : ''}`, 'error', 9000, { action: job.type === 'download' && looksOutdated([job.error, ...(job.log || []).filter((l) => /^ERROR/.test(l))].join('\n')) ? fixFor('yt-dlp') : null }); }
-    if (job.type !== 'loudness') refreshFiles();
+    if (job.type !== 'loudness') refreshFiles().catch(() => {});
     addons.job(job);
     if (job.type === 'loudness' && job.status === 'done' && job.file === S.source) loadLoudness();
   }
@@ -465,7 +465,7 @@ async function saveSettings(patch) {
     saved();
     renderFolders();
     renderPreset();
-    refreshFiles();
+    refreshFiles().catch(() => {});
     refreshAutoFilenames();
     return true;
   } catch (err) {
@@ -489,7 +489,7 @@ function renderTools() {
   warn.hidden = !problems.length;
   warn.innerHTML = problems.map(esc).join(' ') + (problems.length ? ' <button class="small" id="tools-check">Check Again</button>' : '');
 }
-const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay, fillStreams: (x) => source.fillStreams(x), download: (videos) => downloadVideos(videos, { quality: S.config.videoQuality, free: S.space.recordings, fixFor }) } });
+const addons = addOns({ S, kit: { getState: () => S, recordingOf, exportable: () => exportable(), showView, showWay, download: (videos) => downloadVideos(videos, { quality: S.config.videoQuality, free: S.space.recordings, fixFor }) } });
 const updates = toolUpdates({ S });
 const addonsHere = addonList({ S });
 const app = appUpdate({ S });
@@ -820,9 +820,8 @@ $('#lineup').addEventListener('click', once(async () => {
   const name = S.source;
   if (!S.duration || S.loading) return stillReading();
   const start = await api('GET', `/api/recording?file=${encodeURIComponent(name)}`).catch(() => ({ startedAt: null, endedAt: null, drops: [] }));
-  const known = await addons.now()?.timesFor?.(name, start, S.duration).catch(() => null); // a festival's add-on may know them
   if (S.source !== name) return;
-  const answer = await askLineup({ text: known?.text || '', start, duration: S.duration, zone: known?.zone || S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
+  const answer = await askLineup({ start, duration: S.duration, zone: S.config.timeZone, showEnd: S.showEnd, stageHint: name, replaces: S.segments.length });
   if (!answer || S.source !== name) return;
   S.segments = answer.sets.map((s) => {
     const seg = { id: ++segSeq, name: s.name, start: Math.round(s.start * 10) / 10, end: Math.round(s.end * 10) / 10, enabled: true, customFile: false };

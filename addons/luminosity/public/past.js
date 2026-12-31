@@ -35,8 +35,11 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
   }
   const link = (s) => `https://www.youtube.com/watch?v=${s.id}`;
   const download = (list, edition, year) => fetchAll(list.map((s) => ({ s, edition, year })));
+  let asking = false; // a double-click is one question
   async function fetchAll(items) {
-    const answer = await kit.download(items.map(({ s, edition, year }) => ({ url: link(s), name: nameOf(s, edition, year), title: s.artist, seconds: s.seconds })));
+    if (asking || !items.length) return null;
+    asking = true;
+    const answer = await kit.download(items.map(({ s, edition, year }) => ({ url: link(s), name: nameOf(s, edition, year), title: s.artist, seconds: s.seconds }))).finally(() => { asking = false; });
     changed();
     return answer;
   }
@@ -190,7 +193,7 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
     button.textContent = 'Looking…';
     try {
       const answer = await api('POST', `${base}/look`, { edition, year });
-      data.sets[edition][year] = answer.sets;
+      (data.sets[edition] ||= {})[year] = answer.sets;
       toast(answer.found ? `${answer.found} new set${answer.found === 1 ? '' : 's'} found.` : 'Nothing new on YouTube.', answer.found ? 'ok' : 'info', 5000);
       changed();
     } catch (err) { toast(err.message, 'error', 9000); }
@@ -295,6 +298,7 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
   const before = document.activeElement;
   const gone = () => { box.remove(); document.removeEventListener('keydown', key, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
   const key = (e) => {
+    if (!box.getClientRects().length || document.querySelector('dialog[open]')) return; // another tab is in front: these keys are for that
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     const down = box.classList.contains('tall') && { ArrowUp: -120, ArrowDown: 120, PageUp: -600, PageDown: 600 }[e.key];
     if (down) { e.preventDefault(); frame.scrollBy({ top: down }); return; }
@@ -314,6 +318,12 @@ export function showBig(root, shots, at = 0, moved = () => {}) {
   put();
   root.append(box);
   box.focus({ preventScroll: true });
+}
+/** How many days until a year that's still to come, 0 without a date. `when`: "May 14 to 16". */
+export function daysTo(y) {
+  const first = y?.coming && /[A-Z][a-z]+ \d+/.exec(y.when)?.[0];
+  const from = first && Date.parse(`${first}, ${Number.parseInt(y.year, 10)}`);
+  return from ? Math.max(0, Math.ceil((from - Date.now()) / 86400000)) : 0;
 }
 /** Turns something over like a card. What's on the other side has to be there already. */
 export function flipOver(el, step = 1) {

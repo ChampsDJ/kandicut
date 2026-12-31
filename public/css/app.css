@@ -345,52 +345,8 @@ button.path { min-width: 0; }
   #view-files { --side: 280px; }
 }
 
-/* ---- the timetable of a festival: a string per stage, with its sets as beads ---- */
+/* ---- an add-on's page with the whole window (addTab's `full`) ---- */
 .view.full { height: 100%; min-height: 0; background: var(--panel); }
-.tt { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; container: main / inline-size; }
-.tt .head { gap: 8px; }
-.tt .head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-days { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 16px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--hair); }
-.tt-days .segments { flex: none; }
-.tt-days .segments span { white-space: nowrap; }
-.tt-days .hint { min-width: 220px; font-size: 13px; }
-.tt-days[hidden] { display: none; }
-.tt-scroll { flex: 1; min-height: 0; position: relative; overflow: auto; scrollbar-color: var(--line) transparent; --side: 168px; }
-.tt-hours { position: sticky; z-index: 3; top: 0; height: 30px; width: calc(var(--side) + var(--long) + 24px); background: var(--panel); border-bottom: 1px solid var(--hair); }
-.tt-hours::before { content: ""; position: sticky; z-index: 1; left: 0; display: block; width: var(--side); height: 100%; background: var(--panel); }
-.tt-hours span { position: absolute; top: 0; margin-left: var(--side); padding-left: 6px; font-size: 12.5px; line-height: 30px; color: var(--ink-faint); border-left: 1px solid var(--hair); white-space: nowrap; }
-.tt-stages { list-style: none; margin: 0; padding: 0; width: calc(var(--side) + var(--long) + 24px); }
-.tt-stages li { display: flex; height: 68px; border-bottom: 1px solid var(--hair); }
-button.tt-stage { position: sticky; z-index: 2; left: 0; flex: none; width: var(--side); height: 100%; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0 12px 0 16px; border-radius: 0; background: var(--panel); border-right: 1px solid var(--hair); text-align: left; }
-.tt-stage b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; }
-.tt-stage span { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); }
-.tt-stage span::before { content: ""; width: 8px; height: 9px; border-radius: 3px; background: var(--ink-faint); opacity: .5; }
-.tt-stage .has::before { background: var(--green); opacity: 1; }
-.tt-stage:is([aria-pressed="true"], [aria-pressed="mixed"]) { box-shadow: inset 4px 0 0 var(--b); }
-.tt-string { position: relative; flex: 1; background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 2px no-repeat; }
-.tt-string button { position: absolute; top: 10px; height: 47px; min-width: 0; min-height: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 0 9px; border-radius: 13px; overflow: hidden; background: color-mix(in srgb, var(--b) 13%, var(--panel-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b) 40%, transparent); }
-.tt-string button:hover:not(:disabled) { background: color-mix(in srgb, var(--b) 26%, var(--panel-2)); }
-.tt-string :is(b, span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-string b { font-size: 13.5px; }
-.tt-string span { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
-.tt-string button[aria-pressed="true"], .tt-string button[aria-pressed="true"]:hover:not(:disabled) { color: #15161b; background: linear-gradient(color-mix(in srgb, var(--b) 45%, #fff), var(--b) 48%, color-mix(in srgb, var(--b) 80%, #000)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 1px 3px rgba(0, 0, 0, .4); }
-.tt-string button[aria-pressed="true"] span { color: #25262d; }
-/* A set on an add-on's own page (kit.festival.bead). */
-button.set-bead { min-width: 0; width: 100%; min-height: 50px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 6px 12px; border-radius: 13px; overflow: hidden; text-align: left; background: color-mix(in srgb, var(--b) 13%, var(--panel-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b) 40%, transparent); }
-button.set-bead:hover:not(:disabled) { background: color-mix(in srgb, var(--b) 26%, var(--panel-2)); }
-.set-bead > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set-bead b { font-size: 14px; }
-.set-bead span { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
-button.set-bead[aria-pressed="true"], button.set-bead[aria-pressed="true"]:hover:not(:disabled) { color: #15161b; background: linear-gradient(color-mix(in srgb, var(--b) 45%, #fff), var(--b) 48%, color-mix(in srgb, var(--b) 80%, #000)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 1px 3px rgba(0, 0, 0, .4); }
-.set-bead[aria-pressed="true"] span { color: #25262d; }
-.addon-page { height: 100%; overflow-y: auto; scrollbar-color: var(--line) transparent; container: main / inline-size; }
-.addon-page > .head { position: sticky; z-index: 2; top: 0; background: var(--panel); }
-.addon-page > :not(.head) { margin: 16px 18px; }
-.tt-now { position: absolute; z-index: 1; top: 30px; bottom: 0; left: calc(var(--side) + var(--at)); width: 2px; background: var(--rec); pointer-events: none; }
-.tt-none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--ink-soft); }
-.tt-foot { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-soft); }
-.tt-foot .link { font-size: 13px; color: var(--link); white-space: nowrap; }
-@container main (max-width: 760px) { .tt .head .quiet span { display: none; } .tt-scroll { --side: 124px; } .tt-foot { flex-wrap: wrap; gap: 8px; } }
 
 /* ---- files: a library, and the chosen one on the right ---- */
 .files-main .head { gap: 8px; }

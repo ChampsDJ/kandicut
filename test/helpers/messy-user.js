@@ -24,7 +24,6 @@ const TEXTS = ['', ' ', 'Mossy', 'Velvet Comet', "Marlow's Mix", 'DRIZZLE b2b LU
 const TIMES = ['0', '10', '1:30', '00:04:00', '4:59.5', '9:99:99', '-5', 'abc', '', '1e9', '00:00:00', '012000', '3.20'];
 const LINKS = ['https://www.twitch.tv/slow', 'https://www.twitch.tv/offline', 'https://www.twitch.tv/drops', 'https://www.twitch.tv/no-streams', 'https://www.youtube.com/watch?v=abc', 'twitch.tv/live', 'hello', '', 'https://', 'javascript:alert(1)'];
 const LINEUPS = ['8:00 PM - 8:02 PM Mossy\n8:02 PM Night Kite', 'nothing with times', '', '25:99 Nobody\n8 PM'];
-const TIMETABLES = ['2027-07-02 Friday\nMain Stage\n19:00-20:00 Mossy\n20:00 Neon Fox', 'nothing with times', '', '2027-07-02\n20:00 Nobody', '2027-07-02 <b>x</b>\nconstructor\n23:00-01:00 <img src=x>\n__proto__\n00:10 B'];
 const KEYS = ['Escape', 'Escape', 'Enter', ' ', 'n', 'i', 'o', 'c', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Delete', 'ctrl+z', 'ctrl+z', 'ctrl+y'];
 const CODES = { Escape: 27, Enter: 13, ' ': 32, Tab: 9, Delete: 46, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const SIZES = [[1500, 950], [1500, 950], [1000, 640], [720, 500], [1920, 1080]];
@@ -64,7 +63,7 @@ const TARGETS = `(() => {
     const hit = document.elementFromPoint(x, y);
     if (!hit || !(el.contains(hit) || hit.contains(el) && hit.closest('label'))) continue;
     const text = el.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"])');
-    out.push({ x, y, w: b.width, h: b.height, left: b.left, top: b.top, text, main: el.matches('.primary, .accent, [data-stop], [data-preset], [data-recent], #preset, [data-fill], [data-find], [data-stage], #capture-all, #lineup, #clip, #set-add, #gear, [role="tab"]'), tag: el.tagName, name: name(el).trim(), kind: !text ? '' : el.matches(${q(FOLDERS)}) ? 'folder' : el.id === 'tt-text' ? 'timetable' : el.matches('textarea') ? 'lineup' : /url/i.test(el.name + el.id) ? 'link' : /^(start|end)$/.test(el.dataset.f || '') || /timecode|start/i.test(el.id) ? 'time' : el.type === 'text' || el.type === 'search' || el.type === 'number' ? 'text' : 'folder' });
+    out.push({ x, y, w: b.width, h: b.height, left: b.left, top: b.top, text, main: el.matches('.primary, .accent, [data-stop], [data-preset], [data-recent], #preset, #capture-all, #lineup, #clip, #set-add, #gear, [role="tab"]'), tag: el.tagName, name: name(el).trim(), kind: !text ? '' : el.matches(${q(FOLDERS)}) ? 'folder' : el.matches('textarea') ? 'lineup' : /url/i.test(el.name + el.id) ? 'link' : /^(start|end)$/.test(el.dataset.f || '') || /timecode|start/i.test(el.id) ? 'time' : el.type === 'text' || el.type === 'search' || el.type === 'number' ? 'text' : 'folder' });
   }
   return out;
 })()`;
@@ -132,7 +131,7 @@ export async function beMessy({ page, srv, seed = 1, steps = 200, files = {}, se
     const others = targets.filter((t) => !t.text);
     if (r < 0.36 && text.length) {
       const t = pick(text);
-      const value = pick({ time: TIMES, link: LINKS, lineup: LINEUPS, timetable: TIMETABLES, text: TEXTS }[t.kind]);
+      const value = pick({ time: TIMES, link: LINKS, lineup: LINEUPS, text: TEXTS }[t.kind]);
       await click(t, { count: 3 });
       await page.send('Input.insertText', { text: value });
       if (roll() < 0.4) await press('Enter');

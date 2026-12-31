@@ -395,4 +395,43 @@ test('the smallest window, also with everything larger', ready, async () => {
   await page.viewport(1500, 950);
 });
 
+test('Schedule All: every stream that is ready, each at its own time', ready, async () => {
+  await srv.api('PUT', '/api/config', { streams: ['Main', 'Forest'].map((stage, i) => ({ stage, url: `https://fake.test/offline${i}`, tool: 'streamlink' })) });
+  await open('capture');
+  await page.waitFor(`document.querySelectorAll('.stream [data-schedule]').length === 2`, { what: 'both frames' });
+  await page.type('.stream [name="event"]', 'Neon Picnic'); // one for both
+  await page.waitFor(`!document.querySelector('#capture-all').hidden`, { what: 'the button for both' });
+  assert.equal(await js(`document.querySelector('#capture-all').textContent`), 'Start All');
+  const at = new Date(Math.ceil(Date.now() / 60000) * 60000 + 3600000);
+  for (const i of [0, 1]) {
+    const when = new Date(at.getTime() + i * 60000);
+    const local = new Date(when.getTime() - when.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    await js(`document.querySelectorAll('.stream [data-schedule]')[${i}].click()`);
+    await page.waitFor(`document.querySelector('#dlg').open && document.querySelector('#st-from')`, { what: 'the times' });
+    await js(`{ const el = document.querySelector('#st-from'); el.value = '${local}'; el.dispatchEvent(new Event('input', { bubbles: true })); }`);
+    await page.click('#dlg-ok');
+    await page.waitFor(`!document.querySelector('#dlg').open`, { what: 'the question to close' });
+  }
+  await page.waitFor(`document.querySelector('#capture-all').textContent === 'Schedule All'`, { what: 'the other name' });
+  await page.click('#capture-all');
+  const { captures } = await srv.waitFor(async () => { const s = await srv.state(); return s.captures.filter((c) => c.status === 'scheduled').length === 2 && s; }, { what: 'both to be scheduled' });
+  assert.deepEqual(captures.filter((c) => c.status === 'scheduled').map((c) => c.startAt - at.getTime()).sort(), [0, 60000]);
+  await page.waitFor(`document.querySelector('#capture-all').hidden`, { what: 'the button to go' });
+  for (const c of captures) await srv.api('POST', '/api/capture/stop', { id: c.id });
+  await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'them to stop' });
+  await srv.api('PUT', '/api/config', { streams: [] });
+});
+
+test('Stop pressed twice is one question, and the answer counts', ready, async () => {
+  await open('capture');
+  await srv.api('POST', '/api/capture/start', { event: 'Twice', channelUrl: 'https://fake.test/offline' });
+  await page.waitFor(`document.querySelector('[data-stop]')?.checkVisibility()`, { what: 'the capture' });
+  await js(`document.querySelector('[data-stop]').click(); document.querySelector('[data-stop]').click()`);
+  await page.waitFor(`document.querySelector('#dlg').open`, { what: 'the question' });
+  await page.click('#dlg-ok');
+  await srv.waitFor(async () => (await srv.state()).captures.every((c) => c.status === 'idle'), { what: 'the capture to stop' });
+  await sleep(300);
+  assert.equal(await dialogTitle(), '', 'no second question');
+});
+
 test('no errors in the page', ready, () => assert.deepEqual(page.errors, []));

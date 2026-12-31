@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { halfLine, toolCommand } from './jobs.js';
+import { BREAK_SAYS, pace, polite, wantsBreak } from './polite.js';
 import { looksOutdated } from '../public/js/trouble.js';
 
 /**
@@ -72,9 +73,15 @@ export const titleOf = (title) => (typeof title === 'string' ? title.slice(0, 30
 
 /**
  * What a link is: { kind: 'live' | 'soon' | 'video', title, wentLive: when, for a live stream that's over, sizes: for a video }.
- * Throws with the reason if it's nothing we can use, and with `fix` if a newer yt-dlp may help.
+ * Throws with the reason if it's nothing we can use, with `fix` if a newer yt-dlp may help, and with `rest` if the site wants a break.
+ * `self`: nobody clicked for it (polite.js).
  */
-export function lookUp(cfg, url) {
+export const lookUp = (cfg, url, { self = false } = {}) => polite.ask(url, `what ${liveLink(url)}`, () => askWhat(cfg, url), { self });
+
+/** What it says when the site has had enough. Its own advice (cookies, options) is of no use in this app. */
+const restError = () => Object.assign(new Error(BREAK_SAYS), { rest: true });
+
+function askWhat(cfg, url) {
   const args = [...common(cfg), '--flat-playlist', '-I', '1:2', '--print', '%(.{live_status,title,_type,release_timestamp,duration})j', '--print', '{"formats":%(formats.:.{height,width,fps,filesize,filesize_approx,vcodec,acodec,tbr}|[])j}', '--', liveLink(url)];
   return new Promise((resolve, reject) => {
     execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 60000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
@@ -85,6 +92,7 @@ export function lookUp(cfg, url) {
       if (first) return resolve({ kind: first.live_status === 'is_live' ? 'live' : first.live_status === 'is_upcoming' ? 'soon' : 'video', title: titleOf(first.title), sizes: sizesOf(lines.find((l) => 'formats' in l)?.formats, first.duration), wentLive: /^(was|post)_live$/.test(first.live_status) && first.release_timestamp > 0 ? first.release_timestamp * 1000 : null });
       if (notLiveYet(stderr)) return resolve({ kind: 'soon', title: '' });
       if (err?.code === 'ENOENT') return reject(new Error("yt-dlp wasn't found on this computer."));
+      if (wantsBreak(stderr)) return reject(restError());
       if (err?.killed) return reject(new Error("yt-dlp got no answer about that link within a minute. Try again."));
       const why = String(stderr).split(/\r?\n/).filter((l) => l.startsWith('ERROR:')).at(-1)?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').replace(/;? please report this issue.*$/i, '');
       reject(Object.assign(new Error(why ? withoutAddresses(`yt-dlp can't use that link: ${why}`) : `yt-dlp can't use that link${err ? ` (${err.message.split('\n')[0]})` : ''}.`), { fix: looksOutdated(stderr) || /^Traceback/m.test(stderr) ? 'yt-dlp' : undefined }));
@@ -92,28 +100,39 @@ export function lookUp(cfg, url) {
   });
 }
 
-/** What a channel streams, will stream and has streamed: [{ title, url, status: 'live' | 'soon' | 'over', at: ms or null, seconds }], the newest first. */
-export function listStreams(cfg, url, most = 60) {
+const KEEP = 2 * 60000; // ms that a channel's list stays good: pressing the button ten times asks once
+const lists = new Map(); // link and how many → { at, list }
+
+/** What a channel streams, will stream and has streamed: [{ title, url, channel, status: 'live' | 'soon' | 'over', at: ms or null, seconds }], the newest first. */
+export async function listStreams(cfg, url, most = 60) {
+  const key = `list ${most} ${url}`;
+  const had = lists.get(key);
+  if (had && Date.now() - had.at < KEEP * pace()) return had.list;
+  const list = await polite.ask(url, key, () => askList(cfg, url, most));
+  if (lists.size > 50) lists.clear();
+  lists.set(key, { at: Date.now(), list });
+  return list;
+}
+
+function askList(cfg, url, most) {
   const channel = liveLink(url).replace(/(youtube\.com\/[^?#]+)\/live$/i, '$1/streams');
-  const args = [...common(cfg).filter((a) => a !== '--no-playlist'), '--flat-playlist', '-I', `1:${most}`, '--print', '%(.{id,title,live_status,release_timestamp,timestamp,duration,url,webpage_url,thumbnail})j', '--', channel];
+  const args = [...common(cfg).filter((a) => a !== '--no-playlist'), '--flat-playlist', '-I', `1:${most}`, '--print', '%(.{id,title,live_status,release_timestamp,timestamp,duration,url,webpage_url,thumbnail,channel})j', '--', channel];
   return new Promise((resolve, reject) => {
     execFile(...toolCommand(cfg.ytdlpPath, args), { windowsHide: true, timeout: 90000, maxBuffer: 8 << 20, env: ytdlpEnv() }, (err, stdout, stderr) => {
       const list = String(stdout).split(/\r?\n/).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }).filter((l) => l && typeof l === 'object').flatMap((l) => {
         const link = [l.url, l.webpage_url].find((u) => /^https:\/\/\S{1,2000}$/i.test(u));
         // Twitch only says when a broadcast started in the address of its picture.
         const at = [l.release_timestamp, l.timestamp, Number(/_(\d{10})\/+thumb/.exec(l.thumbnail)?.[1])].find((t) => t > 0);
-        return link ? [{ title: titleOf(l.title), url: link, status: { is_live: 'live', is_upcoming: 'soon' }[l.live_status] || 'over', at: at ? at * 1000 : null, seconds: l.duration > 0 ? l.duration : null }] : [];
+        return link ? [{ title: titleOf(l.title), url: link, channel: titleOf(l.channel), status: { is_live: 'live', is_upcoming: 'soon' }[l.live_status] || 'over', at: at ? at * 1000 : null, seconds: l.duration > 0 ? l.duration : null }] : [];
       });
       if (list.length || !err || /does not have a (streams|videos) tab/i.test(stderr)) return resolve(list);
       if (err.code === 'ENOENT') return reject(new Error("yt-dlp wasn't found on this computer."));
+      if (wantsBreak(stderr)) return reject(restError());
       const why = String(stderr).split(/\r?\n/).filter((l) => l.startsWith('ERROR:')).at(-1)?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').replace(/;? please report this issue.*$/i, '');
       reject(Object.assign(new Error(withoutAddresses(why ? `yt-dlp couldn't look at that channel: ${why}` : "yt-dlp couldn't look at that channel. Try again.")), { fix: looksOutdated(stderr) ? 'yt-dlp' : undefined }));
     });
   });
 }
-
-/** The site has had enough for now. It says so in several ways, and an hour later everything works again. */
-export const wantsBreak = (text) => /try again later|rate.?limited|too many requests|HTTP Error 429/i.test(text);
 
 /**
  * Reads yt-dlp's output for a job: picture and sound come one after the other. `job.total` is what was expected for both. The site

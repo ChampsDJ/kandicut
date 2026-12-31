@@ -33,7 +33,7 @@ export async function packageAddons(out) {
     list.push({ id, name: preset.name, about, api, version, size: zip.length, sha256: crypto.createHash('sha256').update(zip).digest('hex') });
   }
   fs.writeFileSync(path.join(out, ADDON_LIST), `${JSON.stringify({ addOns: list }, null, 2)}\n`);
-  fs.writeFileSync(path.join(out, 'NOTES.md'), `Extras for one festival each: a preset, the timetable, and a page with its flyers and past sets. Made by fans, not by the festivals. They need KandiCUT 4.1 or newer.
+  fs.writeFileSync(path.join(out, 'NOTES.md'), `Extras for one festival each: a preset, and a page with its flyers and past sets. Made by fans, not by the festivals. They need KandiCUT 4.1 or newer.
 
 **In KandiCUT:** open **Settings → Add-Ons** and press **Get**.
 
@@ -42,6 +42,8 @@ export async function packageAddons(out) {
 | Add-On | Changed | Download |
 | --- | --- | --- |
 ${list.map((a) => `| **${a.name}**: ${a.about} | ${a.version.slice(0, 10)} | [${addonZip(a.id)}](${LINK}/${addonZip(a.id)}) (${Math.round(a.size / 1e6)} MB) |`).join('\n')}
+
+**Don't see your festival? Just ask!** Tell us which festival or show you'd like: **Settings → Add-Ons → Ask for an Add-On** in KandiCUT, or [open an issue](https://github.com/ChampsDJ/kandicut/issues/new?title=Add-On%20Idea).
 
 <details><summary>Checksums (SHA-256)</summary>
 

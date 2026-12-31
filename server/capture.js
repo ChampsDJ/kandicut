@@ -6,6 +6,7 @@ import { halfLine, pushLog, toolCommand } from './jobs.js';
 import { quoteArg, stopProcess } from './platform.js';
 import { isFmp4, wholeLength } from './fmp4.js';
 import { makeWork, sizeOfWork } from './from-start.js';
+import { pace, polite, wantsBreak } from './polite.js';
 import { beganAt, fromStartArgs, liveArgs, liveLink, notLiveYet, withoutAddresses, ytdlpEnv } from './ytdlp.js';
 import { formatTime, linkKey } from '../public/js/time.js';
 import { troubleIn } from '../public/js/trouble.js';
@@ -13,6 +14,10 @@ import { troubleIn } from '../public/js/trouble.js';
 /** The link and which of its streams: the best, or the best up to a size (any, if all are larger). */
 export const pickStream = (quality, url) => (quality && quality !== 'best' ? ['--stream-sorting-excludes', `>${quality}p60`, url, 'best,best-unfiltered'] : [url, 'best']);
 
+const LEAST = { streamlink: 5, 'yt-dlp': 30 }; // seconds between two looks, whatever was chosen
+const SHARE = 20; // and for yt-dlp this for each stream that waits: seven of them together ask as often as two
+const FAR = 600; // a stream that says it's more than an hour away
+const REST = 300; // the site wants a break
 const MISSES = 10; // failed checks in a row before waiting for a live stream ends
 const TS_PACKET = 188; // a .ts file is a row of these
 const KEPT = 12 * 3600000; // ms: YouTube doesn't have more than this of a running stream, so a longer one doesn't begin at its beginning
@@ -51,7 +56,7 @@ export class Capture extends EventEmitter {
     if (this.busy) throw new Error('A capture is already running.');
     const yt = opts.tool === 'yt-dlp';
     const fromStart = yt && opts.fromStart === true;
-    const args = fromStart ? fromStartArgs(opts, opts.url) : yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(opts.retrySeconds), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
+    const args = fromStart ? fromStartArgs(opts, opts.url) : yt ? liveArgs(opts, opts.url) : ['--retry-streams', String(Math.max(opts.retrySeconds, LEAST.streamlink * pace())), '--output', opts.outPath, ...(opts.force ? ['--force'] : []), ...pickStream(opts.quality, opts.url)];
     const later = opts.startAt > Date.now();
     const begin = () => {
       if (yt) fs.closeSync(fs.openSync(opts.outPath, fromStart && opts.force ? 'a' : opts.force ? 'w' : 'wx')); // it writes to a file we open
@@ -65,6 +70,8 @@ export class Capture extends EventEmitter {
     this.opts = opts;
     this.args = args;
     this.renew = false;
+    this.far = this.blocked = false;
+    this.pause = opts.retrySeconds; // seconds until the next look
     this.active = true;
     this.misses = null; // failed checks in a row, counted once the stream is known to be still to come
     this.state = {
@@ -75,6 +82,7 @@ export class Capture extends EventEmitter {
       tool: opts.tool || 'streamlink',
       url: opts.url,
       retrySeconds: opts.retrySeconds,
+      nextLook: Math.max(opts.retrySeconds, LEAST[yt ? 'yt-dlp' : 'streamlink'] * pace()), // how often it really looks
       fromStart,
       work: null, // where a recording from the beginning is until it's put together
       began: null, // when the stream itself began
@@ -113,12 +121,14 @@ export class Capture extends EventEmitter {
       return void setImmediate(() => this.finish(-1));
     }
     this.proc = proc;
-    this.offline = false;
+    if (this.state.tool === 'yt-dlp') polite.count(this.opts.url);
+    this.offline = this.far = this.blocked = false;
     let rest = ''; // half a line
     const onOutput = (chunk) => {
       const yt = this.state.tool === 'yt-dlp';
       const text = yt ? withoutAddresses(chunk) : chunk.toString();
-      if (yt && notLiveYet(text)) this.offline = true;
+      if (yt && notLiveYet(text)) { this.offline = true; this.far = /begin in \d+ (hour|day|week|month)/i.test(text); }
+      if (yt && wantsBreak(text)) this.blocked = true;
       const began = this.state.fromStart && beganAt(text);
       if (began && began <= Date.now() && Date.now() - began < KEPT) this.state.began = began;
       pushLog(this.state.log, text);
@@ -182,7 +192,7 @@ export class Capture extends EventEmitter {
       return stopProcess(this.proc);
     }
     // streamlink says nothing when a check works again, only when it doesn't.
-    if (this.state.trouble && this.state.status === 'waiting' && Date.now() - this.state.trouble.at > (this.opts.retrySeconds * 2 + 45) * 1000) {
+    if (this.state.trouble && this.state.status === 'waiting' && Date.now() - this.state.trouble.at > (Math.max(this.opts.retrySeconds, this.pause || 0) * 2 + 45) * 1000) {
       this.state.trouble = null;
       this.emitState();
     }
@@ -237,11 +247,13 @@ export class Capture extends EventEmitter {
     }
     // yt-dlp doesn't wait for a live stream by itself.
     const notYet = this.offline || (code === 0 && this.state.tool === 'yt-dlp');
-    if (this.state.status === 'waiting' && !bytes && (notYet || (this.misses !== null && ++this.misses <= MISSES))) {
+    if (this.blocked) polite.rest(this.opts.url);
+    if (this.state.status === 'waiting' && !bytes && (notYet || this.blocked || (this.misses !== null && ++this.misses <= MISSES))) {
       if (notYet) this.misses = 0; // from here on a failed check or two, like a moment without internet, doesn't end the wait
-      pushLog(this.state.log, `${notYet ? 'Not live yet' : "That check didn't work"}. Checking again in ${this.opts.retrySeconds} seconds.`);
+      pushLog(this.state.log, `${notYet ? 'Not live yet' : this.blocked ? 'The site wants a break' : "That check didn't work"}. Checking again in ${formatWait(Math.round(this.pause = this.untilNext()))}.`);
+      this.state.nextLook = this.pause;
       this.emitState();
-      this.retry = setTimeout(() => this.reconnect(), this.opts.retrySeconds * 1000);
+      this.retry = setTimeout(() => this.reconnect(), this.pause * 1000);
       return;
     }
     if (this.state.status === 'stopping' || this.givingUp || !bytes || this.state.fromStart || !(this.opts.reconnectSeconds > 0)) return this.finish(code);
@@ -257,8 +269,15 @@ export class Capture extends EventEmitter {
     this.retry = setTimeout(() => this.reconnect(), this.retryEvery() * 1000);
   }
 
+  /** Seconds until the next look at a stream that isn't live yet. YouTube blocks who asks too often, and then nothing gets recorded. */
+  untilNext() {
+    const others = this.opts.waiting?.() || 1;
+    return Math.max(this.opts.retrySeconds, pace() * (this.blocked ? REST : this.far ? FAR : Math.max(LEAST['yt-dlp'], SHARE * others)));
+  }
+
+  /** The same for one that dropped, which is most likely back in a moment. */
   retryEvery() {
-    return Math.min(5, this.opts.retrySeconds);
+    return Math.max(Math.min(5, this.opts.retrySeconds), this.state.tool === 'yt-dlp' ? pace() * (this.blocked ? 60 : 10) : 0);
   }
 
   /** Look for the stream (again), and add it to the end of the same file. */
@@ -329,7 +348,7 @@ export class Captures extends EventEmitter {
     const capture = new Capture();
     capture.on('state', (state) => this.emit('state', state));
     this.all.push(capture);
-    try { capture.start({ ...opts, id: ++this.lastId }); } catch (err) {
+    try { capture.start({ ...opts, id: ++this.lastId, waiting: () => this.active.filter((c) => c.state.tool === 'yt-dlp' && c.state.status === 'waiting').length }); } catch (err) {
       this.all = this.all.filter((c) => c !== capture); // it never was one
       throw err;
     }

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTimetable } from '../../public/js/timetable.js';
+import { parseTimetable } from './set-times.mjs';
 import { FAKE, artistKey, ownerName, ownerOf, partsOf, played as didPlay, readTitle, whichOf, withoutDoubles } from './titles.js';
 import { RULES as edc } from './edc-rules.js';
 import { RULES as tml } from './tml-rules.js';
@@ -24,7 +24,7 @@ for (const r of [...rows.values()]) if (fakers.has(r.channel)) { rows.delete(r.i
 fs.writeFileSync(path.join(process.argv[2], 'fakers.txt'), gone.sort().join('\n'));
 for (const [addon, rules, main, years] of [['edc-las-vegas', edc, 'las-vegas', JSON.parse(fs.readFileSync(path.join(HERE, '../edc-las-vegas/public/editions.json')))], ['tomorrowland', tml, 'belgium', JSON.parse(fs.readFileSync(path.join(HERE, '../tomorrowland/public/editions.json')))]]) {
   // Who played when and where in 2026, from the add-on's own set times.
-  const { days } = parseTimetable(fs.readFileSync(path.join(HERE, '..', addon, 'timetable.txt'), 'utf8'), 'UTC');
+  const { days } = parseTimetable(fs.readFileSync(path.join(HERE, 'set-times', `${addon}.txt`), 'utf8'), 'UTC');
   const played = new Map();
   for (const d of days) for (const s of d.stages) for (const x of s.sets) { const k = artistKey(x.name.replace(/\(.*\)/, '')); played.set(k, [...(played.get(k) || []), { day: d.label.replace(/^Weekend \d+ /, ''), weekend: Number(/^Weekend (\d)/.exec(d.label)?.[1]) || 0, stage: s.name }]); }
   // Everybody who's known to play there: from the set times, from titles that name an artist at least twice, and with a channel of that name.

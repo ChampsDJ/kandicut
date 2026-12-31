@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTimetable } from '../../public/js/timetable.js';
+import { parseTimetable } from './set-times.mjs';
 import { knownNames, onFlyers } from './flyer-names.mjs';
 import { FAKE, artistKey, ownerName, ownerOf, partsOf, played, readTitle, whichOf, withoutDoubles } from './titles.js';
 import { RULES } from './ultra-rules.js';
@@ -22,7 +22,7 @@ for (const dir of process.argv.slice(3)) for (const f of fs.readdirSync(dir).fil
 }
 for (const [id, r] of rows) if (FAKE.test(r.title) || /\bstop\b.*,/.test(r.title)) rows.delete(id);
 
-const { days } = parseTimetable(fs.readFileSync(path.join(OUT, 'timetable.txt'), 'utf8'), 'UTC');
+const { days } = parseTimetable(fs.readFileSync(path.join(HERE, 'set-times/ultra-miami.txt'), 'utf8'), 'UTC');
 const known = knownNames();
 for (const d of days) for (const s of d.stages) for (const x of s.sets) known.set(artistKey(x.name), known.get(artistKey(x.name)) || x.name);
 // Whoever has a channel of their own name is somebody, and so is whoever two people name.

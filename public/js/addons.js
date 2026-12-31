@@ -1,7 +1,6 @@
 // Add-ons in the window (the server's side: server/addons.js). An add-on's page.js has start(kit), which adds what it
 // needs and returns what it wants to hear: used(), show(view), job(job), folderNote(). All of it only shows while its
 // own preset is in use. What `kit` has is in docs/how-it-works.md.
-import { festivalPage } from './festival.js';
 import { railIcon } from './icons.js';
 import { $, $$, esc, toast } from './ui.js';
 
@@ -10,10 +9,10 @@ export function addOns({ S, kit }) {
   const byPreset = {};
 
   async function startAll(list) {
-    for (const { id, preset, page, error, festival } of list) {
+    for (const { id, preset, page, error } of list) {
       try {
         if (error) throw new Error(error);
-        if (!page && !festival) continue;
+        if (!page) continue;
         const mark = (el) => { el.dataset.addon = id; el.hidden = true; return el; };
         const own = {
           ...kit,
@@ -34,16 +33,9 @@ export function addOns({ S, kit }) {
             $('main').append(section);
           },
         };
-        // The Timetable is KandiCUT's own, so a festival's add-on needs no code. It can still have a page as well.
-        const view = `times-${id}`;
-        const times = festival && festivalPage(own, { id, view });
-        if (times) own.festival = times.kit;
-        let more = {};
-        if (page) {
-          document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="/addons/${id}/page.css">`);
-          try { more = (await import(`/addons/${id}/page.js`)).start(own) || {}; } catch (err) { if (!times) throw err; toast(`The page of the add-on "${id}" doesn't work: ${err.message}`, 'error', 15000); }
-        }
-        byPreset[preset] = { ...more, id, show: (name) => (name === view ? times?.show() : more.show?.(name)), timesFor: times ? times.timesFor : more.timesFor };
+        document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="/addons/${id}/page.css">`);
+        const { start } = await import(`/addons/${id}/page.js`);
+        byPreset[preset] = { ...start(own), id };
       } catch (err) { toast(`The add-on "${id}" doesn't work, so it's off: ${err.message}`, 'error', 15000); }
     }
   }

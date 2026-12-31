@@ -45,10 +45,14 @@ you stop it, ffmpeg joins them without re-encoding. If KandiCUT was closed in th
 **The artist's name on a clip** (`clip-name.js`): the page draws it, with the fonts of your computer, and sends the picture along. ffmpeg only lays it over the clip, so it looks like
 the preview.
 
+**Asking YouTube** (`polite.js`): every question to yt-dlp goes through one gate. It asks one thing at a time per site, with a pause in between, and not more than 400 an
+hour, or 150 by itself. When a site says it wants a break, nothing is asked by itself for 10 minutes, then 20, 40 and 60, and a click asks at most once a minute. The same
+question at the same moment is asked once.
+
 **Deleting** goes through the app window to the system's bin. *Delete Forever* skips it. A video from another disk that had to be copied is remembered
 (`copies.js`), and that copy can go only while the original is still there, unchanged.
 
-**The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute. A channel
+**The watch list** (`watch.js`) asks `streamlink --json` (or yt-dlp, for YouTube) about each channel, one after the other, every minute, and YouTube's every 5 minutes. A channel
 that's live gets a normal capture.
 
 **Get Fixes** (`updates.js`) gets newer versions of streamlink, yt-dlp and ffmpeg. They go in the settings folder, and that folder goes first on PATH. On Windows they're the
@@ -104,6 +108,7 @@ server/
   extras.js      details, covers, loudness, fades and clips
   open-video.js  a video that's already on this computer
   watch.js       the watch list
+  polite.js      one question at a time to YouTube and other sites, and breaks when they want one
   notify.js      what's worth a notification
   updates.js     newer versions of streamlink, yt-dlp and ffmpeg
   app-update.js  newer versions of KandiCUT
@@ -116,7 +121,6 @@ server/
   about.js       how long the videos in Files are, asked once
   addons.js      loads add-ons, their routes and their files
   addon-shop.js  the add-ons you can get from Settings
-  festival.js    the festival of an add-on: its stages, set times, and what you chose
   addon-files.js adds, turns off and removes them
   zip.js         reads a .zip
   layout.js      where things are in the app of each system
@@ -153,8 +157,6 @@ public/
   js/export-extras.js  the windows for extras and the tracklist
   js/clip.js     the window to make a clip
   js/clip-name.js  the artist's name on the picture of a clip
-  js/festival.js  the Timetable of a festival add-on
-  js/timetable.js  reads its set times, and which stream is which stage (shared with the tests)
   js/undo.js     undo and redo
   js/watch-list.js  the watch list on the Source screen
   js/tool-updates.js  Get Fixes, in Settings
@@ -180,9 +182,9 @@ data/            (git-ignored) settings, saved sets and audio cache of a copy fr
 
 ## Add-ons
 
-An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a page, a button, the Timetable of a festival. All of it
+An add-on brings its own preset, and whatever that show needs besides: a folder in Settings, a page or a button. All of it
 only shows while its preset is in use. [Add-Ons](tutorials/add-ons.md) in the tutorials shows how to add one and make your own, step by step;
-this is the full list of what one can use. The ones in `test/fixtures/addon` and `test/fixtures/festival` are small examples.
+this is the full list of what one can use. The one in `test/fixtures/addon` is a small example.
 
 They all sit in one place inside KandiCUT, each in a folder of its own (small letters, digits and `-`), and are read when it starts:
 
@@ -206,20 +208,14 @@ An update copies them to the new version before it takes over. Two add-ons can't
 - **`addon.mjs`** runs in the server. It exports `api` (the version of this interface: `1`), `preset` (`{ name, settings }`)
   and, if it needs them:
   - `folders`: `{ key: name }`, folder settings that only this preset has.
-  - `festival`: `{ name, channel, stages, about, source, timetable }`, for the Timetable (`festival.js`). Without `timetable`, it's read from
-    `timetable.txt`. What somebody changes there is in the settings folder, in `festivals/<folder>.json`, so a new version of the add-on doesn't undo it.
   - `fix(settings, { chosen })`: returns settings to change, each time they're saved. `chosen` is true when the preset was just picked.
   - `routes(kit)`: `{ 'GET name': (req, url, res) => answer }`, at `/api/addons/<folder>/name`. The kit has `config()`, `dataDir`,
     `jobs`, `readJson`, `saveJson`, `sendFile`, `SENT`, `HttpError`, `wasPicked(file)` (did somebody choose this picture in the picker?) and `hold(text)`
     (something mustn't be cut short: returns the function to call when it's done), and since 4.1 `listStreams(link, most)` (what a channel streams, will stream and
     has streamed, from yt-dlp).
 - **`public/page.js`** runs in the page, with `public/page.css` next to it. Its `start(kit)` adds things with `kit.addTab({ view, label, html, icon, full })`
-  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`, `times`), or since 4.1 one of your own, 32 by 32: `(bead) => '<path d="M4 26h24"/>' + bead(16, 14, 10)`. And `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `fillStreams({ event, streams })`, which sets up Source,
-  and `download(videos)`: asks once which quality, and puts them in Jobs, one after the other with 10 seconds in between. A video is `{ url, name, title, seconds }`, and `name` is what its file is called.
-  A festival's add-on also gets `kit.festival`: `read()` gives `{ name, timeZone, days }`, `bead(day, stage, set, note)` a set as HTML that can be clicked like in the Timetable, `clock(ms)` a
-  time over there, and `open(date)` goes to a day in the Timetable. A page with the class `addon-page` looks and scrolls like the rest. It can return
-  `used()`, `show(view)`, `job(job)` `folderNote()` and `timesFor(name, start, seconds)` (the text for **Paste Set Times**), which are called when its preset is chosen, its tab opens, a job
-  changes, and before an export.
+  and `kit.add(element, where, html)`. `icon` is one of KandiCUT's (`source`, `files`, `cut`, `page`), or since 4.1 one of your own, 32 by 32: `(bead) => '<path d="M4 26h24"/>' + bead(16, 14, 10)`. And `full: true` gives the page the whole window. The kit also has `getState`, `exportable`, `recordingOf`, `showView`, `showWay`, and since 4.1 `download(videos)`: asks once which quality, and puts them in Jobs, one after the other with 10 seconds in between. A video is `{ url, name, title, seconds }`, and `name` is what its file is called.
+  It can return `used()`, `show(view)`, `job(job)` and `folderNote()`, which are called when its preset is chosen, its tab opens, a job changes, and before an export.
 
 The preset is copied into the settings the first time, and from then on that copy counts: later changes to `preset.settings` don't reach it. `fix` does.
 

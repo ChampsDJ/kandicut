@@ -23,7 +23,6 @@ folders, so your real settings, recordings and sets are never touched:
 | `hacking.test.js` | attacks that were really tried on 4.0, and mostly worked: commands hidden in names, ffmpeg options that reach other files, tools and sites that answer nonsense or never stop, damaged settings, evil .zip files, and text in the page |
 | `security.test.js` | what an attacker could try: other websites, odd names and bodies, code in names, videos that are really lists of other files, links that are really scripts, planted programs, the app window's limits, and private things in the repo or the downloads |
 | `addons.test.js` | add-ons, with a made-up one (`test/fixtures/addon`): what it adds, only with its own preset, several at once, one that's broken, and one that's gone and comes back. |
-| `festival.test.js` | the Timetable of a festival add-on, with a made-up festival (`test/fixtures/festival`): reading set times, which stream is which stage, and choosing sets until everything is scheduled |
 | `server.test.js` | security rules, settings checks, presets, exporting, deleting, canceling, double-clicks |
 | `capture.test.js` | capturing with a fake streamlink (`test/fixtures/fake-streamlink.mjs`): waiting while offline, recording, a stream that drops, Stop, auto-convert, overwrite, errors |
 | `export.test.js` | every export format for real, cut exactly where it was set, your own ffmpeg options, graphics cards, sizes and disk space |
@@ -49,6 +48,8 @@ folders, so your real settings, recordings and sets are never touched:
 | `platform.test.js` | what differs between Windows, macOS and Linux: folders, quoting, pickers, finding and stopping programs, shortcuts. Checks all three from any of them |
 | `harness.test.js` | the helper that starts a server for a test, when its port was just taken |
 | `jobs.test.js` | the job queue: finishing, failing, canceling, closing |
+| `polite.test.js` | how KandiCUT asks YouTube and other sites: one question at a time, pauses, a break when the site wants one, and never more than so many an hour |
+| `refusals.test.js` | when it says no, so nothing gets lost: files in use, names that appear in the meantime, recordings without a picture, and tools without a checksum |
 | `downloads.test.js` | several finished videos at once: one size for all, one after the other with a pause, waiting when the site wants a break, and what the Jobs drawer says about it |
 | `tidy-folder.test.js` | the other layout of the app's folder: every file in its place, add-ons untouched, and the way back |
 | `package.test.js` | the downloads: choosing versions, checksums, permissions, and using the programs that come with the app |
@@ -60,7 +61,8 @@ folders, so your real settings, recordings and sets are never touched:
 | `time.test.js` | the smaller pieces |
 
 `node --test addons/festival-tests/pages.test.js` clicks through the festivals' add-ons. Run it after a change to one of them, or to what add-ons get. What several of them
-use is in `addons/shared`: change it there, then `node addons/shared/sync.mjs` copies it.
+use is in `addons/shared`: change it there, then `node addons/shared/sync.mjs` copies it. `node --test addons/festival-tests/attack.test.js` attacks each page: damaged
+and hostile files, answers that make no sense, and somebody who clicks and types at random (`SEED=7` repeats one). Neither of them asks the real YouTube.
 
 `npm run test:messy` isn't part of `npm test`. Three messy users go through the page at once, with throwaway folders and a pretend
 stream. After every step it looks for errors, a page that stands still, sets that disappear or aren't saved, files that changed, and
@@ -154,7 +156,7 @@ Rules that keep it honest:
 
 ## Release the Add-Ons
 
-The festivals' add-ons aren't in KandiCUT's downloads. They have a release of their own, `add-ons`, so new set times don't need a new KandiCUT:
+The festivals' add-ons aren't in KandiCUT's downloads. They have a release of their own, `add-ons`, so new past sets don't need a new KandiCUT:
 
 1. Commit and push the change to `main`.
 2. On GitHub, open **Actions → Release the add-ons → Run workflow**. It packs what's in Git (`scripts/package-addons.mjs`) and replaces the downloads and the list. In the app, whoever has
@@ -174,5 +176,5 @@ An installed KandiCUT has to be able to update to any later one, so these stay a
   update to itself: with the same swap, and the same way back,
 - that a version started with `KANDI_UPDATED` writes that file once its window is open, and since 4.0 that with `KANDI_TRY` as well it shows no window and closes again.
 
-`KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer. With `KANDI_KEEP_LAYOUT` the app
+`KANDI_PACE` is how fast it asks sites: `0` takes the pauses out, for the tests. `KANDI_ADDONS_DIR` is another folder for add-ons, so the tests never load yours. `KANDI_UPDATE_SITE` makes the app look for updates on a pretend GitHub, also for the tests. It only takes an address on this computer. With `KANDI_KEEP_LAYOUT` the app
 leaves its files where they are: the release scripts use it, because they look at the download as it is.

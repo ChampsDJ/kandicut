@@ -1,17 +1,19 @@
-// The watch list: looks at each channel every minute, and records the ones that go live.
+// The watch list: looks at each channel every minute (YouTube's: every five), and records the ones that go live.
 import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { toolCommand } from './jobs.js';
+import { BREAK_SAYS, wantsBreak } from './polite.js';
 import { lookUp, titleOf } from './ytdlp.js';
 import { linkKey } from '../public/js/time.js';
 
 const EVERY = 60; // seconds
+const SLOW = 5; // yt-dlp asks YouTube for a whole page each time, and YouTube blocks who asks too much: only every fifth round
 const MINUTE = 60000;
 
 /** Is a channel live? { live, title }. Throws, in plain words, if nobody can say. */
 export async function isLive(cfg, { url, tool }) {
   if (tool === 'yt-dlp') {
-    const { kind, title } = await lookUp(cfg, url);
+    const { kind, title } = await lookUp(cfg, url, { self: true });
     return { live: kind === 'live', title };
   }
   return new Promise((resolve, reject) => {
@@ -22,6 +24,7 @@ export async function isLive(cfg, { url, tool }) {
       const error = typeof said?.error === 'string' ? said.error : '';
       if (/no playable streams/i.test(error)) return resolve({ live: false, title: '' });
       if (err?.code === 'ENOENT') return reject(new Error("streamlink isn't installed"));
+      if (wantsBreak(error)) return reject(Object.assign(new Error(BREAK_SAYS), { rest: true }));
       const why = error.split('\n')[0].slice(0, 200);
       reject(new Error(/no plugin can handle/i.test(why) ? "streamlink can't record that site" : why || 'streamlink gave no answer'));
     });
@@ -36,7 +39,7 @@ export class Watch extends EventEmitter {
   constructor(opts) {
     super();
     this.opts = { ...opts, every: opts.every > 0 ? opts.every : EVERY }; // never 0 or nothing: that would be nonstop
-    this.seen = new Map(); // link → { status, note, checkedAt, done, misses, notBefore }
+    this.seen = new Map(); // link → { status, note, checkedAt, done, misses, notBefore, next }
     this.closed = false;
   }
 
@@ -44,7 +47,7 @@ export class Watch extends EventEmitter {
 
   of(url) {
     const key = linkKey(url);
-    if (!this.seen.has(key)) this.seen.set(key, { status: 'new', note: '', checkedAt: null, done: false, misses: 0, notBefore: 0 });
+    if (!this.seen.has(key)) this.seen.set(key, { status: 'new', note: '', checkedAt: null, done: false, misses: 0, notBefore: 0, next: 0 });
     return this.seen.get(key);
   }
 
@@ -83,12 +86,17 @@ export class Watch extends EventEmitter {
   async look(channel) {
     const entry = this.of(channel.url);
     if (this.opts.recording(channel.url)) return this.say(entry, 'recording');
+    if (Date.now() < entry.next) return; // it was asked a moment ago
+    const round = this.opts.every * 1000;
+    const pause = (rounds) => { entry.next = Date.now() + (rounds - 0.5) * round; };
     let found;
     try { found = await this.opts.check(channel); } catch (err) {
       entry.checkedAt = Date.now();
+      pause(err.rest ? 10 : channel.tool === 'yt-dlp' ? SLOW : 0);
       return this.say(entry, 'problem', err.message);
     }
     entry.checkedAt = Date.now();
+    pause(channel.tool === 'yt-dlp' ? SLOW : 0);
     if (!found.live) {
       Object.assign(entry, { done: false, misses: 0, notBefore: 0 });
       return this.say(entry, 'offline');

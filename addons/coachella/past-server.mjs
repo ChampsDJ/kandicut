@@ -2,8 +2,10 @@
 // Copied into the add-ons by sync.mjs. Change it in addons/shared.
 import fs from 'node:fs';
 import path from 'node:path';
-import { artistKey, played, readTitle, whichOf, withoutDoubles } from './public/titles.js';
+import { artistKey, partsOf, played, readTitle, whichOf, withoutDoubles } from './public/titles.js';
 import { RULES } from './public/rules.js';
+
+const HOUR = 3600000;
 
 export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, saveJson, sendFile }, { id, dir, brand }) {
   const own = JSON.parse(fs.readFileSync(path.join(dir, 'public', 'sets.json'), 'utf8'));
@@ -13,8 +15,14 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
   const extraFile = path.join(dataDir, `past-${id}.json`);
   const pictures = path.join(dataDir, 'cache', 'pictures');
   const getting = new Map();
+  const looked = new Map(), looking = new Map(); // edition and year → when YouTube was asked, and the answer on its way
   const extra = () => { try { const x = JSON.parse(fs.readFileSync(extraFile, 'utf8')); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
-  const found = (x, e, y) => (Array.isArray(x[e]?.[y]) ? x[e][y].filter((s) => /^[\w-]{11}$/.test(s?.id) && typeof s.artist === 'string') : []);
+  const words = (v, most) => (typeof v === 'string' ? v.slice(0, most) : '');
+  /** What was found later, from a file that somebody may have changed: only what the page can show. */
+  const found = (x, e, y) => (Array.isArray(x[e]?.[y]) ? x[e][y] : []).filter((s) => /^[\w-]{11}$/.test(s?.id) && words(s.artist, 1).trim() && s.seconds >= 60 && s.seconds < 86400)
+    .map((s) => ({ id: String(s.id), artist: words(s.artist, 100), seconds: Math.round(s.seconds), ...(words(s.stage, 60) && { stage: words(s.stage, 60) }), ...([1, 2, 3].includes(s.weekend) && { weekend: s.weekend }) }));
+  const foundLater = (video) => { const x = extra(); return editions.some((e) => e.years.some((y) => found(x, e.id, y.year).some((s) => s.id === video))); };
+  const known = new Map(Object.values(own).flatMap((years) => Object.values(years).flat()).filter((s) => partsOf(s.artist).length === 1).map((s) => [artistKey(s.artist), s.artist])); // for a set on somebody's own channel
   /** The add-on's own list stays as it is: what's twice in there is there on purpose. */
   const both = (e, y) => {
     const mine = own[e]?.[y] || [];
@@ -38,7 +46,7 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
         fs.readSync(fd, size, 0, 4, 0);
         const head = Buffer.alloc(Math.min(size.readUInt32LE(), 1e6));
         fs.readSync(fd, head, 0, head.length, 4);
-        for (const [key, [start, length]] of Object.entries(JSON.parse(head))) stored.set(key, [file, 4 + head.length + start, length]);
+        for (const [key, [start, length]] of Object.entries(JSON.parse(head))) if (start >= 0 && length > 0 && length < 3e6) stored.set(key, [file, 4 + head.length + start, length]);
       } catch { /* a damaged pack: those cards have no picture */ } finally { if (fd !== undefined) fs.closeSync(fd); }
     }
   }
@@ -85,7 +93,7 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
         return SENT;
       }
       const key = `${video}${big}`;
-      if (!getting.has(key)) getting.set(key, (listed.has(video) ? Promise.resolve(null) : picture(video, big)).catch(() => null).finally(() => getting.delete(key)));
+      if (!getting.has(key)) getting.set(key, (listed.has(video) || !foundLater(video) ? Promise.resolve(null) : picture(video, big)).catch(() => null).finally(() => getting.delete(key)));
       sendFile(req, res, (await getting.get(key)) || path.join(pictures, 'none'));
       return SENT;
     },
@@ -96,36 +104,45 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
       const e = editions.find((x) => x.id === body.edition);
       const y = e?.years.find((x) => x.year === body.year);
       if (!y) throw new HttpError(400, 'Which year?');
-      const year = Number.parseInt(y.year, 10);
-      const name = e.id === 'tomorrowworld' ? 'TomorrowWorld' : e.id === 'edsea' ? 'EDSea' : `${brand} ${e.name}`.trim();
-      let list = [];
-      let failed = null;
-      for (const words of ['full set', 'live set']) {
-        try { list.push(...await listStreams(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} ${year} ${words}`)}`, 60)); } catch (err) { failed = err; }
-      }
-      if (!list.length && failed) throw new HttpError(502, failed.message);
-      const had = both(e.id, y.year);
-      const ids = new Set(had.map((s) => s.id));
-      const artists = new Set(had.map((s) => artistKey(s.artist)));
-      const fresh = [];
-      for (const v of list) {
-        const video = /[?&]v=([\w-]{11})(?:&|$)/.exec(v.url)?.[1];
-        if (!video || ids.has(video) || v.status !== 'over' || !(v.seconds >= 1100 && v.seconds <= 21600)) continue;
-        const t = readTitle(v.title, RULES, { channel: v.channel, lineups: RULES.bands && lineups[e.id] });
-        const twice = e.years.filter((x) => Number.parseInt(x.year, 10) === year);
-        if (!t || t.edition !== e.id || t.year !== year || whichOf(twice, v.title) !== y) continue;
-        if (!played(lineups[e.id]?.[y.year], t.artist)) continue;
-        const key = artistKey(t.artist);
-        if (artists.has(key)) continue;
-        ids.add(video); artists.add(key);
-        fresh.push({ id: video, artist: t.artist, seconds: Math.round(v.seconds), ...(t.stage && { stage: t.stage }), ...(t.weekend && { weekend: t.weekend }) });
-      }
-      if (fresh.length) {
-        const all = extra(); // read again: it may have changed while YouTube was asked
-        all[e.id] = { ...all[e.id], [y.year]: [...found(all, e.id, y.year).filter((s) => !fresh.some((f) => f.id === s.id)), ...fresh] };
-        saveJson(extraFile, all);
-      }
-      return { found: fresh.length, sets: both(e.id, y.year) };
+      // YouTube hasn't got anything new an hour later, and two clicks are one question.
+      const key = `${e.id} ${y.year}`;
+      const at = looked.get(key);
+      if (at && Date.now() - at < HOUR) return { found: 0, sets: both(e.id, y.year) };
+      if (!looking.has(key)) looking.set(key, search(e, y).then((n) => { looked.set(key, Date.now()); return n; }).finally(() => looking.delete(key)));
+      return { found: await looking.get(key), sets: both(e.id, y.year) };
     },
   };
+
+  async function search(e, y) {
+    const year = Number.parseInt(y.year, 10);
+    const name = e.id === 'tomorrowworld' ? 'TomorrowWorld' : e.id === 'edsea' ? 'EDSea' : `${brand} ${e.name}`.trim();
+    const list = [];
+    let failed = null;
+    for (const words of ['full set', 'live set']) {
+      try { list.push(...await listStreams(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} ${year} ${words}`)}`, 60)); } catch (err) { failed = err; if (err.rest) break; }
+    }
+    if (!list.length && failed) throw new HttpError(502, failed.message);
+    const had = both(e.id, y.year);
+    const ids = new Set(had.map((s) => s.id));
+    const artists = new Set(had.map((s) => artistKey(s.artist)));
+    const fresh = [];
+    for (const v of list) {
+      const video = /[?&]v=([\w-]{11})(?:&|$)/.exec(v.url)?.[1];
+      if (!video || ids.has(video) || v.status !== 'over' || !(v.seconds >= 1100 && v.seconds <= 21600)) continue;
+      const t = readTitle(v.title, RULES, { channel: v.channel, known, lineups: RULES.bands && lineups[e.id] });
+      const twice = e.years.filter((x) => Number.parseInt(x.year, 10) === year);
+      if (!t || t.edition !== e.id || t.year !== year || whichOf(twice, v.title) !== y) continue;
+      if (!played(lineups[e.id]?.[y.year], t.artist)) continue;
+      const key = artistKey(t.artist);
+      if (artists.has(key)) continue;
+      ids.add(video); artists.add(key);
+      fresh.push({ id: video, artist: t.artist, seconds: Math.round(v.seconds), ...(t.stage && { stage: t.stage }), ...(t.weekend && { weekend: t.weekend }) });
+    }
+    if (fresh.length) {
+      const all = extra(); // read again: it may have changed while YouTube was asked
+      all[e.id] = { ...all[e.id], [y.year]: [...found(all, e.id, y.year).filter((s) => !fresh.some((f) => f.id === s.id)), ...fresh] };
+      saveJson(extraFile, all);
+    }
+    return fresh.length;
+  }
 }

@@ -6,14 +6,14 @@ import { $, api, dialog, esc, toast } from './ui.js';
 export async function askSize({ title, sizes, heading = 'Download This Video?', more = '', ok: word = 'Download', note = '' }, quality) {
   const first = sizes.find((x) => quality === 'best' || x.size <= Number(quality)) || sizes.at(-1);
   const row = (x) => `<label><input type="radio" name="size" value="${x.size}"${x === first ? ' checked' : ''}><b>${x.size}p${x.fps > 30 ? x.fps : ''}</b><span>${[{ 4320: '8K', 2160: '4K' }[x.size], x === sizes[0] && 'Best'].filter(Boolean).join(' · ')}</span><span>${x.bytes ? `about ${formatBytes(x.bytes)}` : ''}</span></label>`;
-  let size = first.size;
+  let size = first?.size;
   const ok = await dialog({
     title: heading,
     html: `<p>${esc(title)}</p>${sizes.length ? `<div class="sizes" role="radiogroup" aria-label="Quality">${sizes.map(row).join('')}</div>` : ''}${more}`,
     ok: word,
     slim: true,
     note,
-    onShow: () => $('.sizes').addEventListener('change', (e) => { size = Number(e.target.value); }),
+    onShow: () => $('.sizes')?.addEventListener('change', (e) => { size = Number(e.target.value); }),
   });
   return ok ? sizes.find((x) => x.size === size) : null;
 }

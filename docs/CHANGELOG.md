@@ -12,25 +12,35 @@ tagged afterward from the commit history, so `package.json` still says
 
 *Not released yet.*
 
-**Add-ons are back, and festivals get a timetable.**
+**Add-ons are back: five festivals, with their years, their flyers and thousands of past sets.**
 
 ### New
 
-- **Settings → Add-Ons:** press **Get** next to a festival and restart, and its timetable and page are there. They're downloads of their own, so KandiCUT itself doesn't get larger. You can also add one from a file, turn it off, or take it out. [Add-Ons](https://github.com/ChampsDJ/kandicut/blob/v4.1/docs/tutorials/add-ons.md) has how to make your own.
-- **Timetable,** for the add-on of a festival: every stage with its sets. Click who you want to see, and **Set Up in Source** fills in the stages, links and times. **Find Streams** looks up which
-  stream is which stage, and **Paste Set Times** in Cut Sets has the right times in it already.
-- An add-on for a festival is two text files and no code.
-- An add-on's page can have an icon of its own.
+- **Settings → Add-Ons:** press **Get** next to a festival and restart, and its page is there. They're downloads of their own, so KandiCUT itself doesn't get larger. You can also add one from a file, turn it off, or take it out. [Add-Ons](https://github.com/ChampsDJ/kandicut/blob/v4.1/docs/tutorials/add-ons.md) has how to make your own.
+- **Five festival add-ons,** each with a page that goes through the years. Click a set to download it, or choose as many as you like in *All Sets*. [The Festival Add-Ons](https://github.com/ChampsDJ/kandicut/blob/v4.1/docs/tutorials/festival-add-ons.md) shows them all.
+  - **EDC, Under the Electric Sky:** 18 places since 1997, on the wings of an owl.
+  - **Ultra, United We Dance:** 21 places around the world since 1999.
+  - **Coachella, Returning to the Desert:** every year since 1999 on the big wheel.
+  - **Tomorrowland, The People of Tomorrow:** 7 editions since 2010, in a storybook.
+  - **Luminosity, Trance at Heart:** three events since 2012, one DJ through all the years, and what's still on Twitch.
+- **Don't see your festival? Just ask!** Tell us which festival or show you'd like an add-on for: **Settings → Add-Ons → Ask for an Add-On**, or [on GitHub](https://github.com/ChampsDJ/kandicut/issues/new?title=Add-On%20Idea).
+- Your own add-on's page can have an icon of its own.
 - **Start All** (or **Schedule All**) in Source, when several streams are ready.
 - **Live Stream From: Its Start,** for YouTube: also gets what was streamed before you came. This is experimental in yt-dlp, so it may not always work.
 - **Jobs says more:** the quality, how much of the file is there, how far it is in percent, and what a waiting job waits for. **Cancel All** stops everything at once.
-- **Several downloads at once,** for add-ons: one question about the quality, then one after the other with 10 seconds in between. If the site wants a break, KandiCUT waits and goes on by itself.
+- **Several downloads at once,** for add-ons: one question about the quality, then one after the other with 10 seconds in between. If the site wants a break, KandiCUT waits, longer each time, and goes on by itself.
 - **Name on the Picture:** the artist's name on a clip, at the top or the bottom.
 
 ### Changed
 
 - The progress bar has all the colors of the rainbow.
+- **Easier on YouTube,** so it doesn't block you: one question at a time with pauses, and none while it wants a break. The watch list looks at YouTube channels every 5 minutes, and *Check Every* is at least 30 seconds there.
 - Settings are saved right away, also the folders and file names, and KandiCUT says so. There's no **Save Settings** anymore.
+
+### Fixed
+
+- A capture that's waiting or scheduled no longer ends when YouTube wants a break. It goes on waiting.
+- Pressing Stop twice quickly could leave a question that did nothing.
 
 ## [4.0.2] - 2026-12-29
 

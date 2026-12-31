@@ -84,8 +84,6 @@ These work when you're not typing in a box. The keyboard button above the timeli
 
 ## Paste Set Times
 
-With a festival's [add-on](add-ons.md#the-timetable), the times of the stage you recorded are filled in already.
-
 Festivals post their set times. **Paste Set Times** turns them into sets, with the artists' names.
 
 ![Paste Set Times](../images/lineup.png)

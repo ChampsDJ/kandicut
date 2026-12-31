@@ -143,21 +143,22 @@ test('a live stream from its start: stopped or ended, picture and sound become o
 });
 
 test('a recording from the start that was never finished is finished at the next start', needsMedia, async () => {
-  const work = path.join(REC, '.kandicut-live-old');
+  const mine = path.join(tmp, 'unfinished'); // the other server here also looks for these in its own folder, 8 s after it starts
+  const work = path.join(mine, '.kandicut-live-old');
   makeParts(work);
   fs.renameSync(path.join(work, 'picture.mp4'), path.join(work, 'live.f299.mp4.part'));
   fs.renameSync(path.join(work, 'sound.mp4'), path.join(work, 'live.f140.mp4.part'));
   fs.writeFileSync(path.join(work, 'about.json'), JSON.stringify({ fileName: 'Neon-64.ts' }));
-  fs.writeFileSync(path.join(REC, 'Neon-64.ts'), 'somebody else\'s');
-  assert.deepEqual(unfinished([REC]), [], 'somebody may still be recording into it');
+  fs.writeFileSync(path.join(mine, 'Neon-64.ts'), 'somebody else\'s');
+  assert.deepEqual(unfinished([mine]), [], 'somebody may still be recording into it');
   const old = (Date.now() - 600000) / 1000;
   for (const f of [...fs.readdirSync(work).map((n) => path.join(work, n)), work]) fs.utimesSync(f, old, old);
-  const other = await startServer({ config: { outputDir: REC }, env: { KANDI_FINISH_MS: '100' } });
+  const other = await startServer({ config: { outputDir: mine }, env: { KANDI_FINISH_MS: '100' } });
   try {
     await other.waitFor(async () => (await other.state()).jobs.some((j) => j.type === 'join' && j.status === 'done'), { what: 'it to be put together' });
   } finally { await other.stop(); }
-  assert.equal(fs.readFileSync(path.join(REC, 'Neon-64.ts'), 'utf8'), 'somebody else\'s');
-  assert.ok(fs.readdirSync(REC).some((n) => /^.*Neon-64 \(2\)\.ts$/.test(n)), fs.readdirSync(REC).join());
+  assert.equal(fs.readFileSync(path.join(mine, 'Neon-64.ts'), 'utf8'), 'somebody else\'s');
+  assert.ok(fs.readdirSync(mine).some((n) => /^.*Neon-64 \(2\)\.ts$/.test(n)), fs.readdirSync(mine).join());
   assert.equal(fs.existsSync(work), false);
 });
 
