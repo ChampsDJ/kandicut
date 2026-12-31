@@ -3,4 +3,5 @@
 *.png binary
 *.ico binary
 *.webp binary
+*.bin binary
 *.ps1 text eol=crlf

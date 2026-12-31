@@ -154,11 +154,34 @@ for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella', 'ultra-miami', '
   }
 });
 
+for (const id of ['edc-las-vegas', 'tomorrowland', 'coachella', 'ultra-miami', 'luminosity']) test(`${id}: every set's picture is in the add-on`, () => {
+  const sets = JSON.parse(files[`addons/${id}/public/sets.json`]), there = new Set();
+  const places = new Set(Object.entries(sets).flatMap(([e, years]) => Object.keys(years).map((y) => `${e}-${y.toLowerCase().replaceAll(' ', '-')}.bin`)));
+  for (const [f, data] of Object.entries(files)) {
+    if (!f.startsWith(`addons/${id}/pictures/`)) continue;
+    const head = 4 + data.readUInt32LE(), list = JSON.parse(data.subarray(4, head));
+    let end = 0;
+    for (const [key, [start, length]] of Object.entries(list)) {
+      assert.equal(start, end, `${f} ${key}`);
+      assert.equal(data.toString('latin1', head + start + 4, head + start + 12), 'ftypavif', `${f} ${key}`);
+      end = start + length;
+      there.add(key);
+    }
+    assert.equal(head + end, data.length, `${f} is whole`);
+    if (id !== 'tomorrowland') assert.ok(places.has(f.split('/').at(-1)), `${f} belongs to a list`);
+  }
+  assert.deepEqual(Object.values(sets).flatMap((years) => Object.values(years).flat()).filter((s) => !there.has(s.id)).map((s) => s.id), id === 'edc-las-vegas' ? ['j5eZGR_eJbo'] : []); // YouTube has none for that one
+  if (id === 'tomorrowland') for (const [, film] of /AFTERMOVIE = \{(.*?)\}/.exec(String(files[`addons/${id}/public/page.js`]))[1].matchAll(/'([\w-]{11})'/g)) assert.ok(there.has(`${film}-big`), `the aftermovie's ${film}`);
+  // What Settings takes when somebody adds it by hand (addon-files.js).
+  const mine = Object.entries(files).filter(([f]) => f.startsWith(`addons/${id}/`));
+  assert.ok(mine.length < 2000 && mine.reduce((n, [, d]) => n + d.length, 0) < 90e6, 'not too much for an add-on');
+});
+
 test('their pages', async () => {
-  // The pretend site with the videos' pictures. It has no large ones.
+  // The pretend site with the videos' pictures: only a new set may ask it. The first time it has none.
   const asked = [];
   const PIC = fs.readFileSync(path.join(ROOT, 'docs/images/readme-source.png'));
-  const site = http.createServer((req, res) => { asked.push(req.url); if (req.url.includes('maxres') || req.url.includes('kG0SVvz9e-g')) return res.writeHead(404).end(); res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(PIC); });
+  const site = http.createServer((req, res) => { asked.push(req.url); if (asked.length === 1) return res.writeHead(404).end(); res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(PIC); });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   const srv = await startServer({ config, files, desktop: () => null, env: { KANDI_PICTURES: `http://127.0.0.1:${site.address().port}`, KANDI_DOWNLOAD_PAUSE: '2' } });
   const page = await openBrowser({ width: 1500, height: 950, timezone: 'Asia/Tokyo' });
@@ -208,8 +231,7 @@ test('their pages', async () => {
     await go('EDC Las Vegas', 'edc-sky', "document.querySelectorAll('.edc-card').length === 6");
     assert.equal(await ev("document.querySelectorAll('.feather').length"), 17, '2011 to 2027');
     assert.match(await text('.edc-head'), /^kineticJOURNEY Las Vegas 2026 · May 15 to 17/);
-    await page.waitFor("[...document.querySelectorAll('.edc-pic img')].slice(1).every((i) => i.naturalWidth > 0)", { what: 'the pictures' });
-    await page.waitFor("document.querySelector('.edc-pic img').classList.contains('gone')", { what: 'one without a picture' });
+    await page.waitFor("[...document.querySelectorAll('.edc-pic img')].every((i) => i.naturalWidth > 0)", { what: 'the pictures' });
     await shot('edc');
     await press('[data-year="2020"]');
     assert.match(await text('.edc-head'), /^Virtual RAVE-A-THON/);
@@ -283,10 +305,15 @@ test('their pages', async () => {
     await page.waitFor(`document.querySelectorAll('.edc .ps-card').length === ${many + 1}`, { what: 'the new set' });
     const more = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'past-edc-las-vegas.json'), 'utf8'));
     assert.deepEqual(more, { 'las-vegas': { 2026: [{ id: 'newset00001', artist: 'Massimiliano Pagliara', seconds: 3600, stage: 'cosmicMEADOW' }] } });
+    await page.evaluate("document.querySelector('.edc [data-set=\"newset00001\"]').scrollIntoView()");
+    await page.waitFor("document.querySelector('.edc [data-set=\"newset00001\"] img').classList.contains('gone')", { what: 'one without a picture' });
+    const pic = (id, more = '') => fetch(`${srv.url}/api/addons/edc-las-vegas/picture?id=${id}${more}`);
+    for (let i = 0; i < 2; i++) assert.equal((await pic('newset00001')).status, 200);
+    assert.deepEqual(asked, Array(2).fill('/vi/newset00001/mqdefault.jpg'), "only the new set's was fetched, and once more after it wasn't there");
+    for (const more of ['', '&big']) { const res = await pic('OI02QgEA1Zw', more); assert.equal(res.headers.get('content-type'), 'image/avif'); assert.equal((await res.arrayBuffer()).byteLength, Number(res.headers.get('content-length'))); }
+    assert.equal((await pic('j5eZGR_eJbo')).status, 404);
+    assert.equal(asked.length, 2, "the list's own ones are in the add-on, and a small one stands in for a large one");
     await page.click('.edc .ps-back');
-    const before = asked.length;
-    assert.equal((await fetch(`${srv.url}/api/addons/edc-las-vegas/picture?id=OI02QgEA1Zw`)).status, 200);
-    assert.equal(asked.length, before, 'a picture is only fetched once');
     for (const bad of ['../../config', 'short', '', 'OI02QgEA1Zw/x']) assert.equal((await fetch(`${srv.url}/api/addons/edc-las-vegas/picture?id=${encodeURIComponent(bad)}`)).status, 400, bad);
     assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: 'las-vegas', year: '1999' })).status, 400);
     assert.equal((await srv.api('POST', '/api/addons/edc-las-vegas/look', { edition: '__proto__', year: '2026' })).status, 400);
@@ -369,7 +396,7 @@ test('their pages', async () => {
     assert.match(await text('.tml-left'), /^The Story of 2026 Consciencia J ?uly 17 to 19 and 24 to 26, in De Schorre, Boom\. \d+ of its sets are on YouTube\./i);
     assert.equal(await ev("document.querySelectorAll('.ribbon').length"), 16);
     assert.equal(await ev("(() => { const t = document.querySelector('.tml-text').getBoundingClientRect(); return [...document.querySelectorAll('.tml-text section > *:not([hidden])')].every((x) => x.getBoundingClientRect().bottom <= t.bottom + 1); })()"), true, 'everything is on the page');
-    await page.waitFor("document.querySelector('.tml-picture img').naturalWidth > 0", { what: "the small picture, because there's no large one" });
+    await page.waitFor("document.querySelector('.tml-picture img').naturalWidth > 0", { what: 'the large picture' });
     await shot('tomorrowland');
     await press('.ribbon[data-year="2012"]');
     assert.match(await text('.tml-left'), /The Book of Wisdom/);
@@ -405,6 +432,7 @@ test('their pages', async () => {
     // One DJ, through all the years.
     await page.click('.lumi-follow');
     assert.ok(await ev("document.querySelectorAll('.lumi .ps-name').length > 200"));
+    assert.ok(await ev("[...document.querySelectorAll('.lumi .ps-name b')].map((b) => b.textContent.toLowerCase()).filter((n) => /^[a-z]/.test(n)).every((n, i, all) => !i || all[i - 1][0] <= n[0])"), 'from A to Z');
     await page.type('.lumi .ps-find', 'kearney');
     await page.waitFor("document.querySelectorAll('.lumi .ps-name').length === 1", { what: 'one name' });
     await shot('luminosity-names');
@@ -445,6 +473,7 @@ test('their pages', async () => {
       assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.edc-page, .tml-page, .coa-page, .ultra-page, .lumi-page')].every((x) => x.scrollWidth <= x.clientWidth)`), true, `${name} fits`);
       await shot(`small-${view}`);
     }
+    assert.equal(asked.length, 2, 'no page needed a picture from outside');
     assert.deepEqual(page.errors, []);
   } catch (err) { console.log(page.errors); await shot('fail'); throw err; } finally { await page.close(); await srv.stop(); site.close(); }
 });

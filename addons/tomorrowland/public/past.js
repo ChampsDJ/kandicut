@@ -60,14 +60,14 @@ export function pastSets(kit, { id, root, named, peek = '', find: words = 'Find 
   const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll('ø', 'o').trim();
   /** Who's in a set: "A b2b B" is both of them, "A pres. B" is A. */
   const people = (artist) => artist.split(/ (?:b\db|vs\.?) /i).map((n) => n.replace(/ (?:pres\.?|presents?|aka) .*$/i, '').trim()).filter(Boolean);
-  /** Everybody, with all of their sets: whoever has most years first. */
+  /** Everybody, with all of their sets: from A to Z. */
   function everybody() {
     const all = new Map();
     for (const e of data.editions) for (const y of e.years) for (const s of get(e.id, y.year)) for (const n of people(s.artist)) {
       const k = plain(n);
       (all.get(k) || all.set(k, { name: n, sets: [] }).get(k)).sets.push({ s, edition: e.id, year: y.year });
     }
-    return [...all.values()].map((p) => ({ ...p, years: new Set(p.sets.map((x) => x.year)).size })).sort((a, b) => b.years - a.years || b.sets.length - a.sets.length || a.name.localeCompare(b.name));
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { ignorePunctuation: true, numeric: true }));
   }
   /** The set with this id, and where it was, in what's on the screen. */
   const itemOf = (video) => shown().find((x) => x.s.id === video);

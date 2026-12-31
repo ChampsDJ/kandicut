@@ -1,4 +1,4 @@
-// Past sets, the server's side: the list, the pictures (fetched once, kept in the settings folder), and looking for new ones.
+// Past sets, the server's side: the list, the pictures (in the add-on; only a new set's is fetched, once), and looking for new ones.
 // Copied into the add-ons by sync.mjs. Change it in addons/shared.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +9,7 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
   const own = JSON.parse(fs.readFileSync(path.join(dir, 'public', 'sets.json'), 'utf8'));
   const editions = JSON.parse(fs.readFileSync(path.join(dir, 'public', 'editions.json'), 'utf8'));
   const lineups = JSON.parse(fs.readFileSync(path.join(dir, 'lineups.json'), 'utf8')); // who really played, from make-lineups.mjs
+  const listed = new Set(Object.values(own).flatMap((years) => Object.values(years).flat()).map((s) => s.id));
   const extraFile = path.join(dataDir, `past-${id}.json`);
   const pictures = path.join(dataDir, 'cache', 'pictures');
   const getting = new Map();
@@ -21,12 +22,44 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
     return [...mine, ...withoutDoubles(found(extra(), e, y)).filter((s) => !ids.has(s.id) && !artists.has(artistKey(s.artist)))];
   };
 
-  /** A video's picture. The big one doesn't always exist. */
+  // The add-on's own pictures, from make-pictures.mjs: { id: [file, start, length] }. Read when the first one is needed.
+  let stored = null;
+  function readStored() {
+    stored = new Map();
+    const at = path.join(dir, 'pictures');
+    let names = [];
+    try { names = fs.readdirSync(at).filter((n) => n.endsWith('.bin')); } catch { /* none */ }
+    for (const name of names) {
+      const file = path.join(at, name);
+      let fd;
+      try {
+        fd = fs.openSync(file, 'r');
+        const size = Buffer.alloc(4);
+        fs.readSync(fd, size, 0, 4, 0);
+        const head = Buffer.alloc(Math.min(size.readUInt32LE(), 1e6));
+        fs.readSync(fd, head, 0, head.length, 4);
+        for (const [key, [start, length]] of Object.entries(JSON.parse(head))) stored.set(key, [file, 4 + head.length + start, length]);
+      } catch { /* a damaged pack: those cards have no picture */ } finally { if (fd !== undefined) fs.closeSync(fd); }
+    }
+  }
+  /** Without a large one there's still the small one. */
+  async function ownPicture(video, big) {
+    if (!stored) readStored();
+    const at = (big && stored.get(`${video}-big`)) || stored.get(video);
+    if (!at) return null;
+    const file = await fs.promises.open(at[0], 'r');
+    try {
+      const data = Buffer.alloc(at[2]);
+      return (await file.read(data, 0, at[2], at[1])).bytesRead === at[2] ? data : null;
+    } finally { await file.close(); }
+  }
+
+  /** The picture of a set that was found later. */
   async function picture(video, big) {
-    const file = path.join(pictures, `${video}${big ? '-big' : ''}.jpg`);
+    const file = path.join(pictures, `${video}${big ? '-big' : '-wide'}.jpg`);
     if (fs.existsSync(file)) return file;
     const site = process.env.KANDI_PICTURES || 'https://i.ytimg.com';
-    for (const name of big ? ['maxresdefault', 'hqdefault'] : ['hqdefault']) {
+    for (const name of big ? ['maxresdefault', 'mqdefault'] : ['mqdefault']) {
       const res = await fetch(`${site}/vi/${video}/${name}.jpg`, { signal: AbortSignal.timeout(10000) });
       if (!res.ok || !/^image\/jpeg/.test(res.headers.get('content-type') || '')) continue;
       const data = Buffer.from(await res.arrayBuffer());
@@ -46,8 +79,13 @@ export function pastRoutes({ listStreams, dataDir, HttpError, SENT, readJson, sa
       const video = url.searchParams.get('id') || '';
       if (!/^[\w-]{11}$/.test(video)) throw new HttpError(400, "That's no video");
       const big = url.searchParams.has('big');
+      const mine = await ownPicture(video, big).catch(() => null);
+      if (mine) {
+        res.writeHead(200, { 'Content-Type': 'image/avif', 'Content-Length': mine.length, 'Cache-Control': 'max-age=3600' }).end(mine);
+        return SENT;
+      }
       const key = `${video}${big}`;
-      if (!getting.has(key)) getting.set(key, picture(video, big).catch(() => null).finally(() => getting.delete(key)));
+      if (!getting.has(key)) getting.set(key, (listed.has(video) ? Promise.resolve(null) : picture(video, big)).catch(() => null).finally(() => getting.delete(key)));
       sendFile(req, res, (await getting.get(key)) || path.join(pictures, 'none'));
       return SENT;
     },

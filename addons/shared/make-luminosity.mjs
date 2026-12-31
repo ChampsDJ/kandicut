@@ -13,7 +13,7 @@ const OUT = path.join(HERE, '../luminosity');
 const editions = JSON.parse(fs.readFileSync(path.join(OUT, 'public/editions.json'), 'utf8'));
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // What's left of what kind of set it was, and slips of the pen.
-const TIDY = [[/ (Platipus|BOSH|3h|part 2|3\.0|Trance|BXR|Tech-Trance|4H In Search Of Sunrise|ISOS|Producer|3 Hours '15 Years Of Trance')$/i, ''], [/ presents? Hybrid Live,$/i, ' pres. Hybrid Live'], [/ presents?\.? | pres /gi, ' pres. '], [/^Collide1$/, ''], [/Kand1/, 'Kandi'], [/^Craig Connely$/, 'Craig Connelly'], [/Suckely/, 'Suckley'], [/^Talla 2XL$/, 'Talla 2XLC'], [/^Giuseppe b2b/, 'Giuseppe Ottaviani b2b'], [/^AEROFOIL$/, 'Aerofoil'], [/^Scott bond/, 'Scott Bond'], [/^Pure NRG$/, 'Pure NRG']];
+const TIDY = [[/ (Platipus|BOSH|3h|part 2|3\.0|(?<!Art of )Trance|BXR|Tech-Trance|4H In Search Of Sunrise|ISOS|Producer|3 Hours '15 Years Of Trance')$/i, ''], [/ presents? Hybrid Live,$/i, ' pres. Hybrid Live'], [/ presents?\.? | pres /gi, ' pres. '], [/^Collide1$/, ''], [/Kand1/, 'Kandi'], [/^Craig Connely$/, 'Craig Connelly'], [/Suckely/, 'Suckley'], [/^Talla 2XL$/, 'Talla 2XLC'], [/^Giuseppe b2b/, 'Giuseppe Ottaviani b2b'], [/^AEROFOIL$/, 'Aerofoil'], [/^Scott bond/, 'Scott Bond'], [/^Pure NRG$/, 'Pure NRG']];
 const tidy = (n) => TIDY.reduce((x, [from, to]) => x.replace(from, to), n).trim();
 const by = { beach: { 2020: [{ id: '', artist: 'Roger Shah pres. Sunlounger', seconds: 0, views: 0, own: 1 }] } };
 const spelled = new Map();
