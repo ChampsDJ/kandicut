@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { startServer, FFMPEG, FFPROBE, ROOT, tempDir, sleep } from '../test/helpers/harness.js';
 import { findChrome, openBrowser } from '../test/helpers/browser.js';
@@ -553,7 +554,10 @@ try {
 
   // The made-up festival's add-on, in a KandiCUT of its own.
   const fest = path.join(ROOT, 'test', 'fixtures', 'festival');
-  const picnic = await startServer({ files: Object.fromEntries(fs.readdirSync(fest).map((f) => [`addons/neon-picnic/${f}`, fs.readFileSync(path.join(fest, f), 'utf8')])),
+  const shop = http.createServer((_, res) => res.end(JSON.stringify({ addOns: [['forest-nights', 'Forest Nights', 'Two stages between the trees, with every year since 2016.', 12e6], ['harbor-lights', 'Harbor Lights', 'One weekend by the sea, with posters and past sets.', 8e6]]
+    .map(([id, name, about, size]) => ({ id, name, about, size, api: 1, version: '2027-06-01T10:00', sha256: '0'.repeat(64) })) })));
+  await new Promise((r) => shop.listen(0, '127.0.0.1', r));
+  const picnic = await startServer({ env: { KANDI_ADDON_SITE: `http://127.0.0.1:${shop.address().port}` }, files: Object.fromEntries(fs.readdirSync(fest).map((f) => [`addons/neon-picnic/${f}`, fs.readFileSync(path.join(fest, f), 'utf8')])),
     config: { outputDir: NONE, setsDir: NONE, streamlinkPath: FAKE, ytdlpPath: FAKE_YT, preset: 'Any Show', presets: [] } });
   try {
     await picnic.api('POST', '/api/preset', { action: 'use', name: 'Neon Picnic' });
@@ -578,6 +582,7 @@ try {
     });
     await page.click('#gear');
     await page.click('[data-pane="addons"]');
+    await page.waitFor(`document.querySelectorAll('#addon-available li').length === 2`, { what: 'the add-ons to get' });
     await page.evaluate(`document.querySelector('#addon-restart').hidden = document.querySelector('#addon-restart-now').hidden = false; document.querySelector('#addon-restart-text').textContent = 'Add-ons are read when KandiCUT starts.'`);
     await sleep(300);
     await shot('add-ons', {
@@ -588,10 +593,11 @@ try {
         { sel: '#addon-list [data-addon-remove]', label: 'Remove', at: 'right top', desc: 'Deletes its files after you confirm. Its preset and your settings stay.' },
         { sel: '#addon-add', label: 'Add an Add-On', desc: 'Choose the .zip you got, or its folder.' },
         { sel: '#addon-restart-now', label: 'Restart Now', at: 'under', desc: 'Shows after a change, because add-ons are read when KandiCUT starts.' },
+        { sel: '[data-addon-get]', label: 'Get', at: 'over', desc: 'Downloads that add-on. With a newer version of one you have, it says **Update**.' },
         { sel: '#addon-guide', label: 'Read the Guide on GitHub', at: 'right', desc: 'This page, with how to make your own.' },
       ],
     });
-  } finally { await picnic.stop(); }
+  } finally { await picnic.stop(); shop.close(); }
 
   if (page.errors.length) console.log('Page errors:', page.errors);
 } catch (err) {

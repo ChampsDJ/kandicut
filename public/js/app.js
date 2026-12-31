@@ -126,6 +126,7 @@ function connect() {
   });
   es.addEventListener('watch', (e) => { S.watching = JSON.parse(e.data); watchList.render(); });
   es.addEventListener('update', (e) => updates.progress(JSON.parse(e.data)));
+  es.addEventListener('addon', (e) => addonsHere.getting(JSON.parse(e.data)));
   es.addEventListener('app', (e) => app.take(JSON.parse(e.data)));
   es.addEventListener('notify', (e) => { const n = JSON.parse(e.data); newsCard({ ...n, action: fixFor(n.fix) }); });
   es.addEventListener('notice', (e) => { const n = JSON.parse(e.data); toast(n.text, n.level); });
@@ -335,7 +336,7 @@ const browseFolder = once(async (start) => {
 
 /** What was changed in Settings is saved right away, and this says so. */
 const saved = () => toast('Settings saved', 'ok', 2500, { id: 'saved' });
-const settings = settingsWindow({ S, browseFolder, about: () => about(S), save: saveSettings });
+const settings = settingsWindow({ S, browseFolder, about: () => about(S), save: saveSettings, turned: (name) => { if (name === 'addons') addonsHere.visit(); } });
 const { fill: fillSettings } = settings;
 
 /** The preset in use, and what only shows for some presets. */

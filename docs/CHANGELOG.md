@@ -16,7 +16,7 @@ tagged afterward from the commit history, so `package.json` still says
 
 ### New
 
-- **Settings → Add-Ons:** add one, turn it off, or take it out. [Add-Ons](https://github.com/ChampsDJ/kandicut/blob/v4.1/docs/tutorials/add-ons.md) has how to make your own.
+- **Settings → Add-Ons:** press **Get** next to a festival and restart, and its timetable and page are there. They're downloads of their own, so KandiCUT itself doesn't get larger. You can also add one from a file, turn it off, or take it out. [Add-Ons](https://github.com/ChampsDJ/kandicut/blob/v4.1/docs/tutorials/add-ons.md) has how to make your own.
 - **Timetable,** for the add-on of a festival: every stage with its sets. Click who you want to see, and **Set Up in Source** fills in the stages, links and times. **Find Streams** looks up which
   stream is which stage, and **Paste Set Times** in Cut Sets has the right times in it already.
 - An add-on for a festival is two text files and no code.

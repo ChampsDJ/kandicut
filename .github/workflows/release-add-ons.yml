@@ -1,0 +1,39 @@
+# Puts the add-ons on GitHub as downloads of their own: for Settings → Add-Ons in the app, and for the README. Only when started by hand:
+# Actions → Release the add-ons → Run workflow. They have a release of their own, so this doesn't need a new KandiCUT.
+name: Release the add-ons
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release-add-ons
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # when each one last changed is its version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/package-addons.mjs
+      - name: Publish them
+        run: |
+          cd dist/add-ons
+          # Never "latest": that's where KandiCUT looks for a new version of itself.
+          gh release view add-ons > /dev/null 2>&1 || gh release create add-ons --latest=false --target "$GITHUB_SHA" --title "Add-Ons" --notes-file NOTES.md
+          # The list goes last, so it never names something that isn't there yet.
+          gh release upload add-ons kandicut-add-on-*.zip --clobber
+          gh release upload add-ons add-ons.json --clobber
+          gh release edit add-ons --latest=false --notes-file NOTES.md

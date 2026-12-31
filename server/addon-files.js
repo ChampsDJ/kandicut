@@ -112,6 +112,11 @@ export class AddonFiles {
   dir(id) { return path.join(this.home, id); }
   has(id) { return isAddonId(id) && fs.existsSync(path.join(this.dir(id), 'addon.mjs')); }
 
+  /** When it was made, for one that came from this project's own downloads. Empty for any other. */
+  version(id) {
+    try { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.exec(fs.readFileSync(path.join(this.dir(id), 'version.txt'), 'utf8').trim())?.[0] || ''; } catch { return ''; }
+  }
+
   /** { list: [{ id, preset, error, on, waits }], restart }: waits = not yet the way it's set. */
   status() {
     let ids = [];

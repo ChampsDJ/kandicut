@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { pastRoutes } from './past-server.mjs';
 
 export const api = 1;
+export const about = 'Under the Electric Sky: every EDC since 1997, with flyers and past sets to download.'; // in the list of available add-ons
 
 export const preset = {
   name: 'EDC Las Vegas',

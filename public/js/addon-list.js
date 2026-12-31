@@ -19,9 +19,53 @@ export function addonList({ S }) {
     $('#addon-restart-text').textContent = window.kandi ? 'Add-ons are read when KandiCUT starts.' : 'Close KandiCUT and start it again to use the changes.';
   }
 
+  // The ones this project offers. The list is asked for when somebody looks at this part of Settings, not before.
+  let shop = null, trouble = '', asking = false;
+  function renderShop() {
+    const getting = shop?.getting;
+    setRows($('#addon-available'), (shop?.list || []).map((a) => {
+      const now = getting?.id === a.id;
+      const words = now ? `Getting… ${getting.progress}%` : `${a.state === 'update' ? 'Update' : 'Get'} (${Math.max(1, Math.round(a.size / 1e6))} MB)`;
+      return `<li><div><b>${esc(a.name)}</b><span>${esc(a.state === 'old' ? 'Needs a newer KandiCUT.' : a.about)}</span></div><button type="button" class="accent" data-addon-get="${esc(a.id)}" ${getting || a.state === 'old' ? 'disabled' : ''}>${words}</button></li>`;
+    }));
+    const note = trouble || (!shop ? 'Looking…' : shop.list.length ? '' : 'You have them all.');
+    $('#addon-shop-note').hidden = !note;
+    $('#addon-shop-note .hint').textContent = note;
+    $('#addon-shop-again').hidden = !trouble;
+  }
+  async function visit() {
+    if (asking) return;
+    asking = true;
+    trouble = '';
+    renderShop();
+    try { shop = await api('GET', '/api/addons/available'); } catch (err) { trouble = err.message; }
+    asking = false;
+    renderShop();
+  }
+  $('#addon-shop-again').addEventListener('click', visit);
+  $('#addon-available').addEventListener('click', async (e) => {
+    const id = e.target.closest('[data-addon-get]')?.dataset.addonGet;
+    if (!id || shop.getting) return;
+    const { name } = shop.list.find((a) => a.id === id);
+    shop.getting = { id, progress: 0 };
+    renderShop();
+    try {
+      const got = await api('POST', '/api/addons/get', { id });
+      S.addonFiles = got.addonFiles;
+      shop = got.available;
+      render();
+      toast(`Got ${name}. ${window.kandi ? 'Press Restart Now to use it.' : 'Start KandiCUT again to use it.'}`, 'ok', 9000);
+    } catch (err) {
+      shop.getting = null;
+      toast(err.message, 'error', 9000);
+    }
+    renderShop();
+  });
+
   async function change(url, body) {
     try { S.addonFiles = await api('POST', url, body); } catch (err) { toast(err.message, 'error', 9000); }
     render();
+    if (shop) visit(); // one that was removed can be had again
   }
 
   $('#addon-add').addEventListener('click', once(async () => {
@@ -61,5 +105,5 @@ export function addonList({ S }) {
     try { await api('POST', '/api/addons/restart'); } catch (err) { toast(err.message, 'error', 9000); }
   }));
 
-  return { render };
+  return { render, visit, getting: (now) => { if (shop && (now || shop.getting)) { shop.getting = now; renderShop(); } } };
 }

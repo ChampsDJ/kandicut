@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { pastRoutes } from './past-server.mjs';
 
 export const api = 1;
+export const about = 'United We Dance: every Ultra around the world, with flyers and past sets to download.'; // in the list of available add-ons
 
 export const preset = {
   name: 'Ultra Miami',

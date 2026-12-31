@@ -36,6 +36,7 @@ import { inDesktop, listenToDesktop, overallProgress, pickInDesktop, tellDesktop
 import { addonFile, addonRoutes } from './addons.js';
 import { festivalStore } from './festival.js';
 import { AddonFiles } from './addon-files.js';
+import { AddonShop } from './addon-shop.js';
 import { bundledDirs, bundledTool, expandHome, extendedPath, joinCommands, makeFolderCommand, onlyFromPath, openPath, pathKey, platformInfo, quoteArg, samePath, showFile } from './platform.js';
 
 const PORT = Number(process.env.PORT) || 4545;
@@ -106,6 +107,7 @@ function appBusy() {
   if (c) return c.status === 'scheduled' ? `A capture is scheduled (${c.file}). It would be lost, so KandiCUT restarts after it, or once you stop it.` : `A capture is running (${c.file}). KandiCUT restarts after it, or once you stop it.`;
   if (jobs.list().some((j) => ['queued', 'running'].includes(j.status) && j.type !== 'loudness')) return 'A job is still running. KandiCUT can restart once it\'s done.';
   for (const { what } of held) return `${what}. KandiCUT can restart once that's done.`;
+  if (addonShop.getting) return 'An add-on is being downloaded. KandiCUT can restart once that\'s done.';
   if (updating) return 'One of the tools is being updated. KandiCUT can restart once that\'s done.';
   return '';
 }
@@ -151,6 +153,7 @@ function festivalOf(id) {
   return a;
 }
 const addonFiles = new AddonFiles({ home: ADDONS_DIR, loaded: ADDONS, off: () => getConfig().addonsOff, setOff: (addonsOff) => updateConfig({ addonsOff }) });
+const addonShop = new AddonShop({ files: addonFiles, onChange: (getting) => broadcast('addon', getting) });
 
 /** Pictures an <img> can show. */
 const isImagePath = (p) => /\.(jpe?g|png|webp)$/i.test(p);
@@ -803,6 +806,12 @@ const routes = {
     addonFiles.add(from, { replace: replace === true });
     pickedAddons.delete(pathKey(from));
     return addonFiles.status();
+  },
+  'GET /api/addons/available': () => addonShop.look().catch((err) => { throw new HttpError(502, err.message); }),
+  'POST /api/addons/get': async (req) => {
+    const { id } = await readJson(req);
+    const available = await addonShop.get(id).catch((err) => { throw err.status ? err : new HttpError(502, err.message); });
+    return { available, addonFiles: addonFiles.status() };
   },
   'POST /api/addons/set': async (req) => { const { id, on } = await readJson(req); addonFiles.set(id, on === true); return addonFiles.status(); },
   'POST /api/addons/remove': async (req) => { addonFiles.remove((await readJson(req)).id); return addonFiles.status(); },

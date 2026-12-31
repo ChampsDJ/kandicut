@@ -1,6 +1,6 @@
 // Add-ons: extra parts for one show, that only the people who need them have. Each is a folder in "addons" in
 // KandiCUT's own folder (layout.js), with an addon.mjs for the server and, if it likes, a public/page.js for the window. An
-// add-on is a program: it can do whatever KandiCUT can. Nothing here ever downloads one.
+// add-on is a program: it can do whatever KandiCUT can. Nothing here ever downloads one: that's addon-shop.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

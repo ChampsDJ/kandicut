@@ -2,8 +2,8 @@
 import { menuIsOpen } from './menu.js';
 import { $, $$, toast } from './ui.js';
 
-/** `save({ name: value })` saves a box and says whether that worked. */
-export function settingsWindow({ S, browseFolder, about, save }) {
+/** `save({ name: value })` saves a box and says whether that worked. `turned(name)` hears which part is shown. */
+export function settingsWindow({ S, browseFolder, about, save, turned = () => {} }) {
   const over = $('#view-settings');
   const form = $('#settings-form');
   const boxes = () => $$('input[name]', form).filter((el) => el.type === 'text' && S.config && el.name in S.config);
@@ -28,6 +28,7 @@ export function settingsWindow({ S, browseFolder, about, save }) {
     for (const b of $$('[data-pane]', form)) b.setAttribute('aria-selected', String(b.dataset.pane === name));
     for (const p of $$('[data-pane-of]', form)) p.hidden = p.dataset.paneOf !== name;
     $('.settings-body', form).scrollTop = 0;
+    turned(name);
   }
 
   const isOpen = () => !over.hidden;

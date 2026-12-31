@@ -32,6 +32,7 @@ folders, so your real settings, recordings and sets are never touched:
 | `extras.test.js` | what can be added to exports, for real: details, a cover, the same loudness, fades. Also clips and the tracklist |
 | `tools.test.js` | the page in headless Chrome: undo, double-clicks, small windows, pasted set times, extras, the tracklist, clips, the watch list and notifications |
 | `addon-files.test.js` | Add-Ons in Settings: adding one from a .zip or a folder, off and on, removing, and files that try to get out of their folder |
+| `addon-shop.test.js` | Available Add-Ons in Settings: the list, getting one, a newer one, and what's refused; and the script that makes their downloads |
 | `app-update.test.js` | updates of KandiCUT itself: the right file for each computer, what's refused, the swap and its way back, add-ons that come along, and every window about it |
 | `update-button.test.js` | the update button pressed for real, against the real server and a pretend GitHub: a new version, none, a damaged or slow download, canceling, files of your own, and waiting for a capture |
 | `warm.test.js` | the quicker start from a hard disk: only there, and never in the way of starting |
@@ -150,6 +151,16 @@ Rules that keep it honest:
    (`retry-check.yml`). A test that always fails needs a fix, not another try: cancel the run.
    Once all of them pass, take *pre-release* off and mark it *Latest*: from then on, everybody gets it.
    If only the test was wrong, fix it on `main` and start the check again with `main` under *tests*.
+
+## Release the Add-Ons
+
+The festivals' add-ons aren't in KandiCUT's downloads. They have a release of their own, `add-ons`, so new set times don't need a new KandiCUT:
+
+1. Commit and push the change to `main`.
+2. On GitHub, open **Actions → Release the add-ons → Run workflow**. It packs what's in Git (`scripts/package-addons.mjs`) and replaces the downloads and the list. In the app, whoever has
+   an add-on that changed sees **Update** next to it.
+
+That release is never *Latest*: there, the app looks for a new KandiCUT. If an add-on needs something new in KandiCUT, release that first. `KANDI_ADDON_SITE` is a pretend GitHub for this, for the tests.
 
 ## What an Update Relies On
 

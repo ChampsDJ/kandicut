@@ -60,6 +60,25 @@ Unpack it and start **KandiCUT**. The app isn't signed, so your system warns you
 first time: [Install and Update](docs/tutorials/install.md) shows how to get past that. It
 also covers updating.
 
+### Add-Ons for Festivals
+
+These are extra downloads, so you only get the ones you want. Each has a festival's timetable, and a page with its years. They're made by fans, not by the festivals,
+and need KandiCUT 4.1 or newer.
+
+**In the app:** open **Settings → Add-Ons**, press **Get** next to one, then **Restart Now**, and choose its preset.
+
+**Or by hand:** download one here, then press **Add an Add-On** in the same place and choose the .zip.
+
+| Festival | What's in it | Download |
+| --- | --- | --- |
+| Coachella | every year on the big wheel, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-coachella.zip) |
+| EDC | every edition since 1997, with flyers and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-edc-las-vegas.zip) |
+| Luminosity | the Beach Festival, ADE and Trance Gathering, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-luminosity.zip) |
+| Tomorrowland | every edition in a storybook, with posters and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-tomorrowland.zip) |
+| Ultra | every edition around the world, with flyers and past sets | [.zip](https://github.com/ChampsDJ/kandicut/releases/download/add-ons/kandicut-add-on-ultra-miami.zip) |
+
+[Add-Ons](docs/tutorials/add-ons.md) has the rest, also how to make your own.
+
 ## Your First Show
 
 1. **First start:** choose where recordings and finished sets go.
@@ -82,12 +101,12 @@ also covers updating.
 | [Cut and Export Sets](docs/tutorials/cut-sets.md) | the editor, formats, extras, clips |
 | [Files and Jobs](docs/tutorials/files-and-jobs.md) | converting, deleting, and what's running |
 | [Settings, Presets and Colors](docs/tutorials/settings.md) | folders, file names, a preset per show |
-| [Add-Ons](docs/tutorials/add-ons.md) | the timetable of a festival, and how to make your own |
+| [Add-Ons](docs/tutorials/add-ons.md) | getting one, the timetable of a festival, and how to make your own |
 | [Troubleshooting](docs/tutorials/troubleshooting.md) | when something doesn't work |
 
 ## Good to Know
 
-- **It only goes online for the streams and videos you give it, for what an add-on of yours looks up, and for updates.** Everything else works offline.
+- **It only goes online for the streams and videos you give it, for add-ons and what they look up, and for updates.** Everything else works offline.
   No account, no ads, no tracking.
 - **Your recordings stay on your computer.** The app never uploads them. Its server only answers its own page, on your own computer.
 - **It never deletes or replaces a recording or a set without asking.**

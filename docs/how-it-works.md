@@ -115,6 +115,7 @@ server/
   readers.js     stops what looks at a file before that's deleted
   about.js       how long the videos in Files are, asked once
   addons.js      loads add-ons, their routes and their files
+  addon-shop.js  the add-ons you can get from Settings
   festival.js    the festival of an add-on: its stages, set times, and what you chose
   addon-files.js adds, turns off and removes them
   zip.js         reads a .zip
@@ -195,6 +196,10 @@ They all sit in one place inside KandiCUT, each in a folder of its own (small le
 **Settings → Add-Ons** (`addon-files.js`) puts them there from a .zip or a folder. Because an add-on is a program, the server only takes one that was
 chosen in the system's own picker, never a path the page sends. It refuses links, names that lead out of the folder or don't work on every system,
 and anything over 100 MB, and runs nothing of it before the next start. The ones that are off are in `addonsOff` in the settings.
+
+**Available Add-Ons** (`addon-shop.js`) are this project's own. They're in a release on GitHub called `add-ons`, which only has them and `add-ons.json`, the list. The list is read when
+somebody opens that part of Settings. A page can only ask for a name that's in the list: the address is made by the server, the .zip has to match its checksum, and then goes the same way
+as one from the picker. The date in an add-on's `version.txt` says whether there's a newer one. One without that file is somebody's own, and never replaced from here.
 
 An update copies them to the new version before it takes over. Two add-ons can't have the same preset name or the same extra setting: the second one is turned off.
 

@@ -7,9 +7,9 @@ If you only want other folders, links or file names, make a [preset](settings.md
 
 > **An add-on is a program.** It can do everything KandiCUT can, with your files too. Only use one from somebody you trust.
 
-## Add One
+## Get One
 
-It's all in **Settings**, under **Add-Ons**.
+It's all in **Settings**, under **Add-Ons**. They don't come with KandiCUT: you only get the ones you want.
 
 ![Settings → Add-Ons](../images/add-ons.png)
 
@@ -20,18 +20,28 @@ It's all in **Settings**, under **Add-Ons**.
 | 3 | **Remove** | Deletes its files after you confirm. Its preset and your settings stay. |
 | 4 | **Add an Add-On** | Choose the .zip you got, or its folder. |
 | 5 | **Restart Now** | Shows after a change, because add-ons are read when KandiCUT starts. |
-| 6 | **Read the Guide on GitHub** | This page, with how to make your own. |
+| 6 | **Get** | Downloads that add-on. With a newer version of one you have, it says **Update**. |
+| 7 | **Read the Guide on GitHub** | This page, with how to make your own. |
 
-1. Press **+ Add an Add-On…** and choose the .zip you got. If it's unpacked already, choose its folder.
-2. Check its name and press **Add**. Nothing of it runs before that.
-3. Press **Restart Now**. If something is being recorded or exported, let that finish first.
-4. Choose the add-on's preset with the **Preset** button at the bottom left.
-5. Look at the folders in [Settings](settings.md#folders). Unless the add-on sets its own, they're the ones you were using.
+1. Press **Get** next to one under **Available Add-Ons**. The list comes from KandiCUT's page on GitHub, so this needs the internet.
+2. Press **Restart Now**. If something is being recorded or exported, let that finish first.
+3. Choose the add-on's preset with the **Preset** button at the bottom left.
+4. Look at the folders in [Settings](settings.md#folders). Unless the add-on sets its own, they're the ones you were using.
 
 What the add-on brings only shows while its preset is in use. With *Any Show*, KandiCUT looks as it always does.
 
-You can have several add-ons. They stay when KandiCUT updates itself, and come along when you copy its folder. For a newer version of
-one, add it the same way: KandiCUT asks before it replaces the old one.
+You can have several add-ons. They stay when KandiCUT updates itself, and come along when you copy its folder. When there's a newer
+version of one you got here, the list has **Update** next to it.
+
+### From a File
+
+For an add-on from somebody else, or one you downloaded [in your browser](https://github.com/ChampsDJ/kandicut/releases/tag/add-ons):
+
+1. Press **+ Add an Add-On…** and choose the .zip you got. If it's unpacked already, choose its folder.
+2. Check its name and press **Add**. Nothing of it runs before that.
+3. Press **Restart Now**, and choose its preset.
+
+For a newer version, do the same: KandiCUT asks before it replaces the old one.
 
 ## The Timetable
 
